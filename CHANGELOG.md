@@ -313,6 +313,10 @@ Breaking config changes are called out explicitly under `Changed`.
   checks one with the store's casing, and a comma closes the list (the
   manual comma-separated path stays). The same picker backs categories
   and the bulk Set Tags action.
+- **Edit Categories** owns the category maintenance: each row gains
+  Rename (rewrites the name on every game; an existing name merges into
+  it and keeps its icon) and Delete (the confirmation names the game
+  count), and the editor keeps only the icon and the game list.
 
 ### Changed
 - Download Metadata's preview compares every field side by side: the

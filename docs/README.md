@@ -73,6 +73,9 @@ What each document is for and where the source of truth lives.
 - `decisions/categories.md` — the persistent category store, the sidebar
   Categories section with icons and counts, the per-category editor, the
   checkable assignment dialog and category normalization.
+- `decisions/category-rename.md` — the manager's Rename and Delete:
+  the rename-everywhere rewrite, the merge rule and icon, and the
+  editor losing its delete row.
 - `decisions/origin-prefixed-ids.md` — `<origin>-<body>` game IDs, the
   derived Steam AppID and the one-time rename migration.
 - `decisions/artwork-cache-keys.md` — canonical artwork cache keys, the
