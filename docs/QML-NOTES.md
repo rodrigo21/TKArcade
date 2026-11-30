@@ -145,6 +145,17 @@ failure. `AGENTS.md` links here.
   `modelData.state`: the Repeater hands out copies, so the latter left
   the owner array untouched and unchecking never removed the category.
   Cover the toggle with a real `QTest.mouseClick`, not `setProperty`.
+- An unfocused `Controls.Popup` still counts as open for
+  `watchDialogKeys`' Escape filter (`_popup_open`), so the window stops
+  closing on Escape while the popup is up. A popup that never takes
+  focus (the tag picker's completer) must close itself from its owner
+  field's `Keys.onEscapePressed`, or Escape does nothing at all.
+- `mapToItem` in a property binding reads (0,0) before the layout pass
+  and never re-evaluates: it registers no dependency on the ancestors'
+  x/y (proved with a minimal popup that stayed at 0,0 while an
+  imperative `mapToItem` returned the right point). Anchor a popup by
+  making the anchor item its `parent`, so `x`/`y` are local, or compute
+  the point imperatively when it opens.
 - `destroy()` is deferred to the next event-loop pass: after a drawer
   rebuild flush it (`QCoreApplication.sendPostedEvents(None,
   QEvent.Type.DeferredDelete)`) before asserting, or `findChild`

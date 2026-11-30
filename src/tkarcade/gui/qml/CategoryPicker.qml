@@ -10,6 +10,8 @@ import org.kde.kirigami as Kirigami
 // Rows are {name, state}: 2 checked, 1 partially (some selected games
 // carry it), 0 unchecked. On OK the names with state > 0 plus the typed
 // ones go to `picked`; the caller decides where they land.
+// Typing in the new-name field offers the matching unchecked rows (the
+// tag autocomplete); a comma keeps the manual multi-name path.
 DialogWindow {
     id: picker
     title: qsTr("Categories")
@@ -49,6 +51,63 @@ DialogWindow {
     // the column its final height.
     property bool revealPending: false
     signal picked(var names)
+    // Autocomplete for the new-name field: the rows the typed text
+    // matches, capped so the list never needs a scroll bar. Checked rows
+    // are left out (the list already shows them); a comma closes the
+    // list, because multi-name typing stays manual.
+    property var suggestions: []
+    property int suggestionIndex: 0
+    readonly property bool suggestionsOpen: suggestionPopup.opened
+
+    function updateSuggestions() {
+        var query = String(newField.text || "").trim().toLowerCase()
+        if (query === "" || query.indexOf(",") >= 0) {
+            picker.suggestions = []
+            picker.suggestionIndex = 0
+            suggestionPopup.close()
+            return
+        }
+        var out = []
+        for (var i = 0; i < picker.catRows.length && out.length < 6; i++) {
+            var row = picker.catRows[i]
+            if (row.state === 2) {
+                continue
+            }
+            if (String(row.name || "").toLowerCase().indexOf(query) >= 0) {
+                out.push(String(row.name))
+            }
+        }
+        picker.suggestions = out
+        picker.suggestionIndex = 0
+        if (out.length > 0 && picker.visible) {
+            suggestionPopup.open()
+        } else {
+            suggestionPopup.close()
+        }
+    }
+
+    function acceptSuggestion() {
+        if (picker.suggestions.length === 0) {
+            return
+        }
+        var index = Math.max(0, Math.min(picker.suggestionIndex,
+            picker.suggestions.length - 1))
+        var name = String(picker.suggestions[index]).toLowerCase()
+        var rows = picker.catRows.slice()
+        for (var i = 0; i < rows.length; i++) {
+            if (String(rows[i].name).toLowerCase() === name) {
+                rows[i] = {"name": rows[i].name, "state": 2}
+                break
+            }
+        }
+        newField.text = ""
+        picker.catRows = rows
+        newField.forceActiveFocus()
+        picker.revealPending = true
+        suggestionPopup.close()
+    }
+
+    onCatRowsChanged: picker.updateSuggestions()
 
     FontMetrics {
         id: nameMetrics
@@ -97,6 +156,8 @@ DialogWindow {
     onVisibleChanged: {
         if (visible) {
             filterText = ""
+            picker.suggestions = []
+            suggestionPopup.close()
         } else {
             revealPending = false
         }
@@ -241,13 +302,93 @@ DialogWindow {
             placeholderText: picker.newPlaceholder
             Layout.fillWidth: true
             Layout.preferredWidth: Kirigami.Units.gridUnit * 20
-            onAccepted: picker.accepted()
+            // Enter accepts the highlighted suggestion while the list is
+            // open; otherwise it stays the dialog's OK.
+            onAccepted: {
+                if (suggestionPopup.opened && picker.suggestions.length > 0) {
+                    picker.acceptSuggestion()
+                } else {
+                    picker.accepted()
+                }
+            }
+            onTextChanged: picker.updateSuggestions()
+            // The window's Escape filter leaves an open popup alone, and
+            // the list never takes focus, so the field owns these keys.
+            Keys.onUpPressed: (event) => {
+                if (suggestionPopup.opened) {
+                    picker.suggestionIndex = Math.max(0, picker.suggestionIndex - 1)
+                    event.accepted = true
+                }
+            }
+            Keys.onDownPressed: (event) => {
+                if (suggestionPopup.opened) {
+                    picker.suggestionIndex = Math.min(picker.suggestions.length - 1,
+                        picker.suggestionIndex + 1)
+                    event.accepted = true
+                }
+            }
+            Keys.onEscapePressed: (event) => {
+                if (suggestionPopup.opened) {
+                    suggestionPopup.close()
+                    event.accepted = true
+                }
+            }
         }
         Controls.Button {
             objectName: picker.addObjectName
             text: qsTr("Add")
             enabled: newField.text.trim() !== ""
             onClicked: picker.addTyped()
+        }
+    }
+
+    FontMetrics {
+        id: suggestionMetrics
+        font: Kirigami.Theme.defaultFont
+    }
+
+    // The completer list: a plain popup whose parent is the field itself,
+    // so x/y stay field-local. A mapToItem() in a binding reads (0,0)
+    // before the layout pass and never re-evaluates (docs/QML-NOTES.md).
+    // It opens above the field so the footer and the buttons stay
+    // reachable, and never takes focus, so typing keeps going into it.
+    Controls.Popup {
+        id: suggestionPopup
+        objectName: picker.rowPrefix + "completer"
+        parent: newField
+        focus: false
+        closePolicy: Controls.Popup.CloseOnPressOutside
+        padding: Kirigami.Units.smallSpacing
+        x: 0
+        y: -height - Kirigami.Units.smallSpacing
+        readonly property real widestRow: {
+            var widest = 0
+            for (var i = 0; i < picker.suggestions.length; i++) {
+                widest = Math.max(widest,
+                    suggestionMetrics.advanceWidth(picker.suggestions[i]))
+            }
+            return widest
+        }
+        width: Math.min(picker.width - Kirigami.Units.smallSpacing * 6,
+            Math.max(newField.width, widestRow + Kirigami.Units.gridUnit))
+
+        Column {
+            id: suggestionColumn
+            width: suggestionPopup.availableWidth
+            Repeater {
+                model: picker.suggestions
+                delegate: Controls.ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width: suggestionColumn.width
+                    text: modelData
+                    highlighted: index === picker.suggestionIndex
+                    onClicked: {
+                        picker.suggestionIndex = index
+                        picker.acceptSuggestion()
+                    }
+                }
+            }
         }
     }
 }

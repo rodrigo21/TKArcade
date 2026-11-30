@@ -308,6 +308,11 @@ Breaking config changes are called out explicitly under `Changed`.
   game config: the launcher reads the shortcut's executable from Steam's
   `shortcuts.vdf` and uses the `local-*` config with that executable when
   no `steam-<n>` config exists.
+- The new-name field of the tag picker offers the matching store names
+  while you type: up to six, checked names left out, a click or Enter
+  checks one with the store's casing, and a comma closes the list (the
+  manual comma-separated path stays). The same picker backs categories
+  and the bulk Set Tags action.
 
 ### Changed
 - Download Metadata's preview compares every field side by side: the
