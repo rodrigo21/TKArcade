@@ -83,6 +83,11 @@ What each document is for and where the source of truth lives.
   editor losing its delete row.
 - `decisions/origin-prefixed-ids.md` — `<origin>-<body>` game IDs, the
   derived Steam AppID and the one-time rename migration.
+- `decisions/game-id-rename.md` — Change Game ID for local games, the
+  automatic follow on a name edit, and the storage that moves with it.
+- `decisions/edit-locks.md` — the closed-by-default padlocks on the Game
+  ID and Game Name, `[general] edit_unlocked`, and the locked ID
+  blocking the automatic rename.
 - `decisions/artwork-cache-keys.md` — canonical artwork cache keys, the
   numeric-name migration and cached art in the Removed games cleanup.
 - `decisions/origin-runtime-actions.md` — the origin/runtime context

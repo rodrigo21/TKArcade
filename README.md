@@ -494,6 +494,15 @@ Steam AppIDs and the old local slug rules; the GUI and the launcher do
 it on startup); the config, profiles, winetricks state, logs, history
 and local artwork move together.
 
+A local game's ID follows its name while the ID still equals the name's
+slug: editing the name moves the ID and everything keyed by it. The
+context menu's **Change Game ID…** renames it by hand (local games only;
+a Steam ID is derived from the AppID), and Steam shortcuts keep working
+because they map to the config by executable. The Game ID and Game Name
+rows start locked: click the padlock to edit a field, and a locked ID
+ignores name edits. The state saves with the form (`[general]
+edit_unlocked` holds the unlocked fields).
+
 ## Exit codes
 
 0 ok (the game's own code when it runs); 10 AppID not resolved;

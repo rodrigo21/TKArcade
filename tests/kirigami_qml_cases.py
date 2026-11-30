@@ -1594,6 +1594,42 @@ def test_library_view_state_persists(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_change_game_id_from_the_dialog(qgui_app, xdg_env, tmp_path):
+    """The menu dialog moves a local game to a new ID and selects it."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    exe = tmp_path / "doom"
+    exe.write_text("#!/bin/sh\n")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = str(exe)
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openIdRename("local-doom")
+    QTest.qWait(120)
+    dlg = _confirm_window(qgui_app, "gameIdRenameDialog")
+    field = dlg.findChild(QQuickItem, "gameIdRenameField")
+    assert field.property("text") == "local-doom"
+    field.setProperty("text", "local-doom-ii")
+    _click(dlg, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-doom-ii").general.name == "Doom"
+    assert not C.game_file("local-doom").exists()
+    assert page.property("selectedIds").toVariant() == ["local-doom-ii"]
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_card_mouse_gestures(qgui_app, xdg_env):
     """Card clicks select, Ctrl extends, right-click opens the menu.
 
@@ -3491,6 +3527,9 @@ def test_enter_presses_the_default_button(qgui_app, xdg_env):
     from tkarcade import config as C
 
     _save_one_game("local-doom", "Doom")
+    cfg = C.load("local-doom")
+    cfg.general.edit_unlocked = "id,name"
+    C.save(cfg)
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
     about = win.findChild(QObject, "aboutDialog")
@@ -3507,7 +3546,7 @@ def test_enter_presses_the_default_button(qgui_app, xdg_env):
     name.setProperty("text", "Doom II")
     QTest.keyClick(swin, Qt.Key.Key_Return)
     assert _wait_for(lambda: dialog.property("visible") is False), "settings ignored Enter"
-    assert C.load("local-doom").general.name == "Doom II"
+    assert C.load("local-doom-ii").general.name == "Doom II"
     history = win.findChild(QObject, "historyView")
     history.open()
     window = _modal_window(qgui_app, ("Session History",))
@@ -5572,6 +5611,7 @@ def test_settings_edit_saves_name(qgui_app, xdg_env):
     cfg.general.appid = "local-doom"
     cfg.general.name = "Doom"
     cfg.general.custom_executable = "/bin/true"
+    cfg.general.edit_unlocked = "id,name"
     C.save(cfg)
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
@@ -5590,7 +5630,62 @@ def test_settings_edit_saves_name(qgui_app, xdg_env):
     name.setProperty("text", "Doom II")
     click("settingsSave", swin)
     assert page.settingsOpen() is False
-    assert C.load("local-doom").general.name == "Doom II"
+    assert C.load("local-doom-ii").general.name == "Doom II"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_identity_locks_guard_name_and_id(qgui_app, xdg_env):
+    """The Game ID and Name start locked; unlocking saves and edits them."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = "/bin/true"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-doom")
+    swin = _settings_window(qgui_app)
+    appid = swin.findChild(QQuickItem, "settingsAppid")
+    name = swin.findChild(QQuickItem, "settingsName")
+    assert appid.property("readOnly") is True
+    assert name.property("readOnly") is True
+    assert swin.findChild(QQuickItem, "settingsEditLockId") is not None
+    assert swin.findChild(QQuickItem, "settingsEditLockName") is not None
+
+    # Locked ID: a name edit saves the name and keeps the ID.
+    name.setProperty("text", "Doom Remaster")
+    _click(swin, "settingsSave")
+    QTest.qWait(120)
+    assert C.load("local-doom").general.name == "Doom Remaster"
+    assert not C.game_file("local-doom-remaster").exists()
+
+    # Unlock both padlocks, then rename the game and its ID together.
+    page.openGameSettings("local-doom")
+    swin = _settings_window(qgui_app)
+    appid = swin.findChild(QQuickItem, "settingsAppid")
+    name = swin.findChild(QQuickItem, "settingsName")
+    _click(swin, "settingsEditLockId")
+    _click(swin, "settingsEditLockName")
+    assert appid.property("readOnly") is False
+    assert name.property("readOnly") is False
+    appid.setProperty("text", "local-doom-ii")
+    name.setProperty("text", "Doom II")
+    _click(swin, "settingsSave")
+    QTest.qWait(150)
+    saved = C.load("local-doom-ii")
+    assert saved.general.name == "Doom II"
+    assert saved.general.edit_unlocked == "id,name"
+    assert not C.game_file("local-doom").exists()
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -5744,6 +5839,36 @@ def test_settings_exe_hint_on_steam_offers_proton(qgui_app, xdg_env, tmp_path):
     # Steam typeValues() is [proton, native].
     assert swin.findChild(QQuickItem, "settingsRuntimeType").property("currentIndex") == 0
     assert hint.property("visible") is False
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_save_derives_the_name_from_the_executable(qgui_app, xdg_env, tmp_path):
+    """Saving a new game with only an executable derives its name."""
+    from PySide6.QtCore import QMetaObject, QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    exe = tmp_path / "MyGame.sh"
+    exe.write_text("#!/bin/sh\n")
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openNewGameSettings("native")
+    swin = _settings_window(qgui_app)
+    swin.findChild(QQuickItem, "settingsExe").setProperty("text", str(exe))
+    dlg = win.findChild(QObject, "gameSettings")
+    assert QMetaObject.invokeMethod(dlg, "save") is True
+    QTest.qWait(120)
+    ids = C.list_appids()
+    assert len(ids) == 1
+    saved = C.load(ids[0])
+    assert saved.general.name == "MyGame"
+    assert saved.general.custom_executable == str(exe)
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -6965,6 +7090,7 @@ def test_settings_profile_switch_save(qgui_app, xdg_env):
     cfg.general.appid = "local-doom"
     cfg.general.name = "Doom"
     cfg.general.custom_executable = "/bin/true"
+    cfg.general.edit_unlocked = "id,name"
     C.save(cfg)
     C.save_profile("local-doom", "slow", C.load("local-doom"))
     win, engine, _proxy, warnings = _load_main(qgui_app)
@@ -6983,7 +7109,7 @@ def test_settings_profile_switch_save(qgui_app, xdg_env):
     dlg.acceptConfirmSave()
     qgui_app.processEvents()
     # Save kept the edit on the live file, then the switch happened.
-    assert C.load("local-doom").general.name == "Edited Live"
+    assert C.load("local-edited-live").general.name == "Edited Live"
     assert dlg.property("dialogProfile") == "slow"
     assert name.property("text") == "Doom"
     real = [w for w in warnings if "graphics scene" not in w]
@@ -9753,10 +9879,16 @@ def test_settings_general_formlayout_wide(qgui_app, xdg_env):
     assert form.property("wideMode") is True
     name = swin.findChild(QQuickItem, "settingsName")
     # Labels keep a right-aligned column of their own (it shrank with the
-    # launch rows that used to carry the tab's longest captions).
-    assert name.property("x") > 60
-    # The field column takes the tab (widgets QFormLayout), no centered cap.
-    assert abs(name.property("x") + name.property("width") - form.property("width")) <= 24
+    # launch rows that used to carry the tab's longest captions). The
+    # field now sits inside its lock row, so measure in form coordinates.
+    from PySide6.QtCore import QPointF
+
+    name_x = name.mapToItem(form, QPointF(0, 0)).x()
+    name_right = name.mapToItem(form, QPointF(name.property("width"), 0)).x()
+    assert name_x > 60
+    # The field column takes the tab (widgets QFormLayout), no centered
+    # cap; the identity padlock sits in the trailing slot.
+    assert abs(name_right - form.property("width")) <= 64
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -10919,13 +11051,16 @@ def test_editor_save_and_launch_reports_launch(qgui_app, xdg_env):
     from tkarcade import config as C
 
     _save_one_game("local-doom", "Doom")
+    cfg = C.load("local-doom")
+    cfg.general.edit_unlocked = "id,name"
+    C.save(cfg)
     _root, engine, _model, decided, _warnings = _load_editor(qgui_app, appid="local-doom")
     swin = _editor_window(qgui_app, "Game Settings")
     name = swin.findChild(QQuickItem, "settingsName")
     name.setProperty("text", "Doom II")
     _click_editor_button(qgui_app, swin, "settingsSaveLaunch")
-    assert decided == [("launch", "local-doom")]
-    assert C.load("local-doom").general.name == "Doom II"
+    assert decided == [("launch", "local-doom-ii")]
+    assert C.load("local-doom-ii").general.name == "Doom II"
     _editor_finish(qgui_app, engine, [swin])
 
 

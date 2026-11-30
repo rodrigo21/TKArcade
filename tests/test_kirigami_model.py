@@ -117,6 +117,29 @@ def test_reload_drops_the_steam_games_cache(qgui_app, xdg_env, monkeypatch, tmp_
     qgui_app.processEvents()
 
 
+def test_suggest_game_name_from_executable(qgui_app, xdg_env, tmp_path):
+    """A picked executable yields a clean name, folders for wrappers."""
+    from tkarcade.gui.model import suggest_game_name
+
+    assert suggest_game_name("") == ""
+    assert suggest_game_name("/usr/bin/doom") == "doom"
+    assert suggest_game_name("/games/Doom.x86_64") == "Doom"
+    assert suggest_game_name("/games/Celeste.AppImage") == "Celeste"
+    assert suggest_game_name("/games/MyGame.sh") == "MyGame"
+
+    dist = tmp_path / "MyGame-linux"
+    dist.mkdir()
+    starter = dist / "start.sh"
+    starter.write_text("#!/bin/sh\n")
+    assert suggest_game_name(str(starter)) == "MyGame"
+
+    renpy = tmp_path / "RenPy-linux"
+    renpy.mkdir()
+    (renpy / "start.sh").write_text("")
+    (renpy / "start.exe").write_text("")
+    assert suggest_game_name(str(renpy / "start.sh")) == "RenPy"
+
+
 def test_model_add_local_validation(qgui_app, xdg_env, tmp_path):
     model = _model(qgui_app)
     assert model.addLocal("", "/bin/true") == ""
@@ -1172,14 +1195,57 @@ def test_settings_load_save_roundtrip(qgui_app, xdg_env):
     out["name"] = "Doom II"
     out["menu_timeout"] = 30
     out["notes"] = "rip and tear"
-    assert model.saveGame("local-doom", out) == "local-doom"
-    reloaded = C.load("local-doom")
+    # A local ID that still follows the name moves with it.
+    assert model.saveGame("local-doom", out) == "local-doom-ii"
+    reloaded = C.load("local-doom-ii")
     assert reloaded.general.name == "Doom II"
     assert reloaded.general.menu_timeout == 30
     assert reloaded.notes.text == "rip and tear"
     assert model.saveGame("nope-missing", {}) == ""
     assert model.loadGame("nope-missing")["name"] == ""
     assert model.saveGame("", {"name": "", "custom_executable": "/bin/true"}) == ""
+
+
+def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
+    """A manual ID change moves the config, profiles, art and log."""
+    from tkarcade import artwork, xdg
+    from tkarcade.gui.model import GameListModel
+
+    exe = tmp_path / "doom"
+    exe.write_text("#!/bin/sh\n")
+    model = GameListModel()
+    appid = model.addLocal("Doom", str(exe))
+    assert appid == "local-doom"
+    C.save_profile(appid, "Quick", C.load(appid))
+    cover = artwork.grid_path(appid, "cover")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"X")
+    log = xdg.game_log_file(appid)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    assert model.renameGameId(appid, "local-doom-ii") == {
+        "id": "local-doom-ii",
+        "error": "",
+    }
+    assert not C.game_file(appid).exists()
+    moved = C.load("local-doom-ii")
+    assert moved.general.appid == "local-doom-ii"
+    assert moved.general.name == "Doom"
+    assert C.list_profiles("local-doom-ii") == ["Quick"]
+    assert artwork.grid_path("local-doom-ii", "cover").is_file()
+    assert not artwork.grid_path(appid, "cover").exists()
+    assert xdg.game_log_file("local-doom-ii").is_file()
+
+    assert model.renameGameId("local-doom-ii", "local-doom-ii")["error"] == ("That Is the Same ID.")
+    assert model.renameGameId("steam-1", "local-x")["error"] == (
+        "Only Local Games Can Change Their ID."
+    )
+    assert model.renameGameId("local-doom-ii", "doom")["error"] == (
+        "Use a local-<slug> ID (Lowercase Words and Dashes)."
+    )
+    other = model.addLocal("Quake", str(exe))
+    assert model.renameGameId("local-doom-ii", other)["error"] == "That ID Is Already Taken."
 
 
 def test_settings_save_keeps_a_custom_winedebug(qgui_app, xdg_env):
@@ -1263,8 +1329,8 @@ def test_metadata_suffix_and_name_split(qgui_app, xdg_env):
     assert saved.general.name == "Doom"
     assert saved.metadata.tag == "Completed"
     out["name"] = "DOOM (1993)"
-    assert model.saveGame("local-doom", out) == "local-doom"
-    assert C.load("local-doom").general.name == "DOOM (1993)"
+    assert model.saveGame("local-doom", out) == "local-doom-1993"
+    assert C.load("local-doom-1993").general.name == "DOOM (1993)"
     assert model.metadataDateValid("2026-10") is True
     assert model.metadataDateValid("2026-13") is False
 
@@ -2920,10 +2986,12 @@ def test_save_game_pins_the_prefix_folder(qgui_app, xdg_env, tmp_path):
     pinned = C.prefix_dir(appid, cfg.runtime.prefix, prefs.prefix_base, cfg.runtime.prefix_name)
     assert pinned == tmp_path / "prefixes" / "TKsGoodGame1"
 
-    # Renaming the game keeps both the stored name and the path.
+    # Renaming the game keeps both the stored name and the path; the ID
+    # follows the name because it still matches the old slug.
     out = dict(model.loadGame(appid))
     out["name"] = "Renamed"
-    assert model.saveGame(appid, out) == appid
+    appid = model.saveGame(appid, out)
+    assert appid == "local-renamed"
     cfg = C.load(appid)
     assert cfg.runtime.prefix_name == "TKsGoodGame1"
     assert (
