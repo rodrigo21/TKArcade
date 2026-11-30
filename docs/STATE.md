@@ -10,16 +10,15 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: ninety batches. The latest: the library keeps two views; the
-  list switches between square icons and the banner art behind the name
-  in the Game column (8u rows), Cards take 2–6 exact columns (four by
-  default) with uncropped 2:3 covers, and the view state persists in
-  `[ui]`; `backdrop_bold` now bolds the library without the backdrop,
-  under "Bold Library Text". The Icons view and Ctrl+3 are gone.
-- Verified: `scripts/check.sh --qml` (893 passed, 3 skipped) on the
-  landed diff; the offscreen screenshots covered the banner rows, the
-  180 px View popup, the uniform cards and the standalone bold in
-  `org.kde.desktop` and Fusion. The venv was refreshed after the push.
+- Landed: ninety-one batches. The latest: a local game's ID follows
+  the name while it matches the old slug, the context menu's **Change
+  Game ID…** and an unlocked Game ID field rename it by hand (config,
+  profiles, artwork, logs, history move), and the Game ID and Game Name
+  rows start behind closed padlocks (`[general] edit_unlocked`); a
+  locked ID blocks the automatic rename. Before it: the two library
+  views.
+- Verified: `scripts/check.sh --qml` (895 passed, 3 skipped) on the
+  landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). On the real display,
   check the backdrop blur, the **Release Cover** row for a VNDB game
