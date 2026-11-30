@@ -175,6 +175,11 @@ failure. `AGENTS.md` links here.
   portrait cover (and most of a square icon). A card without art just
   carries blank surface from the row stretch; do not force a frame
   height to hide it.
+- `Kirigami.CardsLayout` defaults to `maximumColumns: 2` and derives its
+  columns from `minimumColumnWidth`/`maximumColumnWidth` heuristics, not
+  from a requested count. A user-controlled count needs a plain
+  `GridLayout { columns: n }` with `Layout.fillWidth` cards (measured
+  when the cards view gained Cards per Row).
 - `Controls.ScrollView` manages its content x/y itself: never position
   content with `x` or anchors (silently reset, no warning) — wrap in a
   plain Item and center inside that instead. Scrolling needs the

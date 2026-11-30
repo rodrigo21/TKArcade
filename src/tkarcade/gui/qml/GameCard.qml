@@ -54,13 +54,23 @@ Kirigami.Card {
     signal settingsRequested(string gid)
     signal terminateRequested(string gid)
 
-    Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+    // The grid pins the column width; a lone card must not stretch over
+    // the empty columns.
+    property real cardWidth: 0
+    Layout.preferredWidth: cardWidth
+    Layout.maximumWidth: cardWidth
 
     banner {
+        objectName: "cardBanner"
         source: gameCover !== "" ? "file://" + gameCover
             : (gameIcon !== "" ? "file://" + gameIcon : "")
-        // The banner keeps the art's own aspect and never crops it;
-        // CardsLayout still gives every card in a row one height.
+        // Every cover uses the same 2:3 frame, so the grid rows stay
+        // even; the Card's header sizes itself from the banner's
+        // implicitHeight, so the fixed frame has to replace that binding
+        // (plain `height` is ignored).
+        implicitHeight: gameCard.width * 1.5
+        // The frame is fixed, the art is not cropped: a cover of another
+        // proportion letterboxes on the card background instead.
         fillMode: Image.PreserveAspectFit
         // Decoded off the UI thread: a grid of covers stays responsive.
         asynchronous: true

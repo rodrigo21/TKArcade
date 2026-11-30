@@ -228,11 +228,10 @@ Window {
                                 }
                                 Controls.CheckBox {
                                     objectName: "prefsBackdropBold"
-                                    text: qsTr("Bold Text Over Background")
-                                    enabled: backdropCheck.checked
+                                    text: qsTr("Bold Library Text")
                                     checked: prefsDialog.values.backdropBold ?? false
                                     onClicked: prefsDialog.setPref("backdropBold", checked)
-                                    Controls.ToolTip.text: qsTr("Uses a Heavier Font for the Text Drawn Over the Backdrop Art.")
+                                    Controls.ToolTip.text: qsTr("Uses a Heavier Font in the List and Cards.")
                                     Controls.ToolTip.visible: hovered
                                 }
                                 Controls.CheckBox {

@@ -358,6 +358,7 @@ class GameListModel(QAbstractTableModel):
     StatusBgRole = Qt.ItemDataRole.UserRole + 25
     StatusFgRole = Qt.ItemDataRole.UserRole + 26
     TagsRole = Qt.ItemDataRole.UserRole + 27
+    BannerRole = Qt.ItemDataRole.UserRole + 28
 
     ROLE_NAMES = (
         "gameId",
@@ -582,6 +583,7 @@ class GameListModel(QAbstractTableModel):
             GameListModel.StatusBgRole: b"gameStatusBg",
             GameListModel.StatusFgRole: b"gameStatusFg",
             GameListModel.TagsRole: b"gameTags",
+            GameListModel.BannerRole: b"gameBanner",
         }
 
     def rowCount(self, parent: QModelIndex | None = None) -> int:
@@ -634,6 +636,7 @@ class GameListModel(QAbstractTableModel):
             GameListModel.StatusBgRole: 21,
             GameListModel.StatusFgRole: 22,
             GameListModel.TagsRole: 23,
+            GameListModel.BannerRole: 24,
         }
         return row[cols[role]] if role in cols else None
 
@@ -665,6 +668,7 @@ class GameListModel(QAbstractTableModel):
             "gameStatusBg",
             "gameStatusFg",
             "gameTags",
+            "gameBanner",
         )
         if not 0 <= row < len(self._rows):
             return {}
@@ -853,6 +857,7 @@ class GameListModel(QAbstractTableModel):
         bg, fg = pdbmod.TIER_STYLE.get(tier, ("", ""))
         icon = self._row_icon(appid, gcfg)
         cover = self._row_cover(appid, gcfg)
+        banner = self._row_banner(appid, gcfg)
         label = cfgmod.game_display_name(names.get(appid, appid), gcfg)
         status = gcfg.metadata.status if gcfg is not None else ""
         status_bg, status_fg = STATUS_STYLE.get(status, ("", ""))
@@ -892,6 +897,7 @@ class GameListModel(QAbstractTableModel):
             status_bg,
             status_fg,
             tags,
+            str(banner) if banner else "",
         )
 
     @staticmethod
@@ -939,6 +945,18 @@ class GameListModel(QAbstractTableModel):
             return artmod.resolve(appid, "cover", source)[0]
         except Exception as e:
             log.warning("artwork resolve(%s, cover) failed: %s", appid, e)
+            return None
+
+    @staticmethod
+    def _row_banner(appid: str, gcfg) -> Path | None:
+        """List banner: the wide art, same source order as the cover."""
+        source = ""
+        if gcfg is not None:
+            source = gcfg.artwork.artwork_appid.strip()
+        try:
+            return artmod.resolve(appid, "banner", source)[0]
+        except Exception as e:
+            log.warning("artwork resolve(%s, banner) failed: %s", appid, e)
             return None
 
     @staticmethod
@@ -5974,6 +5992,9 @@ class GameListModel(QAbstractTableModel):
             "backgroundPreview": bool(prefs.background_preview),
             "backdropVisibility": int(prefs.backdrop_visibility),
             "backdropBold": bool(prefs.backdrop_bold),
+            "libraryView": str(prefs.library_view),
+            "listArt": str(prefs.list_art),
+            "cardColumns": int(prefs.card_columns),
             "showDependencyStatus": bool(prefs.show_dependency_status),
             "showProfileBar": bool(prefs.show_profile_bar),
             "trayEnable": bool(prefs.tray_enable),
@@ -6000,6 +6021,20 @@ class GameListModel(QAbstractTableModel):
             "vkd3dSource": str(prefs.vkd3d_source),
             "downloadMirror": str(prefs.download_mirror),
         }
+
+    @Slot(str, str, int, result=bool)
+    def saveLibraryView(self, view: str, list_art: str, columns: int) -> bool:
+        """Persist the library view state as it changes (not a dialog)."""
+        try:
+            prefs = cfgmod.load_preferences()
+            prefs.library_view = view if view in ("list", "cards") else "list"
+            prefs.list_art = list_art if list_art in ("icon", "banner") else "icon"
+            prefs.card_columns = max(2, min(6, int(columns)))
+            cfgmod.save_preferences(prefs)
+            return True
+        except Exception as e:
+            log.warning("saveLibraryView failed: %s", e)
+            return False
 
     @Slot("QVariantMap", result=bool)
     def savePrefs(self, values) -> bool:
