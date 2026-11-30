@@ -313,6 +313,10 @@ Breaking config changes are called out explicitly under `Changed`.
   checks one with the store's casing, and a comma closes the list (the
   manual comma-separated path stays). The same picker backs categories
   and the bulk Set Tags action.
+- Tags carry a color: the tag manager's row dot opens a fixed palette
+  of eight Breeze tones plus "no color", and the dot shows in the
+  manager, the top-bar filter popup and the tag picker. The Details
+  summary and the library column keep the theme text color.
 - **Edit Categories** owns the category maintenance: each row gains
   Rename (rewrites the name on every game; an existing name merges into
   it and keeps its icon) and Delete (the confirmation names the game

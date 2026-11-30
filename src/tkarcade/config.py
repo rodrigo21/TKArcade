@@ -1418,11 +1418,52 @@ def load_tags() -> list[str]:
     return normalize_categories(_str_list(names))
 
 
-def save_tags(names: list[str]) -> Path:
-    """Write the tag store (sorted, deduped case-insensitively)."""
+def normalize_color(value: object) -> str:
+    """`#rrggbb` in lowercase, or "" for none or an invalid value."""
+    text = str(value or "").strip().lower()
+    if len(text) == 7 and text.startswith("#"):
+        try:
+            int(text[1:], 16)
+        except ValueError:
+            return ""
+        return text
+    return ""
+
+
+def load_tag_colors() -> dict[str, str]:
+    """Color per stored tag name, as written in `[tags] colors`."""
+    data = _read_toml(tags_file())
+    table = data.get("tags", {}) if isinstance(data, dict) else {}
+    colors = table.get("colors", {}) if isinstance(table, dict) else {}
+    if not isinstance(colors, dict):
+        return {}
+    out: dict[str, str] = {}
+    for name, value in colors.items():
+        color = normalize_color(value)
+        if color and str(name).strip():
+            out[str(name).strip()] = color
+    return out
+
+
+def save_tags(names: list[str], colors: dict[str, str] | None = None) -> Path:
+    """Write the tag store (sorted, deduped case-insensitively).
+
+    `colors` defaults to the colors already on record, so every existing
+    caller keeps them; entries for names no longer stored are dropped.
+    """
     entries = sorted(normalize_categories(names), key=str.lower)
+    known = colors if colors is not None else load_tag_colors()
+    by_key = {str(name).strip().lower(): color for name, color in (known or {}).items()}
+    palette: dict[str, str] = {}
+    for name in entries:
+        color = normalize_color(by_key.get(name.lower(), ""))
+        if color:
+            palette[name] = color
+    table: dict[str, object] = {"names": entries}
+    if palette:
+        table["colors"] = palette
     path = tags_file()
-    write_atomic(path, _render_toml({"tags": {"names": entries}}))
+    write_atomic(path, _render_toml({"tags": table}))
     return path
 
 

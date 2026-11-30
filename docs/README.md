@@ -149,6 +149,9 @@ What each document is for and where the source of truth lives.
 - `decisions/tag-autocomplete.md` — the new-name field's suggestions:
   the picker rows, the checked names left out, the six-row cap, the
   comma rule and the Enter/Escape precedence.
+- `decisions/tag-colors.md` — the fixed palette in `tags.toml`, the
+  manager's dot button and where the dots show (never the Details row
+  or the library column).
 - `decisions/metadata-window.md` — the Search Data window (Metadata and
   Artwork tabs), the identities moved off the form, the Steam auto-fill
   on add and the six-tab game dialog.

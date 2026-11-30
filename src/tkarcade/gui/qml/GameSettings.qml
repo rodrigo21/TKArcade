@@ -701,10 +701,16 @@ Window {
             names.push(known[j])
         }
         var rows = []
+        var colors = gameModel.tagColors()
+        var colorKeys = {}
+        for (var c in colors) {
+            colorKeys[String(c).toLowerCase()] = colors[c]
+        }
         for (var k = 0; k < names.length; k++) {
             rows.push({
                 "name": names[k],
-                "state": checked.indexOf(names[k].toLowerCase()) >= 0 ? 2 : 0
+                "state": checked.indexOf(names[k].toLowerCase()) >= 0 ? 2 : 0,
+                "color": colorKeys[String(names[k]).toLowerCase()] || ""
             })
         }
         return rows
@@ -5721,6 +5727,7 @@ Window {
         id: tagsPicker
         objectName: "settingsTagsPicker"
         title: qsTr("Tags")
+        showColors: true
         // Two columns when the longest tag allows it; the window width
         // follows the content up to the cap and falls back to one column
         // instead of wrapping a tag onto a second line.

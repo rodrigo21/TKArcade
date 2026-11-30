@@ -8323,8 +8323,8 @@ def test_tags_picker_clears_and_unsaved_download_status(qgui_app, xdg_env):
     assert picker.property("fittedColumns") == 2
     assert picker.property("fittedWidth") <= picker.property("maximumContentWidth")
     assert picker.property("catRows").toVariant() == [
-        {"name": "Action", "state": 2},
-        {"name": "Indie", "state": 2},
+        {"name": "Action", "state": 2, "color": ""},
+        {"name": "Indie", "state": 2, "color": ""},
     ]
     boxes = {
         item.objectName(): item
@@ -8631,9 +8631,9 @@ def test_tag_filter_popup_filters_the_library(qgui_app, xdg_env):
     assert popup.property("visible") is True
     rows = popup.property("rows").toVariant()
     assert rows == [
-        {"name": "Co-op", "count": 2, "checked": False},
-        {"name": "Completed", "count": 1, "checked": False},
-        {"name": "RPG", "count": 1, "checked": False},
+        {"name": "Co-op", "count": 2, "color": "", "checked": False},
+        {"name": "Completed", "count": 1, "color": "", "checked": False},
+        {"name": "RPG", "count": 1, "color": "", "checked": False},
     ]
     boxes = {
         item.objectName(): item
@@ -8757,9 +8757,9 @@ def test_bulk_set_tags_and_clear_guard(qgui_app, xdg_env):
     picker = win.findChild(QObject, "bulkTagsDialog")
     assert picker.property("visible") is True
     assert picker.property("catRows").toVariant() == [
-        {"name": "Co-op", "state": 2},
-        {"name": "Indie", "state": 1},
-        {"name": "RPG", "state": 0},
+        {"name": "Co-op", "state": 2, "color": ""},
+        {"name": "Indie", "state": 1, "color": ""},
+        {"name": "RPG", "state": 0, "color": ""},
     ]
     _click(picker, "dialogOk")
     QTest.qWait(120)
@@ -8856,7 +8856,7 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
 
 def test_tag_manager_renames_prunes_and_deletes(qgui_app, xdg_env):
     """The filter popup opens the manager; every action reaches the games."""
-    from PySide6.QtCore import QObject
+    from PySide6.QtCore import Q_ARG, QMetaObject, QObject
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QTest
 
@@ -8898,6 +8898,14 @@ def test_tag_manager_renames_prunes_and_deletes(qgui_app, xdg_env):
         ("Ghost", 0),
         ("Indie", 1),
     ]
+    # The row's palette button reaches the store through pickColor.
+    mgr.setProperty("target", "Co-op")
+    assert QMetaObject.invokeMethod(mgr, "pickColor", Q_ARG("QVariant", "#1d99f3")) is True
+    QTest.qWait(80)
+    assert C.load_tag_colors() == {"Co-op": "#1d99f3"}
+    assert [
+        entry["color"] for entry in mgr.property("rows").toVariant() if entry["name"] == "Co-op"
+    ] == ["#1d99f3"]
     prune = item_named("tagPrune")
     assert prune is not None and prune.property("enabled") is True
     _click(mgr, "tagPrune")

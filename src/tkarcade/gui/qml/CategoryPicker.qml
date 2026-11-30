@@ -32,6 +32,8 @@ DialogWindow {
     // Opt-in for the tag picker: fit the window to the longest row, and
     // drop to one column rather than squeeze a tag onto a second line.
     property bool fitContent: false
+    // Opt-in for the tag picker: a color dot before each name.
+    property bool showColors: false
     // Opt-in filter field for a store that outgrew one screen. It hides
     // rows only: `catRows` keeps every state, so OK still returns the
     // names checked before the filter was typed.
@@ -122,8 +124,11 @@ DialogWindow {
         }
         return widest
     }
-    // Checkbox indicator, spacing and the row's own padding.
+    // Checkbox indicator, spacing and the row's own padding; the color
+    // slot widens the row only for the tag picker.
     readonly property real rowWidth: widestName + Kirigami.Units.gridUnit * 2
+        + (picker.showColors
+            ? Kirigami.Units.gridUnit * 0.6 + Kirigami.Units.smallSpacing : 0)
     // Body margins and the scroll bar.
     readonly property real bodyWidth: Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing * 6
     readonly property int fittedColumns: {
@@ -265,20 +270,46 @@ DialogWindow {
                 rowSpacing: Kirigami.Units.smallSpacing
                 Repeater {
                     model: picker.catRows
-                    delegate: Controls.CheckBox {
+                    delegate: RowLayout {
+                        id: rowDelegate
                         required property var modelData
                         required property int index
-                        objectName: picker.rowPrefix + modelData.name
-                        visible: !picker.searchable || picker.nameMatches(modelData.name)
+                        // The row hides as a whole; the checkbox carries
+                        // the same binding so tests can read it.
+                        visible: !picker.searchable || picker.nameMatches(rowDelegate.modelData.name)
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        text: modelData.name
-                        checkState: modelData.state === 2 ? Qt.Checked
-                            : (modelData.state === 1 ? Qt.PartiallyChecked : Qt.Unchecked)
-                        // modelData is a copy of the row: writing it left the
-                        // array untouched and unchecking never removed the
-                        // category. Write through the owner array instead.
-                        onToggled: picker.catRows[index].state = checked ? 2 : 0
+                        spacing: Kirigami.Units.smallSpacing
+                        Item {
+                            visible: picker.showColors
+                            Layout.preferredWidth: visible
+                                ? Kirigami.Units.gridUnit * 0.6 : 0
+                            Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Kirigami.Units.gridUnit * 0.45
+                                height: width
+                                radius: width / 2
+                                visible: String(rowDelegate.modelData.color || "") !== ""
+                                color: rowDelegate.modelData.color || "transparent"
+                            }
+                        }
+                        Controls.CheckBox {
+                            objectName: picker.rowPrefix + rowDelegate.modelData.name
+                            visible: !picker.searchable
+                                || picker.nameMatches(rowDelegate.modelData.name)
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: rowDelegate.modelData.name
+                            checkState: rowDelegate.modelData.state === 2 ? Qt.Checked
+                                : (rowDelegate.modelData.state === 1
+                                    ? Qt.PartiallyChecked : Qt.Unchecked)
+                            // modelData is a copy of the row: writing it left the
+                            // array untouched and unchecking never removed the
+                            // category. Write through the owner array instead.
+                            onToggled: picker.catRows[rowDelegate.index].state =
+                                checked ? 2 : 0
+                        }
                     }
                 }
             }

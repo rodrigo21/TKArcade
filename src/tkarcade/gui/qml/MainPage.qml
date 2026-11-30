@@ -668,12 +668,14 @@ Kirigami.Page {
         }
         var tags = gameModel.allTags()
         var counts = gameModel.tagPresence(selectedIds)
+        var colors = gameModel.tagColors()
         var rows = []
         for (var i = 0; i < tags.length; i++) {
             var count = counts[tags[i]] || 0
             rows.push({
                 "name": tags[i],
-                "state": count === selectedIds.length ? 2 : (count > 0 ? 1 : 0)
+                "state": count === selectedIds.length ? 2 : (count > 0 ? 1 : 0),
+                "color": colors[tags[i]] || ""
             })
         }
         bulkTagsDialog.hint = qsTr("Check the Tags to Apply. New Ones Go in the Field Below. Applies to %1 Game(s).").arg(
@@ -1590,11 +1592,13 @@ Kirigami.Page {
             var tags = gameModel.allTags()
             var counts = tagFilterPopup.counts
             var selected = gameFilter.tagKeys
+            var colors = gameModel.tagColors()
             var out = []
             for (var i = 0; i < tags.length; i++) {
                 out.push({
                     "name": tags[i],
                     "count": counts[String(tags[i]).toLowerCase()] || 0,
+                    "color": colors[tags[i]] || "",
                     "checked": selected.indexOf(tags[i]) >= 0
                 })
             }
@@ -1650,22 +1654,39 @@ Kirigami.Page {
                 Layout.minimumHeight: 0
                 clip: true
                 model: tagFilterPopup.visibleRows
-                delegate: Controls.CheckBox {
+                delegate: RowLayout {
                     required property var modelData
-                    objectName: "tagFilter_" + modelData.name
                     width: ListView.view ? ListView.view.width : 100
-                    text: qsTr("%1 (%2)").arg(modelData.name).arg(
-                        tagFilterPopup.counts[String(modelData.name).toLowerCase()] || 0)
-                    checked: gameFilter.tagKeys.indexOf(modelData.name) >= 0
-                    onToggled: {
-                        var keys = gameFilter.tagKeys.slice()
-                        var index = keys.indexOf(modelData.name)
-                        if (checked && index < 0) {
-                            keys.push(modelData.name)
-                        } else if (!checked && index >= 0) {
-                            keys.splice(index, 1)
+                    spacing: Kirigami.Units.smallSpacing
+                    Item {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 0.6
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Kirigami.Units.gridUnit * 0.45
+                            height: width
+                            radius: width / 2
+                            visible: String(modelData.color || "") !== ""
+                            color: modelData.color || "transparent"
                         }
-                        gameFilter.tagKeys = keys
+                    }
+                    Controls.CheckBox {
+                        objectName: "tagFilter_" + modelData.name
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: qsTr("%1 (%2)").arg(modelData.name).arg(
+                            tagFilterPopup.counts[String(modelData.name).toLowerCase()] || 0)
+                        checked: gameFilter.tagKeys.indexOf(modelData.name) >= 0
+                        onToggled: {
+                            var keys = gameFilter.tagKeys.slice()
+                            var index = keys.indexOf(modelData.name)
+                            if (checked && index < 0) {
+                                keys.push(modelData.name)
+                            } else if (!checked && index >= 0) {
+                                keys.splice(index, 1)
+                            }
+                            gameFilter.tagKeys = keys
+                        }
                     }
                 }
             }
@@ -3222,6 +3243,7 @@ Kirigami.Page {
         objectName: "bulkTagsDialog"
         title: qsTr("Set Tags")
         searchable: true
+        showColors: true
         filterPlaceholder: qsTr("Filter Tags")
         filterObjectName: "bulkTagFilter"
         rowPrefix: "bulkTagPick_"

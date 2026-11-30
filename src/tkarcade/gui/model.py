@@ -1684,6 +1684,35 @@ class GameListModel(QAbstractTableModel):
         """How many games carry each tag in use, by label."""
         return dict(self._tag_counts)
 
+    @Slot(result="QVariantMap")
+    def tagColors(self) -> dict:
+        """Color per tag on record, by canonical label (`#rrggbb`)."""
+        return cfgmod.load_tag_colors()
+
+    @Slot(str, str, result=str)
+    def setTagColor(self, name: str, color: str) -> str:
+        """Set or clear one tag's color; colors never narrow a filter.
+
+        No refresh: the tag manager reloads its rows itself, and no other
+        window can hold the store open while the modal manager runs.
+        """
+        names = cfgmod.normalize_categories([name])
+        if not names:
+            return "Pick a Tag First."
+        key = names[0].lower()
+        store = cfgmod.load_tags()
+        label = next((tag for tag in store if tag.lower() == key), None)
+        if label is None:
+            return "Tag Not Found."
+        value = cfgmod.normalize_color(color)
+        colors = cfgmod.load_tag_colors()
+        if value:
+            colors[label] = value
+        else:
+            colors.pop(label, None)
+        cfgmod.save_tags(store, colors)
+        return "Color Set." if value else "Color Cleared."
+
     def _rewrite_tag(self, old: str, target: str) -> int:
         """Replace one tag in every game carrying it; answer the count."""
         key = old.lower()
@@ -1731,7 +1760,13 @@ class GameListModel(QAbstractTableModel):
         updated = [tag for tag in store if tag.lower() != key]
         if not any(tag.lower() == target.lower() for tag in updated):
             updated.append(target)
-        cfgmod.save_tags(updated)
+        # The target keeps its color when it has one; a plain rename or a
+        # merge into an uncolored name inherits the old color.
+        colors = cfgmod.load_tag_colors()
+        old_color = colors.pop(old, "")
+        if old_color and not colors.get(target):
+            colors[target] = old_color
+        cfgmod.save_tags(updated, colors)
         self.refresh()
         if merged:
             return f"Merged {old} into {target} ({changed} Game(s))."
@@ -1752,7 +1787,9 @@ class GameListModel(QAbstractTableModel):
         label = next((tag for tag in store if tag.lower() == key), None)
         if label is None:
             return "Tag Not Found."
-        cfgmod.save_tags([tag for tag in store if tag.lower() != key])
+        colors = cfgmod.load_tag_colors()
+        colors.pop(label, None)
+        cfgmod.save_tags([tag for tag in store if tag.lower() != key], colors)
         changed = 0
         for appid in cfgmod.list_appids():
             try:
