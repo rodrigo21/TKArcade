@@ -10399,9 +10399,10 @@ def test_drawer_category_label_elides_long_names(qgui_app, xdg_env):
 
 
 def test_library_category_editor(qgui_app, xdg_env):
-    """Sidebar manager/editor: apply a category to games and delete it."""
+    """Sidebar manager/editor: apply a category to games, rename and delete it."""
     from PySide6.QtCore import Q_ARG, QMetaObject, QObject
     from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
 
     from tkarcade import config as C
 
@@ -10461,17 +10462,43 @@ def test_library_category_editor(qgui_app, xdg_env):
         {"name": "Action", "icon": "folder", "count": 1},
         {"name": "Retro", "icon": "applications-games", "count": 2},
     ]
-    # Delete through the confirmation the editor's Delete button opens.
-    assert QMetaObject.invokeMethod(manager, "editRequested", Q_ARG(str, "Retro")) is True
+    # Rename and Delete live on the manager row; the editor no longer
+    # carries the destructive action. The row buttons call these
+    # functions, and walking Repeater delegates aborts (docs/QML-NOTES.md).
+    assert QMetaObject.invokeMethod(manager, "startRename", Q_ARG("QVariant", "Retro")) is True
     qgui_app.processEvents()
-    confirm = win.findChild(QObject, "categoryDeleteConfirm")
-    assert QMetaObject.invokeMethod(confirm, "accepted") is True
+    dlg = _confirm_window(qgui_app, "categoryRenameDialog")
+    field = dlg.findChild(QQuickItem, "categoryRenameField")
+    assert field is not None
+    field.setProperty("text", "Adventure")
+    _click(dlg, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-doom").general.categories == ["Action", "Adventure"]
+    assert C.load("local-quake").general.categories == ["Adventure"]
+    assert [(c.name, c.icon) for c in C.load_categories()] == [
+        ("Action", "folder"),
+        ("Adventure", "applications-games"),
+    ]
+    assert manager.property("rows").toVariant() == [
+        {"name": "Action", "icon": "folder", "count": 1},
+        {"name": "Adventure", "icon": "applications-games", "count": 2},
+    ]
+
+    assert (
+        QMetaObject.invokeMethod(
+            manager, "startDelete", Q_ARG("QVariant", "Adventure"), Q_ARG("QVariant", 2)
+        )
+        is True
+    )
     qgui_app.processEvents()
+    confirm = _confirm_window(qgui_app, "categoryManagerDeleteConfirm")
+    _click(confirm, "confirmOk")
+    QTest.qWait(120)
     assert C.load("local-doom").general.categories == ["Action"]
     assert C.load("local-quake").general.categories == []
     assert [c.name for c in C.load_categories()] == ["Action"]
     _flush_deletes()
-    assert win.findChild(QObject, "categoryAction_Retro") is None
+    assert win.findChild(QObject, "categoryAction_Adventure") is None
     assert manager.property("rows").toVariant() == [
         {"name": "Action", "icon": "folder", "count": 1}
     ]

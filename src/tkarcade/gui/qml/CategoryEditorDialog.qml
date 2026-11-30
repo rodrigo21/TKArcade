@@ -4,9 +4,9 @@ import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 import org.kde.iconthemes as IconThemes
 
-// One category: its icon (the theme icon picker, folder by default), the
-// games that carry it, and the delete entry. OK applies both the icon and
-// the checked games.
+// One category: its icon (the theme icon picker, folder by default) and
+// the games that carry it. OK applies both. Rename and Delete live in
+// the manager, so this dialog only edits the category's own data.
 DialogWindow {
     id: editor
     title: qsTr("Edit Category")
@@ -94,31 +94,6 @@ DialogWindow {
                     }
                 }
             }
-        }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        Controls.Button {
-            objectName: "categoryDelete"
-            text: qsTr("Delete Category")
-            icon.name: gameModel.iconName(["edit-delete-symbolic", "edit-delete"])
-            onClicked: deleteConfirm.open(editor)
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-    }
-
-    ConfirmDialog {
-        id: deleteConfirm
-        objectName: "categoryDeleteConfirm"
-        title: qsTr("Delete Category")
-        question: qsTr("Delete %1? It Is Removed From Every Game.").arg(editor.categoryName)
-        acceptText: qsTr("Delete")
-        onAccepted: {
-            gameModel.deleteCategory(editor.categoryName)
-            deleteConfirm.close()
-            editor.close()
         }
     }
 

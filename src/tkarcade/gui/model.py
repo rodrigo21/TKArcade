@@ -2003,6 +2003,68 @@ class GameListModel(QAbstractTableModel):
         cfgmod.save_categories(entries)
         self.refresh()
 
+    def _rewrite_category(self, old: str, target: str) -> int:
+        """Replace one category in every game carrying it; answer the count."""
+        key = old.lower()
+        changed = 0
+        for appid in cfgmod.list_appids():
+            try:
+                cfg = cfgmod.load(appid)
+                cats = list(cfg.general.categories)
+                if not any(str(cat).strip().lower() == key for cat in cats):
+                    continue
+                replaced = [target if str(cat).strip().lower() == key else cat for cat in cats]
+                cfg.general.categories = cfgmod.normalize_categories(replaced)
+                cfgmod.save(cfg)
+                changed += 1
+            except Exception as e:
+                log.warning("renameCategory(%s) failed: %s", appid, e)
+        return changed
+
+    @Slot(str, str, result=str)
+    def renameCategory(self, oldName: str, newName: str) -> str:
+        """Rename a category everywhere; an existing name merges into it.
+
+        The store alone is not enough: `refresh()` registers every
+        category found on a config, so the old name would come back from
+        the games. Every config carrying it is rewritten, and a game
+        carrying both names ends up with the target once. A merge keeps
+        the target's icon; a plain rename keeps the old one.
+        """
+        names = cfgmod.normalize_categories([oldName])
+        targets = cfgmod.normalize_categories([newName])
+        if not names:
+            return "Pick a Category First."
+        if not targets:
+            return "Type a New Category Name."
+        entries = cfgmod.load_categories()
+        old = next(
+            (cat for cat in entries if cat.name.lower() == names[0].lower()),
+            None,
+        )
+        if old is None:
+            return "Category Not Found."
+        key = old.name.lower()
+        wanted = targets[0]
+        target_entry = next(
+            (cat for cat in entries if cat.name.lower() == wanted.lower()),
+            None,
+        )
+        merged = target_entry is not None and target_entry.name.lower() != key
+        target = target_entry.name if target_entry is not None else wanted
+        if target.lower() == key:
+            return "That Is the Same Category."
+        changed = self._rewrite_category(old.name, target)
+        updated = [cat for cat in entries if cat.name.lower() != key]
+        if target_entry is None:
+            updated.append(cfgmod.Category(target, old.icon))
+        cfgmod.save_categories(updated)
+        self._register_categories([target])
+        self.refresh()
+        if merged:
+            return f"Merged {old.name} into {target} ({changed} Game(s))."
+        return f"Renamed {old.name} to {target} ({changed} Game(s))."
+
     @Slot(str, result=str)
     def deleteCategory(self, name: str) -> str:
         """Delete a category: drop it from the store and every game."""
@@ -2013,6 +2075,7 @@ class GameListModel(QAbstractTableModel):
         entries = cfgmod.load_categories()
         stored = next((cat.name for cat in entries if cat.name.lower() == key), label)
         cfgmod.save_categories([cat for cat in entries if cat.name.lower() != key])
+        changed = 0
         for appid in cfgmod.list_appids():
             try:
                 cfg = cfgmod.load(appid)
@@ -2021,10 +2084,11 @@ class GameListModel(QAbstractTableModel):
                 if len(kept) != len(cats):
                     cfg.general.categories = cfgmod.normalize_categories(kept)
                     cfgmod.save(cfg)
+                    changed += 1
             except Exception as e:
                 log.warning("deleteCategory(%s) failed: %s", appid, e)
         self.refresh()
-        return f"Deleted {stored}."
+        return f"Deleted {stored} ({changed} Game(s))."
 
     @Slot(str, str, str, result=str)
     def storeArtwork(self, appid: str, kind: str, src: str) -> str:

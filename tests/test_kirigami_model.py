@@ -1942,11 +1942,59 @@ def test_category_editor_slots(qgui_app, xdg_env):
         "Action": "applications-games",
         "Retro": "folder",
     }
-    assert model.deleteCategory("retro") == "Deleted Retro."
+    assert model.deleteCategory("retro") == "Deleted Retro (1 Game(s))."
     assert C.load("local-quake").general.categories == []
     assert C.load_categories()[0].name == "Action"
     assert model.allCategories() == ["Action"]
     assert model.deleteCategory("") == "Pick a Category First."
+
+
+def test_category_rename_merge_and_delete_count(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name, cats in (
+        ("local-doom", "Doom", ["Action", "Retro"]),
+        ("local-quake", "Quake", ["Retro"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.general.categories = cats
+        C.save(cfg)
+    model = GameListModel()
+    model.setCategoryIcon("Action", "applications-games")
+
+    # A plain rename keeps the icon and rewrites every game carrying it.
+    assert model.renameCategory("action", "Adventure") == (
+        "Renamed Action to Adventure (1 Game(s))."
+    )
+    assert C.load("local-doom").general.categories == ["Adventure", "Retro"]
+    icons = {cat.name: cat.icon for cat in C.load_categories()}
+    assert icons["Adventure"] == "applications-games"
+    assert "Action" not in icons
+    assert model.categoryCounts() == {"Adventure": 1, "Retro": 2}
+
+    # An existing target wins: casing and icon stay, a game carrying both
+    # names ends up with it once.
+    assert model.renameCategory("Adventure", "retro") == (
+        "Merged Adventure into Retro (1 Game(s))."
+    )
+    assert C.load("local-doom").general.categories == ["Retro"]
+    icons = {cat.name: cat.icon for cat in C.load_categories()}
+    assert icons == {"Retro": "folder"}
+    assert model.allCategories() == ["Retro"]
+
+    assert model.renameCategory("", "X") == "Pick a Category First."
+    assert model.renameCategory("Retro", "  ") == "Type a New Category Name."
+    assert model.renameCategory("Ghost", "X") == "Category Not Found."
+    assert model.renameCategory("retro", "RETRO") == "That Is the Same Category."
+
+    # Delete answers the count it stripped the name from.
+    assert model.deleteCategory("Retro") == "Deleted Retro (2 Game(s))."
+    assert C.load("local-doom").general.categories == []
+    assert C.load("local-quake").general.categories == []
+    assert C.load_categories() == []
 
 
 def test_library_columns_roles(qgui_app, xdg_env):

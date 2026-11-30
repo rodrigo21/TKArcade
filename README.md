@@ -212,9 +212,11 @@ steam_runtime = "sniper"
 **Main window** — filter by name/ID (or issues only), by source
 (All Games/Steam/Local under the Origins section) or by a category in
 the Categories section below it, which lists each category with its
-icon and game count and keeps it at `(0)` until deleted in its editor
-(games, icon, delete); drag
-column headers to reorder, right-click them to show/hide columns;
+icon and game count and keeps it at `(0)` until deleted from its
+manager (**Edit Categories**, the gear row: Edit changes the icon and
+the games, Rename renames it across every game, Delete strips it from
+every game); drag column headers to reorder, right-click them to
+show/hide columns;
 right-click a row for Edit/Copy/Open/Validate/Clone/Remove (multi-select
 works for Remove and Reset, multi shows only multi-game actions). Copy
 Game ID copies the canonical ID; Steam games also offer Copy Steam AppID
