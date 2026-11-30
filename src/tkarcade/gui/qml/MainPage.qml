@@ -9,10 +9,10 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigami.layouts as KL
 
 // Games page: search + view split-button on top, the selected view
-// below (details list, icons grid, or gallery-style cards), counts at
-// the bottom. Plain Page (not ScrollablePage): ScrollablePage adopts a
-// single Flickable child, so three switchable views need explicit
-// geometry instead. Zoom and sort live in the arrow popup, Lutris-style.
+// below (details list or gallery-style cards), counts at the bottom.
+// Plain Page (not ScrollablePage): ScrollablePage adopts a single
+// Flickable child, so the switchable views need explicit geometry
+// instead. Art kind, card columns and sort live in the arrow popup.
 Kirigami.Page {
     id: gamesPage
     objectName: "gamesPage"
@@ -172,8 +172,25 @@ Kirigami.Page {
     bottomPadding: 0
 
     property string viewMode: "list"
-    property var viewSizes: ({icons: 96})
-    property int iconSize: viewSizes["icons"] || 96
+    // List art: "icon" (square 32 px) or "banner" (wide, the Lutris
+    // look); the banner falls back to the icon when the game has none.
+    property string listArt: "icon"
+    // Cards per row, chosen in the View menu (2..6).
+    property int cardColumns: 4
+    // Exact column width: a GridLayout stretches a lone card over the
+    // empty columns, so the width is computed and pinned per card.
+    readonly property real cardWidth: Math.max(
+        Kirigami.Units.gridUnit * 6,
+        (cardScroller.availableWidth
+            - Kirigami.Units.largeSpacing * (cardColumns - 1)) / Math.max(1, cardColumns))
+    // TableView caches its row heights: the banner mode doubles them.
+    // Deferred: a direct forceLayout() runs before the delegates rebind
+    // their implicitHeight and caches the old height again.
+    onListArtChanged: {
+        Qt.callLater(gameTable.forceLayout)
+        gameModel.saveLibraryView(viewMode, listArt, cardColumns)
+    }
+    onCardColumnsChanged: gameModel.saveLibraryView(viewMode, listArt, cardColumns)
     property var selectedIds: []
     // Display preferences own their own copies: the games page outlives
     // the Preferences dialog, which announces a successful save.
@@ -182,9 +199,9 @@ Kirigami.Page {
     // Percent of the picture that shows through the theme dim.
     property int backdropVisibility: 30
     property bool backdropBold: false
-    // Bold text where it sits on the art; headers and gutters keep their
-    // own weight unconditionally.
-    readonly property bool boldLibraryText: libraryBackdrop && backdropBold
+    // Bold text across the library (list and cards), independent of the
+    // backdrop; headers and gutters keep their own weight.
+    readonly property bool boldLibraryText: backdropBold
     // Bumped when stored art changes, so the backdrop binding reloads.
     property int artworkRevision: 0
     // The selected game's wide art ("" when the pref is off, nothing is
@@ -223,6 +240,7 @@ Kirigami.Page {
     property int titleFilterWant: Math.min(1200, Math.max(300, gamesPage.width * 0.5))
 
     onViewModeChanged: {
+        gameModel.saveLibraryView(viewMode, listArt, cardColumns)
         if (viewMode === "list") {
             // `selectedIds` is the only source of truth: the TableView clears
             // its selection model while it is hidden and clears it again when
@@ -296,9 +314,6 @@ Kirigami.Page {
     }
 
     function viewIcon() {
-        if (viewMode === "icons") {
-            return "view-list-icons"
-        }
         if (viewMode === "cards") {
             return "view-grid"
         }
@@ -311,33 +326,13 @@ Kirigami.Page {
         onActivated: gamesPage.viewMode = "list"
     }
     Shortcut {
-        objectName: "viewShortcutIcons"
-        sequence: "Ctrl+2"
-        onActivated: gamesPage.viewMode = "icons"
-    }
-    Shortcut {
         objectName: "viewShortcutCards"
-        sequence: "Ctrl+3"
+        sequence: "Ctrl+2"
         onActivated: gamesPage.viewMode = "cards"
     }
 
     function cycleView() {
-        if (viewMode === "list") {
-            viewMode = "icons"
-        } else if (viewMode === "icons") {
-            viewMode = "cards"
-        } else {
-            viewMode = "list"
-        }
-    }
-
-    function setViewSize(value) {
-        var sizes = {}
-        for (var k in viewSizes) {
-            sizes[k] = viewSizes[k]
-        }
-        sizes[viewMode] = value
-        viewSizes = sizes
+        viewMode = viewMode === "list" ? "cards" : "list"
     }
 
     function setSort(role, descending) {
@@ -451,21 +446,6 @@ Kirigami.Page {
         tableSelectAndReveal(row)
     }
 
-    function gridColumns() {
-        return Math.max(1, Math.floor(iconGrid.width / iconGrid.cellWidth))
-    }
-
-    function moveGridPage(delta) {
-        var step = gridColumns() * Math.max(1, Math.floor(iconGrid.height / iconGrid.cellHeight))
-        var count = iconGrid.count
-        if (count === 0) {
-            return
-        }
-        var target = Math.max(0, Math.min(count - 1, iconGrid.currentIndex + delta * step))
-        iconGrid.currentIndex = target
-        select(gameFilter.idAt(target))
-    }
-
     function select(gid) {
         selectedIds = [gid]
         selectionCleared = false
@@ -486,8 +466,6 @@ Kirigami.Page {
         anchorId = ids.length > 0 ? ids[0] : ""
         if (viewMode === "list") {
             applySelectionToTable()
-        } else if (viewMode === "icons") {
-            iconGrid.currentIndex = 0
         }
     }
 
@@ -501,15 +479,12 @@ Kirigami.Page {
         if (gameTable.selectionModel !== null) {
             gameTable.selectionModel.clearSelection()
         }
-        iconGrid.currentIndex = -1
     }
 
     function syncIndexes(gid) {
         var row = gameFilter.indexOf(gid)
         if (gamesPage.viewMode === "list") {
             tableSingleSelect(row)
-        } else {
-            iconGrid.currentIndex = row
         }
     }
 
@@ -528,8 +503,6 @@ Kirigami.Page {
         anchorId = gid
         if (gamesPage.viewMode === "list") {
             tableToggleRow(gameFilter.indexOf(gid))
-        } else {
-            iconGrid.currentIndex = gameFilter.indexOf(gid)
         }
     }
 
@@ -552,7 +525,6 @@ Kirigami.Page {
         }
         selectedIds = range
         selectionCleared = false
-        iconGrid.currentIndex = target
     }
 
     function tapGame(gid, mods) {
@@ -772,6 +744,9 @@ Kirigami.Page {
         backgroundPreview = prefs.backgroundPreview ?? false
         backdropVisibility = prefs.backdropVisibility ?? 30
         backdropBold = prefs.backdropBold ?? false
+        viewMode = prefs.libraryView ?? "list"
+        listArt = prefs.listArt ?? "icon"
+        cardColumns = prefs.cardColumns ?? 4
     }
 
     Connections {
@@ -1728,8 +1703,11 @@ Kirigami.Page {
         parent: viewArrowItem
         x: viewArrowItem !== null ? viewArrowItem.width - width : 0
         y: viewArrowItem !== null ? viewArrowItem.height + Kirigami.Units.smallSpacing : 0
+        // Fixed and compact: the slider and the value in the title fit.
+        width: Kirigami.Units.gridUnit * 10
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-        padding: Kirigami.Units.largeSpacing
+        padding: Kirigami.Units.smallSpacing * 2
+        onOpened: viewZoomSlider.sync()
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             Controls.Label {
@@ -1744,13 +1722,6 @@ Kirigami.Page {
                 onToggled: gamesPage.viewMode = "list"
             }
             Controls.RadioButton {
-                text: qsTr("Icons")
-                icon.name: "view-list-icons"
-                checked: gamesPage.viewMode === "icons"
-                Controls.ButtonGroup.group: viewGroup
-                onToggled: gamesPage.viewMode = "icons"
-            }
-            Controls.RadioButton {
                 text: qsTr("Cards")
                 icon.name: "view-grid"
                 checked: gamesPage.viewMode === "cards"
@@ -1758,18 +1729,41 @@ Kirigami.Page {
                 onToggled: gamesPage.viewMode = "cards"
             }
             Controls.Label {
-                text: qsTr("Zoom")
+                text: gamesPage.viewMode === "list"
+                    ? qsTr("List Art: %1").arg(gamesPage.listArt === "banner"
+                        ? qsTr("Banner") : qsTr("Icon"))
+                    : qsTr("Cards per Row: %1").arg(gamesPage.cardColumns)
                 font.bold: true
             }
             Controls.Slider {
+                id: viewZoomSlider
                 objectName: "zoomSlider"
                 Layout.fillWidth: true
-                enabled: gamesPage.viewMode === "icons"
-                from: 64
-                to: 192
-                stepSize: 8
-                value: gamesPage.iconSize
-                onMoved: gamesPage.setViewSize(value)
+                from: gamesPage.viewMode === "list" ? 0 : 2
+                to: gamesPage.viewMode === "list" ? 1 : 6
+                stepSize: 1
+                // Not a binding: a drag would sever it. Re-read the
+                // page state whenever the popup opens or the view
+                // changes, and write through onMoved.
+                function sync() {
+                    value = gamesPage.viewMode === "list"
+                        ? (gamesPage.listArt === "banner" ? 1 : 0)
+                        : gamesPage.cardColumns
+                }
+                Component.onCompleted: sync()
+                onMoved: {
+                    if (gamesPage.viewMode === "list") {
+                        gamesPage.listArt = value >= 0.5 ? "banner" : "icon"
+                    } else {
+                        gamesPage.cardColumns = Math.round(value)
+                    }
+                }
+            }
+            Connections {
+                target: gamesPage
+                function onViewModeChanged() {
+                    viewZoomSlider.sync()
+                }
             }
             Controls.Label {
                 text: qsTr("Sort By")
@@ -2264,6 +2258,7 @@ Kirigami.Page {
                 return gamesPage.tableColumnWidth(gameFilter.columnLogical(column))
             }
             delegate: Item {
+                id: rowCell
                 required property int row
                 required property int column
                 property int logical: gameFilter.columnLogical(column)
@@ -2286,11 +2281,45 @@ Kirigami.Page {
                     var base = fw > 0 ? fw : gamesPage.defaultColumnWidth(logical)
                     return Math.max(24, base * gamesPage.columnShrink)
                 }
-                implicitHeight: Kirigami.Units.gridUnit * 2
+                implicitHeight: gamesPage.listArt === "banner"
+                    ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 2
                 // Selection highlighting reads page state directly:
                 // selectedIds is the single source of truth and stays
                 // reactive without any row index.
                 property bool isSelected: gamesPage.selectedIds.indexOf(model?.gameId ?? "") >= 0
+                // A banner row keeps the art visible under a translucent
+                // selection instead of the solid highlight.
+                readonly property bool hasBannerArt:
+                    gamesPage.listArt === "banner" && (model?.gameBanner ?? "") !== ""
+                // The banner is the Game column's background, its own
+                // proportion kept: 2.14:1 at the 8u row height. The cell
+                // clips it at the column edge; the name starts over the
+                // art, which a scrim keeps readable.
+                Item {
+                    anchors.fill: parent
+                    visible: logical === 1
+                        && gamesPage.listArt === "banner"
+                        && (model?.gameBanner ?? "") !== ""
+                    clip: true
+                    Image {
+                        objectName: "rowBannerBg"
+                        width: rowCell.height * 2.14
+                        height: rowCell.height
+                        source: (model?.gameBanner ?? "") !== ""
+                            ? "file://" + model.gameBanner : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                    Rectangle {
+                        // The name starts over the art; the scrim covers
+                        // only the banner area, so the rest of the column
+                        // keeps the plain row background.
+                        width: rowCell.height * 2.14
+                        height: rowCell.height
+                        color: Kirigami.Theme.backgroundColor
+                        opacity: 0.5
+                    }
+                }
                 // Running row: positive wash, so it reads on a dark theme.
                 // Declared first so the selection and hover washes paint
                 // over it; the outline lives in the name column.
@@ -2302,9 +2331,11 @@ Kirigami.Page {
                     opacity: 0.55
                 }
                 Rectangle {
+                    objectName: "rowSelectionTint"
                     anchors.fill: parent
                     visible: isSelected
                     color: Kirigami.Theme.highlightColor
+                    opacity: rowCell.hasBannerArt ? 0.4 : 1
                 }
                 // TKS-style hover: light wash behind unselected rows.
                 Rectangle {
@@ -2394,22 +2425,30 @@ Kirigami.Page {
                         anchors.leftMargin: Kirigami.Units.smallSpacing
                         spacing: Kirigami.Units.smallSpacing
                         Item {
-                            Layout.preferredWidth: 32
+                            // In banner mode the art is the row background,
+                            // so the slot collapses; otherwise it holds the
+                            // square icon.
+                            readonly property bool useBanner:
+                                gamesPage.listArt === "banner"
+                                && (model?.gameBanner ?? "") !== ""
+                            Layout.preferredWidth: useBanner ? 0 : 32
                             Layout.preferredHeight: 32
                             Layout.alignment: Qt.AlignVCenter
                             Image {
+                                objectName: "rowIcon"
                                 anchors.fill: parent
-                                visible: (model?.gameIcon ?? "") !== ""
+                                visible: !parent.useBanner && (model?.gameIcon ?? "") !== ""
                                 source: visible ? "file://" + model?.gameIcon : ""
                                 // Fill the 32x32 cell: official Steam art is
                                 // the client icon (square) or a 460x215
                                 // header, which would otherwise become a
                                 // thin band with empty bars around it.
                                 fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
                             }
                             Kirigami.Icon {
                                 anchors.centerIn: parent
-                                visible: (model?.gameIcon ?? "") === ""
+                                visible: !parent.useBanner && (model?.gameIcon ?? "") === ""
                                 source: gameModel.iconName(["input-gamepad", "applications-games"])
                                 width: 20
                                 height: 20
@@ -2421,7 +2460,7 @@ Kirigami.Page {
                             verticalAlignment: Text.AlignVCenter
                             font.bold: gamesPage.boldLibraryText
                             text: model?.gameName ?? ""
-                            color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                             elide: Text.ElideRight
                         }
                         // Completion status: the same colored disc and
@@ -2550,7 +2589,7 @@ Kirigami.Page {
                         }
                         return ""
                     }
-                    color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                     elide: Text.ElideRight
                     RowClickHandler {
                         page: gamesPage
@@ -2572,7 +2611,7 @@ Kirigami.Page {
                     leftPadding: Kirigami.Units.smallSpacing
                     font.bold: gamesPage.boldLibraryText
                     text: model?.gamePlayed ?? ""
-                    color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                     elide: Text.ElideRight
                     RowClickHandler {
                         page: gamesPage
@@ -2598,7 +2637,7 @@ Kirigami.Page {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         text: model?.gameTier ?? ""
-                        color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 ? Kirigami.Theme.highlightedTextColor : ((model?.gameTier ?? "") !== "" ? model?.gameTierFg : Kirigami.Theme.textColor)
+                        color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : ((model?.gameTier ?? "") !== "" ? model?.gameTierFg : Kirigami.Theme.textColor)
                         elide: Text.ElideRight
                     }
                     onClicked: gamesPage.select(model?.gameId ?? "")
@@ -2785,81 +2824,6 @@ Kirigami.Page {
         }
     }
 
-    GridView {
-        id: iconGrid
-        objectName: "iconGrid"
-        anchors.fill: parent
-        visible: gamesPage.viewMode === "icons"
-        // The view in front owns the keys (the widgets QListWidget in icon
-        // mode had focus); the arrows were dead without it.
-        focus: gamesPage.viewMode === "icons"
-        model: gameFilter
-        clip: true
-        cellWidth: gamesPage.iconSize + Kirigami.Units.largeSpacing * 2
-        cellHeight: gamesPage.iconSize + 64
-        onCountChanged: gamesPage.ensureSelection()
-        // Qt item-view keys: arrows move the current cell, Home/End jump
-        // to the ends, Page keys move a screenful.
-        Keys.onUpPressed: {
-            iconGrid.moveCurrentIndexUp()
-            gamesPage.select(gameFilter.idAt(iconGrid.currentIndex))
-        }
-        Keys.onDownPressed: {
-            iconGrid.moveCurrentIndexDown()
-            gamesPage.select(gameFilter.idAt(iconGrid.currentIndex))
-        }
-        Keys.onLeftPressed: {
-            iconGrid.moveCurrentIndexLeft()
-            gamesPage.select(gameFilter.idAt(iconGrid.currentIndex))
-        }
-        Keys.onRightPressed: {
-            iconGrid.moveCurrentIndexRight()
-            gamesPage.select(gameFilter.idAt(iconGrid.currentIndex))
-        }
-        // Keys has no home/end/page signals: the generic handler.
-        Keys.onPressed: (event) => {
-            if (event.key === Qt.Key_Home) {
-                event.accepted = true
-                iconGrid.currentIndex = 0
-                gamesPage.select(gameFilter.idAt(0))
-            } else if (event.key === Qt.Key_End) {
-                event.accepted = true
-                iconGrid.currentIndex = iconGrid.count - 1
-                gamesPage.select(gameFilter.idAt(iconGrid.count - 1))
-            } else if (event.key === Qt.Key_PageUp) {
-                event.accepted = true
-                gamesPage.moveGridPage(-1)
-            } else if (event.key === Qt.Key_PageDown) {
-                event.accepted = true
-                gamesPage.moveGridPage(1)
-            }
-        }
-        delegate: GameIconDelegate {
-            width: GridView.view ? GridView.view.cellWidth : 100
-            height: GridView.view ? GridView.view.cellHeight : 100
-            cellSize: gamesPage.iconSize
-            previewEnabled: gamesPage.backgroundPreview
-            boldText: gamesPage.boldLibraryText
-            selected: gamesPage.selectedIds.indexOf(gameId) >= 0
-            onPlayRequested: (gid) => gameModel.play(gid)
-            onRowTapped: (gid, mods) => gamesPage.tapGame(gid, mods)
-            onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
-            onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)
-        }
-        // Empty area of the viewport: a tap drops the selection (handler,
-        // not a MouseArea -- see the table's empty-area handler).
-        TapHandler {
-            objectName: "gridEmptyTap"
-            onTapped: gamesPage.clearSelection()
-        }
-        Kirigami.PlaceholderMessage {
-            anchors.centerIn: parent
-            visible: iconGrid.count === 0
-            text: qsTr("No Games Yet")
-            explanation: qsTr("Add a Native Linux Game to Get Started.")
-        }
-    }
-
     Controls.ScrollView {
         id: cardScroller
         objectName: "cardScroller"
@@ -2868,14 +2832,20 @@ Kirigami.Page {
         clip: true
         ColumnLayout {
             width: cardScroller.availableWidth
-            Kirigami.CardsLayout {
+            GridLayout {
                 id: cardLayout
                 objectName: "cardLayout"
                 Layout.fillWidth: true
                 Layout.topMargin: Kirigami.Units.largeSpacing
+                // Exact columns: the CardsLayout heuristic cannot be
+                // steered (its maximumColumns defaults to 2).
+                columns: gamesPage.cardColumns
+                columnSpacing: Kirigami.Units.largeSpacing
+                rowSpacing: Kirigami.Units.largeSpacing
                 Repeater {
                     model: gameFilter
                     delegate: GameCard {
+                        cardWidth: gamesPage.cardWidth
                         previewEnabled: gamesPage.backgroundPreview
                         boldText: gamesPage.boldLibraryText
                         selected: gamesPage.selectedIds.indexOf(gameId) >= 0

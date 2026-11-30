@@ -536,6 +536,10 @@ class Preferences:
     backdrop_visibility: int = 30
     # Extra weight for the text drawn over the backdrop art.
     backdrop_bold: bool = False
+    # Library view state, persisted like the drawer and column layout.
+    library_view: str = "list"  # list|cards
+    list_art: str = "icon"  # icon|banner
+    card_columns: int = 4  # 2..6
     show_dependency_status: bool = False
     show_profile_bar: bool = True
     tray_enable: bool = False
@@ -1613,6 +1617,14 @@ def load_preferences() -> Preferences:
     out.background_preview = _as_bool(ui.get("background_preview", False), False)
     out.backdrop_visibility = clean_backdrop_visibility(ui.get("backdrop_visibility", 30))
     out.backdrop_bold = _as_bool(ui.get("backdrop_bold", False), False)
+    view = str(ui.get("library_view", "list") or "list")
+    out.library_view = view if view in ("list", "cards") else "list"
+    art = str(ui.get("list_art", "icon") or "icon")
+    out.list_art = art if art in ("icon", "banner") else "icon"
+    try:
+        out.card_columns = max(2, min(6, int(ui.get("card_columns", 4))))
+    except (TypeError, ValueError):
+        out.card_columns = 4
     out.show_dependency_status = _as_bool(ui.get("show_dependency_status", False), False)
     out.show_profile_bar = _as_bool(ui.get("show_profile_bar", True), True)
     out.tray_enable = _as_bool(ui.get("tray_enable", False), False)
@@ -1903,6 +1915,11 @@ def save_preferences(prefs: Preferences) -> Path:
             "background_preview": bool(prefs.background_preview),
             "backdrop_visibility": clean_backdrop_visibility(prefs.backdrop_visibility),
             "backdrop_bold": bool(prefs.backdrop_bold),
+            "library_view": prefs.library_view
+            if prefs.library_view in ("list", "cards")
+            else "list",
+            "list_art": prefs.list_art if prefs.list_art in ("icon", "banner") else "icon",
+            "card_columns": max(2, min(6, int(prefs.card_columns))),
             "show_dependency_status": bool(prefs.show_dependency_status),
             "show_profile_bar": bool(prefs.show_profile_bar),
             "tray_enable": bool(prefs.tray_enable),

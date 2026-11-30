@@ -181,6 +181,7 @@ def test_model_role_names_are_game_prefixed(qgui_app):
 
     roles = GameListModel().roleNames()
     assert sorted(roles.values()) == [
+        b"gameBanner",
         b"gameCategory",
         b"gameCover",
         b"gameIcon",
@@ -4355,6 +4356,30 @@ def test_row_cover_uses_the_cached_artwork(qgui_app, xdg_env):
     )
     assert model.data(model.index(row, 0), model.CoverRole) == str(cover)
     assert model.rowData(row)["gameCover"] == str(cover)
+
+
+def test_row_banner_uses_the_cached_artwork(qgui_app, xdg_env):
+    """The list banner is the wide cached art, separate from the cover."""
+    from tkarcade import artwork
+
+    local = C.GameConfig()
+    local.general.appid = "local-doom"
+    local.general.name = "Doom"
+    local.general.custom_executable = "/bin/true"
+    local.runtime.type = "native"
+    C.save(local)
+    banner = artwork.grid_path("local-doom", "banner")
+    banner.parent.mkdir(parents=True, exist_ok=True)
+    banner.write_bytes(b"B")
+    model = _model(qgui_app)
+    row = next(
+        i
+        for i in range(model.rowCount())
+        if model.data(model.index(i, 0), model.IdRole) == "local-doom"
+    )
+    assert model.data(model.index(row, 0), model.BannerRole) == str(banner)
+    assert model.rowData(row)["gameBanner"] == str(banner)
+    assert model.rowData(row)["gameCover"] == ""
 
 
 def test_row_icon_uses_the_artwork_source_appid(qgui_app, xdg_env):

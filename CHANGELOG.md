@@ -323,6 +323,21 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- The library keeps two views. The list can show each game's banner
+  (the wide art behind the name in the Game column) or its square icon,
+  chosen with the View menu's slider; a game without a banner keeps the
+  icon and the uniform row height.
+  Cards gain a **Cards per Row** setting (2–6, four by default) and
+  fill the window instead of stopping at two; every cover uses a 2:3
+  frame and keeps its own proportion, letterboxing instead of cropping.
+  The Icons view and its zoom are gone, and the shortcuts are now Ctrl+1
+  (List) and Ctrl+2 (Cards). The view, the art choice and the column
+  count persist in `[ui]`, and a selected banner row keeps the art
+  visible under a translucent highlight.
+- **Bold Library Text** (Preferences → Interface) now applies in the
+  list and the cards on its own, with or without the backdrop art; it
+  was previously tied to the background. The preference key stays
+  `[ui] backdrop_bold`.
 - Download Metadata's preview compares every field side by side: the
   **Current** and **New** columns carry one checkbox per value (an
   exclusive pair for scalars), the column headers check or clear a whole

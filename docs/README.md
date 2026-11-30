@@ -56,6 +56,11 @@ What each document is for and where the source of truth lives.
   failure policy.
 - `decisions/running-indicator.md` — running records, signal forwarding
   and Terminate.
+- `decisions/library-views.md` — two views (list and cards), the list's
+  Icon/Banner art slider, the exact Cards per Row grid and the removed
+  Icons view.
+- `decisions/bold-library-text.md` — `[ui] backdrop_bold` now bolds the
+  library without the backdrop art, under the new label.
 - `decisions/artwork-provider.md` — why the artwork provider stays
   global instead of gaining a per-game override (reversed 2026-11-05;
   see `decisions/artwork-sources.md`).

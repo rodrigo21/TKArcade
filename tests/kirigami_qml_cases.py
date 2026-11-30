@@ -231,7 +231,7 @@ def _check_page_header_height(win):
 
 
 def _check_view_shortcuts(win):
-    """View modes show Dolphin-style icons; Ctrl+1/2/3 switch directly."""
+    """Two views with Dolphin-style icons; Ctrl+1/2 switch directly."""
     import pathlib
 
     from PySide6.QtCore import QObject
@@ -243,17 +243,18 @@ def _check_view_shortcuts(win):
     assert page is not None
     for name, sequence in (
         ("viewShortcutList", "Ctrl+1"),
-        ("viewShortcutIcons", "Ctrl+2"),
-        ("viewShortcutCards", "Ctrl+3"),
+        ("viewShortcutCards", "Ctrl+2"),
     ):
         found = win.findChild(QObject, name)
         assert found is not None, name
         assert found.property("sequence") == sequence, name
+    assert win.findChild(QObject, "viewShortcutIcons") is None
     button = win.findChild(QQuickItem, "viewButton")
     assert button is not None
     src = (pathlib.Path(kapp.__file__).parent / "qml" / "MainPage.qml").read_text()
-    for icon in ("view-list-details", "view-list-icons", "view-grid"):
+    for icon in ("view-list-details", "view-grid"):
         assert icon in src, icon
+    assert "view-list-icons" not in src
 
 
 def test_header_and_view_structure(qgui_app, xdg_env):
@@ -516,48 +517,6 @@ def test_table_click_never_scrolls(qgui_app, xdg_env):
     QTest.qWait(80)
     assert _current_row(table) == 0
     assert table.property("contentY") == 0
-
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_icon_grid_keyboard_navigation(qgui_app, xdg_env):
-    """The icons view takes the keys too: arrows, Home/End, Page keys."""
-    from PySide6.QtCore import QObject, Qt
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QTest
-
-    for i in range(30):
-        _save_one_game(f"local-k{i:02d}", f"Key {i:02d}")
-    win, engine, proxy, warnings = _load_main(qgui_app)
-    grid = win.findChild(QQuickItem, "iconGrid")
-    page = win.findChild(QObject, "gamesPage")
-    page.setProperty("viewMode", "icons")
-    QTest.qWait(250)
-
-    grid.setProperty("currentIndex", 0)
-    QTest.qWait(60)
-    QTest.keyClick(win, Qt.Key.Key_Right)
-    QTest.qWait(80)
-    assert grid.property("currentIndex") == 1
-    assert _page_selected_ids(page) == [proxy.idAt(1)]
-
-    QTest.keyClick(win, Qt.Key.Key_End)
-    QTest.qWait(80)
-    assert grid.property("currentIndex") == proxy.rowCount() - 1
-    assert _page_selected_ids(page) == [proxy.idAt(proxy.rowCount() - 1)]
-
-    QTest.keyClick(win, Qt.Key.Key_Home)
-    QTest.qWait(80)
-    assert grid.property("currentIndex") == 0
-    assert _page_selected_ids(page) == [proxy.idAt(0)]
-
-    QTest.keyClick(win, Qt.Key.Key_PageDown)
-    QTest.qWait(80)
-    assert grid.property("currentIndex") > 0
 
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
@@ -951,28 +910,6 @@ def _selected_ids(table, proxy):
     return [str(proxy.data(proxy.index(row, 0), GameListModel.IdRole) or "") for row in rows]
 
 
-def _delegate_label_visible(view, text):
-    """True when any grid delegate shows a visible label with text."""
-    import shiboken6
-    from PySide6.QtQuick import QQuickItem
-
-    for delegate in _delegate_rows(view):
-        for name in ("iconName", "iconPlayed"):
-            try:
-                label = delegate.findChild(QQuickItem, name)
-                if label is None or not shiboken6.isValid(label):
-                    continue
-                if (
-                    isinstance(label, QQuickItem)
-                    and label.isVisible()
-                    and label.property("text") == text
-                ):
-                    return True
-            except Exception:
-                continue
-    return False
-
-
 def _wait_for(predicate, limit=200, step=10):
     """Pump frames with real waits until `predicate()` holds (or gives up).
 
@@ -1331,7 +1268,7 @@ def test_overlay_drawer_keeps_toolbar_icons(qgui_app, xdg_env):
 
 
 def test_view_button_cycles_modes(qgui_app, xdg_env):
-    """Split-button main click cycles list -> icons -> cards -> list."""
+    """Split-button main click cycles list -> cards -> list."""
     from PySide6.QtCore import QObject
 
     from tkarcade import config as C
@@ -1349,8 +1286,6 @@ def test_view_button_cycles_modes(qgui_app, xdg_env):
 
     assert page.property("viewMode") == "list"
     cycle()
-    assert page.property("viewMode") == "icons"
-    cycle()
     assert page.property("viewMode") == "cards"
     cycle()
     assert page.property("viewMode") == "list"
@@ -1366,7 +1301,7 @@ def test_selection_survives_view_switches(qgui_app, xdg_env):
 
     The hidden TableView drops its selection model's selection and clears it
     again when it comes back; the old reverse sync mirrored that empty
-    selection back into `selectedIds`, so icons -> cards -> list lost the row
+    selection back into `selectedIds`, so cards -> list lost the row
     (found in the keyboard-navigation pass, pre-existing).
     """
     from PySide6.QtCore import QObject
@@ -1392,7 +1327,7 @@ def test_selection_survives_view_switches(qgui_app, xdg_env):
     picked = _page_selected_ids(page)
     assert len(picked) == 1
 
-    for mode in ("icons", "cards", "list"):
+    for mode in ("cards", "list"):
         page.setProperty("viewMode", mode)
         QTest.qWait(120)
         assert _page_selected_ids(page) == picked, mode
@@ -1400,38 +1335,6 @@ def test_selection_survives_view_switches(qgui_app, xdg_env):
             # The table mirror is re-applied on the next event loop turn.
             assert _wait_for(lambda: sorted(_selected_ids(table, proxy)) == picked)
 
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    _engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_icons_grid_shows_games(qgui_app, xdg_env):
-    """Icons view renders one cell per game with its name."""
-    from PySide6.QtCore import QObject
-    from PySide6.QtQuick import QQuickItem
-
-    from tkarcade import config as C
-
-    for appid, name in (("local-doom", "Doom"), ("local-quake", "Quake")):
-        cfg = C.GameConfig()
-        cfg.general.appid = appid
-        cfg.general.name = name
-        C.save(cfg)
-    win, _engine, _proxy, warnings = _load_main(qgui_app)
-    page = win.findChild(QObject, "gamesPage")
-    grid = win.findChild(QQuickItem, "iconGrid")
-    assert grid is not None
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    assert grid.property("visible") is True
-    assert grid.property("count") == 2
-    assert _delegate_label_visible(grid, "Doom")
-    assert _delegate_label_visible(grid, "Quake")
-    page.setProperty("viewSizes", {"icons": 128})
-    qgui_app.processEvents()
-    assert page.property("iconSize") == 128
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -1471,8 +1374,8 @@ def test_cards_show_games_and_play(qgui_app, xdg_env):
     doom = next(c for c in cards if c.property("gameId") == "local-doom")
     assert doom.property("gameCover") == str(cover)
     first = min(cards, key=lambda c: c.y())
-    assert first.property("gameId") == "local-doom"
-    action = first.findChild(QObject, "cardPlay")
+    assert first.property("y") == doom.property("y")
+    action = doom.findChild(QObject, "cardPlay")
     assert action is not None
     import shiboken6
 
@@ -1480,7 +1383,7 @@ def test_cards_show_games_and_play(qgui_app, xdg_env):
     # Route the card's play signal through the signal chain (play routing
     # itself is covered by test_list_row_double_click_plays).
     fired = []
-    first.playRequested.connect(lambda gid: fired.append(gid))
+    doom.playRequested.connect(lambda gid: fired.append(gid))
     action.trigger(action)
     qgui_app.processEvents()
     assert fired == ["local-doom"]
@@ -1537,13 +1440,167 @@ def _card_play_button(card):
     return best
 
 
+def test_card_columns_follow_the_setting(qgui_app, xdg_env):
+    """The View menu's Cards per Row sets the exact column count."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for i in range(7):
+        cfg = C.GameConfig()
+        cfg.general.appid = f"local-card{i}"
+        cfg.general.name = f"Card {i}"
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    layout = win.findChild(QQuickItem, "cardLayout")
+    assert page.property("cardColumns") == 4
+    page.setProperty("viewMode", "cards")
+    QTest.qWait(150)
+    assert layout.property("columns") == 4
+    cards = _delegate_rows(layout)
+    banners = [card.findChild(QQuickItem, "cardBanner") for card in cards]
+    assert all(banner is not None for banner in banners)
+    heights = [round(banner.property("height"), 1) for banner in banners]
+    assert max(heights) - min(heights) <= 2
+    assert abs(heights[0] - cards[0].property("width") * 1.5) <= 2
+    for columns in (3, 2, 6):
+        page.setProperty("cardColumns", columns)
+        QTest.qWait(150)
+        assert layout.property("columns") == columns
+        cards = _delegate_rows(layout)
+        tops = [round(card.property("y")) for card in cards]
+        assert tops.count(min(tops)) == min(columns, len(cards))
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_list_art_switches_between_icon_and_banner(qgui_app, xdg_env):
+    """The list art choice shows the banner, falling back to the icon."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtGui import QImage
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import artwork
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name in (("local-banner", "Banner Game"), ("local-plain", "Plain Game")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    for kind, (w, h) in (("banner", (460, 215)), ("icon", (64, 64))):
+        path = artwork.grid_path("local-banner", kind)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        picture = QImage(w, h, QImage.Format_ARGB32)
+        picture.fill(0xFF336699)
+        assert picture.save(str(path))
+    banner_path = artwork.grid_path("local-banner", "banner")
+    icon_path = artwork.grid_path("local-banner", "icon")
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    table = win.findChild(QQuickItem, "gameTable")
+
+    def cell(appid):
+        row = next(
+            i
+            for i in range(proxy.rowCount())
+            if str(proxy.data(proxy.index(i, 0), GameListModel.IdRole)) == appid
+        )
+        return _table_delegate(table, proxy, row, 1)
+
+    def art(appid):
+        delegate = cell(appid)
+        banner = delegate.findChild(QQuickItem, "rowBannerBg")
+        icon = delegate.findChild(QQuickItem, "rowIcon")
+        return delegate, banner, icon
+
+    delegate, banner, icon = art("local-banner")
+    assert banner is not None and icon is not None
+    icon_height = delegate.property("height")
+    assert banner.property("visible") is False
+    assert icon.property("visible") is True
+    assert str(icon_path) in str(icon.property("source"))
+
+    page.setProperty("listArt", "banner")
+    QTest.qWait(80)
+    delegate, banner, icon = art("local-banner")
+    assert banner.property("visible") is True
+    assert str(banner_path) in str(banner.property("source"))
+    assert icon.property("visible") is False
+    assert delegate.property("height") > icon_height
+
+    # No banner on this game: the background stays empty, the icon slot
+    # answers again, and the row keeps the uniform banner height.
+    delegate, banner, icon = art("local-plain")
+    assert banner.property("visible") is False
+    assert icon.property("visible") is False
+    assert delegate.property("height") == art("local-banner")[0].property("height")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_library_view_state_persists(qgui_app, xdg_env):
+    """The view, the list art and the column count survive a restart."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.setProperty("viewMode", "cards")
+    page.setProperty("listArt", "banner")
+    page.setProperty("cardColumns", 5)
+    QTest.qWait(80)
+    prefs = C.load_preferences()
+    assert prefs.library_view == "cards"
+    assert prefs.list_art == "banner"
+    assert prefs.card_columns == 5
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    QTest.qWait(120)
+    assert page.property("viewMode") == "cards"
+    assert page.property("listArt") == "banner"
+    assert page.property("cardColumns") == 5
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_card_mouse_gestures(qgui_app, xdg_env):
     """Card clicks select, Ctrl extends, right-click opens the menu.
 
     Regression: Kirigami.Card emits clicked() with no event at all, so
     the right-click branch inside onClicked never ran (the cards view
-    had no context menu, while the icons grid and the table rows had
-    one) and the left-click branch threw "Cannot read property
+    had no context menu, while the table rows had one) and the
+    left-click branch threw "Cannot read property
     'modifiers' of undefined", so a click did not even select.
     """
     from PySide6.QtCore import QObject, QPointF, Qt
@@ -1589,7 +1646,7 @@ def test_card_mouse_gestures(qgui_app, xdg_env):
     click()
     assert selected() == ["local-doom"]
 
-    # Ctrl adds, a second Ctrl removes (icons grid and table parity).
+    # Ctrl adds, a second Ctrl removes (table parity).
     page.setProperty("selectedIds", ["local-quake"])
     qgui_app.processEvents()
     click(Qt.LeftButton, Qt.ControlModifier)
@@ -1671,49 +1728,6 @@ def test_card_play_button_clickable(qgui_app, xdg_env, monkeypatch):
     qgui_app.processEvents()
 
 
-def test_icon_double_click_plays(qgui_app, xdg_env, monkeypatch):
-    """Double-clicking an icon cell invokes play() with that game's id."""
-    from PySide6.QtCore import QObject, QPointF, Qt
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QTest
-
-    from tkarcade import config as C
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "steam-77"
-    C.save(cfg)
-    win, engine, _proxy, warnings = _load_main(qgui_app)
-    model = engine.rootContext().contextProperty("gameModel")
-    played = []
-    monkeypatch.setattr(model, "play", lambda gid: played.append(gid) or True)
-    page = win.findChild(QObject, "gamesPage")
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    grid = win.findChild(QQuickItem, "iconGrid")
-    cells = _delegate_rows(grid)
-    assert len(cells) == 1
-    pos = cells[0].mapToScene(QPointF(cells[0].property("width") / 2, 10)).toPoint()
-    QTest.mouseDClick(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
-    qgui_app.processEvents()
-    assert played == ["steam-77"]
-
-    # Middle-click opens the settings (widgets eventFilter parity).
-    settings = win.findChild(QObject, "gameSettings")
-    assert settings is not None
-    QTest.mouseClick(win, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, pos)
-    QTest.qWait(100)
-    qgui_app.processEvents()
-    assert page.settingsOpen() is True
-    settings.close()
-    QTest.qWait(50)
-    qgui_app.processEvents()
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
 def _standalone_component(qgui_app, filename, props):
     import pathlib
 
@@ -1763,30 +1777,6 @@ def test_game_card_binds_roles(qgui_app):
             "gameTierFg": "#000000",
             "gameIcon": "",
             "gameCover": "",
-            "gameRunning": False,
-            "gameIssueLevel": "",
-            "gameIssuesTip": "",
-            "gameStatus": "",
-            "gameStatusBg": "",
-            "gameStatusFg": "",
-        },
-    )
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_game_icon_delegate_binds_roles(qgui_app):
-    """GameIconDelegate compiles standalone and binds its roles."""
-    engine, warnings = _standalone_component(
-        qgui_app,
-        "GameIconDelegate.qml",
-        {
-            "gameName": "Doom",
-            "gameId": "local-doom",
-            "gamePlayed": "38s",
-            "gameIcon": "",
             "gameRunning": False,
             "gameIssueLevel": "",
             "gameIssuesTip": "",
@@ -2671,23 +2661,6 @@ def test_select_all_and_empty_click_clears(qgui_app, xdg_env):
     qgui_app.processEvents()
     assert selected() == []
     assert selected_js() == []
-
-    # The icons view follows the same rule on its own empty area.
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    grid = win.findChild(QQuickItem, "iconGrid")
-    assert grid is not None
-    grid.forceActiveFocus()
-    qgui_app.processEvents()
-    QTest.keyClick(win, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    qgui_app.processEvents()
-    assert selected_js() == ["a-game", "b-game", "c-game"]
-    empty = grid.mapToScene(QPointF(grid.width() - 20, grid.height() - 20)).toPoint()
-    QTest.mouseClick(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, empty)
-    qgui_app.processEvents()
-    assert selected_js() == []
-    page.setProperty("viewMode", "list")
-    qgui_app.processEvents()
 
     # Ctrl+A inside a text field stays that field's Select All.
     search = win.findChild(QQuickItem, "searchField")
@@ -3927,17 +3900,6 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     assert preview is not None
     assert str(wide) in preview.property("source").toString()
 
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    grid = win.findChild(QQuickItem, "iconGrid")
-    cell = next(c for c in _delegate_rows(grid) if c.property("gameId") == "local-doom")
-    icon_played = cell.findChild(QQuickItem, "iconPlayed")
-    assert icon_played is not None and icon_played.property("font").bold()
-    icon_tip = cell.findChild(QObject, "iconBackgroundTip")
-    assert icon_tip is not None
-    QTest.mouseMove(win, cell.mapToScene(QPointF(cell.property("width") / 2, 20)).toPoint())
-    assert _wait_for(lambda: icon_tip.property("visible") is True), "icon tooltip missing"
-
     page.setProperty("viewMode", "list")
     qgui_app.processEvents()
     table = win.findChild(QQuickItem, "gameTable")
@@ -3963,6 +3925,16 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     assert page.property("boldLibraryText") is False
     assert backdrop.property("visible") is False
     assert fill.property("visible") is False
+
+    # Bold now stands alone: no backdrop, still heavier text.
+    prefs.backdrop_bold = True
+    C.save_preferences(prefs)
+    page.reloadDisplayPrefs()
+    QTest.qWait(80)
+    assert page.property("boldLibraryText") is True
+    name_cell = _table_delegate(table, _proxy, 0, 1)
+    label = name_cell.findChild(QQuickItem, "gameNameCell")
+    assert label is not None and label.property("font").bold() is True
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -3986,7 +3958,8 @@ def test_prefs_runtime_graphics_rows(qgui_app, xdg_env):
     assert slider.property("enabled") is False
     bold = swin.findChild(QQuickItem, "prefsBackdropBold")
     assert bold is not None
-    assert bold.property("enabled") is False
+    # Bold stands on its own now: enabled even with the backdrop off.
+    assert bold.property("enabled") is True
     swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
     qgui_app.processEvents()
     for name in ("prefsDxvkDefault", "prefsVkd3dDefault"):
@@ -4257,18 +4230,6 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
     assert "Error: custom_executable not found" in card_tips[0].property("text")
     assert "Warning: post_command not found" in card_tips[2].property("text")
     assert card_tips[1].property("text") == ""
-    grid = win.findChild(QQuickItem, "iconGrid")
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    cells = {cell.property("gameId"): cell for cell in _delegate_rows(grid)}
-    icon_badges = [cells[appid].findChild(QQuickItem, "iconIssueBadge") for appid in order]
-    assert [badge.property("visible") for badge in icon_badges] == [True, False, True]
-    assert "dialog-error" in str(icon_badges[0].property("source"))
-    assert "dialog-warning" in str(icon_badges[2].property("source"))
-    icon_tips = [cells[appid].findChild(QObject, "iconIssueBadgeTip") for appid in order]
-    assert "Error: custom_executable not found" in icon_tips[0].property("text")
-    assert "Warning: post_command not found" in icon_tips[2].property("text")
-    assert icon_tips[1].property("text") == ""
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -4277,7 +4238,7 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
 
 
 def test_status_badge_in_views(qgui_app, xdg_env):
-    """The completion status pill/glyph appears in list, cards and icons."""
+    """The completion status pill/glyph appears in list and cards."""
     from PySide6.QtCore import QObject
     from PySide6.QtQuick import QQuickItem
 
@@ -4318,15 +4279,6 @@ def test_status_badge_in_views(qgui_app, xdg_env):
     assert [badge.property("visible") for badge in card_badges] == [True, True, False]
     card_labels = [cards[appid].findChild(QObject, "cardStatusBadgeLabel") for appid in order]
     assert card_labels[0].property("text") == "Completed"
-    grid = win.findChild(QQuickItem, "iconGrid")
-    page.setProperty("viewMode", "icons")
-    qgui_app.processEvents()
-    cells = {cell.property("gameId"): cell for cell in _delegate_rows(grid)}
-    icon_badges = [cells[appid].findChild(QQuickItem, "iconStatusBadge") for appid in order]
-    assert [badge.property("visible") for badge in icon_badges] == [True, True, False]
-    icon_glyph = cells["local-alpha"].findChild(QQuickItem, "iconStatusGlyph")
-    assert abs(icon_glyph.property("inkCenterX") - icon_glyph.property("width") / 2) <= 1.5
-    assert abs(icon_glyph.property("inkCenterY") - icon_glyph.property("height") / 2) <= 1.5
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

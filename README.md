@@ -216,7 +216,12 @@ icon and game count and keeps it at `(0)` until deleted from its
 manager (**Edit Categories**, the gear row: Edit changes the icon and
 the games, Rename renames it across every game, Delete strips it from
 every game); drag column headers to reorder, right-click them to
-show/hide columns;
+show/hide columns; the view switcher offers the list (Icon or Banner
+art, the banner drawn behind the name in the Game column, chosen in
+its arrow menu) and Cards (2–6 per row, four by default, covers kept
+whole inside a 2:3 frame), with Ctrl+1 and Ctrl+2 switching between
+them; the view, the list art and the column count are remembered
+across starts;
 right-click a row for Edit/Copy/Open/Validate/Clone/Remove (multi-select
 works for Remove and Reset, multi shows only multi-game actions). Copy
 Game ID copies the canonical ID; Steam games also offer Copy Steam AppID
@@ -226,7 +231,7 @@ only Wine/UMU games offer a prefix, and Steam adds ProtonDB and its
 shader cache. Remove Uninstalled Games
 drops the configs whose Steam install entry or local executable is gone
 (listed in a confirmation first); games with validation issues carry an
-error or warning badge in the table, card and icon views, whose tooltip
+error or warning badge in the table and card views, whose tooltip
 lists them; Clear Shader Cache per
 game; double-click the ProtonDB rating to open its page; the Played
 column totals session history (clearable in Session History); the tray
@@ -234,7 +239,7 @@ icon lists recent games for quick launch through Steam. Preferences →
 Interface can draw the selected game's background art behind every
 library view (`[ui] library_backdrop`, `[ui] backdrop_visibility`
 10–60% and off by default, plus `[ui] backdrop_bold` for heavier text
-over the art) and preview the same art in a delayed
+across the list and cards) and preview the same art in a delayed
 tooltip when the pointer rests on a game (`[ui] background_preview`,
 off by default); both use
 the manual background, its cache, then the banner, and neither
@@ -448,8 +453,8 @@ per side or 33 megapixels are refused; a square icon is kept at 1024 px
 on its longest side, since nothing draws it bigger. The
 dialog opens at half the screen width and the full usable height. The
 footer shows the live wrapper summary and a launch-command preview. The
-chosen status also appears as a colored disc in the list and icons and a
-pill on cards.
+chosen status also appears as a colored disc in the list and a pill on
+cards.
 
 **Profiles** — named snapshots per game. Selecting one changes what
 launches; saving with a profile active writes the profile (Game
