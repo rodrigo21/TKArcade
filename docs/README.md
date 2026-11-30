@@ -143,6 +143,9 @@ What each document is for and where the source of truth lives.
   across every game, merge into an existing name, delete with a
   game-count confirmation, prune unused names and the content-fitted
   window.
+- `decisions/tag-autocomplete.md` — the new-name field's suggestions:
+  the picker rows, the checked names left out, the six-row cap, the
+  comma rule and the Enter/Escape precedence.
 - `decisions/metadata-window.md` — the Search Data window (Metadata and
   Artwork tabs), the identities moved off the form, the Steam auto-fill
   on add and the six-tab game dialog.

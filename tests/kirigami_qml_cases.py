@@ -8408,6 +8408,66 @@ def test_tag_picker_filters_without_losing_checks(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_tag_autocomplete_suggests_store_names(qgui_app, xdg_env):
+    """Typing a new tag offers matching store names, never a checked one."""
+    from PySide6.QtCore import QMetaObject, QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.metadata.tags = ["Co-op"]
+    C.save(cfg)
+    C.save_tags(["Co-op", "Completed", "RPG"])
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-doom")
+    swin = _settings_window(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    assert QMetaObject.invokeMethod(dlg, "openTagsPicker") is True
+    QTest.qWait(150)
+    picker = win.findChild(QObject, "settingsTagsPicker")
+
+    def names():
+        raw = picker.property("suggestions")
+        return raw.toVariant() if hasattr(raw, "toVariant") else list(raw)
+
+    picker.setProperty("newCategories", "co")
+    QTest.qWait(80)
+    # Co-op is already checked, so only the other match is offered.
+    assert names() == ["Completed"]
+    assert picker.property("suggestionsOpen") is True
+
+    # A comma switches back to the manual multi-name path.
+    picker.setProperty("newCategories", "co, rp")
+    QTest.qWait(80)
+    assert names() == []
+    assert picker.property("suggestionsOpen") is False
+
+    picker.setProperty("newCategories", "co")
+    QTest.qWait(80)
+    picker.setProperty("suggestionIndex", 0)
+    assert QMetaObject.invokeMethod(picker, "acceptSuggestion") is True
+    QTest.qWait(80)
+    assert picker.property("newCategories") == ""
+    assert picker.property("suggestionsOpen") is False
+    rows = picker.property("catRows").toVariant()
+    assert {"name": "Completed", "state": 2} in rows
+
+    _click(picker, "dialogOk")
+    qgui_app.processEvents()
+    assert swin.findChild(QQuickItem, "settingsTags").property("text") == "Co-op, Completed"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_tags_row_summarizes_whole_tags(qgui_app, xdg_env):
     """A long tag list shows whole tags plus a +N count, never a half tag."""
     from PySide6.QtCore import QObject

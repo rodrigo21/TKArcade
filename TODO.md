@@ -48,8 +48,9 @@ Release, only when the maintainer opens the subject:
 
 ## Tags follow-up
 
-- [ ] **Tag display polish.** Chips, autocomplete, manual order and
-  colors; only if use shows the need.
+- [ ] **Tag display polish.** Manual order and colors; only if use shows
+  the need. Chips were considered and dropped: the summary button keeps
+  the current shape.
 
 ## 2.0
 
