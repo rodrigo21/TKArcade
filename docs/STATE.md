@@ -10,15 +10,16 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: eighty-nine batches. The latest: tags carry a color from a
-  fixed palette in `tags.toml`; the manager's row dot opens it and the
-  dots show in the manager, the top-bar filter popup and the tag picker
-  (Details and the library column stay theme-colored). Before it: the
-  category manager's Rename/Delete.
-- Verified: `scripts/check.sh --qml` (892 passed, 3 skipped) on the
-  landed diff; offscreen screenshots confirmed the dots, the hollow
-  uncolored ring and the 3x3 palette in `org.kde.desktop` and Fusion,
-  with pixel-sampled colors. The venv was refreshed after the push.
+- Landed: ninety batches. The latest: the library keeps two views; the
+  list switches between square icons and the banner art behind the name
+  in the Game column (8u rows), Cards take 2–6 exact columns (four by
+  default) with uncropped 2:3 covers, and the view state persists in
+  `[ui]`; `backdrop_bold` now bolds the library without the backdrop,
+  under "Bold Library Text". The Icons view and Ctrl+3 are gone.
+- Verified: `scripts/check.sh --qml` (893 passed, 3 skipped) on the
+  landed diff; the offscreen screenshots covered the banner rows, the
+  180 px View popup, the uniform cards and the standalone bold in
+  `org.kde.desktop` and Fusion. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). On the real display,
   check the backdrop blur, the **Release Cover** row for a VNDB game
