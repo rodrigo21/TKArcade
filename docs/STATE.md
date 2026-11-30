@@ -10,16 +10,15 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: eighty-eight batches. The latest: **Edit Categories** owns
-  Rename (rewrites every game, merges into an existing name keeping its
-  casing and icon) and Delete (the question names the game count); the
-  editor keeps only the icon and the game list. Before it: the tag
-  picker's name suggestions.
-- Verified: `scripts/check.sh --qml` (891 passed, 3 skipped) on the
-  landed diff; the offscreen screenshot confirmed the manager's three
-  buttons and the rename/delete prompts in `org.kde.desktop` and
-  Fusion, and the row elides above the half-screen cap. The venv was
-  refreshed after the push.
+- Landed: eighty-nine batches. The latest: tags carry a color from a
+  fixed palette in `tags.toml`; the manager's row dot opens it and the
+  dots show in the manager, the top-bar filter popup and the tag picker
+  (Details and the library column stay theme-colored). Before it: the
+  category manager's Rename/Delete.
+- Verified: `scripts/check.sh --qml` (892 passed, 3 skipped) on the
+  landed diff; offscreen screenshots confirmed the dots, the hollow
+  uncolored ring and the 3x3 palette in `org.kde.desktop` and Fusion,
+  with pixel-sampled colors. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). On the real display,
   check the backdrop blur, the **Release Cover** row for a VNDB game
@@ -29,8 +28,8 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
   another operating system is supported. Epic/GOG is 2.0, and so is the
   IGDB per-user credential review.
 - Deferred: the audit's #15 (launch parse) and #19 (role constants) in
-  `TODO.md`; tag display polish (manual order, colors) only if use shows
-  the need, chips dropped.
+  `TODO.md`; tag display polish is manual order only now, if use shows
+  the need (chips dropped, colors landed).
 - The Proton default is a dialog preselection only: a Steam game
   launches with Steam's own compat choice, and the manager says so.
 - Process: the maintainer's rule (2026-11-06) is in `AGENTS.md` — no
