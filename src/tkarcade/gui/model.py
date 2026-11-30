@@ -212,6 +212,86 @@ def validate_local_game(name: str, exe: str) -> str:
     return ""
 
 
+#: Executable suffixes a suggested game name drops. Lowercase.
+_NAME_EXE_SUFFIXES = (
+    ".appimage",
+    ".x86_64",
+    ".x86",
+    ".sh",
+    ".exe",
+    ".bat",
+    ".bin",
+    ".run",
+)
+#: Wrapper names that say nothing about the game: fall back to the folder.
+_NAME_GENERIC = {
+    "game",
+    "start",
+    "launch",
+    "run",
+    "play",
+    "renpy",
+    "start_game",
+    "startgame",
+}
+#: Platform suffixes a distribution folder carries.
+_NAME_FOLDER_SUFFIXES = (
+    "-linux",
+    "_linux",
+    "-windows",
+    "_windows",
+    "-win",
+    "_win",
+    "-x86_64",
+    "_x86_64",
+)
+
+
+def _name_without_suffix(name: str) -> str:
+    """Executable file name without one known suffix."""
+    lower = name.lower()
+    for suffix in _NAME_EXE_SUFFIXES:
+        if lower.endswith(suffix) and len(name) > len(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
+def _name_from_folder(path: Path) -> str:
+    """Parent folder without its platform suffix ('' when there is none)."""
+    folder = path.parent.name.strip()
+    lowered = folder.lower()
+    for suffix in _NAME_FOLDER_SUFFIXES:
+        if lowered.endswith(suffix) and len(folder) > len(suffix):
+            return folder[: -len(suffix)].strip()
+    return folder
+
+
+def suggest_game_name(path: str) -> str:
+    """Best-effort game name from an executable path ('' when there is none).
+
+    Drops the executable suffix; a generic wrapper (``start.sh``) uses the
+    distribution folder instead, without its platform suffix; a Ren'Py
+    ``.sh`` with a non-generic ``.exe`` beside it uses that stem.
+    """
+    text = str(path or "").strip()
+    if not text:
+        return ""
+    p = Path(text)
+    name = _name_without_suffix(p.name)
+    if name.lower() not in _NAME_GENERIC:
+        return name
+    if p.suffix.lower() == ".sh":
+        sibling = p.with_suffix(".exe")
+        try:
+            if sibling.is_file() and sibling.stem.strip():
+                candidate = sibling.stem.strip()
+                if candidate.lower() not in _NAME_GENERIC:
+                    return candidate
+        except OSError:
+            pass
+    return _name_from_folder(p) or name
+
+
 def _split_args(text: str) -> list[str]:
     """Shell-like split for the args fields (falls back to whitespace)."""
     try:
@@ -1041,6 +1121,11 @@ class GameListModel(QAbstractTableModel):
             install_dir = str(exe.parent) if exe.name else ""
         return install_dir
 
+    @Slot(str, result=str)
+    def suggestGameName(self, path: str) -> str:
+        """Game name derived from a chosen executable ('' when none)."""
+        return suggest_game_name(path)
+
     @Slot(str, str, result=str)
     def addLocal(self, name: str, exe: str) -> str:
         """Create a native local game. Returns the new id, or '' + logs."""
@@ -1158,6 +1243,7 @@ class GameListModel(QAbstractTableModel):
             "menu_timeout": max(0, min(600, int(g.menu_timeout or 0))),
             "custom_prefix": g.custom_prefix,
             "active_profile": g.active_profile,
+            "edit_unlocked": g.edit_unlocked,
             "categories": list(g.categories),
             "launch_args": g.launch_args,
             "launch_cwd": g.launch_cwd,
@@ -1304,10 +1390,22 @@ class GameListModel(QAbstractTableModel):
         """Release-date shape accepted by the metadata field."""
         return cfgmod.metadata_date_valid(str(value or ""))
 
+    @Slot(str, str, result="QVariantMap")
+    def renameGameId(self, old: str, new: str) -> dict:
+        """Manual ID change for a local game; answers {id, error}."""
+        err = cfgmod.rename_game_id(old, new)
+        if err:
+            return {"id": "", "error": err}
+        self.refresh()
+        return {"id": new.strip(), "error": ""}
+
     @Slot(str, "QVariantMap", result=str)
     def saveGame(self, appid: str, values) -> str:
         """Persist the General-section fields. Returns the id, or ''."""
         data = dict(values or {})
+        # The form says whether the ID lock may be overridden by a name
+        # edit; the marker never reaches the config.
+        auto_id = bool(data.pop("_auto_id", True))
         # A trailing [version] typed into the name moves into its own
         # field; Steam names are Steam's and never rewritten.
         if not appid or not steammod.is_steam_id(appid):
@@ -1317,11 +1415,19 @@ class GameListModel(QAbstractTableModel):
             if cfg is None:
                 return ""
             appid = cfg.general.appid
+            follows_id = False
+            old_name = ""
         else:
             cfg = self._load_or_new(appid)
             if cfg is None:
                 return ""
+            follows_id = False
+            old_name = ""
             if not steammod.is_steam_id(appid):
+                old_name = cfg.general.name
+                # A local ID that still follows the name moves with it; a
+                # hand-picked ID stays put (Change Game ID is available).
+                follows_id = appid == cfgmod.local_id_base(old_name)
                 cfg.general.name = str(data.get("name", "")).strip()
         active = str(data.get("active_profile", "")).strip()
         if appid and active:
@@ -1334,9 +1440,23 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("saveGame(%s) failed: %s", appid, e)
             return ""
+        if auto_id and follows_id and cfg.general.name.strip() != old_name.strip():
+            appid = self._follow_name_id(appid, cfg, old_name)
         self.refresh()
         self._fetch_on_save(appid, is_new or cfg.metadata.steam_appid != old_link)
         return appid
+
+    @staticmethod
+    def _follow_name_id(appid: str, cfg, old_name: str) -> str:
+        """The new ID when a local game's name move should carry it."""
+        base = cfgmod.local_id_base(cfg.general.name)
+        if base == appid:
+            return appid
+        err = cfgmod.rename_game_id(appid, base, cfg)
+        if err:
+            log.info("saveGame(%s): ID kept (%s)", appid, err)
+            return appid
+        return base
 
     def _fetch_on_save(self, appid: str, needed: bool) -> None:
         """Fill missing art after every save; new games also get metadata.
@@ -1441,6 +1561,9 @@ class GameListModel(QAbstractTableModel):
         except (TypeError, ValueError):
             cfg.general.menu_timeout = 0
         cfg.general.custom_prefix = str(data.get("custom_prefix", "")).strip()
+        cfg.general.edit_unlocked = cfgmod.normalize_edit_unlocked(
+            data.get("edit_unlocked", cfg.general.edit_unlocked)
+        )
         cfg.runtime.prefix = str(data.get("runtime_prefix", "")).strip()
         cfg.runtime.prefix_exact = (
             bool(data.get("runtime_prefix_exact", False))

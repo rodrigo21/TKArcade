@@ -6,6 +6,11 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- A new local game with an executable but a blank name derives the name
+  when it is saved (and when the executable is browsed): the executable
+  suffix is dropped (`MyGame.sh` → `MyGame`), a generic wrapper
+  (`start.sh`) uses the game folder without its platform suffix, and a
+  Ren'Py `.sh` with its `.exe` beside it uses that name.
 - Fetch Artwork opens a chooser before any image is downloaded: every
   source's candidates show as thumbnails, the row the automatic fetch
   would pick is marked **Automatic** and starts selected, and the confirm
@@ -323,6 +328,17 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- **BREAKING** for scripts that pass `--game-id local-…`: editing a
+  local game's name now moves its ID with the name while the ID still
+  follows it, and the context menu's **Change Game ID…** renames it by
+  hand. The config, profiles, artwork, winetricks state, log and history
+  move with it; Steam shortcuts keep working (they map by executable).
+  A Steam game's ID is derived and never renamed.
+- The Game ID and Game Name rows carry padlocks, closed by default
+  (`[general] edit_unlocked`): the fields are read-only until unlocked,
+  and a locked ID blocks the automatic rename that follows a name edit.
+  An unlocked ID is edited in the settings window, and the lock state
+  saves with the form.
 - The library keeps two views. The list can show each game's banner
   (the wide art behind the name in the Game column) or its square icon,
   chosen with the View menu's slider; a game without a banner keeps the

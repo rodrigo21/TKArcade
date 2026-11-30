@@ -100,6 +100,10 @@ Window {
     // [metadata] locked split into field names: a locked field is never
     // written by Download Metadata, even with the replace switch on.
     property var lockedFields: []
+    // Identity edit locks: the fields listed here are UNLOCKED. An empty
+    // list keeps the Game ID and the Game Name locked (the default).
+    property var unlockedFields: []
+    readonly property var editLockableFields: ["id", "name"]
     // Keys that carry a LockButton, mirroring config.LOCKABLE_FIELDS.
     readonly property var lockableFields: [
         "description", "developer", "publisher", "genre", "series",
@@ -1186,6 +1190,9 @@ Window {
         lockedFields = String(f.locked || "").split(",").filter(function(name) {
             return name !== ""
         })
+        unlockedFields = String(f.edit_unlocked || "").split(",").filter(function(name) {
+            return name !== ""
+        })
         regionBox.currentIndex = Math.max(0, regionBox.indexOfValue(f.region || ""))
         gameStatusBox.currentIndex = Math.max(0, gameStatusBox.indexOfValue(f.status || ""))
         steamAppIdField.text = f.steam_appid || ""
@@ -1315,6 +1322,9 @@ Window {
             "region": String(regionBox.currentValue || ""),
             "status": String(gameStatusBox.currentValue || ""),
             "locked": lockedFields.join(","),
+            "edit_unlocked": unlockedFields.join(","),
+            // An unlocked ID lets a name edit move it; a locked one wins.
+            "_auto_id": !gameSettings.editLocked("id"),
             "steam_appid": steamAppIdField.text,
             "vndb_id": vndbIdField.text,
             "vndb_release": vndbIdField.text.trim() !== "" ? releaseDraft : "",
@@ -2138,6 +2148,23 @@ Window {
         return lockedFields.indexOf(key) >= 0
     }
 
+    // Identity edit locks (Game ID and Game Name): unlocked only when the
+    // user opens the padlock.
+    function editLocked(key) {
+        return unlockedFields.indexOf(key) < 0
+    }
+
+    function toggleEditLock(key) {
+        var next = unlockedFields.slice()
+        var at = next.indexOf(key)
+        if (at >= 0) {
+            next.splice(at, 1)
+        } else {
+            next.push(key)
+        }
+        unlockedFields = next
+    }
+
     // The lock is part of the config: Save writes it, Cancel drops it.
     function toggleLock(key) {
         var next = lockedFields.slice()
@@ -2791,6 +2818,12 @@ Window {
             askNewerOverwrite()
             return false
         }
+        // Saving a game with an executable but no name uses the derived
+        // name, so a hand-typed path works as well as the Browse button.
+        if (!defaultsMode && nameField.text.trim() === ""
+                && exeField.text.trim() !== "") {
+            nameField.text = gameModel.suggestGameName(exeField.text.trim())
+        }
         // Steam games must name the type explicitly: no auto-detection and
         // no silent guess (the launcher refuses with exit 18). The defaults
         // template may stay unset, which keeps new games unset too.
@@ -2810,6 +2843,20 @@ Window {
             newerVersion = false
             return true
         }
+        // An unlocked Game ID is applied before the form writes its fields
+        // under the new ID. A locked ID ignores the typed text.
+        if (editAppid !== "" && !gameSettings.editLocked("id")) {
+            var typedId = appidField.text.trim()
+            if (typedId !== editAppid) {
+                var result = gameModel.renameGameId(editAppid, typedId)
+                if (String(result.error || "") !== "") {
+                    settingsError.text = result.error
+                    return false
+                }
+                editAppid = String(result.id || typedId)
+                appidField.text = editAppid
+            }
+        }
         var created = gameModel.saveGame(editAppid, collect())
         if (created === "") {
             settingsError.text = editAppid === ""
@@ -2819,9 +2866,14 @@ Window {
         }
         lastLoaded = snapshot()
         newerVersion = false
-        if (editAppid === "" && page !== null) {
+        var renamed = editAppid !== "" && created !== editAppid
+        if (page !== null) {
             page.select(created)
+            if (renamed) {
+                page.notify(qsTr("Game ID Changed to %1.").arg(created))
+            }
         }
+        editAppid = created
         return true
     }
 
@@ -3268,25 +3320,48 @@ Window {
                                 // labels in their own right-aligned column,
                                 // fields stretched to the frame edge.
                                 Layout.fillWidth: true
-                                Controls.TextField {
-                                    id: appidField
-                                    objectName: "settingsAppid"
+                                RowLayout {
+                                    Layout.fillWidth: true
                                     visible: editAppid !== ""
-                                    readOnly: true
-                                    Layout.fillWidth: true
                                     KirigamiLayouts.FormData.label: qsTr("Game ID:")
+                                    Controls.TextField {
+                                        id: appidField
+                                        objectName: "settingsAppid"
+                                        readOnly: (fields.is_steam || false)
+                                            || gameSettings.editLocked("id")
+                                        Layout.fillWidth: true
+                                    }
+                                    EditLockButton {
+                                        visible: !(fields.is_steam || false)
+                                        key: "id"
+                                        locked: gameSettings.editLocked("id")
+                                        onClicked: gameSettings.toggleEditLock("id")
+                                    }
                                 }
-                                Controls.TextField {
-                                    id: nameField
-                                    objectName: "settingsName"
-                                    // Always shown per-game (widgets parity); readonly and
-                                    // Steam-sourced for Steam games.
-                                    visible: !defaultsMode
-                                    readOnly: fields.is_steam || false
-                                    placeholderText: qsTr("Game Name")
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    onEditingFinished: gameSettings.refreshPrefixHint()
+                                    visible: !defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Game Name:")
+                                    Controls.TextField {
+                                        id: nameField
+                                        objectName: "settingsName"
+                                        // Always shown per-game (widgets parity);
+                                        // readonly for Steam and while the identity
+                                        // lock is closed (a new game starts open so
+                                        // its name can be typed).
+                                        readOnly: (fields.is_steam || false)
+                                            || (editAppid !== ""
+                                                && gameSettings.editLocked("name"))
+                                        placeholderText: qsTr("Game Name")
+                                        Layout.fillWidth: true
+                                        onEditingFinished: gameSettings.refreshPrefixHint()
+                                    }
+                                    EditLockButton {
+                                        visible: !(fields.is_steam || false) && editAppid !== ""
+                                        key: "name"
+                                        locked: gameSettings.editLocked("name")
+                                        onClicked: gameSettings.toggleEditLock("name")
+                                    }
                                 }
                                 // Optional identity extras, rendered as
                                 // name suffixes in the library; the saved
@@ -3808,8 +3883,7 @@ Window {
                                             } else {
                                                 exeField.text = picked
                                                 if (nameField.visible && nameField.text === "") {
-                                                    var parts = picked.split("/")
-                                                    nameField.text = parts[parts.length - 1]
+                                                    nameField.text = gameModel.suggestGameName(picked)
                                                 }
                                             }
                                             gameSettings.pendingBrowse = ""

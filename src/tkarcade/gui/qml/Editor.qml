@@ -77,11 +77,14 @@ Window {
                 return
             }
             settings.finished.connect(function (outcome) {
+                // A name edit can move a local game's ID: report the one
+                // the settings dialog ended with.
+                var finalId = settings.editAppid !== "" ? settings.editAppid : editor.appid
                 if (editor.mode === "edit") {
-                    editor.decided(outcome, editor.appid)
+                    editor.decided(outcome, finalId)
                 } else if (editor.mode === "firstrun") {
                     // Saved or dismissed: the user's intent is still to play.
-                    editor.decided("launch", editor.appid)
+                    editor.decided("launch", finalId)
                 }
                 // In menu mode the settings window is modal on the menu and
                 // its result is ignored: Launch/Cancel stay the menu's call

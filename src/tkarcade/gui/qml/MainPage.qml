@@ -577,6 +577,13 @@ Kirigami.Page {
         dialog.open(Controls.ApplicationWindow.window)
     }
 
+    function openIdRename(gid) {
+        gamesPage.idRenameTarget = gid
+        idRenameField.text = gid
+        idRenameError.text = ""
+        gamesPage.openDialog(idRenameDialog)
+    }
+
 
     function openRemoveDialog() {
         if (selectedIds.length === 0) {
@@ -702,6 +709,7 @@ Kirigami.Page {
     }
 
     property string menuGid: ""
+    property string idRenameTarget: ""
     property string menuSteamAppId: ""
     property string menuProtonDBAppId: ""
     property string menuInstall: ""
@@ -1857,6 +1865,12 @@ Kirigami.Page {
             text: qsTr("Copy Game ID")
             onTriggered: gamesPage.notify(
                 gameModel.copyText(gamesPage.menuGid))
+        }
+        Controls.MenuItem {
+            objectName: "menuChangeId"
+            visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
+            text: qsTr("Change Game ID…")
+            onTriggered: gamesPage.openIdRename(gamesPage.menuGid)
         }
         Controls.MenuItem {
             objectName: "menuCopySteamAppId"
@@ -3112,6 +3126,44 @@ Kirigami.Page {
             var n = gameModel.clearHistory(gamesPage.menuGid)
             gamesPage.notify(qsTr("Cleared %1 Session(s).").arg(n))
             historyDialog.close()
+        }
+    }
+
+    DialogWindow {
+        id: idRenameDialog
+        objectName: "gameIdRenameDialog"
+        title: qsTr("Change Game ID")
+        width: Kirigami.Units.gridUnit * 28
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Local Games Only. The Config, Profiles, Artwork, Logs and History Move to the New ID; Steam Shortcuts Keep Working.")
+        }
+        Controls.TextField {
+            id: idRenameField
+            objectName: "gameIdRenameField"
+            Layout.fillWidth: true
+            onAccepted: idRenameDialog.accepted()
+        }
+        Controls.Label {
+            id: idRenameError
+            objectName: "gameIdRenameError"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: text !== ""
+            color: Kirigami.Theme.negativeTextColor
+        }
+        onAccepted: {
+            var result = gameModel.renameGameId(gamesPage.idRenameTarget, idRenameField.text)
+            if (String(result.error || "") !== "") {
+                idRenameError.text = result.error
+                return
+            }
+            var newId = String(result.id || "")
+            idRenameError.text = ""
+            gamesPage.notify(qsTr("Game ID Changed to %1.").arg(newId))
+            gamesPage.select(newId)
+            idRenameDialog.close()
         }
     }
 

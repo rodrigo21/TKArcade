@@ -165,6 +165,9 @@ class GeneralConfig:
     launch_args: str = ""  # extra args appended to the game command
     launch_cwd: str = ""  # working-directory override ("" = exe folder for local games)
     installed_at: str = ""  # ISO instant of the first save ("" = old config, use file birth)
+    #: CSV of EDIT_UNLOCKABLE_FIELDS the user unlocked for editing. Empty
+    #: means the id and the name are locked (the default).
+    edit_unlocked: str = ""
 
 
 #: Manual game metadata: provider-filled values use the same keys later.
@@ -271,6 +274,24 @@ def normalize_locked_fields(value: object) -> str:
         names = []
     wanted = {str(name).strip().lower() for name in names}
     return ",".join(name for name in LOCKABLE_FIELDS if name in wanted)
+
+
+#: General fields whose edit lock lives in ``[general] edit_unlocked``.
+#: The list stores the UNLOCKED ones: empty means every field is locked,
+#: which is the default for new and existing configs.
+EDIT_UNLOCKABLE_FIELDS = ("id", "name")
+
+
+def normalize_edit_unlocked(value: object) -> str:
+    """Unlocked edit fields as canonical CSV ("" when all are locked)."""
+    if isinstance(value, str):
+        names = value.split(",")
+    elif isinstance(value, (list, tuple)):
+        names = [str(name) for name in value]
+    else:
+        names = []
+    wanted = {str(name).strip().lower() for name in names}
+    return ",".join(name for name in EDIT_UNLOCKABLE_FIELDS if name in wanted)
 
 
 def normalize_steam_appid(value: object) -> str:
@@ -1037,6 +1058,7 @@ _TEMPLATE_DROP_GENERAL = (
     "categories",
     "active_profile",
     "installed_at",
+    "edit_unlocked",
 )
 
 
@@ -1217,6 +1239,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "launch_args",
         "launch_cwd",
         "installed_at",
+        "edit_unlocked",
     },
     "metadata": {
         "version",
@@ -1500,6 +1523,7 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     cfg.general.launch_args = str(g.get("launch_args", ""))
     cfg.general.launch_cwd = str(g.get("launch_cwd", ""))
     cfg.general.installed_at = str(g.get("installed_at", "")).strip()
+    cfg.general.edit_unlocked = normalize_edit_unlocked(g.get("edit_unlocked", ""))
     st = _section(data, "store")
     cfg.store.kind = str(st.get("kind", "")).strip().casefold()
     cfg.store.id = str(st.get("id", "")).strip()
@@ -2471,6 +2495,42 @@ def migrate_ids() -> list[tuple[str, str]]:
         except Exception as e:
             log.warning("migrate: history rewrite for %s failed (%s)", old, e)
     return renamed
+
+
+def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
+    """Rename a local game's ID, moving everything keyed by it.
+
+    Returns "" on success, or an error message. ``cfg`` lets a caller pass
+    the already-mapped config (the automatic rename on a name change);
+    otherwise the config is read from disk. Steam IDs are derived and
+    never renamed here.
+    """
+    from . import history, running
+
+    old = str(old or "").strip()
+    new = str(new or "").strip()
+    if not old or old.isdigit() or old.startswith("steam-"):
+        return "Only Local Games Can Change Their ID."
+    if not new.startswith("local-") or not clean_local_id(new):
+        return "Use a local-<slug> ID (Lowercase Words and Dashes)."
+    if new == old:
+        return "That Is the Same ID."
+    if game_file(new).exists() or profiles_dir(new).exists():
+        return "That ID Is Already Taken."
+    record = running.read(old)
+    if record and running.is_alive(record):
+        return "Close the Game Before Changing Its ID."
+    if cfg is None:
+        try:
+            cfg = load(old)
+        except Exception:
+            return "Game Not Found."
+    _move_storage(old, new, cfg)
+    try:
+        history.rename_appid(xdg.log_file(), old, new)
+    except Exception as e:
+        log.warning("rename_game_id: history rewrite for %s failed (%s)", old, e)
+    return ""
 
 
 def export_configs(dest: str | Path) -> Path:
