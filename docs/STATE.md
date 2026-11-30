@@ -10,15 +10,16 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: eighty-seven batches. The latest: the tag picker's new-name
-  field suggests matching unchecked rows while you type (up to six,
-  store casing, Enter/click checks one, a comma keeps the manual path),
-  shared by the category and bulk Set Tags pickers. Before it: the
-  metadata preview as a per-field comparison.
-- Verified: `scripts/check.sh --qml` (890 passed, 3 skipped) on the
-  landed diff; the offscreen screenshot confirmed the completer above
-  the field with a 4 px gap in `org.kde.desktop` and Fusion, one and
-  six rows, no overlap. The venv was refreshed after the push.
+- Landed: eighty-eight batches. The latest: **Edit Categories** owns
+  Rename (rewrites every game, merges into an existing name keeping its
+  casing and icon) and Delete (the question names the game count); the
+  editor keeps only the icon and the game list. Before it: the tag
+  picker's name suggestions.
+- Verified: `scripts/check.sh --qml` (891 passed, 3 skipped) on the
+  landed diff; the offscreen screenshot confirmed the manager's three
+  buttons and the rename/delete prompts in `org.kde.desktop` and
+  Fusion, and the row elides above the half-screen cap. The venv was
+  refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). On the real display,
   check the backdrop blur, the **Release Cover** row for a VNDB game
