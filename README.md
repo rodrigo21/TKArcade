@@ -334,7 +334,9 @@ or more (top 20). Tags are not categories: they stay out of the sidebar
 and the category store. Details shows the list next to Series in a
 button that opens a checkable picker: the game's tags come first, then
 the global `tags.toml` store, and new names can be typed, with the
-matching store names offered while you type. The window
+matching store names offered while you type. A tag can carry a color
+(the tag manager's dot opens a fixed palette); its dot shows in the
+manager, the tag filter popup and the picker. The window
 grows to the longest tag — two columns when they fit, one otherwise,
 capped at 60 grid units or 80% of the screen. The button shows only the
 whole tags that fit, then a `+N` count.

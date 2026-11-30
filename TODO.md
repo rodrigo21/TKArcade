@@ -48,9 +48,10 @@ Release, only when the maintainer opens the subject:
 
 ## Tags follow-up
 
-- [ ] **Tag display polish.** Manual order and colors; only if use shows
-  the need. Chips were considered and dropped: the summary button keeps
-  the current shape.
+- [ ] **Tag display polish.** Manual order only; only if use shows the
+  need. Chips were considered and dropped, and colors landed as dots in
+  the manager, filter and picker (the Details row and library column
+  stay theme-colored).
 
 ## 2.0
 

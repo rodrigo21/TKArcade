@@ -20,6 +20,12 @@ DialogWindow {
     // Canonical casing of the row being renamed or deleted.
     property string target: ""
     property string message: ""
+    // The fixed palette: Breeze tones that read as dots on both themes.
+    // An empty entry is "no color".
+    readonly property var tagPalette: [
+        "#1d99f3", "#1cdc9a", "#fdbc4b", "#f67400",
+        "#da4453", "#e93c8c", "#9b59b6", "#7f8c8d",
+    ]
     // The initial width follows the longest row, because a tag is user
     // data and the default 24 grid units elides it. The cap is half the
     // screen, so a long name widens the window but never floods it.
@@ -43,11 +49,31 @@ DialogWindow {
     function reload() {
         var tags = gameModel.allTags()
         var counts = gameModel.tagCounts()
+        var colors = gameModel.tagColors()
         var out = []
         for (var i = 0; i < tags.length; i++) {
-            out.push({"name": tags[i], "count": counts[tags[i]] || 0})
+            out.push({
+                "name": tags[i],
+                "count": counts[tags[i]] || 0,
+                "color": colors[tags[i]] || ""
+            })
         }
         rows = out
+    }
+
+    function openPalette(name, button) {
+        manager.target = name
+        palettePopup.parent = button
+        palettePopup.open()
+    }
+
+    function pickColor(value) {
+        if (manager.target === "") {
+            return
+        }
+        palettePopup.close()
+        manager.message = gameModel.setTagColor(manager.target, value)
+        manager.reload()
     }
 
     function hasUnused() {
@@ -103,6 +129,33 @@ DialogWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
+                        Controls.Button {
+                            objectName: "tagColor_" + modelData.name
+                            Layout.preferredWidth: Kirigami.Units.gridUnit
+                            Layout.preferredHeight: Kirigami.Units.gridUnit
+                            padding: 0
+                            text: ""
+                            Accessible.name: qsTr("Tag Color")
+                            Controls.ToolTip.text: qsTr("Tag Color")
+                            Controls.ToolTip.visible: hovered
+                            // A hollow ring when the tag has no color: the
+                            // dot is also the only way to give it one.
+                            background: Item {
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Kirigami.Units.gridUnit * 0.6
+                                    height: width
+                                    radius: width / 2
+                                    color: String(modelData.color || "") !== ""
+                                        ? modelData.color : "transparent"
+                                    border.width: String(modelData.color || "") !== ""
+                                        ? 0 : 1
+                                    border.color: Kirigami.Theme.textColor
+                                    opacity: String(modelData.color || "") !== "" ? 1 : 0.5
+                                }
+                            }
+                            onClicked: manager.openPalette(modelData.name, this)
+                        }
                         Controls.Label {
                             Layout.fillWidth: true
                             objectName: "tagManagerName_" + modelData.name
@@ -150,6 +203,40 @@ DialogWindow {
             onClicked: {
                 manager.message = gameModel.pruneTags()
                 manager.changed()
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: palettePopup
+        objectName: "tagColorPopup"
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        padding: Kirigami.Units.smallSpacing
+        x: 0
+        y: parent ? parent.height + Kirigami.Units.smallSpacing : 0
+        GridLayout {
+            columns: 3
+            rowSpacing: Kirigami.Units.smallSpacing
+            columnSpacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: [""].concat(manager.tagPalette)
+                delegate: Controls.Button {
+                    required property var modelData
+                    objectName: "tagColorChoice_" + modelData
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 1.4
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.4
+                    text: ""
+                    icon.name: modelData === ""
+                        ? gameModel.iconName(["edit-clear-symbolic", "edit-clear"]) : ""
+                    background: Rectangle {
+                        radius: width / 2
+                        color: modelData !== "" ? modelData : Kirigami.Theme.backgroundColor
+                        border.width: 1
+                        border.color: Kirigami.Theme.textColor
+                    }
+                    onClicked: manager.pickColor(modelData)
+                }
             }
         }
     }

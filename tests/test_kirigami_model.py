@@ -521,6 +521,60 @@ def test_tag_manager_rename_merge_delete_and_prune(qgui_app, xdg_env):
     assert source.allTags() == ["Indie"]
 
 
+def test_tag_colors_store_and_lifecycle(qgui_app, xdg_env):
+    """Colors ride in tags.toml and follow rename, merge, delete and prune."""
+    from tkarcade.gui.model import GameListModel
+
+    for appid, tags in (
+        ("local-a", ["Co-op", "Indie"]),
+        ("local-b", ["Co-op", "Completed"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.metadata.tags = tags
+        C.save(cfg)
+
+    source = GameListModel()
+    assert C.load_tag_colors() == {}
+    assert source.setTagColor("co-op", "#DA4453") == "Color Set."
+    assert C.load_tag_colors() == {"Co-op": "#da4453"}
+    # Every other save_tags caller keeps the table.
+    C.save_tags(C.load_tags() + ["Ghost"])
+    assert C.load_tag_colors() == {"Co-op": "#da4453"}
+
+    assert source.setTagColor("Co-op", "red") == "Color Cleared."
+    assert C.load_tag_colors() == {}
+    assert source.setTagColor("Ghost", "#7f8c8d") == "Color Set."
+    assert source.setTagColor("Ghost", "") == "Color Cleared."
+    assert source.setTagColor("Missing", "#1d99f3") == "Tag Not Found."
+    assert source.setTagColor("", "#1d99f3") == "Pick a Tag First."
+
+    # A rename carries the color; a merge keeps the target's; a merge into
+    # an uncolored target inherits the old one.
+    assert source.setTagColor("Co-op", "#1d99f3") == "Color Set."
+    assert source.renameTag("Co-op", "Multiplayer") == ("Renamed Co-op to Multiplayer (2 Game(s)).")
+    assert C.load_tag_colors() == {"Multiplayer": "#1d99f3"}
+    assert source.setTagColor("Completed", "#fdbc4b") == "Color Set."
+    assert source.renameTag("Multiplayer", "Completed") == (
+        "Merged Multiplayer into Completed (2 Game(s))."
+    )
+    assert C.load_tag_colors() == {"Completed": "#fdbc4b"}
+    assert source.renameTag("Completed", "Indie") == ("Merged Completed into Indie (2 Game(s)).")
+    assert C.load_tag_colors() == {"Indie": "#fdbc4b"}
+
+    assert source.deleteTag("Indie") == "Deleted Indie (2 Game(s))."
+    assert C.load_tag_colors() == {}
+
+    # Prune drops the colors of the names it removes.
+    C.save_tags(["Ghost"])
+    source.refresh()
+    assert source.setTagColor("Ghost", "#9b59b6") == "Color Set."
+    assert source.pruneTags() == "Removed 1 Unused Tag(s)."
+    assert C.load_tag_colors() == {}
+
+
 def test_open_protondb_rejects_local(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 
