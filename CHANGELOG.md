@@ -328,6 +328,9 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- The library list and the cards show a vertical scroll bar when the
+  games overflow the window, so a long library no longer scrolls
+  invisibly.
 - The Cards view virtualizes its grid: only the visible cards exist and
   decode their covers at about twice the displayed width, so a large
   library no longer keeps every full-size cover in memory; the list's

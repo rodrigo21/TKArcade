@@ -181,7 +181,8 @@ Kirigami.Page {
     // empty columns, so the width is computed and pinned per card.
     readonly property real cardWidth: Math.max(
         Kirigami.Units.gridUnit * 6,
-        (cardGrid.width - Kirigami.Units.largeSpacing * (cardColumns + 2))
+        (cardGrid.width - Kirigami.Units.largeSpacing * (cardColumns + 2)
+            - (cardVBar.visible ? cardVBar.width : 0))
             / Math.max(1, cardColumns))
     // Footer and content height beyond the 2:3 banner; every card shares it.
     readonly property real cardHeight: cardWidth * 1.5 + Kirigami.Units.gridUnit * 4.8
@@ -2249,6 +2250,10 @@ Kirigami.Page {
         }
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
         TableView {
             id: gameTable
             objectName: "gameTable"
@@ -2266,8 +2271,7 @@ Kirigami.Page {
             Controls.ScrollBar.horizontal: Controls.ScrollBar {
                 objectName: "tableHScroll"
                 policy: Controls.ScrollBar.AsNeeded
-            }
-            selectionModel: QQmlModels.ItemSelectionModel {
+            }            selectionModel: QQmlModels.ItemSelectionModel {
                 model: gameFilter
             }
             columnWidthProvider: function(column) {
@@ -2704,6 +2708,30 @@ Kirigami.Page {
                 onTapped: gamesPage.clearSelection()
             }
         }
+        // A TableView is a Flickable: the vertical bar is a sibling in a
+        // row so it reserves its own strip instead of floating over the
+        // last column.
+        Controls.ScrollBar {
+            id: tableVBar
+            objectName: "tableVScroll"
+            orientation: Qt.Vertical
+            Layout.fillHeight: true
+            policy: Controls.ScrollBar.AsNeeded
+            size: gameTable.visibleArea.heightRatio
+            Binding {
+                target: tableVBar
+                property: "position"
+                value: gameTable.visibleArea.yPosition
+                when: !tableVBar.pressed
+            }
+            onPositionChanged: {
+                if (tableVBar.pressed) {
+                    gameTable.contentY = position
+                        * Math.max(0, gameTable.contentHeight - gameTable.height)
+                }
+            }
+        }
+        }
         }
         // Foot rule above the status line: same hairline family as
         // the header lines (the status label reserves its padding).
@@ -2854,11 +2882,18 @@ Kirigami.Page {
         model: gameFilter
         flow: GridView.LeftToRight
         leftMargin: Kirigami.Units.largeSpacing
-        rightMargin: Kirigami.Units.largeSpacing
         topMargin: Kirigami.Units.largeSpacing
         bottomMargin: Kirigami.Units.largeSpacing
         cellWidth: gamesPage.cardWidth + Kirigami.Units.largeSpacing
         cellHeight: gamesPage.cardHeight + Kirigami.Units.largeSpacing
+        Controls.ScrollBar.vertical: Controls.ScrollBar {
+            id: cardVBar
+            objectName: "cardVScroll"
+            policy: Controls.ScrollBar.AsNeeded
+        }
+        // Keep the cards clear of the floating bar.
+        rightMargin: Kirigami.Units.largeSpacing
+            + (cardVBar.visible ? cardVBar.width : 0)
         onCountChanged: gamesPage.ensureSelection()
         delegate: GameCard {
             width: gamesPage.cardWidth
