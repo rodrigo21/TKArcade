@@ -38,14 +38,18 @@ wide banner per row.
 3. The model exposes `gameBanner` (`artmod.resolve(appid, "banner",
    artwork_appid)`: manual banner, downloaded cache or Steam's landscape
    header), separate from `gameCover`.
-4. The cards use a `GridLayout` with `columns: gamesPage.cardColumns`
-   instead of `CardsLayout`, so the count is exact and not a width
-   heuristic. The View menu's slider is "Cards per Row", 2 to 6, four by
-   default; cards fill their column (`Layout.fillWidth`) and no longer
-   carry the 18 grid unit cap. Every cover uses the same 2:3 frame
-   (`banner.height: width * 1.5`) and keeps its own proportion with
-   `PreserveAspectFit`, so the grid rows stay even and a cover of another
-   proportion letterboxes instead of being cropped.
+4. The cards use a virtualized `GridView` (`model: gameFilter`,
+   `cellWidth`/`cellHeight` from `cardColumns`) instead of a
+   `GridLayout`/`Repeater`: only the visible cards exist and decode
+   their art, and the exact column count comes from the cell width. The
+   View menu's slider is "Cards per Row", 2 to 6, four by default; cards
+   fill their column and no longer carry the 18 grid unit cap. Every
+   cover uses the same 2:3 frame (`banner.height: width * 1.5`) and
+   keeps its own proportion with `PreserveAspectFit`, so the rows stay
+   even and a cover of another proportion letterboxes instead of being
+   cropped; the art decodes at about twice its displayed width, never at
+   the stored resolution, so a large library does not keep hundreds of
+   full-size covers in memory.
 5. One slider, contextual to the view: `Icon`/`Banner` in the list and
    the column count in the cards; its label and value follow
    `viewMode`. The View popup has a fixed width, so the slider's

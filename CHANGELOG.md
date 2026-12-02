@@ -328,6 +328,10 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- The Cards view virtualizes its grid: only the visible cards exist and
+  decode their covers at about twice the displayed width, so a large
+  library no longer keeps every full-size cover in memory; the list's
+  banner and icon decode at their slot size too.
 - **BREAKING** for scripts that pass `--game-id local-…`: editing a
   local game's name now moves its ID with the name while the ID still
   follows it, and the context menu's **Change Game ID…** renames it by

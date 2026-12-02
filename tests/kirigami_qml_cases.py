@@ -1461,7 +1461,6 @@ def test_card_columns_follow_the_setting(qgui_app, xdg_env):
     assert page.property("cardColumns") == 4
     page.setProperty("viewMode", "cards")
     QTest.qWait(150)
-    assert layout.property("columns") == 4
     cards = _delegate_rows(layout)
     banners = [card.findChild(QQuickItem, "cardBanner") for card in cards]
     assert all(banner is not None for banner in banners)
@@ -1471,7 +1470,6 @@ def test_card_columns_follow_the_setting(qgui_app, xdg_env):
     for columns in (3, 2, 6):
         page.setProperty("cardColumns", columns)
         QTest.qWait(150)
-        assert layout.property("columns") == columns
         cards = _delegate_rows(layout)
         tops = [round(card.property("y")) for card in cards]
         assert tops.count(min(tops)) == min(columns, len(cards))

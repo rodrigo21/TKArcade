@@ -69,6 +69,9 @@ Kirigami.Card {
         // implicitHeight, so the fixed frame has to replace that binding
         // (plain `height` is ignored).
         implicitHeight: gameCard.width * 1.5
+        // Decode at roughly twice the display width: full-resolution
+        // covers for hundreds of cards are the main memory cost.
+        sourceSize.width: Math.round(gameCard.width * 2)
         // The frame is fixed, the art is not cropped: a cover of another
         // proportion letterboxes on the card background instead.
         fillMode: Image.PreserveAspectFit

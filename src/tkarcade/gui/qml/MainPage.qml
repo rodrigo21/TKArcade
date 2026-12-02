@@ -181,8 +181,10 @@ Kirigami.Page {
     // empty columns, so the width is computed and pinned per card.
     readonly property real cardWidth: Math.max(
         Kirigami.Units.gridUnit * 6,
-        (cardScroller.availableWidth
-            - Kirigami.Units.largeSpacing * (cardColumns - 1)) / Math.max(1, cardColumns))
+        (cardGrid.width - Kirigami.Units.largeSpacing * (cardColumns + 2))
+            / Math.max(1, cardColumns))
+    // Footer and content height beyond the 2:3 banner; every card shares it.
+    readonly property real cardHeight: cardWidth * 1.5 + Kirigami.Units.gridUnit * 4.8
     // TableView caches its row heights: the banner mode doubles them.
     // Deferred: a direct forceLayout() runs before the delegates rebind
     // their implicitHeight and caches the old height again.
@@ -2322,6 +2324,7 @@ Kirigami.Page {
                         source: (model?.gameBanner ?? "") !== ""
                             ? "file://" + model.gameBanner : ""
                         fillMode: Image.PreserveAspectFit
+                        sourceSize.height: Math.round(rowCell.height * 2)
                         asynchronous: true
                     }
                     Rectangle {
@@ -2458,6 +2461,7 @@ Kirigami.Page {
                                 // header, which would otherwise become a
                                 // thin band with empty bars around it.
                                 fillMode: Image.PreserveAspectCrop
+                                sourceSize.width: 64
                                 asynchronous: true
                             }
                             Kirigami.Icon {
@@ -2838,46 +2842,43 @@ Kirigami.Page {
         }
     }
 
-    Controls.ScrollView {
-        id: cardScroller
-        objectName: "cardScroller"
+    // Virtualized grid: only the visible cards exist and decode their
+    // art. A Repeater over the whole model decoded every cover and cost
+    // hundreds of MB with a large library.
+    GridView {
+        id: cardGrid
+        objectName: "cardLayout"
         anchors.fill: parent
         visible: gamesPage.viewMode === "cards"
         clip: true
-        ColumnLayout {
-            width: cardScroller.availableWidth
-            GridLayout {
-                id: cardLayout
-                objectName: "cardLayout"
-                Layout.fillWidth: true
-                Layout.topMargin: Kirigami.Units.largeSpacing
-                // Exact columns: the CardsLayout heuristic cannot be
-                // steered (its maximumColumns defaults to 2).
-                columns: gamesPage.cardColumns
-                columnSpacing: Kirigami.Units.largeSpacing
-                rowSpacing: Kirigami.Units.largeSpacing
-                Repeater {
-                    model: gameFilter
-                    delegate: GameCard {
-                        cardWidth: gamesPage.cardWidth
-                        previewEnabled: gamesPage.backgroundPreview
-                        boldText: gamesPage.boldLibraryText
-                        selected: gamesPage.selectedIds.indexOf(gameId) >= 0
-                        onPlayRequested: (gid) => gameModel.play(gid)
-                        onRowTapped: (gid, mods) => gamesPage.tapGame(gid, mods)
-                        onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
-                        onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)
-                        onTerminateRequested: (gid) => gameModel.terminate(gid)
-                    }
-                }
-            }
-            Kirigami.PlaceholderMessage {
-                Layout.fillWidth: true
-                visible: gameFilter.rowCount() === 0
-                text: qsTr("No Games Yet")
-                explanation: qsTr("Add a Native Linux Game to Get Started.")
-            }
+        model: gameFilter
+        flow: GridView.LeftToRight
+        leftMargin: Kirigami.Units.largeSpacing
+        rightMargin: Kirigami.Units.largeSpacing
+        topMargin: Kirigami.Units.largeSpacing
+        bottomMargin: Kirigami.Units.largeSpacing
+        cellWidth: gamesPage.cardWidth + Kirigami.Units.largeSpacing
+        cellHeight: gamesPage.cardHeight + Kirigami.Units.largeSpacing
+        onCountChanged: gamesPage.ensureSelection()
+        delegate: GameCard {
+            width: gamesPage.cardWidth
+            height: gamesPage.cardHeight
+            cardWidth: gamesPage.cardWidth
+            previewEnabled: gamesPage.backgroundPreview
+            boldText: gamesPage.boldLibraryText
+            selected: gamesPage.selectedIds.indexOf(gameId) >= 0
+            onPlayRequested: (gid) => gameModel.play(gid)
+            onRowTapped: (gid, mods) => gamesPage.tapGame(gid, mods)
+            onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
+            onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)
+            onTerminateRequested: (gid) => gameModel.terminate(gid)
         }
+    }
+    Kirigami.PlaceholderMessage {
+        anchors.centerIn: parent
+        visible: gamesPage.viewMode === "cards" && gameFilter.rowCount() === 0
+        text: qsTr("No Games Yet")
+        explanation: qsTr("Add a Native Linux Game to Get Started.")
     }
 
     footer: RowLayout {
