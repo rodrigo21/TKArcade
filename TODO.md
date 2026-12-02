@@ -45,6 +45,10 @@ Release, only when the maintainer opens the subject:
   env-override test) and the 580.x NVIDIA README; both are
   OpenGL/GLX-only, so Vulkan needs its own present mode and the presets
   carry that in their `note`.
+- [ ] **Real-display pass for items 7–11.** Backdrop blur, the VNDB
+  Release Cover row, the long combos, the two views with bold and the
+  identity padlocks, and memory with 500 games. Steps in
+  `docs/runbooks/real-display-checks.md`.
 
 ## Tags follow-up
 

@@ -1,8 +1,9 @@
 # Real-display checks
 
-Status: passed (2026-10-24) on Plasma Wayland; the two failures it
-found (stacked Launch rows, shell ignoring the language) are fixed.
-Runbook for the items offscreen tests cannot verdict.
+Status: items 1–6 re-checked (2026-12-02) on Plasma Wayland and pass;
+the two failures of the first pass (stacked Launch rows, shell ignoring
+the language) are fixed. Items 7–11 were added 2026-12-02 and are still
+pending. Runbook for the items offscreen tests cannot verdict.
 
 The QML suite asserts geometry, state and dispatch on `QT_QPA_PLATFORM=
 offscreen`. That cannot answer "does the tray menu appear under the
@@ -211,16 +212,115 @@ description.
 Where: `backends/audio.py` (`list_sinks`, long-form parse),
 `qml/GameSettings.qml` (audio combo).
 
+## 7. Backdrop blur
+
+Preparo: a game with background or banner art, Preferences → Interface
+with `library_backdrop` on and Visibility at 30–60%.
+
+1. Select the game: the sharp aspect-fit picture sits on a blurred
+   copy that fills the page (no black bars, no hard edge).
+2. Switch the selection: the blurred fill follows without flashes or
+   stale pixels.
+3. Change the Visibility slider and reopen: the dim changes, the blur
+   stays.
+
+Accept: the fill behind the sharp picture is blurred and continuous on
+the real GPU.
+
+Fails if: the fill stays flat/black (the `MultiEffect` path did not
+run), the sharp picture is cropped, or banding/artefacts appear.
+
+Where: `qml/MainPage.qml` (backdrop items), `decisions/background-fit.md`;
+offscreen software scenegraph does not draw `MultiEffect`.
+
+## 8. VNDB Release Cover
+
+Preparo: a visual novel with `[metadata] vndb_id` and a picked release
+(`vndb_release`); open `TKARCADE_OPEN=artwork:<appid>` and run Fetch
+Artwork.
+
+1. The cover candidates list the visual novel's image first and the
+   picked release's packaging front (**Release Cover**) after it.
+2. The automatic pick stays the visual novel image; picking Release
+   Cover downloads it as the cover.
+3. Clearing `vndb_release` removes the Release Cover candidate.
+
+Accept: the release front appears only with a picked release, after the
+VN image, with the correct preview.
+
+Where: `decisions/artwork-vndb-release.md`, `gui/model.py` artwork
+candidates.
+
+## 9. Long combos in the large windows
+
+Preparo: a local game on Wine/UMU with a few installed versions.
+
+1. Settings → Runtime/Compatibility/Display: open the Wine build,
+   Proton, DXVK, vkd3d, language and release combos one by one.
+2. Each popup fits the screen, scrolls when long and does not run under
+   the footer; the selected row is visible on open.
+
+Accept: every long list opens complete.
+
+Fails if: a combo opens clipped to a few rows, overflows the window, or
+cannot reach the last entry.
+
+Where: `qml/AppComboBox.qml`, `qml/GameSettings.qml`; the offscreen
+window height differs.
+
+## 10. Views, bold and identity locks
+
+Preparo: the seeded profile, or the real library.
+
+1. List Art: Icon and Banner; the banner shows at 2.14:1 in the Game
+   column, 8 grid units tall, name over it, no stretch.
+2. Cards: four columns by default, 2:3 frames, covers not cropped;
+   changing Cards per Row reflows the grid.
+3. Preferences → Interface → **Bold Library Text** with the backdrop
+   off: name and columns are heavier.
+4. View → the popup is 180 px wide, "Cards per Row: N", no clipping.
+5. Restart: view, list art and column count come back.
+6. Identity: Game ID and Game Name padlocks are closed; unlocking
+   allows editing; a locked ID ignores a name edit; Steam games show no
+   padlock.
+
+Accept: all three surfaces match the offscreen screenshots at the real
+DPI, and the choices survive a restart.
+
+Where: `decisions/library-views.md`, `decisions/edit-locks.md`.
+
+## 11. Memory with a large library
+
+Preparo: the real library (500+ games) or a populated profile.
+
+1. Start in List; note the process RSS after the window settles.
+2. Switch to Cards; note RSS after the grid settles.
+3. Change Cards per Row; switch back to List; RSS must not keep
+   growing per switch.
+4. Hover/select a few games; the backdrop preview does not leak.
+
+Accept: Cards stays close to List (benchmark offscreen: ~285 MB List,
+~307 MB Cards with 12 delegates), no runaway growth when switching.
+
+Fails if: RSS grows per card/page, or stays hundreds of MB above List.
+
+Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
+
 ## Results
 
 | # | Item | Date | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Tray menu | 2026-10-24 | ok | Native `QMenu` under the icon |
-| 2 | Settings layout | 2026-10-24 | ok | Launch tab stacked labels (fixed); re-checked in en and pt_BR, at the default and minimum width |
-| 3 | Table and header | 2026-10-24 | ok | Drag/reorder/sort, resize, autofit, persistence after restart |
-| 4 | Category/Artwork | 2026-10-24 | ok | Seeded cover and banner render; filter applies |
-| 5 | pt_BR in situ | 2026-10-24 | ok | The shell installed no catalog at all (fixed); clean on the second run |
-| 6 | Audio sink picker | 2026-10-24 | ok | Descriptions listed, node name saved |
+| 1 | Tray menu | 2026-12-02 | ok | Native `QMenu` under the icon |
+| 2 | Settings layout | 2026-12-02 | ok | Launch tab stacked labels (fixed); re-checked in en and pt_BR, at the default and minimum width |
+| 3 | Table and header | 2026-12-02 | ok | Drag/reorder/sort, resize, autofit, persistence after restart |
+| 4 | Category/Artwork | 2026-12-02 | ok | Seeded cover and banner render; filter applies |
+| 5 | pt_BR in situ | 2026-12-02 | ok | The shell installed no catalog at all (fixed); clean on the second run |
+| 6 | Audio sink picker | 2026-12-02 | ok | Descriptions listed, node name saved |
+| 7 | Backdrop blur | — | pending | Real GPU only |
+| 8 | VNDB Release Cover | — | pending | Needs a release pick |
+| 9 | Long combos | — | pending | Wine/Proton/DXVK/vkd3d/language/release |
+| 10 | Views, bold and locks | — | pending | Banner, cards, bold, popup, restart, identity |
+| 11 | Memory, 500 games | — | pending | List vs Cards RSS |
 
 Fill Result with `ok` or `failed`; a failure gets its own `TODO.md` item
 (or branch) with the screenshot attached. When the pass is clean, delete
