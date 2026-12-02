@@ -180,6 +180,12 @@ failure. `AGENTS.md` links here.
   from a requested count. A user-controlled count needs a plain
   `GridLayout { columns: n }` with `Layout.fillWidth` cards (measured
   when the cards view gained Cards per Row).
+- A `Flickable` (and therefore `TableView`/`GridView`) draws no scroll
+  bar on its own: attach `Controls.ScrollBar.vertical` (or
+  `.horizontal`) with `policy: AsNeeded`. An attached vertical bar
+  floats over the last column; the list puts the bar in a `RowLayout`
+  sibling instead, bound to `visibleArea`, so it reserves its strip.
+  The cards keep the attached bar and add a right margin for it.
 - `Controls.ScrollView` manages its content x/y itself: never position
   content with `x` or anchors (silently reset, no warning) — wrap in a
   plain Item and center inside that instead. Scrolling needs the

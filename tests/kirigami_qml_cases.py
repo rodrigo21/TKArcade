@@ -1628,6 +1628,48 @@ def test_change_game_id_from_the_dialog(qgui_app, xdg_env, tmp_path):
     qgui_app.processEvents()
 
 
+def test_library_vertical_scrollbars(qgui_app, xdg_env):
+    """The list and the cards show a vertical bar when they overflow."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for i in range(60):
+        cfg = C.GameConfig()
+        cfg.general.appid = f"local-scroll{i:02d}"
+        cfg.general.name = f"Scroll {i:02d}"
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    QTest.qWait(250)
+    table = win.findChild(QQuickItem, "gameTable")
+    vbar = win.findChild(QQuickItem, "tableVScroll")
+    assert vbar is not None
+    assert table.property("contentHeight") > table.property("height")
+    assert vbar.property("visible") is True
+    assert vbar.property("width") > 0
+    # The bar reserves its own strip: it starts at the table's right edge
+    # instead of floating over the last column.
+    assert vbar.property("x") >= table.property("width") - 1
+
+    page.setProperty("viewMode", "cards")
+    QTest.qWait(250)
+    cards = win.findChild(QQuickItem, "cardLayout")
+    card_bar = win.findChild(QQuickItem, "cardVScroll")
+    assert card_bar is not None
+    assert cards.property("contentHeight") > cards.property("height")
+    assert card_bar.property("visible") is True
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_card_mouse_gestures(qgui_app, xdg_env):
     """Card clicks select, Ctrl extends, right-click opens the menu.
 
@@ -4590,7 +4632,7 @@ def test_table_delegates_never_lookup_by_visual_row():
     # RowClickHandler.qml resolves to nothing and clicks die silent.
     text = (pathlib.Path(kapp.__file__).parent / "qml" / "MainPage.qml").read_text()
     assert "RowClickHandler {\n                        gid:" not in text
-    assert text.count("RowClickHandler {\n                        page: gamesPage") == 4
+    assert len(re.findall(r"RowClickHandler \{\s*\n\s*page: gamesPage", text)) == 4
     handler = (pathlib.Path(kapp.__file__).parent / "qml" / "RowClickHandler.qml").read_text()
     assert "required property var page" in handler
     assert "gamesPage." not in handler
@@ -5322,14 +5364,13 @@ def test_window_chrome_geometry(qgui_app, xdg_env):
     # Same box as the per-cell dividers: gutter width (36) minus 1px.
     assert full.property("x") == 36 - 1
     # Overlay sibling of the table: same top and bottom, never scrolls.
-    assert abs(full.property("y") - table.property("y")) <= 1
+    # The table now sits inside the scroll-bar row, so map it into the
+    # overlay's parent before comparing.
+    host = full.parentItem()
+    table_top = table.mapToItem(host, QPointF(0, 0)).y()
+    assert abs(full.property("y") - table_top) <= 1
     assert (
-        abs(
-            full.property("y")
-            + full.property("height")
-            - table.property("y")
-            - table.property("height")
-        )
+        abs(full.property("y") + full.property("height") - table_top - table.property("height"))
         <= 1
     )
 
@@ -5340,12 +5381,7 @@ def test_window_chrome_geometry(qgui_app, xdg_env):
     assert strip.property("width") == 36
     assert abs(strip.property("y") - header.property("height")) <= 1
     assert (
-        abs(
-            strip.property("y")
-            + strip.property("height")
-            - table.property("y")
-            - table.property("height")
-        )
+        abs(strip.property("y") + strip.property("height") - table_top - table.property("height"))
         <= 1
     )
 
@@ -5354,7 +5390,7 @@ def test_window_chrome_geometry(qgui_app, xdg_env):
     assert foot is not None
     assert foot.property("height") == 1
     assert round(float(foot.property("width") or 0), 1) == round(
-        float(table.property("width") or 0), 1
+        float(foot.parentItem().property("width") or 0), 1
     )
     table_bottom = table.mapToScene(QPointF(0, 0)).y() + float(table.property("height") or 0)
     foot_bottom = foot.mapToScene(QPointF(0, 0)).y() + float(foot.property("height") or 0)
