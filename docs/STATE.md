@@ -10,13 +10,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: ninety-one batches. The latest: a local game's ID follows
-  the name while it matches the old slug, the context menu's **Change
-  Game ID…** and an unlocked Game ID field rename it by hand (config,
-  profiles, artwork, logs, history move), and the Game ID and Game Name
-  rows start behind closed padlocks (`[general] edit_unlocked`); a
-  locked ID blocks the automatic rename. Before it: the two library
-  views.
+- Landed: ninety-two batches. The latest: the Cards view is a
+  virtualized `GridView` (only visible cards exist, covers decode at
+  ~2× the displayed width) and the list banner/icon decode at slot
+  size; 500 synthetic games measured ~285 MB in List and ~307 MB in
+  Cards with 12 delegates. Before it: local ID rename and the identity
+  padlocks.
 - Verified: `scripts/check.sh --qml` (895 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
