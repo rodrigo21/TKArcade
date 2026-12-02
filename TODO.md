@@ -45,10 +45,11 @@ Release, only when the maintainer opens the subject:
   env-override test) and the 580.x NVIDIA README; both are
   OpenGL/GLX-only, so Vulkan needs its own present mode and the presets
   carry that in their `note`.
-- [ ] **Real-display pass for items 7–11.** Backdrop blur, the VNDB
-  Release Cover row, the long combos, the two views with bold and the
-  identity padlocks, and memory with 500 games. Steps in
-  `docs/runbooks/real-display-checks.md`.
+- [ ] **Real-display check: VNDB Release Cover (runbook item 8).** A
+  visual novel with `vndb_id` and a release pick: the release packaging
+  front appears after the VN image in the Fetch Artwork cover
+  candidates. The other new display items (blur, combos, views, bold,
+  locks, memory) passed 2026-12-02.
 
 ## Tags follow-up
 
