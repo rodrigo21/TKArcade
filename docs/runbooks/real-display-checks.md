@@ -1,9 +1,9 @@
 # Real-display checks
 
-Status: items 1–6 re-checked (2026-12-02) on Plasma Wayland and pass;
-the two failures of the first pass (stacked Launch rows, shell ignoring
-the language) are fixed. Items 7–11 were added 2026-12-02; 7, 9, 10 and 11 pass, 8
-awaits a real VNDB release pick. Runbook for the items offscreen tests cannot verdict.
+Status: every item in the table passed on 2026-12-02 on Plasma
+Wayland; the two failures of the first pass (stacked Launch rows,
+shell ignoring the language) are fixed. Items 7–11 were added on that
+date. Runbook for the items offscreen tests cannot verdict.
 
 The QML suite asserts geometry, state and dispatch on `QT_QPA_PLATFORM=
 offscreen`. That cannot answer "does the tray menu appear under the
@@ -317,7 +317,7 @@ Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
 | 5 | pt_BR in situ | 2026-12-02 | ok | The shell installed no catalog at all (fixed); clean on the second run |
 | 6 | Audio sink picker | 2026-12-02 | ok | Descriptions listed, node name saved |
 | 7 | Backdrop blur | 2026-12-02 | ok | Blurred fill behind the sharp art, 500-game profile |
-| 8 | VNDB Release Cover | — | pending | Needs a release pick |
+| 8 | VNDB Release Cover | 2026-12-02 | ok | Real VN with a release pick |
 | 9 | Long combos | 2026-12-02 | ok | Wine/Proton/DXVK/vkd3d/language/release |
 | 10 | Views, bold and locks | 2026-12-02 | ok | Banner, cards, bold, popup, restart, identity |
 | 11 | Memory, 500 games | 2026-12-02 | ok | 500-game profile; List/Cards stable |
