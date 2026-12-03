@@ -206,6 +206,13 @@ failure. `AGENTS.md` links here.
   3, Tray 4) over a `StackLayout`: a test that measures a tab switches
   the current index to it first, as the first tab is the only one laid
   out at load.
+- A full-size `Item` overlay carrying its own `HoverHandler` swallows
+  hover from the siblings painted below it. The library's row preview
+  used to sit above the game-name cell, so the status and validation
+  badge tooltips never opened in the list. Hang the preview handler off
+  the cell (an ancestor) and declare the overlay below the content;
+  popups still paint above it. `nameCell.badgeHovered` keeps the two
+  tooltips from opening together.
 - A dialog that lists names the user typed (tags, categories) sizes
   its width from the longest row with a documented cap: half the screen
   for the tag manager, 60 grid units or 80% of the screen for the

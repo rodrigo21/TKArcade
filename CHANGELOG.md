@@ -392,6 +392,11 @@ Breaking config changes are called out explicitly under `Changed`.
   whole height.
 
 ### Fixed
+- The list's validation and status badges show their tooltips again:
+  the background-preview overlay covered the name cell and swallowed
+  the badge hover, so only the card view explained the issue. The
+  preview now hangs off the cell, below the row content, and stays
+  closed while a badge tooltip is open.
 - The library window and the editor/pre-launch windows report `tkarcade`
   as their Wayland app id, matching the installed desktop entry, so
   Plasma's task manager shows the TKArcade icon instead of the generic
