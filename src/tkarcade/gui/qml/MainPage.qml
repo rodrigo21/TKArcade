@@ -2415,12 +2415,22 @@ Kirigami.Page {
                 }
                 // game: icon plus name
                 Item {
+                    id: nameCell
                     visible: logical === 1
                     anchors.fill: parent
+                    // Set by the badge hover handlers: the preview tooltip
+                    // stays out of the way while one of them is open.
+                    property bool badgeHovered: false
                     // The running frame overhangs into the gutter column,
                     // whose delegate is a sibling painted later: raise this
                     // cell while it shows, or the frame reads as a bracket.
                     z: (model?.gameRunning ?? false) ? 1 : 0
+                    // The row preview hangs off the whole name cell, not
+                    // an overlay: a full-size item with its own handler
+                    // painted above would swallow hover from the badges.
+                    HoverHandler {
+                        id: rowPreviewHover
+                    }
                     RowClickHandler {
                         page: gamesPage
                         gid: model?.gameId ?? ""
@@ -2440,6 +2450,27 @@ Kirigami.Page {
                         color: "transparent"
                         border.width: 2
                         border.color: Kirigami.Theme.positiveTextColor
+                    }
+                    // Loaded only in the name column: one preview per row,
+                    // not one per cell. It sits below the row content so
+                    // the badges keep the hover.
+                    Loader {
+                        objectName: "rowBackgroundPreviewLoader"
+                        z: -1
+                        active: logical === 1
+                        anchors.fill: parent
+                        sourceComponent: Component {
+                            Item {
+                                BackgroundPreviewTip {
+                                    objectName: "rowBackgroundTip"
+                                    gameId: model?.gameId ?? ""
+                                    label: model?.gameName ?? ""
+                                    previewEnabled: gamesPage.backgroundPreview
+                                    visible: rowPreviewHover.hovered && gamesPage.backgroundPreview
+                                        && !nameCell.badgeHovered
+                                }
+                            }
+                        }
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -2504,6 +2535,7 @@ Kirigami.Page {
                             }
                             HoverHandler {
                                 id: statusBadgeHover
+                                onHoveredChanged: nameCell.badgeHovered = hovered
                             }
                             Controls.ToolTip {
                                 objectName: "statusBadgeTip"
@@ -2538,32 +2570,12 @@ Kirigami.Page {
                             Layout.alignment: Qt.AlignVCenter
                             HoverHandler {
                                 id: issueBadgeHover
+                                onHoveredChanged: nameCell.badgeHovered = hovered
                             }
                             Controls.ToolTip {
                                 objectName: "issueBadgeTip"
                                 visible: issueBadgeHover.hovered
                                 text: model?.gameIssuesTip ?? ""
-                            }
-                        }
-                    }
-                    // Loaded only in the name column: one preview per row,
-                    // not one per cell.
-                    Loader {
-                        objectName: "rowBackgroundPreviewLoader"
-                        active: logical === 1
-                        anchors.fill: parent
-                        sourceComponent: Component {
-                            Item {
-                                HoverHandler {
-                                    id: rowPreviewHover
-                                }
-                                BackgroundPreviewTip {
-                                    objectName: "rowBackgroundTip"
-                                    gameId: model?.gameId ?? ""
-                                    label: model?.gameName ?? ""
-                                    previewEnabled: gamesPage.backgroundPreview
-                                    visible: rowPreviewHover.hovered && gamesPage.backgroundPreview
-                                }
                             }
                         }
                     }

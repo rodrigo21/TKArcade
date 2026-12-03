@@ -4277,8 +4277,9 @@ def test_issues_only_filter(qgui_app, xdg_env):
 
 def test_issue_badge_shows_severity(qgui_app, xdg_env):
     """Bad rows carry an error/warning badge with the issues in its tooltip."""
-    from PySide6.QtCore import QObject
+    from PySide6.QtCore import QObject, QPointF
     from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
 
     from tkarcade import config as C
 
@@ -4306,6 +4307,12 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
     assert "Error: custom_executable not found" in tips[0].property("text")
     assert "Warning: post_command not found" in tips[2].property("text")
     assert tips[1].property("text") == ""
+    # The name cell's preview hover used to sit on an overlay above the
+    # row, which swallowed the badge's hover: the list tooltip never
+    # opened. Hovering the badge must show it.
+    badge = badges[0]
+    QTest.mouseMove(win, badge.mapToScene(QPointF(badge.width() / 2, badge.height() / 2)).toPoint())
+    assert _wait_for(lambda: tips[0].property("visible") is True), "issue tooltip did not open"
     page = win.findChild(QObject, "gamesPage")
     layout = win.findChild(QQuickItem, "cardLayout")
     page.setProperty("viewMode", "cards")
