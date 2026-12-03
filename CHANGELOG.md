@@ -68,7 +68,7 @@ Breaking config changes are called out explicitly under `Changed`.
   launcher's files and download nothing; they compare paths as text and
   run in the background, so a disconnected external drive only disables
   its rows with a warning instead of freezing the window.
-- Preferences → Interface can draw the selected game's wide background
+- Preferences → Library can draw the selected game's wide background
   art behind the library (`[ui] library_backdrop`) and preview it in a
   delayed tooltip on hover (`[ui] background_preview`). The Visibility
   slider (`[ui] backdrop_visibility`, 10–60%) sets how strongly the art
@@ -328,6 +328,15 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- Preferences opens five tabs — General, Library, Artwork, Runtime and
+  Tray — replacing the three mixed tabs. General gives Language and the
+  game-dialog preview a section each; Library holds the hover preview, the
+  backdrop, its visibility and the bold text; the tray rows move to
+  their own tab; Artwork keeps its source choice, API keys and
+  stored-image settings. The Runtime tab separates prefixes,
+  Wine/Proton, graphics layers and the download mirror into their own
+  sections. The visible "Preferences → Interface" paths become
+  "Preferences → Library".
 - The library list and the cards show a vertical scroll bar when the
   games overflow the window, so a long library no longer scrolls
   invisibly.

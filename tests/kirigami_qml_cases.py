@@ -3846,9 +3846,10 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     qgui_app.processEvents()
     swin = _modal_window(qgui_app, ("Preferences",))
     assert swin.property("width") >= 540
-    # Three tabs, one page per area; the interface page is the first.
+    # Five tabs; General is the first.
     tabs = swin.findChild(QQuickItem, "prefsTabs")
-    assert tabs.property("count") == 3
+    assert tabs.property("count") == 5
+    assert swin.findChild(QQuickItem, "prefsLanguage") is not None
     slider = swin.findChild(QQuickItem, "prefsBackdropVisibility")
     assert slider is not None
     assert slider.property("from") == 10
@@ -3861,7 +3862,9 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     assert bold.property("enabled") is True
     # The form scrolls: its wrapper advertises the form's implicit size
     # (an explicit `height:` alone leaves contentHeight at -1).
-    scroller = swin.findChild(QQuickItem, "prefsInterfaceScroll")
+    tabs.setProperty("currentIndex", 1)
+    QTest.qWait(200)
+    scroller = swin.findChild(QQuickItem, "prefsLibraryScroll")
     assert scroller.property("contentHeight") > 0
     # The section forms keep their label column at every allowed width
     # (WidgetsFormLayout pins wideMode), so the window minimum must fit
@@ -3869,10 +3872,10 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     # The Runtime page holds the widest form.
     swin.setProperty("width", swin.property("minimumWidth"))
     QTest.qWait(200)
-    tabs.setProperty("currentIndex", 2)
+    tabs.setProperty("currentIndex", 3)
     QTest.qWait(200)
     form = swin.findChild(QQuickItem, "prefsRuntimeColumn")
-    section_form = swin.findChild(QQuickItem, "prefsRuntimeForm")
+    section_form = swin.findChild(QQuickItem, "prefsPrefixForm")
     assert section_form.property("wideMode") is True
     form_width = form.property("width")
     for item in form.findChildren(QQuickItem):
@@ -3882,13 +3885,21 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
         assert right <= form_width + 1, f"{item.metaObject().className()} runs past the form edge"
     # The default source has its own section; the provider credentials
     # live apart under API Keys.
-    tabs.setProperty("currentIndex", 1)
+    tabs.setProperty("currentIndex", 2)
     qgui_app.processEvents()
     assert swin.findChild(QQuickItem, "prefsArtworkSourceSection") is not None
     assert swin.findChild(QQuickItem, "prefsApiKeysSection") is not None
     assert swin.findChild(QQuickItem, "prefsHideExplicit") is not None
-    tabs.setProperty("currentIndex", 2)
+    # The runtime page separates prefixes, tools, layers and downloads.
+    tabs.setProperty("currentIndex", 3)
     qgui_app.processEvents()
+    for name in (
+        "prefsPrefixSection",
+        "prefsWineProtonSection",
+        "prefsGraphicsSection",
+        "prefsDownloadsSection",
+    ):
+        assert swin.findChild(QQuickItem, name) is not None
     # Enter is the Save path (the widgets QDialog default button); the
     # dialog's Enter routing goes through the model's key filter.
     _settle_focus(swin)
@@ -4039,7 +4050,7 @@ def test_prefs_runtime_graphics_rows(qgui_app, xdg_env):
     assert bold is not None
     # Bold stands on its own now: enabled even with the backdrop off.
     assert bold.property("enabled") is True
-    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
     qgui_app.processEvents()
     for name in ("prefsDxvkDefault", "prefsVkd3dDefault"):
         label = swin.findChild(QQuickItem, name)
@@ -4091,7 +4102,7 @@ def test_prefs_runtime_manager(qgui_app, xdg_env, monkeypatch):
     dialog.open()
     swin = _modal_window(qgui_app, ("Preferences",))
     # The runtime rows live on the Runtime page.
-    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
     qgui_app.processEvents()
     assert swin.findChild(QQuickItem, "prefsDxvkDefault") is not None
     _click(swin, "prefsManageDxvk")
@@ -4159,7 +4170,7 @@ def test_prefs_runtime_release_combo_elides(qgui_app, xdg_env, monkeypatch):
     dialog = win.findChild(QObject, "prefsDialog")
     dialog.open()
     swin = _modal_window(qgui_app, ("Preferences",))
-    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
     qgui_app.processEvents()
     _click(swin, "prefsManageDxvk")
     mwin = _modal_window(qgui_app, ("DXVK Versions",))
@@ -11357,7 +11368,7 @@ def test_prefs_wine_versions_manager(qgui_app, xdg_env, tmp_path):
     )
     dialog.open()
     swin = _modal_window(qgui_app, ("Preferences",))
-    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
     qgui_app.processEvents()
     assert swin.findChild(QQuickItem, "prefsWineDefault").property("text") == "dev"
     assert swin.findChild(QQuickItem, "prefsPrefixBaseBrowse") is not None
@@ -11406,7 +11417,7 @@ def test_prefs_proton_manager(qgui_app, xdg_env, fake_bin, monkeypatch):
     dialog.setProperty("values", {"protonDefault": "GE-Proton9-1"})
     dialog.open()
     swin = _modal_window(qgui_app, ("Preferences",))
-    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 2)
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
     qgui_app.processEvents()
     assert swin.findChild(QQuickItem, "prefsProtonDefault").property("text") == "GE-Proton9-1"
     _click(swin, "prefsManageProton")

@@ -27,9 +27,9 @@ Kirigami.Card {
     required property string gameStatusBg
     required property string gameStatusFg
     property bool selected: false
-    // Preferences → Interface: the hover tooltip shows the background art.
+    // Preferences → Library: the hover tooltip shows the background art.
     property bool previewEnabled: false
-    // Preferences → Interface: the footer text sits on the backdrop art.
+    // Preferences → Library: the footer text sits on the backdrop art.
     property bool boldText: false
 
     function statusLabel(code) {

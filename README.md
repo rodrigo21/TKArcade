@@ -144,7 +144,7 @@ install, and on every scan, it keeps the three newest builds it installed
 per layer: the default build and any version pinned by a game are never
 pruned, and a build dropped into the archive cache, an external folder or
 the distro tree is left alone. An `[ui] download_mirror`
-(Preferences → Runtime → Download Mirror) is an `https://` prefix
+(Preferences → Runtime → Downloads → Download Mirror) is an `https://` prefix
 prepended to the GitHub asset URLs, ghproxy style; empty downloads
 direct, and a pasted archive URL is never rewritten. The
 source is a preset per layer — official (the default), DXVK-Sarek or the
@@ -236,7 +236,7 @@ lists them; Clear Shader Cache per
 game; double-click the ProtonDB rating to open its page; the Played
 column totals session history (clearable in Session History); the tray
 icon lists recent games for quick launch through Steam. Preferences →
-Interface can draw the selected game's background art behind every
+Library can draw the selected game's background art behind every
 library view (`[ui] library_backdrop`, `[ui] backdrop_visibility`
 10–60% and off by default, plus `[ui] backdrop_bold` for heavier text
 across the list and cards) and preview the same art in a delayed

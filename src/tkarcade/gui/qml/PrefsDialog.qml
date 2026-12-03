@@ -8,19 +8,20 @@ import org.kde.kirigami.layouts as KirigamiLayouts
 // Preferences: a separate modal window like the widgets QDialog
 // (resizable, transient on the main window). `open()` keeps the old
 // Dialog call sites working; `close()` is the native Window one.
+// Five tabs split the old mixing: General, Library, Artwork, Runtime and
+// Tray. Runtime keeps its four titled sections. The pages are separate,
+// so switching the shell back to a sidebar changes no content.
 Window {
     id: prefsDialog
     objectName: "prefsDialog"
     title: qsTr("Preferences")
     modality: Qt.WindowModal
-    // Widgets PreferencesDialog used a plain QFormLayout and opened at
-    // 420px, too narrow for the field placeholders and translated labels
-    // (cut content). The form keeps its label column at any width, so the
-    // window opens wide enough for the widest row and the fields.
+    // The form keeps its 30-grid-unit minimum, the width the widest
+    // translated row needs; the tabs add no width above it.
     minimumWidth: Kirigami.Units.gridUnit * 30
-    // One page per area (Interface, Artwork, Runtime). The height is
-    // fixed like the game dialog: a StackLayout reports its tallest page,
-    // so a content-driven height would jump on every tab switch.
+    // The height stays fixed like the game dialog: a StackLayout reports
+    // its tallest page, so a content-driven height would jump on every
+    // page switch.
     minimumHeight: Kirigami.Units.gridUnit * 24
     width: Kirigami.Units.gridUnit * 34
     height: Kirigami.Units.gridUnit * 30
@@ -146,13 +147,19 @@ Window {
             objectName: "prefsTabs"
             Layout.fillWidth: true
             Controls.TabButton {
-                text: qsTr("Interface")
+                text: qsTr("General")
+            }
+            Controls.TabButton {
+                text: qsTr("Library")
             }
             Controls.TabButton {
                 text: qsTr("Artwork")
             }
             Controls.TabButton {
                 text: qsTr("Runtime")
+            }
+            Controls.TabButton {
+                text: qsTr("Tray")
             }
         }
         StackLayout {
@@ -162,7 +169,7 @@ Window {
             currentIndex: tabBar.currentIndex
             Controls.ScrollView {
                 clip: true
-                objectName: "prefsInterfaceScroll"
+                objectName: "prefsGeneralScroll"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // ScrollView takes its scrollable size from the content's
@@ -171,30 +178,68 @@ Window {
                 // content is squeezed into the viewport (nothing scrolls).
                 Item {
                     width: parent.width
-                    implicitHeight: interfaceColumn.implicitHeight
+                    implicitHeight: generalColumn.implicitHeight
                     ColumnLayout {
-                        id: interfaceColumn
-                        objectName: "prefsInterfaceColumn"
+                        id: generalColumn
+                        objectName: "prefsGeneralColumn"
                         width: parent.width
                         spacing: Kirigami.Units.largeSpacing
-                        // One label column per tab, so the fields of every
-                        // frame start at one x inside it (GameSettings).
-                        property real labelWidth: Math.max(
-                            prefsInterfaceForm.naturalLabelWidth,
-                            prefsTrayForm.naturalLabelWidth)
                         SectionBox {
-                            title: qsTr("Interface")
+                            title: qsTr("Language")
+                            Layout.fillWidth: true
+                            AppComboBox {
+                                id: langCombo
+                                objectName: "prefsLanguage"
+                                Layout.fillWidth: true
+                                onActivated: (index) => prefsDialog.setPref(
+                                    "language", prefsDialog.langCodes[index] || "system")
+                                Controls.ToolTip.text: qsTr("Takes Effect on Restart.")
+                                Controls.ToolTip.visible: hovered
+                            }
+                        }
+                        SectionBox {
+                            title: qsTr("Game Dialogs")
+                            Layout.fillWidth: true
+                            Controls.CheckBox {
+                                objectName: "prefsShowPreview"
+                                Layout.fillWidth: true
+                                text: qsTr("Show Launch Command Preview")
+                                checked: prefsDialog.values.showPreview ?? true
+                                onClicked: prefsDialog.setPref("showPreview", checked)
+                                Controls.ToolTip.text: qsTr("Live Preview Box at the Bottom of Game Dialogs.")
+                                Controls.ToolTip.visible: hovered
+                            }
+                        }
+                    }
+                }
+            }
+            Controls.ScrollView {
+                clip: true
+                objectName: "prefsLibraryScroll"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Item {
+                    width: parent.width
+                    implicitHeight: libraryColumn.implicitHeight
+                    ColumnLayout {
+                        id: libraryColumn
+                        objectName: "prefsLibraryColumn"
+                        width: parent.width
+                        spacing: Kirigami.Units.largeSpacing
+                        property real labelWidth: prefsLibraryForm.naturalLabelWidth
+                        SectionBox {
+                            title: qsTr("Library")
                             Layout.fillWidth: true
                             WidgetsFormLayout {
-                                id: prefsInterfaceForm
-                                labelWidth: interfaceColumn.labelWidth
+                                id: prefsLibraryForm
+                                labelWidth: libraryColumn.labelWidth
                                 Layout.fillWidth: true
                                 Controls.CheckBox {
-                                    objectName: "prefsShowPreview"
-                                    text: qsTr("Show Launch Command Preview")
-                                    checked: prefsDialog.values.showPreview ?? true
-                                    onClicked: prefsDialog.setPref("showPreview", checked)
-                                    Controls.ToolTip.text: qsTr("Live Preview Box at the Bottom of Game Dialogs.")
+                                    objectName: "prefsBackgroundPreview"
+                                    text: qsTr("Background Preview on Hover")
+                                    checked: prefsDialog.values.backgroundPreview ?? false
+                                    onClicked: prefsDialog.setPref("backgroundPreview", checked)
+                                    Controls.ToolTip.text: qsTr("Shows the Background Art in a Tooltip When the Pointer Rests on a Game.")
                                     Controls.ToolTip.visible: hovered
                                 }
                                 Controls.CheckBox {
@@ -234,84 +279,6 @@ Window {
                                     Controls.ToolTip.text: qsTr("Uses a Heavier Font in the List and Cards.")
                                     Controls.ToolTip.visible: hovered
                                 }
-                                Controls.CheckBox {
-                                    objectName: "prefsBackgroundPreview"
-                                    text: qsTr("Background Preview on Hover")
-                                    checked: prefsDialog.values.backgroundPreview ?? false
-                                    onClicked: prefsDialog.setPref("backgroundPreview", checked)
-                                    Controls.ToolTip.text: qsTr("Shows the Background Art in a Tooltip When the Pointer Rests on a Game.")
-                                    Controls.ToolTip.visible: hovered
-                                }
-                                AppComboBox {
-                                    id: langCombo
-                                    objectName: "prefsLanguage"
-                                    Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Language:")
-                                    onActivated: (index) => prefsDialog.setPref(
-                                        "language", prefsDialog.langCodes[index] || "system")
-                                    Controls.ToolTip.text: qsTr("Takes Effect on Restart.")
-                                    Controls.ToolTip.visible: hovered
-                                }
-                            }
-                        }
-                        SectionBox {
-                            title: qsTr("Tray")
-                            Layout.fillWidth: true
-                            WidgetsFormLayout {
-                                id: prefsTrayForm
-                                labelWidth: interfaceColumn.labelWidth
-                                Layout.fillWidth: true
-                                Controls.CheckBox {
-                                    id: trayCheck
-                                    objectName: "prefsTray"
-                                    text: qsTr("Enable Status Bar Icon")
-                                    checked: prefsDialog.values.trayEnable ?? false
-                                    onClicked: prefsDialog.setPref("trayEnable", checked)
-                                    Controls.ToolTip.text: qsTr("Keep TKArcade in the System Tray.")
-                                    Controls.ToolTip.visible: hovered
-                                }
-                                AppComboBox {
-                                    objectName: "prefsTrayIcon"
-                                    Layout.fillWidth: true
-                                    enabled: trayCheck.checked
-                                    model: [qsTr("Normal"), qsTr("Monochrome")]
-                                    KirigamiLayouts.FormData.label: qsTr("Tray Icon Style:")
-                                    currentIndex: prefsDialog.values.trayIcon === "mono" ? 1 : 0
-                                    onActivated: (index) => prefsDialog.setPref(
-                                        "trayIcon", index === 1 ? "mono" : "normal")
-                                }
-                                Controls.CheckBox {
-                                    text: qsTr("Minimize to Tray")
-                                    enabled: trayCheck.checked
-                                    checked: prefsDialog.values.minimizeToTray ?? false
-                                    onClicked: prefsDialog.setPref("minimizeToTray", checked)
-                                }
-                                Controls.CheckBox {
-                                    text: qsTr("Close to Tray")
-                                    enabled: trayCheck.checked
-                                    checked: prefsDialog.values.closeToTray ?? false
-                                    onClicked: prefsDialog.setPref("closeToTray", checked)
-                                }
-                                Controls.CheckBox {
-                                    id: quickCheck
-                                    text: qsTr("Show Recent Games in Tray Menu")
-                                    enabled: trayCheck.checked
-                                    checked: prefsDialog.values.trayQuickLaunch ?? false
-                                    onClicked: prefsDialog.setPref("trayQuickLaunch", checked)
-                                    Controls.ToolTip.text: qsTr("Launch Recent Games Through Steam (steam:// URL).")
-                                    Controls.ToolTip.visible: hovered
-                                }
-                                Controls.SpinBox {
-                                    id: quickSpin
-                                    objectName: "prefsQuickCount"
-                                    from: 1
-                                    to: 10
-                                    enabled: trayCheck.checked && quickCheck.checked
-                                    onValueModified: prefsDialog.setPref("trayQuickCount", value)
-                                    Controls.ToolTip.text: qsTr("How Many Recent Games to List.")
-                                    Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Recent Games:")
-                                }
                             }
                         }
                     }
@@ -332,7 +299,8 @@ Window {
                         spacing: Kirigami.Units.largeSpacing
                         property real labelWidth: Math.max(
                             prefsArtworkSourceForm.naturalLabelWidth,
-                            prefsKeysForm.naturalLabelWidth)
+                            prefsKeysForm.naturalLabelWidth,
+                            prefsStoredForm.naturalLabelWidth)
                         SectionBox {
                             objectName: "prefsArtworkSourceSection"
                             title: qsTr("Artwork Source")
@@ -376,6 +344,60 @@ Window {
                                     onClicked: prefsDialog.setPref("hideExplicitArtwork", checked)
                                     Controls.ToolTip.text: qsTr("Skip the Images VNDB and SteamGridDB Flag as Explicit or Violent. Downloads Only: Artwork Already Stored Stays. IGDB and Steam Offer No Flags.")
                                     Controls.ToolTip.visible: hovered
+                                }
+                            }
+                        }
+                        SectionBox {
+                            objectName: "prefsApiKeysSection"
+                            title: qsTr("API Keys")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsKeysForm
+                                labelWidth: artworkColumn.labelWidth
+                                Layout.fillWidth: true
+                                Controls.TextField {
+                                    objectName: "prefsSgdb"
+                                    Layout.fillWidth: true
+                                    echoMode: Controls.TextField.Password
+                                    placeholderText: qsTr("Free Key from steamgriddb.com")
+                                    text: prefsDialog.values.sgdbApiKey ?? ""
+                                    onTextChanged: {
+                                        if (prefsDialog.values.sgdbApiKey !== text) {
+                                            prefsDialog.setPref("sgdbApiKey", text)
+                                        }
+                                    }
+                                    Controls.ToolTip.text: qsTr("SteamGridDB API Key for Community Artwork.")
+                                    Controls.ToolTip.visible: hovered
+                                    KirigamiLayouts.FormData.label: qsTr("SteamGridDB Key:")
+                                }
+                                Controls.TextField {
+                                    objectName: "prefsIgdbClientId"
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("Twitch Application Client ID")
+                                    text: prefsDialog.values.igdbClientId ?? ""
+                                    onTextChanged: {
+                                        if (prefsDialog.values.igdbClientId !== text) {
+                                            prefsDialog.setPref("igdbClientId", text)
+                                        }
+                                    }
+                                    Controls.ToolTip.text: qsTr("IGDB Reads a Free Twitch Application: Client ID From dev.twitch.tv, Which Asks for an OAuth Redirect URL; Any Public HTTPS Address Works, This App Never Redirects.")
+                                    Controls.ToolTip.visible: hovered
+                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client ID:")
+                                }
+                                Controls.TextField {
+                                    objectName: "prefsIgdbClientSecret"
+                                    Layout.fillWidth: true
+                                    echoMode: Controls.TextField.Password
+                                    placeholderText: qsTr("Twitch Application Client Secret")
+                                    text: prefsDialog.values.igdbClientSecret ?? ""
+                                    onTextChanged: {
+                                        if (prefsDialog.values.igdbClientSecret !== text) {
+                                            prefsDialog.setPref("igdbClientSecret", text)
+                                        }
+                                    }
+                                    Controls.ToolTip.text: qsTr("IGDB Client Secret: Kept in the Preferences File, Never Sent Anywhere Else.")
+                                    Controls.ToolTip.visible: hovered
+                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client Secret:")
                                 }
                             }
                         }
@@ -453,60 +475,6 @@ Window {
                                 }
                             }
                         }
-                        SectionBox {
-                            objectName: "prefsApiKeysSection"
-                            title: qsTr("API Keys")
-                            Layout.fillWidth: true
-                            WidgetsFormLayout {
-                                id: prefsKeysForm
-                                labelWidth: artworkColumn.labelWidth
-                                Layout.fillWidth: true
-                                Controls.TextField {
-                                    objectName: "prefsSgdb"
-                                    Layout.fillWidth: true
-                                    echoMode: Controls.TextField.Password
-                                    placeholderText: qsTr("Free Key from steamgriddb.com")
-                                    text: prefsDialog.values.sgdbApiKey ?? ""
-                                    onTextChanged: {
-                                        if (prefsDialog.values.sgdbApiKey !== text) {
-                                            prefsDialog.setPref("sgdbApiKey", text)
-                                        }
-                                    }
-                                    Controls.ToolTip.text: qsTr("SteamGridDB API Key for Community Artwork.")
-                                    Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("SteamGridDB Key:")
-                                }
-                                Controls.TextField {
-                                    objectName: "prefsIgdbClientId"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Twitch Application Client ID")
-                                    text: prefsDialog.values.igdbClientId ?? ""
-                                    onTextChanged: {
-                                        if (prefsDialog.values.igdbClientId !== text) {
-                                            prefsDialog.setPref("igdbClientId", text)
-                                        }
-                                    }
-                                    Controls.ToolTip.text: qsTr("IGDB Reads a Free Twitch Application: Client ID From dev.twitch.tv, Which Asks for an OAuth Redirect URL; Any Public HTTPS Address Works, This App Never Redirects.")
-                                    Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client ID:")
-                                }
-                                Controls.TextField {
-                                    objectName: "prefsIgdbClientSecret"
-                                    Layout.fillWidth: true
-                                    echoMode: Controls.TextField.Password
-                                    placeholderText: qsTr("Twitch Application Client Secret")
-                                    text: prefsDialog.values.igdbClientSecret ?? ""
-                                    onTextChanged: {
-                                        if (prefsDialog.values.igdbClientSecret !== text) {
-                                            prefsDialog.setPref("igdbClientSecret", text)
-                                        }
-                                    }
-                                    Controls.ToolTip.text: qsTr("IGDB Client Secret: Kept in the Preferences File, Never Sent Anywhere Else.")
-                                    Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client Secret:")
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -523,13 +491,18 @@ Window {
                         objectName: "prefsRuntimeColumn"
                         width: parent.width
                         spacing: Kirigami.Units.largeSpacing
-                        property real labelWidth: prefsRuntimeForm.naturalLabelWidth
+                        property real labelWidth: Math.max(
+                            prefsPrefixForm.naturalLabelWidth,
+                            prefsWineProtonForm.naturalLabelWidth,
+                            prefsGraphicsForm.naturalLabelWidth,
+                            prefsDownloadsForm.naturalLabelWidth)
                         SectionBox {
-                            title: qsTr("Runtime")
+                            objectName: "prefsPrefixSection"
+                            title: qsTr("Prefix")
                             Layout.fillWidth: true
                             WidgetsFormLayout {
-                                id: prefsRuntimeForm
-                                objectName: "prefsRuntimeForm"
+                                id: prefsPrefixForm
+                                objectName: "prefsPrefixForm"
                                 labelWidth: runtimeColumn.labelWidth
                                 Layout.fillWidth: true
                                 RowLayout {
@@ -559,6 +532,16 @@ Window {
                                         }
                                     }
                                 }
+                            }
+                        }
+                        SectionBox {
+                            objectName: "prefsWineProtonSection"
+                            title: qsTr("Wine & Proton")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsWineProtonForm
+                                labelWidth: runtimeColumn.labelWidth
+                                Layout.fillWidth: true
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
@@ -599,6 +582,16 @@ Window {
                                         onClicked: protonVersionsDialog.openFor(prefsDialog)
                                     }
                                 }
+                            }
+                        }
+                        SectionBox {
+                            objectName: "prefsGraphicsSection"
+                            title: qsTr("Graphics Layers")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsGraphicsForm
+                                labelWidth: runtimeColumn.labelWidth
+                                Layout.fillWidth: true
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
@@ -639,6 +632,16 @@ Window {
                                         onClicked: runtimeManagerDialog.openFor(prefsDialog, "vkd3d")
                                     }
                                 }
+                            }
+                        }
+                        SectionBox {
+                            objectName: "prefsDownloadsSection"
+                            title: qsTr("Downloads")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsDownloadsForm
+                                labelWidth: runtimeColumn.labelWidth
+                                Layout.fillWidth: true
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
@@ -656,6 +659,83 @@ Window {
                                         Controls.ToolTip.text: qsTr("https:// Prefix Prepended to GitHub Download URLs.")
                                         Controls.ToolTip.visible: hovered
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Controls.ScrollView {
+                clip: true
+                objectName: "prefsTrayScroll"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Item {
+                    width: parent.width
+                    implicitHeight: trayColumn.implicitHeight
+                    ColumnLayout {
+                        id: trayColumn
+                        objectName: "prefsTrayColumn"
+                        width: parent.width
+                        spacing: Kirigami.Units.largeSpacing
+                        property real labelWidth: prefsTrayForm.naturalLabelWidth
+                        SectionBox {
+                            title: qsTr("Tray")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsTrayForm
+                                labelWidth: trayColumn.labelWidth
+                                Layout.fillWidth: true
+                                Controls.CheckBox {
+                                    id: trayCheck
+                                    objectName: "prefsTray"
+                                    text: qsTr("Enable Status Bar Icon")
+                                    checked: prefsDialog.values.trayEnable ?? false
+                                    onClicked: prefsDialog.setPref("trayEnable", checked)
+                                    Controls.ToolTip.text: qsTr("Keep TKArcade in the System Tray.")
+                                    Controls.ToolTip.visible: hovered
+                                }
+                                AppComboBox {
+                                    objectName: "prefsTrayIcon"
+                                    Layout.fillWidth: true
+                                    enabled: trayCheck.checked
+                                    model: [qsTr("Normal"), qsTr("Monochrome")]
+                                    KirigamiLayouts.FormData.label: qsTr("Tray Icon Style:")
+                                    currentIndex: prefsDialog.values.trayIcon === "mono" ? 1 : 0
+                                    onActivated: (index) => prefsDialog.setPref(
+                                        "trayIcon", index === 1 ? "mono" : "normal")
+                                }
+                                Controls.CheckBox {
+                                    text: qsTr("Minimize to Tray")
+                                    enabled: trayCheck.checked
+                                    checked: prefsDialog.values.minimizeToTray ?? false
+                                    onClicked: prefsDialog.setPref("minimizeToTray", checked)
+                                }
+                                Controls.CheckBox {
+                                    text: qsTr("Close to Tray")
+                                    enabled: trayCheck.checked
+                                    checked: prefsDialog.values.closeToTray ?? false
+                                    onClicked: prefsDialog.setPref("closeToTray", checked)
+                                }
+                                Controls.CheckBox {
+                                    id: quickCheck
+                                    text: qsTr("Show Recent Games in Tray Menu")
+                                    enabled: trayCheck.checked
+                                    checked: prefsDialog.values.trayQuickLaunch ?? false
+                                    onClicked: prefsDialog.setPref("trayQuickLaunch", checked)
+                                    Controls.ToolTip.text: qsTr("Launch Recent Games Through Steam (steam:// URL).")
+                                    Controls.ToolTip.visible: hovered
+                                }
+                                Controls.SpinBox {
+                                    id: quickSpin
+                                    objectName: "prefsQuickCount"
+                                    from: 1
+                                    to: 10
+                                    enabled: trayCheck.checked && quickCheck.checked
+                                    onValueModified: prefsDialog.setPref("trayQuickCount", value)
+                                    Controls.ToolTip.text: qsTr("How Many Recent Games to List.")
+                                    Controls.ToolTip.visible: hovered
+                                    KirigamiLayouts.FormData.label: qsTr("Recent Games:")
                                 }
                             }
                         }

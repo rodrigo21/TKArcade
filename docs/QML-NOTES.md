@@ -202,6 +202,10 @@ failure. `AGENTS.md` links here.
   means the ScrollView syncs its content size a layout pass **after**
   the window is mapped: tests wait (`QTest.qWait`) before asserting
   `contentHeight`.
+- Preferences has five tabs (General 0, Library 1, Artwork 2, Runtime
+  3, Tray 4) over a `StackLayout`: a test that measures a tab switches
+  the current index to it first, as the first tab is the only one laid
+  out at load.
 - A dialog that lists names the user typed (tags, categories) sizes
   its width from the longest row with a documented cap: half the screen
   for the tag manager, 60 grid units or 80% of the screen for the
@@ -343,9 +347,9 @@ failure. `AGENTS.md` links here.
   column, so QGridLayout's surplus sharing cannot grow the label column
   past its maximum; `onWidthChanged` reapplies it on resize.
   The Commands tab's Pre/Post form has a single form and keeps its
-  natural column; each Preferences tab (Interface, Artwork, Runtime)
-  takes the maximum over its own forms; the tab's environment table
-  builds one row per variable dynamically.
+  natural column; each Preferences page (General, Library, Artwork,
+  Runtime, Tray) takes the maximum over its own forms; the tab's
+  environment table builds one row per variable dynamically.
 
 - Pushed pages slide in: QML tests must `QTest.qWait` for the PageRow
   transition before synthetic clicks, or clicks land mid-slide.
