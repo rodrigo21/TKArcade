@@ -10,10 +10,14 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: ninety-three batches. The latest: the library list and cards
-  show floating vertical scroll bars when the games overflow; the list
-  bar is a sibling bound to `visibleArea` (off the columns) and both use
-  the style width. Before it: the virtualized card grid.
+- Landed: ninety-four batches. The latest: Preferences now opens five
+  tabs (General, Library, Artwork, Runtime, Tray); General separates the
+  language from the game-dialog preview, Library orders hover preview →
+  backdrop → visibility → bold, and Runtime splits prefixes,
+  Wine/Proton, graphics layers and downloads into their own sections.
+  Before it: the library list and cards show floating vertical scroll
+  bars when the games overflow; the list bar is a sibling bound to
+  `visibleArea` (off the columns) and both use the style width.
 - Verified: `scripts/check.sh --qml` (895 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
