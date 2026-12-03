@@ -206,6 +206,10 @@ failure. `AGENTS.md` links here.
   3, Tray 4) over a `StackLayout`: a test that measures a tab switches
   the current index to it first, as the first tab is the only one laid
   out at load.
+- QML cannot track `rowCount()` in a binding: it reads no property for
+  the dependency engine. The empty state binds to
+  `gameFilter.filteredCount`, a `Property` with `notify` fed by the
+  proxy's insert/remove/reset/layout signals; the footer uses it too.
 - A full-size `Item` overlay carrying its own `HoverHandler` swallows
   hover from the siblings painted below it. The library's row preview
   used to sit above the game-name cell, so the status and validation

@@ -4334,6 +4334,173 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_issue_badge_opens_validation(qgui_app, xdg_env):
+    """Clicking a validation badge opens that game's report."""
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, name, exe in (
+        ("local-bad", "Bad", "/nonexistent/game"),
+        ("local-good", "Good", "/bin/true"),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = exe
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    table = win.findChild(QQuickItem, "gameTable")
+    cell = _table_delegate(table, proxy, 0, 1)
+    assert cell is not None
+    badge = cell.findChild(QQuickItem, "issueBadge")
+    assert badge is not None and badge.property("visible") is True
+    QTest.mouseClick(
+        win,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        badge.mapToScene(QPointF(badge.width() / 2, badge.height() / 2)).toPoint(),
+    )
+    swin = _modal_window(qgui_app, ("Validate Game: Bad",))
+    issues = swin.findChild(QQuickItem, "validateIssues")
+    assert "custom_executable not found" in issues.property("text")
+    assert swin.findChild(QQuickItem, "validateCopy") is not None
+    _click(swin, "dialogCancel")
+    assert _wait_for(lambda: swin.property("visible") is False), "report stayed open"
+
+    # The card badge uses the same report.
+    page = win.findChild(QObject, "gamesPage")
+    page.setProperty("viewMode", "cards")
+    qgui_app.processEvents()
+    layout = win.findChild(QQuickItem, "cardLayout")
+    cards = {card.property("gameId"): card for card in _delegate_rows(layout)}
+    card_badge = cards["local-bad"].findChild(QQuickItem, "cardIssueBadge")
+    assert card_badge is not None and card_badge.property("visible") is True
+    QTest.mouseClick(
+        win,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        card_badge.mapToScene(QPointF(card_badge.width() / 2, card_badge.height() / 2)).toPoint(),
+    )
+    swin = _modal_window(qgui_app, ("Validate Game: Bad",))
+    _click(swin, "dialogCancel")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_validate_all_report(qgui_app, xdg_env):
+    """The whole-library report lists every game with issues."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    for appid, name, exe in (
+        ("local-bad", "Bad", "/nonexistent/game"),
+        ("local-good", "Good", "/bin/true"),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = exe
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openValidateAllDialog()
+    swin = _modal_window(qgui_app, ("Validation Report",))
+    report = swin.findChild(QQuickItem, "validateAllIssues")
+    text = report.property("text")
+    assert "Bad" in text and "custom_executable not found" in text
+    assert "Good" not in text
+    assert swin.findChild(QQuickItem, "validateAllCopy") is not None
+    _click(swin, "dialogCancel")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_filtered_empty_state_clears_filters(qgui_app, xdg_env):
+    """No filter match is not an empty library: Clear Filters restores it."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    for appid, name in (("local-a", "Alpha"), ("local-b", "Beta")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    proxy.setProperty("textQuery", "zzz")
+    qgui_app.processEvents()
+    assert proxy.rowCount() == 0
+    message = win.findChild(QQuickItem, "emptyListMessage")
+    assert message.property("text") == "No Games Match"
+    clear = win.findChild(QQuickItem, "emptyClearFilters")
+    assert clear is not None and clear.property("visible") is True
+    assert win.findChild(QQuickItem, "emptyImport") is None or not win.findChild(
+        QQuickItem, "emptyImport"
+    ).property("visible")
+    _click(win, "emptyClearFilters")
+    assert _wait_for(lambda: proxy.property("textQuery") == "")
+    assert proxy.rowCount() == 2
+
+    page = win.findChild(QObject, "gamesPage")
+    page.setProperty("viewMode", "cards")
+    proxy.setProperty("issuesOnly", True)
+    qgui_app.processEvents()
+    if proxy.rowCount() == 0:
+        cards_message = win.findChild(QQuickItem, "emptyCardsMessage")
+        assert cards_message.property("text") == "No Games Match"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_library_shortcuts(qgui_app, xdg_env):
+    """The filter, reload and Preferences shortcuts are wired."""
+    from PySide6.QtCore import QObject
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-a"
+    cfg.general.name = "Alpha"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    for name, sequence in (
+        ("searchShortcut", "Ctrl+F"),
+        ("reloadShortcut", "F5"),
+        ("prefsShortcut", "Ctrl+,"),
+    ):
+        shortcut = win.findChild(QObject, name)
+        assert shortcut is not None, f"missing {name}"
+        assert shortcut.property("sequence") == sequence
+    page = win.findChild(QObject, "gamesPage")
+    assert page.property("searchFieldItem") is not None
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_status_badge_in_views(qgui_app, xdg_env):
     """The completion status pill/glyph appears in list and cards."""
     from PySide6.QtCore import QObject

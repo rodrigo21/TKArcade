@@ -220,8 +220,9 @@ show/hide columns; the view switcher offers the list (Icon or Banner
 art, the banner drawn behind the name in the Game column, chosen in
 its arrow menu) and Cards (2–6 per row, four by default, covers kept
 whole inside a 2:3 frame), with Ctrl+1 and Ctrl+2 switching between
-them; the view, the list art and the column count are remembered
-across starts;
+them; Ctrl+F focuses the filter, F5 reloads the library and Ctrl+,
+opens Preferences; the view, the list art and the column count are
+remembered across starts;
 right-click a row for Edit/Copy/Open/Validate/Clone/Remove (multi-select
 works for Remove and Reset, multi shows only multi-game actions). Copy
 Game ID copies the canonical ID; Steam games also offer Copy Steam AppID
@@ -232,7 +233,9 @@ shader cache. Remove Uninstalled Games
 drops the configs whose Steam install entry or local executable is gone
 (listed in a confirmation first); games with validation issues carry an
 error or warning badge in the table and card views, whose tooltip
-lists them; Clear Shader Cache per
+lists them and a click opens the validation report; **Validate All
+Games** (whole library) lives in the Tools menu and both reports offer
+**Copy Report**; Clear Shader Cache per
 game; double-click the ProtonDB rating to open its page; the Played
 column totals session history (clearable in Session History); the tray
 icon lists recent games for quick launch through Steam. Preferences →

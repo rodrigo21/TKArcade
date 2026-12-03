@@ -6,6 +6,17 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- The library's empty state understands filters: when games exist but
+  none match, it says **No Games Match** and offers **Clear Filters**
+  (search, issues, tags, category and origin) instead of claiming no
+  games are configured. The footer's "Shown" count now includes the tag
+  filter.
+- The list and card validation badges open the game's validation
+  report when clicked, and **Validate All Games** in the Tools menu
+  lists every configured game with issues; both reports have **Copy
+  Report**.
+- Library shortcuts: Ctrl+F focuses the filter, F5 reloads the library
+  and Ctrl+, opens Preferences.
 - A new local game with an executable but a blank name derives the name
   when it is saved (and when the executable is browsed): the executable
   suffix is dropped (`MyGame.sh` → `MyGame`), a generic wrapper
