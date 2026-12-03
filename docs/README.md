@@ -98,7 +98,10 @@ What each document is for and where the source of truth lives.
   manual metadata fields, status badges and the ProtonDB row.
 - `decisions/settings-placement.md` — the global Preferences sections,
   the launch-behaviour-only Global Defaults template and the
-  per-game-only fields.
+  per-game-only fields; the five tabs that replaced its three are
+  `decisions/preferences-pages.md`.
+- `decisions/preferences-pages.md` — the five Preferences tabs, their
+  grouping and the Runtime tab's four sections.
 - `decisions/external-runtimes.md` — configured-only runtime discovery,
   per-game DXVK/vkd3d version selection and the deferred archive cache.
 - `decisions/runtime-manager.md` — the Manage Versions… dialog, the

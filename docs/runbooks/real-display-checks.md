@@ -214,7 +214,7 @@ Where: `backends/audio.py` (`list_sinks`, long-form parse),
 
 ## 7. Backdrop blur
 
-Preparo: a game with background or banner art, Preferences → Interface
+Preparo: a game with background or banner art, Preferences → Library
 with `library_backdrop` on and Visibility at 30–60%.
 
 1. Select the game: the sharp aspect-fit picture sits on a blurred
@@ -276,7 +276,7 @@ Preparo: the seeded profile, or the real library.
    column, 8 grid units tall, name over it, no stretch.
 2. Cards: four columns by default, 2:3 frames, covers not cropped;
    changing Cards per Row reflows the grid.
-3. Preferences → Interface → **Bold Library Text** with the backdrop
+3. Preferences → Library → **Bold Library Text** with the backdrop
    off: name and columns are heavier.
 4. View → the popup is 180 px wide, "Cards per Row: N", no clipping.
 5. Restart: view, list art and column count come back.
