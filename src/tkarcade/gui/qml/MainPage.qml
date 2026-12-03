@@ -114,7 +114,9 @@ Kirigami.Page {
             implicitWidth: titleRow.spacerAWidth
         }
         Kirigami.SearchField {
+            id: searchField
             objectName: "searchField"
+            Component.onCompleted: gamesPage.searchFieldItem = searchField
             // Page-based (never our own row width: that loops). Narrow
             // pages get a shorter filter so the icons still fit.
             // Shared with the elastics below (single source of truth).
@@ -230,6 +232,7 @@ Kirigami.Page {
     property var viewArrowItem: null
     property var toolbarIconsItem: null
     property var tagFilterItem: null
+    property var searchFieldItem: null
     // Narrow windows show the four action buttons icon-only so the
     // filter and view icons still fit. Window-based (not page-based):
     // a collapsed drawer must not flip narrow windows back to text.
@@ -333,9 +336,62 @@ Kirigami.Page {
         sequence: "Ctrl+2"
         onActivated: gamesPage.viewMode = "cards"
     }
+    Shortcut {
+        objectName: "searchShortcut"
+        sequence: "Ctrl+F"
+        onActivated: {
+            if (gamesPage.searchFieldItem !== null) {
+                gamesPage.searchFieldItem.forceActiveFocus()
+            }
+        }
+    }
+    Shortcut {
+        objectName: "reloadShortcut"
+        sequence: "F5"
+        onActivated: gameModel.reload()
+    }
+    Shortcut {
+        objectName: "prefsShortcut"
+        sequence: "Ctrl+,"
+        onActivated: {
+            prefsDialog.load()
+            prefsDialog.open()
+        }
+    }
 
     function cycleView() {
         viewMode = viewMode === "list" ? "cards" : "list"
+    }
+
+    // Empty-state helpers: a filtered library is not an empty library.
+    function filtersActive() {
+        return gameFilter.textQuery !== ""
+            || gameFilter.issuesOnly
+            || gameFilter.sourceKey !== "all"
+            || gameFilter.categoryKey !== ""
+            || gameFilter.tagKeys.length > 0
+    }
+
+    function clearFilters() {
+        gameFilter.textQuery = ""
+        gameFilter.issuesOnly = false
+        gameFilter.tagKeys = []
+        gameFilter.categoryKey = ""
+        gameFilter.sourceKey = "all"
+        if (gamesPage.searchFieldItem !== null) {
+            gamesPage.searchFieldItem.text = ""
+        }
+    }
+
+    function issueReportText(reports) {
+        var blocks = []
+        for (var i = 0; i < reports.length; i++) {
+            var lines = reports[i].issues.map(function(issue) {
+                return "• " + issue
+            })
+            blocks.push(reports[i].name + "\n" + lines.join("\n"))
+        }
+        return blocks.join("\n\n")
     }
 
     function setSort(role, descending) {
@@ -698,6 +754,9 @@ Kirigami.Page {
     property string validateGid: ""
     property string validateName: ""
     property var validateIssues: []
+    property string validateReportText: ""
+    property var validateAllReports: []
+    property string validateAllText: ""
 
     function openValidateDialog(gid) {
         validateGid = gid
@@ -708,7 +767,21 @@ Kirigami.Page {
             gamesPage.notify(qsTr("No Issues Found for %1.").arg(validateName))
             return
         }
+        validateReportText = issueReportText([
+            { "name": validateName, "issues": validateIssues }
+        ])
         validateDialog.open(Controls.ApplicationWindow.window)
+    }
+
+    function openValidateAllDialog() {
+        var reports = gameModel.validateAllReports()
+        if (reports.length === 0) {
+            gamesPage.notify(qsTr("No Issues Found."))
+            return
+        }
+        validateAllReports = reports
+        validateAllText = issueReportText(reports)
+        validateAllDialog.open(Controls.ApplicationWindow.window)
     }
 
     property string menuGid: ""
@@ -1418,6 +1491,11 @@ Kirigami.Page {
                                             }
                                             gamesPage.openValidateDialog(gamesPage.selectedIds[0])
                                         }
+                                    }
+                                    Controls.MenuItem {
+                                        objectName: "menuValidateAll"
+                                        text: qsTr("Validate All Games")
+                                        onTriggered: gamesPage.openValidateAllDialog()
                                     }
                                     Controls.MenuItem {
                                         text: qsTr("Open Ludusavi...")
@@ -2568,6 +2646,12 @@ Kirigami.Page {
                             Layout.preferredWidth: Kirigami.Units.iconSizes.small
                             Layout.preferredHeight: Kirigami.Units.iconSizes.small
                             Layout.alignment: Qt.AlignVCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: gamesPage.openValidateDialog(model?.gameId ?? "")
+                            }
                             HoverHandler {
                                 id: issueBadgeHover
                                 onHoveredChanged: nameCell.badgeHovered = hovered
@@ -2859,14 +2943,22 @@ Kirigami.Page {
     }
     Kirigami.PlaceholderMessage {
         anchors.centerIn: parent
-        visible: gamesPage.viewMode === "list" && gameFilter.rowCount() === 0
-        text: qsTr("No Games Configured Yet")
-        explanation: qsTr("1. Add a Steam Game · 2. Edit Its Settings · 3. Set Its Steam Launch Options to tkarcade %command%")
+        objectName: "emptyListMessage"
+        visible: gamesPage.viewMode === "list" && gameFilter.filteredCount === 0
+        text: gameModel.totalCount === 0
+            ? qsTr("No Games Configured Yet")
+            : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
+        explanation: gameModel.totalCount === 0
+            ? qsTr("1. Add a Steam Game · 2. Edit Its Settings · 3. Set Its Steam Launch Options to tkarcade %command%")
+            : gamesPage.filtersActive()
+                ? qsTr("Clear the Filters to See the Rest of the Library.")
+                : qsTr("Add a Native Linux Game to Get Started.")
     }
     RowLayout {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 80
-        visible: gamesPage.viewMode === "list" && gameFilter.rowCount() === 0
+        visible: gamesPage.viewMode === "list" && gameFilter.filteredCount === 0
+            && gameModel.totalCount === 0
         Controls.Button {
             text: qsTr("Add Game...")
             onClicked: addGameDialog.open()
@@ -2879,6 +2971,17 @@ Kirigami.Page {
         Controls.Button {
             text: qsTr("Copy Launch Options")
             onClicked: gamesPage.notify(gameModel.copyText("tkarcade %command%"))
+        }
+    }
+    RowLayout {
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: 80
+        visible: gameFilter.filteredCount === 0 && gameModel.totalCount > 0
+            && gamesPage.filtersActive()
+        Controls.Button {
+            objectName: "emptyClearFilters"
+            text: qsTr("Clear Filters")
+            onClicked: gamesPage.clearFilters()
         }
     }
 
@@ -2919,13 +3022,19 @@ Kirigami.Page {
             onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
             onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)
             onTerminateRequested: (gid) => gameModel.terminate(gid)
+            onValidateRequested: (gid) => gamesPage.openValidateDialog(gid)
         }
     }
     Kirigami.PlaceholderMessage {
         anchors.centerIn: parent
-        visible: gamesPage.viewMode === "cards" && gameFilter.rowCount() === 0
-        text: qsTr("No Games Yet")
-        explanation: qsTr("Add a Native Linux Game to Get Started.")
+        objectName: "emptyCardsMessage"
+        visible: gamesPage.viewMode === "cards" && gameFilter.filteredCount === 0
+        text: gameModel.totalCount === 0
+            ? qsTr("No Games Yet")
+            : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
+        explanation: gameModel.totalCount === 0 || !gamesPage.filtersActive()
+            ? qsTr("Add a Native Linux Game to Get Started.")
+            : qsTr("Clear the Filters to See the Rest of the Library.")
     }
 
     footer: RowLayout {
@@ -2949,8 +3058,9 @@ Kirigami.Page {
                     || gameFilter.issuesOnly
                     || gameFilter.sourceKey !== "all"
                     || gameFilter.categoryKey !== ""
+                    || gameFilter.tagKeys.length > 0
                 if (filtered) {
-                    return base + qsTr(" · %1 Shown").arg(gameFilter.rowCount())
+                    return base + qsTr(" · %1 Shown").arg(gameFilter.filteredCount)
                 }
                 return base
             }
@@ -3221,6 +3331,11 @@ Kirigami.Page {
         title: qsTr("Validate Game: %1").arg(gamesPage.validateName)
         acceptVisible: false
         rejectText: qsTr("Close")
+        leadingActions: Controls.Button {
+            objectName: "validateCopy"
+            text: qsTr("Copy Report")
+            onClicked: gamesPage.notify(gameModel.copyText(gamesPage.validateReportText))
+        }
         Controls.Label {
             objectName: "validateIssues"
             Layout.fillWidth: true
@@ -3228,6 +3343,29 @@ Kirigami.Page {
             text: gamesPage.validateIssues.map(function(issue) {
                 return "• " + issue
             }).join("\n")
+        }
+    }
+
+    DialogWindow {
+        id: validateAllDialog
+        objectName: "validateAllDialog"
+        title: qsTr("Validation Report")
+        width: Kirigami.Units.gridUnit * 36
+        minimumHeight: Kirigami.Units.gridUnit * 24
+        acceptVisible: false
+        rejectText: qsTr("Close")
+        leadingActions: Controls.Button {
+            objectName: "validateAllCopy"
+            text: qsTr("Copy Report")
+            onClicked: gamesPage.notify(gameModel.copyText(gamesPage.validateAllText))
+        }
+        Controls.TextArea {
+            objectName: "validateAllIssues"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 22
+            readOnly: true
+            wrapMode: Controls.TextArea.Wrap
+            text: gamesPage.validateAllText
         }
     }
 

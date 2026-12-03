@@ -53,6 +53,7 @@ Kirigami.Card {
     signal menuRequested(string gid)
     signal settingsRequested(string gid)
     signal terminateRequested(string gid)
+    signal validateRequested(string gid)
 
     // The grid pins the column width; a lone card must not stretch over
     // the empty columns.
@@ -186,6 +187,12 @@ Kirigami.Card {
             : Kirigami.Theme.neutralTextColor
         width: Kirigami.Units.iconSizes.small
         height: width
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: gameCard.validateRequested(gameCard.gameId)
+        }
         HoverHandler {
             id: cardIssueHover
         }

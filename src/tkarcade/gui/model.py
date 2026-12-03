@@ -5117,6 +5117,19 @@ class GameListModel(QAbstractTableModel):
             "issues": [i.removeprefix(prefix) for i in issues],
         }
 
+    @Slot(result="QVariantList")
+    def validateAllReports(self) -> list:
+        """Every configured game with issues, for the whole-library report."""
+        reports = []
+        for appid in cfgmod.list_appids():
+            prefix = f"{appid}: "
+            issues = [
+                message.removeprefix(prefix) for _severity, message in self._issue_report(appid)
+            ]
+            if issues:
+                reports.append({"id": appid, "name": self._display_name(appid), "issues": issues})
+        return reports
+
     @Slot(str, result=int)
     def clearHistory(self, appid: str) -> int:
         """Delete session history for one game; returns sessions removed."""
@@ -6485,6 +6498,7 @@ class GameFilterModel(QSortFilterProxyModel):
     issuesChanged = Signal()
     tagsChanged = Signal()
     tagMatchChanged = Signal()
+    filteredCountChanged = Signal()
 
     TABLE_COLUMNS = (
         "#",
@@ -6539,6 +6553,16 @@ class GameFilterModel(QSortFilterProxyModel):
         self._sort_role = "gameName"
         self._sort_role_id = GameListModel.NameRole
         self._sort_descending = False
+        # QML cannot track rowCount(): a property with a notify signal lets
+        # the empty state and the footer react to a filter change.
+        for signal in (self.rowsInserted, self.rowsRemoved, self.modelReset, self.layoutChanged):
+            signal.connect(self._emit_filtered_count)
+
+    def _emit_filtered_count(self, *_args) -> None:
+        self.filteredCountChanged.emit()
+
+    def _filtered_count(self) -> int:
+        return self.rowCount()
 
     @staticmethod
     def _load_columns() -> tuple[list[int], set[int]]:
@@ -6822,6 +6846,7 @@ class GameFilterModel(QSortFilterProxyModel):
             self.sourceChanged.emit()
 
     sourceKey = Property(str, _get_source, _set_source, notify=sourceChanged)
+    filteredCount = Property(int, _filtered_count, notify=filteredCountChanged)
 
     def _get_category(self) -> str:
         return self._category
