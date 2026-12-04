@@ -57,6 +57,17 @@ Release, only when the maintainer opens the subject:
   the manager, filter and picker (the Details row and library column
   stay theme-colored).
 
+## Refactors
+
+Post-1.0; no behaviour change.
+
+- [ ] **One role table for the game model.** `GameListModel` keeps each
+  role in three places (the numeric attributes, `ROLE_NAMES` and
+  `roleNames()`); derive the names from one id-to-name table and keep
+  `test_role_names_match_role_ids` as the guard. The drift that dropped
+  `gameIssueLevel`, `gameIssuesTip` and `gameBanner` from `ROLE_NAMES`
+  was fixed on 2026-12-04.
+
 ## 2.0
 
 - [ ] **Epic and GOG game sources.** The Add Game dialog picks the source

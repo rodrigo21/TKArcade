@@ -81,6 +81,15 @@ def _rows(model):
     ]
 
 
+def test_role_names_match_role_ids(qgui_app):
+    """ROLE_NAMES mirrors roleNames() in id order (one table until the refactor)."""
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    names = [bytes(value).decode() for value in model.roleNames().values()]
+    assert names == list(GameListModel.ROLE_NAMES)
+
+
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
     steam.general.appid = "213"

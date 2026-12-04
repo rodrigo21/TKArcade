@@ -26,9 +26,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
   Playnite is parked for 3.0, only if another operating system is
   supported. Epic/GOG is 2.0, and so is the IGDB per-user credential
   review.
-- Deferred: the audit's #15 (launch parse) and #19 (role constants) in
-  `TODO.md`; tag display polish is manual order only now, if use shows
-  the need (chips dropped, colors landed).
+- Deferred: the audit's #15 (launch parse) has no description in the
+  repository and is dropped. #19 (role constants): the `ROLE_NAMES`
+  drift was fixed; the single-table refactor is the TODO item. Tag
+  display polish is manual order only now, if use shows the need (chips
+  dropped, colors landed).
 - The Proton default is a dialog preselection only: a Steam game
   launches with Steam's own compat choice, and the manager says so.
 - Process: the maintainer's rule (2026-11-06) is in `AGENTS.md` — no
