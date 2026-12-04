@@ -10,10 +10,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and six batches. The latest: the README is a
-  130-line landing page and `docs/GUIDE.md` holds the full reference.
-  Before it: the language-change restart prompt; the pt_BR catalog is
-  complete; the vsync preset audit was refreshed; the shims are gone.
+- Landed: one hundred and seven batches. The latest: the user guide
+  has a TOC and short sections, and the current docs point at it; the
+  frozen-record index marks superseded entries. Before it: the README
+  split; the language-change restart prompt; the pt_BR catalog;
+  the vsync audit; the shims are gone.
 - Verified: `scripts/check.sh --qml` (891 passed) on the landed diff;
   `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
