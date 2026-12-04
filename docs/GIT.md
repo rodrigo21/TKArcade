@@ -25,6 +25,11 @@ session has the rules in context.
 - One theme per batch. If the work moves to another area, stop and
   hand it off; start a new session when the context budget calls for
   it (`AGENTS.md`).
+- Work branches stay **local** by default. Push one only when the
+  hosted CI must validate it before landing (a workflow/CI change or a
+  risky change): push the branch, wait for the run, then land and
+  delete the remote branch. A pushed branch adds a second run (branch
+  and `main`). Docs-only and trivial fixes never need a branch push.
 
 ## 2. Commit
 
