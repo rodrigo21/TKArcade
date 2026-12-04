@@ -70,7 +70,7 @@ def test_proton_wayland_preset_tag():
 
 
 def test_vsync_presets_audited():
-    """The two VSync presets are GL/GLX-scoped and still valid (2026-10-19).
+    """The two VSync presets are GL/GLX-scoped and still valid (2026-12-04).
 
     Mesa keeps `vblank_mode` as a driconf option (0 = never synchronise)
     and its own xmlconfig test proves the environment variable overrides

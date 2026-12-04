@@ -26,11 +26,11 @@ Release, only when the maintainer opens the subject:
   maintainer's decision.
 - [ ] Re-audit the environment presets against vendor docs on every
   release tag (Mesa/NVIDIA semantics drift; verify `vblank_mode` /
-  `__GL_SYNC_TO_VBLANK` values). Last: 2026-10-19 — the vsync pair
-  stands against Mesa's current driconf registry (plus the xmlconfig
-  env-override test) and the 580.x NVIDIA README; both are
-  OpenGL/GLX-only, so Vulkan needs its own present mode and the presets
-  carry that in their `note`.
+  `__GL_SYNC_TO_VBLANK` values). Last: 2026-12-04 — the vsync pair
+  stands against Mesa's current driconf registry (`vblank_mode`, 0 =
+  never) and the 615.71.09 NVIDIA README; both are OpenGL/GLX-only, so
+  Vulkan needs its own present mode and the presets carry that in their
+  `note`.
 - [ ] **Real-display checks.** All items in
   `docs/runbooks/real-display-checks.md` passed on 2026-12-02; re-run
   the pass before a release and only when the window, display or theme
