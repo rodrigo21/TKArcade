@@ -15,6 +15,9 @@ Breaking config changes are called out explicitly under `Changed`.
   report when clicked, and **Validate All Games** in the Tools menu
   lists every configured game with issues; both reports have **Copy
   Report**.
+- **Install From File…** in the DXVK/vkd3d version manager installs an
+  archive already on disk through the same safe extractor; no network
+  and no cache copy.
 - The library remembers its sort role and direction across starts,
   alongside the view, list art and column layout.
 - Library shortcuts: Ctrl+F focuses the filter, F5 reloads the library
