@@ -4,9 +4,9 @@ What each document is for and where the source of truth lives.
 
 | Question | Document |
 | --- | --- |
-| What TKArcade does and how to use it | `README.md` (repository root) |
+| What TKArcade does and how to use it | `README.md` (quick start) and `GUIDE.md` (full reference) |
 | What changed, and when | `CHANGELOG.md` and the git history |
-| Current config keys and launch behaviour | `README.md` ("Local games", "Config files") and `src/tkarcade/config.py` |
+| Current config keys and launch behaviour | `GUIDE.md` ("Local games", "Config files") and `src/tkarcade/config.py` |
 | Standing project decisions | `POLICIES.md` |
 | Open work | `TODO.md` |
 | Branch, commit, merge and push rules | `GIT.md` |
