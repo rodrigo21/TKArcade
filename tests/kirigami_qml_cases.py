@@ -4112,6 +4112,7 @@ def test_prefs_runtime_manager(qgui_app, xdg_env, monkeypatch):
     rows = lambda: mwin.property("versions").toVariant()  # noqa: E731
     assert _wait_for(lambda: len(rows()) == 1), "version row missing"
     assert rows()[0]["name"] == "dxvk-sarek-2.4.1"
+    assert mwin.findChild(QQuickItem, "runtimeInstallFile") is not None
     # Source picker: four DXVK presets, the custom repo field hidden again.
     source = mwin.findChild(QQuickItem, "runtimeSourceCombo")
     assert source.property("count") == 4

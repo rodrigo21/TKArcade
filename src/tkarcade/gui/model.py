@@ -4970,6 +4970,36 @@ class GameListModel(QAbstractTableModel):
             return
         self._run_archive(kind, lambda say: archivesmod.install_from_url(kind, text, progress=say))
 
+    @Slot(str, str)
+    def installRuntimeFromFile(self, kind: str, path: str) -> None:
+        """Install a layer from an archive already on disk; no network."""
+        text = str(path or "").strip()
+        if kind not in runtimes.GRAPHICS_DLLS:
+            self.archiveFinished.emit(str(kind), "Unknown Runtime Layer.")
+            return
+        if not text:
+            self.archiveFinished.emit(kind, "Choose an Archive File First.")
+            return
+        archive = Path(text)
+        if not archive.is_file():
+            self.archiveFinished.emit(kind, f"Archive not found: {archive.name}")
+            return
+        if not archivesmod.supported(archive.name):
+            self.archiveFinished.emit(kind, "Use a .tar.gz, .tar.zst or .zip archive.")
+            return
+        if not self._begin_archive(kind):
+            return
+        self.archiveProgress.emit(kind, f"Installing {archive.name}…")
+
+        def work(_say) -> str:
+            try:
+                archivesmod.extract_archive(archive, kind)
+            except archivesmod.ArchiveError as e:
+                return str(e)
+            return ""
+
+        self._run_archive(kind, work)
+
     @Slot(str, str, result=str)
     def removeRuntimeVersion(self, kind: str, name: str) -> str:
         """Delete one managed version; "" on success, else a message."""

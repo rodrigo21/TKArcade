@@ -5451,6 +5451,40 @@ def test_install_runtime_from_url_rejects_an_empty_url(qgui_app, xdg_env, monkey
     assert seen == [("vkd3d", "https://x/sarek.tar.gz")]
 
 
+def test_install_runtime_from_file(qgui_app, xdg_env, monkeypatch, tmp_path):
+    """A local archive installs through the same safe extractor as a URL."""
+    from tkarcade.gui import model as M
+
+    _fake_threads(monkeypatch)
+    archive = tmp_path / "dxvk-local.tar.gz"
+    archive.write_bytes(b"archive")
+    seen: list[tuple[str, str]] = []
+
+    def extract(path, kind=""):
+        seen.append((str(path), kind))
+        return tmp_path / "dxvk-local"
+
+    monkeypatch.setattr(M.archivesmod, "extract_archive", extract)
+    model = M.GameListModel()
+    finished: list[tuple[str, str]] = []
+    changed: list[bool] = []
+    model.archiveFinished.connect(lambda kind, text: finished.append((kind, text)))
+    model.archivesChanged.connect(lambda: changed.append(True))
+    model.installRuntimeFromFile("dxvk", str(archive))
+    assert seen == [(str(archive), "dxvk")]
+    assert finished == [("dxvk", "")] and changed == [True]
+
+    model.installRuntimeFromFile("dxvk", "")
+    assert finished[-1] == ("dxvk", "Choose an Archive File First.")
+    model.installRuntimeFromFile("dxvk", str(tmp_path / "missing.tar.gz"))
+    assert finished[-1][1].startswith("Archive not found:")
+    text = tmp_path / "notes.txt"
+    text.write_text("x")
+    model.installRuntimeFromFile("dxvk", str(text))
+    assert finished[-1] == ("dxvk", "Use a .tar.gz, .tar.zst or .zip archive.")
+    assert len(seen) == 1
+
+
 def test_runtime_versions_lists_managed_versions_with_sources(qgui_app, xdg_env):
     from tkarcade import xdg
     from tkarcade.gui import model as M

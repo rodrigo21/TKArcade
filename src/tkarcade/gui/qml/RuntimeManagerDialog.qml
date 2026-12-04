@@ -26,6 +26,7 @@ DialogWindow {
     property bool busy: false
     property bool loadingReleases: false
     property bool browsing: false
+    property bool pickingArchive: false
     property string pendingName: ""
     property string pendingFolder: ""
 
@@ -136,6 +137,7 @@ DialogWindow {
         status = ""
         busy = false
         browsing = false
+        pickingArchive = false
         loadingReleases = true
         releases = []
         releaseCombo.model = []
@@ -175,6 +177,13 @@ DialogWindow {
             manager.reload()
         }
         function onBrowseFinished(picked) {
+            if (manager.pickingArchive) {
+                manager.pickingArchive = false
+                if (picked !== "") {
+                    gameModel.installRuntimeFromFile(manager.kind, picked)
+                }
+                return
+            }
             if (!manager.browsing) {
                 return
             }
@@ -395,21 +404,35 @@ DialogWindow {
                 manager.kind, manager.releases[releaseCombo.currentIndex])
         }
     }
+    Controls.TextField {
+        id: urlField
+        objectName: "runtimeUrlField"
+        Layout.fillWidth: true
+        placeholderText: qsTr("Archive URL (.tar.gz, .tar.zst or .zip)")
+        enabled: !manager.busy
+    }
     RowLayout {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
-        Controls.TextField {
-            id: urlField
-            objectName: "runtimeUrlField"
-            Layout.fillWidth: true
-            placeholderText: qsTr("Archive URL (.tar.gz, .tar.zst or .zip)")
-            enabled: !manager.busy
-        }
         Controls.Button {
             objectName: "runtimeInstallUrl"
             text: qsTr("Install From URL…")
             enabled: !manager.busy && urlField.text.trim() !== ""
             onClicked: gameModel.installRuntimeFromUrl(manager.kind, urlField.text)
+        }
+        Controls.Button {
+            objectName: "runtimeInstallFile"
+            text: qsTr("Install From File…")
+            enabled: !manager.busy
+            onClicked: {
+                manager.pickingArchive = true
+                gameModel.pickPath(qsTr("Runtime Archive"), qsTr("Install"))
+            }
+            Controls.ToolTip.text: qsTr("A DXVK or vkd3d-proton Archive Already on Disk (.tar.gz, .tar.zst or .zip).")
+            Controls.ToolTip.visible: hovered
+        }
+        Item {
+            Layout.fillWidth: true
         }
     }
     Controls.Label {
