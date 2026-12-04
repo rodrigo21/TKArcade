@@ -323,6 +323,6 @@ Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
 | 11 | Memory, 500 games | 2026-12-02 | ok | 500-game profile; List/Cards stable |
 
 Fill Result with `ok` or `failed`; a failure gets its own `TODO.md` item
-(or branch) with the screenshot attached. When the pass is clean, delete
-the "Real-display checks" section from `TODO.md` and keep this document
+(or branch) with the screenshot attached. When the pass is clean, remove
+the **Real-display checks** bullet from `TODO.md` and keep this document
 as the runbook for the next release.

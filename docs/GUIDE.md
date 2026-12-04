@@ -1,130 +1,146 @@
 # User guide
 
-The full TKArcade reference. The [README](../README.md) covers install
-and quick start; development lives in [DEVELOPMENT.md](DEVELOPMENT.md).
+The full TKArcade reference. [README](../README.md) covers install and
+quick start; development lives in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+- [Quick tour](#quick-tour)
 - [Local games](#local-games)
-- [GUI guide](#gui-guide)
-- [Config files (XDG)](#config-files-xdg)
+- [Library](#library)
+- [Game dialog](#game-dialog)
+- [Imports](#imports)
+- [Preferences](#preferences)
+- [Version manager](#version-manager)
+- [Files and XDG](#files-and-xdg)
+
+## Quick tour
+
+1. Install TKArcade and set a Steam game's Launch Options to
+   `tkarcade %command%` (or `tkarcade --menu %command%` for the
+   pre-launch menu).
+2. For a local game, use **Add → Local**, pick the executable and set
+   its runtime: `native`, `wine` or `umu`.
+3. Open **Preferences** for app-wide options, **Global Defaults** for the
+   template of new games, and the game dialog for everything per game.
+
+The library is the main window. Right-click a game for the per-game
+actions; the six-tab dialog holds its settings, metadata and artwork.
 
 ## Local games
 
-Games added with **Add → Local** keep their own origin. `[runtime] type`
-says how the game runs: `native` (a Linux build), `wine` or `umu` for
-local games; Steam games use `proton` (Steam's Proton) or `native`
-(Steam Runtime). The library derives `Origin` (Steam/Local) and
-`Platform` (Linux/Windows) from it, and the `Runtime` column shows a
-compact runtime label (`Native`, `Wine`, `UMU`, `Steam Proton`, plus
-`SLR` and `SLR 1.0`–`SLR 4.0` for the Steam Linux Runtimes); there is
-no separate platform label. A Steam game with no configured
-runtime prompts on launch to configure it: the settings open on the
-Execution tab with the type inferred from `%command%` preselected
-(`proton` with Proton's `waitforexitandrun` or a `proton` binary,
-`native` otherwise). Not now launches with that inferred type and saves
-nothing, so the prompt returns next launch; the inference is also the
-fallback when the settings cannot start. An unset or invalid pairing is
-still refused for local games (exit 18): pick the runtime in the
-settings dialog. The old `[general] environment` key is ignored.
+**Add → Local** keeps the game's own origin. The runtime type decides how
+it starts:
 
-Local Windows games never borrow Steam's Proton. `wine` runs the game
-with the Wine build the game selects, else the default build from
-Preferences, else `wine` from PATH; `umu` runs `umu-run` with
-`PROTONPATH` set to an installed Proton build. Proton installs are
-discovered, never configured: the distro tree
-(`/usr/share/steam/compatibilitytools.d`, first), then every Steam
-library listed in `libraryfolders.vdf` (its `compatibilitytools.d` and
-`steamapps/common/Proton*`). Preferences lists what was found and one
-button opens ProtonPlus (or ProtonUp-Qt); one build can be marked as
-the preselection for the game dialog (a Steam game keeps Steam's own
-compat choice). TKArcade only reads what is on disk:
-install and update Proton with ProtonPlus/ProtonUp-Qt, Wine with the
-distro.
+| `[runtime] type` | Use |
+| --- | --- |
+| `native` | A Linux executable; optionally inside a Steam Linux Runtime (`steam_runtime`). |
+| `wine` | A Windows game under the wine from the game's build list, else the Preferences default, else `wine` from `PATH`. |
+| `umu` | `umu-run` with `PROTONPATH` set to an installed Proton build. |
+| `proton` | Steam games only: Steam's own Proton integration. |
+| `native` (Steam) | Steam's Linux runtime. |
 
-Preferences keeps the Wine builds in one list (`[ui] wine_versions`,
-`name=path` entries) with one marked as the default (`wine_default`,
-empty = PATH). The builds stay in their system location: nothing is
-copied or symlinked, and the first row of the manager is always `wine`
-from PATH. The game dialog picks from that list.
+The library derives **Origin** (`Steam`/`Local`) and **Platform**
+(`Linux`/`Windows`) from the runtime and shows a compact Runtime label:
+`Native`, `Wine`, `UMU`, `Steam Proton`, or the Steam Linux Runtime
+labels (`SLR`, `SLR 1.0`–`SLR 4.0`).
 
-Prefixes live in `$XDG_DATA_HOME/tkarcade/prefixes/<name>` by default.
-Preferences moves the base and a per-game `[runtime] prefix` overrides
-it, but both are only the **base**: the WINEPREFIX of a local game is
-always a subfolder of it. The subfolder is `[runtime] prefix_name` when
-set (the GUI pins it from the game name on save, so renaming the game
-never moves the prefix), else the normalised game name (`TK's
-good-game_1` → `TKsGoodGame1`), else the AppID. An imported game may set
-`[runtime] prefix_exact = true` instead: then `prefix` is the WINEPREFIX
-itself, `prefix_name` is ignored, and TKArcade never moves or deletes it
-because another launcher owns it.
-`[runtime] tool` overrides the global choice per game, and its meaning
-follows `[runtime] type`: a Steam compat tool for `proton`, the Wine
-build name from Preferences (a raw path still resolves) for `wine`, the
-`PROTONPATH` install for `umu`. The same
-applies to `[runtime] prefix`: Steam's compatdata dir for `proton` (used
-as-is, no subfolder), the WINEPREFIX *base* for local games.
-`[runtime] winetricks_verbs` runs the host
-`winetricks` before launch against an existing prefix (`WINE` is the
-chosen Wine binary, or the selected Proton's `files/bin/wine` for umu);
-launch once first so the runtime creates the prefix. In the GUI,
-`Add…` searches `winetricks list-all` and appends a verb to that field,
-the Prefix section lists the verbs the prefix already has (from its
-`winetricks.log`), and `Protontricks…`/`Winetricks…` opens the
-interactive tool against the game's own prefix. A Steam game with a
-custom `[runtime] prefix` uses `winetricks` too (protontricks only
-targets Steam's own dir): the game's Proton supplies `WINE` and the
-custom container's `pfx` is the `WINEPREFIX`.
+A Steam game with no configured runtime prompts at launch: the dialog
+opens on Execution with the type inferred from `%command%` preselected
+(`proton` when the command carries Proton's `waitforexitandrun` or a
+`proton` binary, `native` otherwise). **Not now** launches with that
+inferred type and saves nothing, so the prompt returns. A local game
+with no runtime is refused (exit 18) until one is chosen.
 
-`[runtime] steam_runtime` runs a **local Linux** game inside a Steam
-Linux Runtime through `umu-run` (`scout`, `soldier`, `sniper` or
-`steamrt4`; empty = the plain host). umu builds a passthrough
-compatibility tool for native apps, so the launch only adds
-`PROTONPATH=umu-<name>` and `GAMEID=tkarcade-<gameid>`: no WINEPREFIX and
-no graphics layer. The field is ignored for Steam games (Steam picks
-their runtime) and for Wine/umu games. Runtimes live in
-`$XDG_DATA_HOME/umu/` and umu downloads a missing one on the first
-launch that asks for it — the dialog says so and `--validate` prints a
-`(note)`, never an issue; only a missing `umu-run` refuses (exit 14).
+### Builds
+
+Local Windows games never borrow Steam's Proton. **wine** uses the build
+the game selects, else the default Wine build in Preferences, else
+`wine` from `PATH`. **umu** runs `umu-run` with a discovered Proton
+build.
+
+Proton installs are discovered, never configured: the distro tree
+(`/usr/share/steam/compatibilitytools.d`) first, then every Steam library
+listed in `libraryfolders.vdf` (its `compatibilitytools.d` and
+`steamapps/common/Proton*`). Preferences lists what was found; one build
+can be marked as the dialog preselection. A Steam game still keeps
+Steam's own compat choice. TKArcade only reads what is on disk: install
+Proton with ProtonPlus/ProtonUp-Qt, Wine with the distro.
+
+Wine builds live in one Preferences list (`[ui] wine_versions`,
+`name=path` entries) with one default (`wine_default`, empty = `PATH`).
+The first row is always `wine` from `PATH`; nothing is copied.
+
+### Prefixes
+
+Local prefixes live under `$XDG_DATA_HOME/tkarcade/prefixes/<name>` by
+default. Preferences moves the **base**; a per-game `[runtime] prefix`
+overrides the base. Both are only the base: the actual WINEPREFIX of a
+local game is a subfolder.
+
+The subfolder is `[runtime] prefix_name` when set (the GUI pins it from
+the game name on save, so renaming never moves the prefix), else the
+normalised game name (`TK's good-game_1` → `TKsGoodGame1`), else the Game
+ID.
+
+An imported game may set `[runtime] prefix_exact = true`: then `prefix`
+is the WINEPREFIX itself, `prefix_name` is ignored, and TKArcade never
+moves or deletes it because another launcher owns it.
+
+`[runtime] tool` overrides the global choice per game. Its meaning follows
+the runtime: a Steam compat tool for `proton`, the Wine build name (or a
+raw path) for `wine`, the `PROTONPATH` install for `umu`.
+`[runtime] prefix` likewise means Steam's compatdata directory for
+`proton` (used as-is) and the prefix base for local games.
+
+`[runtime] winetricks_verbs` runs the host `winetricks` before launch
+against an existing prefix (`WINE` is the chosen Wine binary, or the
+selected Proton's `files/bin/wine` for umu). Launch once first so the
+runtime creates the prefix. In the dialog, **Add…** searches
+`winetricks list-all`; the Prefix section lists verbs already in the
+prefix, and **Protontricks…**/**Winetricks…** opens the interactive tool.
+A Steam game with a custom `[runtime] prefix` uses `winetricks` too
+(protontricks only targets Steam's own directory).
+
+`[runtime] steam_runtime` runs a **local Linux** game inside a Steam Linux
+Runtime through `umu-run`: `scout`, `soldier`, `sniper` or `steamrt4`
+(empty = plain host). umu builds a passthrough tool for native apps, so
+the launch only adds `PROTONPATH=umu-<name>` and
+`GAMEID=tkarcade-<gameid>`: no WINEPREFIX and no graphics layer. The
+field is ignored for Steam games and for Wine/umu games. Runtimes live
+in `$XDG_DATA_HOME/umu/`; umu downloads a missing one on the first launch
+that asks for it (the dialog and `--validate` report it as a note). Only
+a missing `umu-run` refuses (exit 14).
+
+### Graphics layers
 
 `[graphics] dxvk` and `[graphics] vkd3d` copy a matching build into the
 prefix at launch and select it through `WINEDLLOVERRIDES`. The version is
-per game: `dxvk_version` / `vkd3d_version`, with empty meaning the layer
-default (`dxvk_default` / `vkd3d_default` in the preferences, itself
-empty = newest installed). Builds live in
-`$XDG_DATA_HOME/tkarcade/runtimes/<layer>`, one directory per version,
-plus the distro trees when they exist (`/usr/share/dxvk` and the
-`vkd3d-proton` equivalent, read-only and labelled "System Version") and
-any folder registered with **Manage Versions… → Add Folder…** (stored in
-`runtimes/.external.json`; the files stay where they are).
-Archives dropped into `$XDG_CACHE_HOME/tkarcade/archives` are extracted
-on the next GUI scan; one that fails to extract is renamed with a
-`.failed` suffix, so the scan stops retrying it. The manager lists every
-build with where each came from, marks one as the default, installs any
-release of the chosen source, a pasted archive URL or a local archive
-file, and deletes managed versions. After an
-install, and on every scan, it keeps the three newest builds it installed
-per layer: the default build and any version pinned by a game are never
-pruned, and a build dropped into the archive cache, an external folder or
-the distro tree is left alone. An `[ui] download_mirror`
-(Preferences → Runtime → Downloads → Download Mirror) is an `https://` prefix
-prepended to the GitHub asset URLs, ghproxy style; empty downloads
-direct, and a pasted archive URL is never rewritten. The
-source is a preset per layer — official (the default), DXVK-Sarek or the
-discontinued DXVK-GPLAsync for DXVK — or a custom `owner/repo`.
-TKArcade does not read another launcher's default layout, and the
-launcher never downloads or unpacks anything. DXVK covers
-D3D9/10/11
-and vkd3d-proton covers D3D12, so the two combine (`dxvk = true` plus
-`vkd3d = "proton"`); `vkd3d = "wine"` keeps Wine's builtin vkd3d, which
-has lower compatibility. A selected version that is no longer installed
-is reported by the dialog and `--validate`; the layer falls back to
-Wine's builtin instead of silently choosing another version. A marker
-(`tkarcade-graphics.json`) records the copied files; **Remove from
-prefix** deletes only those. Only a plain Wine prefix takes the layers:
-`umu` and Steam's Proton ship their own DXVK/vkd3d, which own the DLL
-search path, so the section is hidden for them and `[graphics]` is
-ignored by design (`decisions/graphics-layers.md`). To change those
-versions, pick a different Proton build — the per-game compat tool in
-Steam, or another runtime for a local umu game.
+per game (`dxvk_version`, `vkd3d_version`); empty uses the layer default
+from Preferences, itself empty = newest installed.
+
+Builds live in `$XDG_DATA_HOME/tkarcade/runtimes/<layer>`, one directory
+per version, plus the distro trees (`/usr/share/dxvk` and the
+`vkd3d-proton` equivalent, read-only, labelled **System Version**) and
+any folder registered with **Manage Versions… → Add Folder…**
+(`runtimes/.external.json`; the files stay where they are). Archives
+dropped into `$XDG_CACHE_HOME/tkarcade/archives` are extracted on the
+next GUI scan; a failure is renamed with a `.failed` suffix. The manager
+installs any release of the chosen source, a pasted URL or a local
+archive file, marks one build as default and deletes managed versions.
+See [Version manager](#version-manager).
+
+DXVK covers D3D9/10/11 and vkd3d-proton covers D3D12, so they combine
+(`dxvk = true` plus `vkd3d = "proton"`); `vkd3d = "wine"` keeps Wine's
+builtin vkd3d, with lower compatibility. A selected version that is no
+longer installed is reported by the dialog and `--validate`; the layer
+falls back to Wine's builtin instead of choosing another version.
+
+A marker (`tkarcade-graphics.json`) records the copied files;
+**Remove from prefix** deletes only those. Only a plain Wine prefix takes
+the layers: `umu` and Steam's Proton ship their own DXVK/vkd3d and own
+the DLL search path, so the section is hidden and `[graphics]` is
+ignored by design. To change those versions, pick another Proton build.
+
+### Configuration examples
 
 ```toml
 # Local Windows game under Wine, with the graphics layers.
@@ -168,302 +184,376 @@ type = "native"
 steam_runtime = "sniper"
 ```
 
-## GUI guide
+## Library
 
-**Main window** — filter by name/ID (or issues only), by source
-(All Games/Steam/Local under the Origins section) or by a category in
-the Categories section below it, which lists each category with its
-icon and game count and keeps it at `(0)` until deleted from its
-manager (**Edit Categories**, the gear row: Edit changes the icon and
-the games, Rename renames it across every game, Delete strips it from
-every game); drag column headers to reorder, right-click them to
-show/hide columns; the view switcher offers the list (Icon or Banner
-art, the banner drawn behind the name in the Game column, chosen in
-its arrow menu) and Cards (2–6 per row, four by default, covers kept
-whole inside a 2:3 frame), with Ctrl+1 and Ctrl+2 switching between
-them; Ctrl+F focuses the filter, F5 reloads the library and Ctrl+,
-opens Preferences; the view, the list art, the column count and the sort
-order are remembered across starts;
-right-click a row for Edit/Copy/Open/Validate/Clone/Remove (multi-select
-works for Remove and Reset, multi shows only multi-game actions). Copy
-Game ID copies the canonical ID; Steam games also offer Copy Steam AppID
-for the numeric one. The Open actions follow the game's origin and
-runtime: local games open their executable's folder (or `launch_cwd`),
-only Wine/UMU games offer a prefix, and Steam adds ProtonDB and its
-shader cache. Remove Uninstalled Games
-drops the configs whose Steam install entry or local executable is gone
-(listed in a confirmation first); games with validation issues carry an
-error or warning badge in the table and card views, whose tooltip
-lists them and a click opens the validation report; **Validate All
-Games** (whole library) lives in the Tools menu and both reports offer
-**Copy Report**; Clear Shader Cache per
-game; double-click the ProtonDB rating to open its page; the Played
-column totals session history (clearable in Session History); the tray
-icon lists recent games for quick launch through Steam. Preferences →
-Library can draw the selected game's background art behind every
-library view (`[ui] library_backdrop`, `[ui] backdrop_visibility`
-10–60% and off by default, plus `[ui] backdrop_bold` for heavier text
-across the list and cards) and preview the same art in a delayed
-tooltip when the pointer rests on a game (`[ui] background_preview`,
-off by default); both use
-the manual background, its cache, then the banner, and neither
+### Filters and navigation
+
+The main window filters by name/ID, origin (All Games/Steam/Local) or a
+category in the sidebar. Categories show their icon and game count and
+stay at `(0)` until deleted. **Edit Categories** (the gear row) edits a
+category's icon and games, renames it across every game, or deletes it.
+
+The tag filter sits beside the search: every selected tag must match by
+default, and a switch changes it to any selected tag. The selection and
+the switch survive a restart. Counts beside each tag follow the search,
+origin, issues, category and tag selection, previewing what the next
+check would leave; a name that leaves the store is dropped. The selection
+menu sets tags on several games at once; clearing every tag from games
+that have one asks for confirmation.
+
+The issues-only filter shows only games that fail validation.
+
+### Views and columns
+
+The view switcher offers:
+
+- **List** — Icon or Banner art. Banner draws the wide art behind the name
+  in the Game column; the art choice is in the view menu.
+- **Cards** — 2–6 per row, four by default; covers keep their 2:3 frame.
+
+Ctrl+1/Ctrl+2 switch views; Ctrl+F focuses the filter, F5 reloads and
+Ctrl+, opens Preferences. The view, list art, column count and sort order
+are remembered.
+
+The default table shows Release Date, Origin, Platform, Played, Last
+Played and Installed after the game name; Runtime, Wine, ProtonDB, Game
+ID, Install Dir and Tags start hidden. Drag headers to reorder,
+right-click to show/hide columns, or use **Configure Columns**. Tags
+lists the game's tags in stored order, comma-separated, and sorts by
+that text. Release Date uses the manual `[metadata] date` first, else the
+Steam store date (cached 30 days). Installed uses
+`[general] installed_at`, or the config file's birth time for older
+games.
+
+### Actions
+
+Right-click a game for Edit/Copy/Open/Validate/Clone/Remove; multi-select
+works for Remove and Reset and shows only multi-game actions. Copy Game
+ID copies the canonical ID; Steam games also offer Copy Steam AppID.
+
+Open actions follow origin and runtime: local games open the executable's
+folder (or `launch_cwd`), only Wine/UMU games offer a prefix, and Steam
+adds ProtonDB and its shader cache. Double-click plays; middle-click opens
+settings. The Played column totals session history (clearable in Session
+History). The tray lists recent games for quick launch through Steam.
+
+**Remove Uninstalled Games** drops configs whose Steam install entry or
+local executable is gone, after a confirmation.
+
+### Validation
+
+Games with validation issues carry an error or warning badge in the list
+and cards. Hover shows the messages; click opens the game's report.
+**Validate All Games** in the Tools menu lists the whole library with
+issues, and both reports offer **Copy Report**. The CLI equivalent is
+`tkarcade --validate`.
+
+### Library backdrop
+
+Preferences → Library can draw the selected game's background art behind
+every view (`[ui] library_backdrop`), with Visibility (`[ui]
+backdrop_visibility`, 10–60%, off by default) and **Bold Library Text**
+(`[ui] backdrop_bold`). **Background Preview on Hover** (`[ui]
+background_preview`, off by default) shows the same art in a delayed
+tooltip.
+
+Both use the manual background, its cache, then the banner, and neither
 downloads anything. The backdrop keeps the whole picture: a sharp,
-aspect-fit copy sits over a blurred copy of the same art that fills the
-page, so the wide art is never cropped to the window.
+aspect-fit copy sits over a blurred copy that fills the page, so wide art
+is never cropped.
 
-**Import Configurations** — the toolbar's Import… window reads an
-export tarball, SteamTinkerLaunch configs, the predecessor project, or a
-Lutris/Faugus library. The Lutris and Faugus pages list the installed
-games with a checkbox: new games start checked, games already in the
-library start unchecked, are marked `In Library` and import as a
-`lutris`/`faugus` profile, and runners without a TKArcade equivalent
-are disabled with the reason.
-An imported game keeps the other launcher's WINEPREFIX
-(`[runtime] prefix_exact`), its arguments, environment, hooks, MangoHud/
-GameMode switches and categories, plus a non-Steam store identity
-(`[store] kind`/`id`) while keeping its `local-*` ID. A new game starts
-from Global Defaults, and an imported profile from the live config: the
-source only turns settings on and merges its environment, so a default
-it does not know about survives. Lutris Gamescope options become
-`[gamescope]` arguments, and the MangoHud variables (`MANGOHUD`,
-`MANGOHUD_DLSYM`, `MANGOHUD_CONFIGFILE` inside the MangoHud directory)
-become `[mangohud]` options instead of `[env]` entries; a variable with
-no equivalent stays. A trailing `[version]` and a parenthesized state
-label (`(Completed)`, `(On Hold)` and the other status words) move into
-`[metadata] version` and `[metadata] tag`, including a version token
-before the label (`Game [v17] (Completed)`); ordinary parentheses such
-as `(1993)` stay in the name. Nothing is written
-to the other launcher's files, and the import downloads no artwork or
-metadata. Paths are compared as text, never stat'ed: a game on a
-disconnected external drive (autofs) is listed disabled with the reason
-instead of blocking the window, and the reader runs in the background.
+## Game dialog
 
-The default table layout shows Release Date, Origin, Platform, Played,
-Last Played and Installed after the game name; Runtime, Wine, ProtonDB,
-Game ID, Install Dir and Tags start hidden (header menu or Configure
-Columns). A saved layout gains Tags before ProtonDB on the first
-start, keeping its order and widths; Tags lists the game's tags in
-their stored order, comma separated, and sorts by that text. Release
-Date shows the manual `[metadata] date` first and
-otherwise the Steam store release date, cached for 30 days; Installed
-uses the `[general] installed_at` stamp written on the first save, or
-the game's `.toml` birth time for older configs. Session History shows
-the same installed value.
+Six tabs: **Details**, **Execution**, **Commands**, **Performance**,
+**Display** and **System**.
 
-**Game dialog** — six tabs: Details (the game, optional `version`/`date`/
-`tag` metadata shown as name suffixes, categories, the identity line, a
-ProtonDB rating linking to its page — a local game gets a search
-button beside it — one banner artwork preview and the
-Notes box at the end), Execution, Commands,
-Performance, Display and System.
-Developer, publisher, genre, series, age ratings (CERO/ClassInd/ESRB/PEGI
-first, the other boards behind a divider and switch), region, status,
-description and Notes stay manual, with a lock toggle on each row that
-keeps that field out of every download, and a lock button beside the
-Game title that locks every field at once. An icon button next to
-the Information title opens a window with two tabs. **Metadata** picks
-the source (Steam, VNDB or IGDB) and holds the Steam AppID,
-VNDB and IGDB identity fields: a known Steam AppID — a Steam game's own,
-or a local game's store link — is looked up as the window opens and
-leaves no query row, while a local game without one searches the Steam
-store by title. A stored VNDB or IGDB id fills the query, an id typed
-in place of a title goes straight to the provider, and a title lists
-candidates. Under the VNDB id a Language filter narrows the releases
-linked to the visual novel, and the Release pick drives the preview's
-Release Date and Publisher; Save stores it as `[metadata] vndb_release`
-and Details shows the identity as `v2002/r1234`. The answer arrives as
-per-field preview rows and writes the dialog draft: the **Current** and
-**New** columns carry one checkbox per value, the New column names the
-provider it came from, the column headers (unchecked until clicked) check
-or clear a whole side, **Reset** drops the answer and the title
-candidates, and Apply writes exactly the checked selection (typed scalars
-stay selected by default, and a locked row is never written). Lists
-render in full, one scroll covers the whole preview, a value the game
-already carries, list name or scalar text, shows struck through and dimmer
-in the New column; the description compares as a six-line scrolling box, and
-the window opens
-half the work area wide and at its whole height, so both columns have
-room. Developer, publisher and genre are lists: they split on `;`
-(or on a comma-only older value) and are written with `; `. Save
-persists the draft and fills any missing artwork with the chosen
-provider. Details shows the identities back as a
-"Matches:" line, and a newly added Steam game fills its own store entry
-on save: empty fields only, locks respected, tags and release date
-included. IGDB needs a free Twitch application (client
-id and secret in Preferences → Artwork → API Keys, apart from the
-default Artwork Source); the Twitch console asks for an OAuth
-redirect URL, where any public HTTPS address works, because the
-download uses the client-credentials grant and never redirects. The
-preview's Tags row lists the game's own tags and the provider's tags as
-checkboxes, so each can be kept or declined before Apply:
-Apply writes the checked ones into `[metadata] tags`, where Steam
-contributes genres, store features and the franchise, IGDB its genres,
-franchise, themes and keywords, and VNDB its non-spoiler tags rated 2.0
-or more (top 20). Tags are not categories: they stay out of the sidebar
-and the category store. Details shows the list next to Series in a
-button that opens a checkable picker: the game's tags come first, then
-the global `tags.toml` store, and new names can be typed, with the
-matching store names offered while you type. A tag can carry a color
-(the tag manager's dot opens a fixed palette); its dot shows in the
-manager, the tag filter popup and the picker. The window
-grows to the longest tag — two columns when they fit, one otherwise,
-capped at 60 grid units or 80% of the screen. The button shows only the
-whole tags that fit, then a `+N` count.
-Unchecking
-removes a tag from the game but keeps it for other games, and Save
-persists the list; its lock still blocks Download Metadata. A tag
-filter button beside the library search narrows the list by tags, and
-every selected tag must match by default; a switch makes any selected
-tag match, and both the selection and the switch survive a restart. The
-count beside each name follows the search, origin, issues, category and
-tag selection, so it previews what the next check would leave. A
-name that leaves the store is dropped from the selection. The selection
-menu sets the tag list of several games at once; clearing every tag from
-games that have one asks for confirmation. Apply writes the checked
-Current names first, then the checked provider names, deduped
-case-insensitively, so the game's own order survives; a list with every
-box cleared writes nothing. Age ratings keep one value per board:
-checking a provider rating unchecks the current value of the same board,
-and the reverse. A lock blocks either list write.
+### Details
+
+Details holds the game name and ID (both locked by default; click a
+padlock to edit), optional `version`/`date`/`tag` metadata shown as name
+suffixes, categories, the identity line, the ProtonDB rating (a local
+game gets a store search beside it), one banner artwork preview and the
+Notes box.
+
+Developer, publisher, genre, series, age ratings, region, status,
+description and Notes stay manual. Every metadata row has a lock that
+keeps it out of downloads; the button beside the game title locks or
+unlocks them all. Age ratings show CERO/ClassInd/ESRB/PEGI first and the
+other boards behind a divider.
+
+The icon beside **Information** opens **Search Data**.
+
+### Search Data
+
+Two tabs: **Metadata** and **Artwork**.
+
+Metadata picks the provider (Steam, VNDB or IGDB) and holds the Steam
+AppID, VNDB and IGDB identity fields. A known Steam AppID (a Steam game's
+own, or a local game's store link) is looked up on open and leaves no
+query row; a local game without one searches the Steam store by title.
+A stored VNDB/IGDB id fills the query; an id typed in place of a title
+goes straight to the provider; a title lists candidates.
+
+Under the VNDB id, a Language filter narrows the linked releases, and the
+Release pick drives the preview's Release Date and Publisher; Save stores
+it as `[metadata] vndb_release` and Details shows `v2002/r1234`.
+
+The answer arrives as per-field preview rows in **Current** and **New**
+columns, each value with a checkbox and the provider named in New. The
+column headers check or clear a whole side; **Reset** drops the answer
+and candidates; **Apply** writes exactly the checked selection (typed
+scalars stay selected; locks win). A value the game already has appears
+struck through and dimmer. Developer, publisher and genre are lists split
+on `;` (or a comma-only older value) and written with `; `.
+
+Save persists the draft and fills missing artwork with the chosen
+provider. Details shows the identities as a **Matches:** line; a newly
+added Steam game fills its own store entry on save (empty fields only,
+locks respected, tags and release date included).
+
+IGDB needs a free Twitch application (Client ID and Secret in
+Preferences → Artwork → API Keys). The Twitch console asks for an OAuth
+redirect URL; any public HTTPS address works because the download uses
+the client-credentials grant and never redirects.
+
+The Tags row lists the game's own tags and the provider's tags as
+checkboxes. Steam contributes genres, store features and the franchise;
+IGDB genres, franchise, themes and keywords; VNDB non-spoiler tags rated
+2.0+ (top 20). Tags are not categories: they stay out of the sidebar and
+the category store.
+
+Details shows the tags next to Series in a button that opens a checkable
+picker: the game's tags first, then the global `tags.toml` store, with
+new names typeable and matching store names offered. A tag can carry a
+color from a fixed palette (the manager's dot); its dot shows in the
+manager, filter and picker. The picker grows to the longest tag, two
+columns when they fit, capped at 60 grid units or 80% of the screen;
+the button shows the tags that fit plus `+N`. Unchecking removes a tag
+from the game but keeps it for others. The tag lock still blocks Download
+Metadata.
+
 A selection skips the per-game window: **Download Metadata…** in the
-selection menu lists the chosen games, resolves each one off the GUI
-thread — stored identity first, otherwise a title search in the source
-picked in the window — and shows the match and the fields it would
-fill. Apply writes the checked rows only: empty fields, no merge, locks
-win, and a searched match stores its identity. A batch downloads no
-artwork and no ProtonDB tier.
-Execution (launch settings first, then the runtime selector and tool,
-the Steam Linux Runtime of a local native game, prefix with its
-installed and pending
-winetricks verbs plus the interactive protontricks/winetricks window,
-Create for a missing prefix — the Steam custom dir or a local WINEPREFIX,
-made only after a confirmation, while Open never creates one — DXVK and
-vkd3d layers, Proton debug switches), Commands (variables, curated
-presets and the pre/post commands), Performance
-(GameMode, MangoHud, RT upscaler), Display (Gamescope, monitor mode),
-System (notifications, idle suspend, network, night light, audio,
-Ludusavi saves). The Description box on Details
-fills the space the other sections leave, shrinks to five lines with
-the window and scrolls longer text inside its frame. The window's
-**Artwork** tab picks the manual
-icon/cover/banner/background files, an optional Artwork Source AppID (any
-Steam AppID whose art overrides the game's own; a local game's
-executable icon still beats that AppID's official Steam icon, and a
-32 px official icon is upgraded from SteamGridDB when a key is set), the
-per-game download
-provider (Steam, SteamGridDB, IGDB or VNDB; Steam first by default) and
-Fetch/Clear; a local game without an AppID is looked up by name on
-SteamGridDB and a stored choice keeps the same art across fetches. IGDB
-needs a Twitch application and the IGDB ID that Search Data saves; a
+selection menu lists the chosen games, resolves each off the GUI thread
+(stored identity first, else a title search in the window's source), and
+shows the match and fields it would fill. Apply writes the checked rows
+only: empty fields, no merge, locks win, and a searched match stores its
+identity. A batch downloads no artwork and no ProtonDB tier.
+
+### Artwork tab
+
+The Artwork tab picks the manual icon/cover/banner/background files, an
+optional **Artwork Source AppID** (any Steam AppID whose art overrides
+the game's own; a local game's executable icon still beats that AppID's
+official Steam icon, and a 32 px official icon is upgraded from
+SteamGridDB when a key is set), the per-game provider (Steam,
+SteamGridDB, IGDB or VNDB; Steam first by default) and Fetch/Clear.
+
+A local game without an AppID is looked up by name on SteamGridDB; a
+stored choice keeps the same art across fetches.
+
+IGDB needs a Twitch application and the IGDB ID that Search Data saves.
 Fetch without one searches the title (an exact match wins, otherwise the
 identity picker) and writes the resolved id to `[metadata] igdb_id` on
-confirm, so Details and Search Data reuse it. The silent pass also caches
-it, and Clear keeps it. IGDB fills the cover and the banner, and its
-square icon slot stays with the other providers. VNDB needs no key: it
-fills the cover with a visual novel's image and offers every screenshot
-as the banner, resolves `[metadata] vndb_id` the same way (a picked id is
-written back on confirm, and another visual novel clears the stored
-release pick), and leaves the
-square icon slot alone too. Fetch Artwork opens a chooser with the
-source's candidate images: the row the automatic fetch would pick is
-marked **Automatic** and starts selected, the other rows show the rest
-of the provider's list, and only the selected images are downloaded on
-confirm. Clicking the selected image again keeps that kind: it is
-neither downloaded nor filled by the chain, so art from another source
-survives a second pass. The Background section reuses the banner
-candidates and **Use the Banner** copies the chosen banner into that
-slot without a second download. Steam's official candidates keep the
-file order (Library Cover 2x/1x, Header; Library Hero) and are probed
-so a missing asset stays out; SteamGridDB lists icons, covers and
-heroes; IGDB lists its artworks and screenshots after the cover; VNDB
-lists every screenshot least flagged first, and the packaging front of
-the picked release (`[metadata] vndb_release`) after the visual novel's
-own image, which stays the automatic row. Kinds the source cannot
-fill (the IGDB/VNDB icon) are filled by the next provider when empty,
-and an offered kind is never replaced by a fallback after the confirm.
-The identity picker opens only
-when a title search cannot decide the game, so its pick never downloads
-an image. Preferences → Artwork → **Hide Explicit Artwork** (`[ui]
+confirm. IGDB fills cover and banner; its square icon slot stays with the
+other providers.
+
+VNDB needs no key: it fills the cover with a visual novel's image and
+offers every screenshot as the banner. It resolves `[metadata] vndb_id`
+the same way; a picked id is written back on confirm, and another visual
+novel clears the stored release pick. VNDB has no square icon either.
+
+**Fetch Artwork** opens a chooser with the source's candidates: the row
+the automatic fetch would pick is marked **Automatic** and starts
+selected; only the selected images download on confirm. Clicking a
+selected image again keeps that kind (no download, no chain fill), so art
+from another source survives a second pass. The Background section reuses
+the banner candidates; **Use the Banner** copies the chosen banner into
+that slot without a second download.
+
+Steam's official candidates keep the file order (Library Cover 2x/1x,
+Header; Library Hero) and are probed so a missing asset stays out;
+SteamGridDB lists icons, covers and heroes; IGDB lists artworks and
+screenshots after the cover; VNDB lists screenshots least flagged first,
+then the packaging front of the picked release (`[metadata]
+vndb_release`), after the visual novel's own image, which stays the
+automatic row. Kinds the source cannot fill (the IGDB/VNDB icon) are
+filled by the next provider when empty; an offered kind is never replaced
+by a fallback after confirm. The identity picker opens only when a title
+search cannot decide the game, so its pick never downloads an image.
+
+Preferences → Artwork → **Hide Explicit Artwork** (`[ui]
 hide_explicit_artwork`, off by default) drops VNDB images flagged
 explicit or violent and SteamGridDB `nsfw` entries from the chooser and
-downloads; it never deletes stored artwork, and IGDB and Steam carry no
-flags.
-Saving a game fills any missing art with
-the chosen provider, an existing game included. The
-`background` slot is a wide backdrop with no automatic download of its
-own: it falls back to the banner art when empty, the chooser can store
-an explicit pick (including a copy of the banner), and clearing it never
-removes the banner. A local game whose icon slot is still empty shows the icon
-embedded in its executable — or in the `.exe` shipped beside a native
-launcher, as a Ren'Py port ships — extracted once into the cache. Clear empties
-the tile for real: a cleared kind, and every slot of a cleared game,
-shows no art — not even Steam's own or the executable's icon — until
-Fetch Artwork, which restores the tile even when the art comes from an
-Artwork Source AppID. Above the
-AppID row, framed thumbnails (icon, banner, background, cover) show what
-the list and the cards draw, at the image's own size; a filled frame
-hugs the loaded picture with an equal margin on every side, so the art
-never touches the rounded corner, and the backdrop's preview matches the
-banner's while it has no art of its own. Clicking one picks that file
-and the buttons under it download an image from a URL or clear the slot,
-while the hover tooltip names the kind and shows the picture larger with
-its origin. A pasted URL or a picked file takes any format the Qt
-plugins read (AVIF, JPEG XL, HEIF, TIFF, SVG…), and a picked `.exe`
-yields its embedded icon; Preferences → Artwork → **Stored Images**
-writes them in the chosen format — `auto` is AVIF at quality 85, then
-WebP at 90, JPEG at 90, PNG — and **Re-encode Existing Artwork…**
-rewrites what is already stored. Images over 4K warn, and over 8192 px
-per side or 33 megapixels are refused; a square icon is kept at 1024 px
-on its longest side, since nothing draws it bigger. The
-dialog opens at half the screen width and the full usable height. The
-footer shows the live wrapper summary and a launch-command preview. The
-chosen status also appears as a colored disc in the list and a pill on
-cards.
+downloads; it never deletes stored art. IGDB and Steam carry no flags.
 
-**Profiles** — named snapshots per game. Selecting one changes what
-launches; saving with a profile active writes the profile (Game
-Defaults stays pristine). `Save As...`/`Clone...` manage profiles. The
-game dialog footer switch hides the profile bar; the choice persists in
+Saving a game fills missing art with the chosen provider, an existing
+game included. The `background` slot is a wide backdrop with no automatic
+download: it falls back to the banner, the chooser can store an explicit
+pick (including a copy of the banner), and clearing it never removes the
+banner.
+
+A local game whose icon slot is empty shows the icon embedded in its
+executable (or in the `.exe` beside a native launcher, as a Ren'Py port
+ships), extracted once into the cache. Clear empties the tile for real:
+a cleared kind, and every slot of a cleared game, shows no art until
+Fetch Artwork, even when the art would come from an Artwork Source AppID.
+
+Above the AppID row, framed thumbnails (icon, banner, background, cover)
+show what the list and cards draw, at the image's own size; a filled
+frame hugs the picture with an equal margin. Clicking one picks that
+file; the buttons under it download from a URL or clear the slot, and the
+hover tooltip names the kind and shows it larger with its origin.
+
+A pasted URL or picked file takes any format the Qt plugins read (AVIF,
+JPEG XL, HEIF, TIFF, SVG…); a picked `.exe` yields its embedded icon.
+Preferences → Artwork → **Stored Images** writes them in the chosen
+format (`auto` is AVIF at quality 85, then WebP at 90, JPEG at 90, PNG);
+**Re-encode Existing Artwork…** rewrites what is stored. Images over 4K
+warn; over 8192 px per side or 33 megapixels are refused. A square icon
+is kept at 1024 px on its longest side.
+
+### Execution, Commands, Performance, Display and System
+
+- **Execution** — launch settings, runtime selector and tool, the Steam
+  Linux Runtime of a local native game, prefix and installed/pending
+  winetricks verbs plus the interactive tool, **Create** for a missing
+  prefix (Steam custom dir or local WINEPREFIX; only after confirmation;
+  **Open** never creates one), DXVK/vkd3d layers and Proton debug
+  switches.
+- **Commands** — environment variables, curated presets and pre/post
+  commands.
+- **Performance** — GameMode, MangoHud and the RT upscaler.
+- **Display** — Gamescope and monitor mode.
+- **System** — notifications, idle suspend, network, night light, audio
+  and Ludusavi saves.
+
+The Description box fills the space the other sections leave; it shrinks
+to five lines with the window and scrolls longer text.
+
+The window opens at half the screen width and the full usable height.
+The footer shows the wrapper summary and a launch-command preview. The
+chosen status appears as a colored disc in the list and a pill on cards.
+
+### Profiles and Global Defaults
+
+**Profiles** are named snapshots per game. Selecting one changes what
+launches; saving with a profile active writes the profile and leaves Game
+Defaults pristine. **Save As...**/**Clone...** manage profiles. The dialog
+footer switch hides the profile bar; the choice persists in
 `[ui] show_profile_bar`.
 
-**Global Defaults...** — template copied into new games and by
-per-game `Reset to Global Defaults` (persists immediately, with
-confirmation). The template holds launch behaviour only: identity,
-runtime, graphics, audio, artwork and notes stay per game. Game files
-always store complete snapshots; unknown
-keys are preserved. Files carry a `config_version` stamp; newer files
-warn instead of silently resetting.
+**Global Defaults...** is the template copied into new games and by a
+per-game **Reset to Global Defaults** (persists immediately, after
+confirmation). It holds launch behaviour only: identity, runtime,
+graphics, audio, artwork and notes stay per game.
 
-## Config files (XDG)
+Game files always store complete snapshots; unknown keys are preserved.
+Files carry a `config_version` stamp; newer files warn instead of
+silently resetting.
 
-* `$XDG_CONFIG_HOME/tkarcade/games/<gameid>.toml` — per-game snapshot.
-* `$XDG_CONFIG_HOME/tkarcade/profiles/<gameid>/<name>.toml` — profiles.
-* `$XDG_CONFIG_HOME/tkarcade/defaults.toml` — new-game template only.
-* `$XDG_CONFIG_HOME/tkarcade/tags.toml` — the global tag store shared by
-  the game picker and the library tag filter.
-* `$XDG_DATA_HOME/tkarcade/prefixes/<name>/` — local Windows prefixes
-  (default base; Preferences can move it, per-game `runtime.prefix` is
-  the base unless `runtime.prefix_exact` makes it the WINEPREFIX itself,
-  and the folder is `runtime.prefix_name`, else the
-  normalised game name, else the Game ID).
-* `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
-* `$XDG_CACHE_HOME/tkarcade/` — e.g. the ProtonDB tier cache.
+## Imports
 
-Game IDs are origin-prefixed: Steam games use `steam-<appid>` and local
-games `local-<slug>`, so a future store with numeric IDs cannot collide
-with Steam AppIDs. Export/import the configs with
-`tkarcade --export FILE` / `--import FILE` (or the GUI buttons); the GUI
-Export can also include the stored artwork.
-TKArcade 1.0 reads only the canonical IDs: run `--migrate-ids` with a
-pre-1.0 build before upgrading, because the command and the automatic
-rename are gone.
+**Import…** reads an export tarball, SteamTinkerLaunch configs, the
+predecessor project, or a Lutris/Faugus library.
 
-A local game's ID follows its name while the ID still equals the name's
-slug: editing the name moves the ID and everything keyed by it. The
-context menu's **Change Game ID…** renames it by hand (local games only;
-a Steam ID is derived from the AppID), and Steam shortcuts keep working
-because they map to the config by executable. The Game ID and Game Name
-rows start locked: click the padlock to edit a field, and a locked ID
-ignores name edits. The state saves with the form (`[general]
-edit_unlocked` holds the unlocked fields).
+The Lutris and Faugus pages list installed games with a checkbox: new
+games start checked, games already in the library start unchecked, are
+marked **In Library** and import as a `lutris`/`faugus` profile. Runners
+without a TKArcade equivalent are disabled with the reason.
 
+An imported game keeps the other launcher's WINEPREFIX
+(`[runtime] prefix_exact`), arguments, environment, hooks,
+MangoHud/GameMode switches and categories, plus a non-Steam store
+identity (`[store] kind`/`id`) while keeping its `local-*` ID. New games
+start from Global Defaults; imported profiles start from the live config.
+The source only turns settings on and merges its environment, so a
+default it does not know survives. Lutris Gamescope options become
+`[gamescope]` arguments; MangoHud variables (`MANGOHUD`, `MANGOHUD_DLSYM`,
+`MANGOHUD_CONFIGFILE` inside the MangoHud directory) become
+`[mangohud]` options instead of `[env]` entries; a variable with no
+equivalent stays.
+
+A trailing `[version]` and a parenthesized state label (`(Completed)`,
+`(On Hold)`…) move into `[metadata] version` and `[metadata] tag`,
+including a version before the label (`Game [v17] (Completed)`); ordinary
+parentheses such as `(1993)` stay in the name.
+
+Nothing is written to the other launcher's files, and the import
+downloads no artwork or metadata. Paths are compared as text, never
+stat'ed: a game on a disconnected external drive is listed disabled with
+the reason instead of blocking the window, and the reader runs in the
+background.
+
+## Preferences
+
+Preferences has five tabs:
+
+- **General** — interface Language (asks for a restart when changed) and
+  **Show Launch Command Preview**.
+- **Library** — Background Preview on Hover, Background Behind the
+  Library with Visibility, and Bold Library Text.
+- **Artwork** — Artwork Source, Hide Explicit Artwork, API Keys
+  (SteamGridDB, IGDB), Stored Images (Format, Quality, Re-encode).
+- **Runtime** — Prefix, Wine & Proton defaults, Graphics Layers
+  (DXVK/vkd3d defaults), Downloads (Download Mirror).
+- **Tray** — Enable Status Bar Icon, Icon Style, Minimize/Close to Tray,
+  Recent Games and count.
+
+The artwork source and API keys are global defaults; each game's
+Artwork tab can override the source for its own downloads. The Proton
+default is a dialog preselection only: a Steam game launches with
+Steam's own compat choice.
+
+## Version manager
+
+**Manage Versions…** in Preferences → Runtime opens the layer manager for
+DXVK or vkd3d-proton:
+
+- Lists every build with its origin (official, fork, URL, external or
+  system) and marks the default for new games.
+- **Install** any release of the chosen source, a pasted archive URL or a
+  local archive file (`.tar.gz`, `.tar.zst`, `.zip`).
+- The download mirror (`[ui] download_mirror`) prefixes GitHub asset URLs
+  with an `https://` host, ghproxy style; empty downloads direct, and a
+  pasted archive URL is not rewritten.
+- Sources are official, DXVK-Sarek or the discontinued DXVK-GPLAsync for
+  DXVK, or a custom `owner/repo`.
+- Installed builds keep the three newest managed versions per layer; the
+  default and any version pinned by a game are never pruned, and builds
+  from the archive cache, an external folder or the distro tree are left
+  alone.
+- **Remove from prefix** deletes only the files a layer copied (the
+  `tkarcade-graphics.json` marker). Managed versions can be deleted from
+  the list; external folders are only unregistered.
+
+The launcher never downloads or unpacks anything: downloads happen in the
+GUI manager.
+
+## Files and XDG
+
+- `$XDG_CONFIG_HOME/tkarcade/games/<gameid>.toml` — per-game snapshot.
+- `$XDG_CONFIG_HOME/tkarcade/profiles/<gameid>/<name>.toml` — profiles.
+- `$XDG_CONFIG_HOME/tkarcade/defaults.toml` — new-game template only.
+- `$XDG_CONFIG_HOME/tkarcade/tags.toml` — global tag store shared by the
+  picker and the library tag filter.
+- `$XDG_CONFIG_HOME/tkarcade/categories.toml` — categories and icons.
+- `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
+- `$XDG_CACHE_HOME/tkarcade/` — artwork, provider and ProtonDB caches.
+- `$XDG_DATA_HOME/tkarcade/prefixes/<name>/` — local Windows prefixes.
+- `$XDG_DATA_HOME/tkarcade/runtimes/<layer>/` — managed DXVK/vkd3d builds.
+- `$XDG_DATA_HOME/umu/` — Steam Linux Runtimes downloaded by umu.
+
+Game IDs are origin-prefixed: `steam-<appid>` and `local-<slug>`. A local
+game's ID follows its name while the ID still equals the name's slug:
+editing the name moves the ID and everything keyed by it. The context
+menu's **Change Game ID…** renames it by hand (local games only; a Steam
+ID is derived from the AppID), and Steam shortcuts keep working because
+they map to the config by executable. Game ID and Game Name start locked;
+click the padlock to edit, and a locked ID ignores name edits. The state
+is stored in `[general] edit_unlocked`.
+
+Export/import the configs with `tkarcade --export FILE` / `--import FILE`
+or the GUI buttons; the GUI export can also include the stored artwork.
+TKArcade 1.0 reads only canonical IDs: run `--migrate-ids` with a pre-1.0
+build before upgrading, because the command and the automatic rename are
+gone.

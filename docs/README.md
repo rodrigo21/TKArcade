@@ -30,7 +30,7 @@ What each document is for and where the source of truth lives.
 - `decisions/` are frozen landing records: they describe the state at
   landing, not necessarily today's behaviour. Correct them only when
   the rationale or the historical record is wrong; current behaviour
-  belongs in `README.md`/`CHANGELOG.md`.
+  belongs in `GUIDE.md`/`CHANGELOG.md`.
 - `plans/` are unapproved designs waiting on a maintainer decision.
   They carry `Status: proposal, not approved` and are deleted when they
   land: the design becomes a `decisions/` record, the rest is history in
@@ -42,6 +42,10 @@ What each document is for and where the source of truth lives.
   keeps its landing banner, and every plan keeps its proposal banner.
 
 ## Decisions
+
+Frozen landing records: they describe the state on their landing date,
+not today's behaviour. Where the current form differs, the entry names
+the newer record; the bodies stay untouched.
 
 - `decisions/game-taxonomy.md` — Origin/Platform/Runtime axes and the
   `[runtime]` key.
@@ -70,7 +74,8 @@ What each document is for and where the source of truth lives.
 - `decisions/artwork-background.md` — the wide backdrop kind, its
   banner fallback and the no-automatic-download rule.
 - `decisions/background-display.md` — the optional dimmed library
-  backdrop, the delayed hover tooltip and their two `[ui]` switches.
+  backdrop, the delayed hover tooltip and their two `[ui]` switches
+  (the tab is now Library: `decisions/preferences-pages.md`).
 - `decisions/background-fit.md` — the sharp aspect-fit backdrop over a
   blurred copy that fills the page, so the wide art is never cropped.
 - `decisions/exe-icon.md` — the icon embedded in a local game's
@@ -92,7 +97,8 @@ What each document is for and where the source of truth lives.
   ID and Game Name, `[general] edit_unlocked`, and the locked ID
   blocking the automatic rename.
 - `decisions/artwork-cache-keys.md` — canonical artwork cache keys, the
-  numeric-name migration and cached art in the Removed games cleanup.
+  numeric-name migration and cached art in the Removed games cleanup
+  (the numeric rename left with `decisions/drop-shims.md`).
 - `decisions/origin-runtime-actions.md` — the origin/runtime context
   menu matrix and the single model table behind it.
 - `decisions/graphics-layers.md` — why `[graphics]` stays a plain-Wine
