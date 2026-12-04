@@ -440,36 +440,37 @@ class GameListModel(QAbstractTableModel):
     TagsRole = Qt.ItemDataRole.UserRole + 27
     BannerRole = Qt.ItemDataRole.UserRole + 28
 
-    ROLE_NAMES = (
-        "gameId",
-        "gameName",
-        "gameOrigin",
-        "gamePlayed",
-        "gameTier",
-        "gameTierBg",
-        "gameTierFg",
-        "gameIcon",
-        "gamePlayedSecs",
-        "gamePlayedTip",
-        "gameLastPlayed",
-        "gameLastSecs",
-        "gamePlatform",
-        "gameRuntime",
-        "gameWine",
-        "gameInstallDir",
-        "gameCategory",
-        "gameRunning",
-        "gameCover",
-        "gameIssueLevel",
-        "gameIssuesTip",
-        "gameReleaseDate",
-        "gameInstalledAt",
-        "gameStatus",
-        "gameStatusBg",
-        "gameStatusFg",
-        "gameTags",
-        "gameBanner",
-    )
+    ROLE_NAMES_BY_ID = {
+        IdRole: "gameId",
+        NameRole: "gameName",
+        OriginRole: "gameOrigin",
+        PlayedRole: "gamePlayed",
+        TierRole: "gameTier",
+        TierBgRole: "gameTierBg",
+        TierFgRole: "gameTierFg",
+        IconRole: "gameIcon",
+        PlayedSecsRole: "gamePlayedSecs",
+        PlayedTipRole: "gamePlayedTip",
+        LastPlayedRole: "gameLastPlayed",
+        LastSecsRole: "gameLastSecs",
+        PlatformRole: "gamePlatform",
+        RuntimeRole: "gameRuntime",
+        WineRole: "gameWine",
+        InstallDirRole: "gameInstallDir",
+        CategoryRole: "gameCategory",
+        RunningRole: "gameRunning",
+        CoverRole: "gameCover",
+        IssueLevelRole: "gameIssueLevel",
+        IssuesTipRole: "gameIssuesTip",
+        ReleaseDateRole: "gameReleaseDate",
+        InstalledAtRole: "gameInstalledAt",
+        StatusRole: "gameStatus",
+        StatusBgRole: "gameStatusBg",
+        StatusFgRole: "gameStatusFg",
+        TagsRole: "gameTags",
+        BannerRole: "gameBanner",
+    }
+    ROLE_NAMES = tuple(ROLE_NAMES_BY_ID.values())
 
     refreshed = Signal()
     browseFinished = Signal(str)
@@ -623,36 +624,7 @@ class GameListModel(QAbstractTableModel):
     def roleNames(self) -> dict:
         # game-prefixed: bare Qt6 delegate properties must never collide
         # with the delegate item's own properties (name/source do).
-        return {
-            GameListModel.IdRole: b"gameId",
-            GameListModel.NameRole: b"gameName",
-            GameListModel.OriginRole: b"gameOrigin",
-            GameListModel.PlayedRole: b"gamePlayed",
-            GameListModel.TierRole: b"gameTier",
-            GameListModel.TierBgRole: b"gameTierBg",
-            GameListModel.TierFgRole: b"gameTierFg",
-            GameListModel.IconRole: b"gameIcon",
-            GameListModel.PlayedSecsRole: b"gamePlayedSecs",
-            GameListModel.PlayedTipRole: b"gamePlayedTip",
-            GameListModel.LastPlayedRole: b"gameLastPlayed",
-            GameListModel.LastSecsRole: b"gameLastSecs",
-            GameListModel.PlatformRole: b"gamePlatform",
-            GameListModel.RuntimeRole: b"gameRuntime",
-            GameListModel.WineRole: b"gameWine",
-            GameListModel.InstallDirRole: b"gameInstallDir",
-            GameListModel.CategoryRole: b"gameCategory",
-            GameListModel.RunningRole: b"gameRunning",
-            GameListModel.CoverRole: b"gameCover",
-            GameListModel.IssueLevelRole: b"gameIssueLevel",
-            GameListModel.IssuesTipRole: b"gameIssuesTip",
-            GameListModel.ReleaseDateRole: b"gameReleaseDate",
-            GameListModel.InstalledAtRole: b"gameInstalledAt",
-            GameListModel.StatusRole: b"gameStatus",
-            GameListModel.StatusBgRole: b"gameStatusBg",
-            GameListModel.StatusFgRole: b"gameStatusFg",
-            GameListModel.TagsRole: b"gameTags",
-            GameListModel.BannerRole: b"gameBanner",
-        }
+        return {role: name.encode() for role, name in GameListModel.ROLE_NAMES_BY_ID.items()}
 
     def rowCount(self, parent: QModelIndex | None = None) -> int:
         return 0 if (parent is not None and parent.isValid()) else len(self._rows)
