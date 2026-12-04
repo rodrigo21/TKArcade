@@ -10,13 +10,13 @@ commit; run `/handoff` only when stopping mid-task.
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and eleven batches. The latest: work branches
-  stay local unless the hosted CI must validate a workflow/risky change
-  before landing. Before it: actions v7, the 3.12/3.14 matrix and
-  `STATE.md` in the batch commit.
-- Verified: `scripts/check.sh --qml` (892 passed) on the previous
-  branch diff; `ruff` clean. The venv was refreshed before that commit.
-  Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
+- Landed: one hundred and twelve batches. The latest: the TODO is
+  pruned (preset audit moved to Recurring, the Tags placeholder removed,
+  stale handoff/rename wording fixed). Before it: work branches stay
+  local unless CI must validate them.
+- Verified: full `scripts/check.sh --qml` (892 passed) on the previous
+  diff; docs tests pass on this one. Hosted CI covers lint plus the
+  non-GUI suite on 3.12 and 3.14.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass and release pass). Every real-display check passed 2026-12-02,
   including the VNDB Release Cover row and the 500-game memory pass;

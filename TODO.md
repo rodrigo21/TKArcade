@@ -1,7 +1,8 @@
 # TODO — open work
 
 Where the work stands: `docs/STATE.md` (injected into every session
-through `instructions` in `opencode.json`; refresh it with `/handoff`).
+through `instructions` in `opencode.json`; update it in the batch
+commit, `/handoff` only for a mid-task stop).
 This file is the open list only: finished work lives in `CHANGELOG.md`
 and git, standing decisions in `docs/POLICIES.md`, and hard-won
 QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
@@ -9,7 +10,7 @@ QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 
 1. The 1.0 gate on the maintainer's release call: visual pass and
    release pass.
-2. Epic and GOG as origins in 2.0: the 1.0 gate removes the rename
+2. Epic and GOG as origins in 2.0: the 1.0 gate removed the rename
    machinery a new ID prefix would need, so a store game records its
    store in a `[store]` field and keeps a `local` ID.
 3. Playnite in 3.0, only if the project supports another operating
@@ -24,24 +25,20 @@ Release, only when the maintainer opens the subject:
   confirm `icoextract` and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
-- [ ] Re-audit the environment presets against vendor docs on every
+- [ ] **Real-display checks.** All items in
+  `docs/runbooks/real-display-checks.md` passed on 2026-12-02; re-run
+  the pass before a release and only when the window, display or theme
+  changes.
+
+## Recurring
+
+- Re-audit the environment presets against vendor docs on every
   release tag (Mesa/NVIDIA semantics drift; verify `vblank_mode` /
   `__GL_SYNC_TO_VBLANK` values). Last: 2026-12-04 — the vsync pair
   stands against Mesa's current driconf registry (`vblank_mode`, 0 =
   never) and the 615.71.09 NVIDIA README; both are OpenGL/GLX-only, so
   Vulkan needs its own present mode and the presets carry that in their
   `note`.
-- [ ] **Real-display checks.** All items in
-  `docs/runbooks/real-display-checks.md` passed on 2026-12-02; re-run
-  the pass before a release and only when the window, display or theme
-  changes.
-
-## Tags follow-up
-
-- [ ] **Tag display polish.** Manual order only; only if use shows the
-  need. Chips were considered and dropped, and colors landed as dots in
-  the manager, filter and picker (the Details row and library column
-  stay theme-colored).
 
 ## Refactors
 
