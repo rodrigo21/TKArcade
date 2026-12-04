@@ -44,12 +44,6 @@ Release, only when the maintainer opens the subject:
 
 Post-1.0; no behaviour change.
 
-- [ ] **One role table for the game model.** `GameListModel` keeps each
-  role in three places (the numeric attributes, `ROLE_NAMES` and
-  `roleNames()`); derive the names from one id-to-name table and keep
-  `test_role_names_match_role_ids` as the guard. The drift that dropped
-  `gameIssueLevel`, `gameIssuesTip` and `gameBanner` from `ROLE_NAMES`
-  was fixed on 2026-12-04.
 - [ ] **Split the god modules.** `gui/model.py` (7.3k lines, 436
   functions), `config.py` (2.5k), `artwork.py` (2.1k) and `launcher.py`
   (1.7k) hold several domains each; split the GUI model into library,
