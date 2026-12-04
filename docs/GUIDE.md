@@ -236,10 +236,15 @@ ID copies the canonical ID; Steam games also offer Copy Steam AppID.
 one-line-per-run log). It follows new lines, copies the current source,
 copies a diagnostics bundle and opens the log folder.
 
-**Create Desktop Shortcut** on a local game writes an application-menu
-entry and, when a desktop folder exists, a copy there. It launches
-`tkarcade --game-id …` and uses the cached icon; Steam games are refused
-because Steam owns their entries.
+**Shortcut…** on a local game (or a local selection) asks for
+**Application Menu**, **Desktop** or both. **Create** writes the checked
+targets and **Remove** deletes the checked ones that exist; Steam
+selections are skipped because Steam owns their entries. Each row shows
+**Installed** / **Not Installed** (or “N of M Installed” for a
+selection); Remove reports missing targets instead of pretending they
+were deleted. The Desktop box is disabled when no XDG desktop folder
+exists. The entry launches `tkarcade --game-id …` and uses the cached
+icon.
 
 **Export Selected…** exports the chosen games with profiles and optional
 artwork. Global defaults, preferences, categories and tags travel too,

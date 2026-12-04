@@ -138,8 +138,8 @@ def test_log_tail_and_diagnostics(qgui_app, xdg_env):
     assert "sgdb" not in diagnostics.lower()
 
 
-def test_desktop_shortcut_writes_an_application_entry(qgui_app, xdg_env):
-    """Local games get an XDG menu entry; Steam IDs are refused."""
+def test_shortcut_choices_write_only_checked_targets(qgui_app, xdg_env):
+    """The shortcut dialog can write the menu, the desktop or both."""
     from tkarcade import xdg
     from tkarcade.gui.model import GameListModel
 
@@ -152,17 +152,82 @@ def test_desktop_shortcut_writes_an_application_entry(qgui_app, xdg_env):
     desktop = xdg_env["home"] / "Desktop"
     desktop.mkdir()
     model = GameListModel()
-    message = model.createDesktopShortcut("local-short")
-    assert message.startswith("Desktop Shortcut Created:")
-    path = xdg.data_home() / "applications" / "tkarcade-local-short.desktop"
-    text = path.read_text(encoding="utf-8")
+    assert model.desktopDir() == str(desktop)
+    menu = xdg.data_home() / "applications" / "tkarcade-local-short.desktop"
+    desk = desktop / menu.name
+
+    assert model.createShortcut("local-short", True, False).startswith("Shortcut Created:")
+    assert menu.is_file() and not desk.exists()
+    menu.unlink()
+    assert model.createShortcut("local-short", False, True).startswith("Shortcut Created:")
+    assert desk.is_file() and not menu.exists()
+    assert desk.stat().st_mode & 0o111
+    desk.unlink()
+    assert model.createShortcut("local-short", True, True).startswith("Shortcut Created:")
+    assert menu.is_file() and desk.is_file()
+    text = menu.read_text(encoding="utf-8")
     assert "Name=Shortcut Test" in text
     assert "--game-id local-short" in text
     assert "Categories=Game;" in text
-    desktop_entry = desktop / path.name
-    assert desktop_entry.is_file()
-    assert desktop_entry.stat().st_mode & 0o111
-    assert model.createDesktopShortcut("steam-570") == ("Desktop Shortcuts Are for Local Games.")
+    state = model.shortcutState("local-short")
+    assert state["menu"] is True and state["desktop"] is True
+    assert model.removeShortcut("local-short", True, False) == "Shortcut Removed."
+    assert not menu.exists() and desk.is_file()
+    state = model.shortcutState("local-short")
+    assert state["menu"] is False and state["desktop"] is True
+    assert model.removeShortcut("local-short", False, True) == "Shortcut Removed."
+    assert not desk.exists()
+    assert model.removeShortcut("local-short", True, True) == "No Shortcut to Remove."
+    assert model.createShortcut("local-short", False, False) == (
+        "Choose Application Menu, Desktop or Both."
+    )
+    assert model.createShortcut("steam-570", True, True) == (
+        "Desktop Shortcuts Are for Local Games."
+    )
+
+
+def test_shortcut_remove_reports_missing_targets(qgui_app, xdg_env):
+    """Removing both targets reports the one that did not exist."""
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-short"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    (xdg_env["home"] / "Desktop").mkdir()
+    model = GameListModel()
+    assert model.createShortcut("local-short", True, False).startswith("Shortcut Created:")
+    assert model.removeShortcut("local-short", True, True) == (
+        "Removed 1 Shortcut Target(s); 1 Not Found."
+    )
+
+
+def test_shortcuts_apply_to_a_local_selection(qgui_app, xdg_env):
+    """Batch shortcut actions skip Steam and cover every selected local game."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    (xdg_env["home"] / "Desktop").mkdir()
+    model = GameListModel()
+    ids = ["local-a", "local-b", "steam-570"]
+    assert model.localGameIds(ids) == ["local-a", "local-b"]
+    assert model.createShortcuts(ids, True, False) == "Created 2 Shortcut(s)."
+    menu = xdg.data_home() / "applications"
+    assert (menu / "tkarcade-local-a.desktop").is_file()
+    assert (menu / "tkarcade-local-b.desktop").is_file()
+    assert not (menu / "tkarcade-steam-570.desktop").exists()
+    assert model.shortcutStateMany(ids) == {"local": 2, "menu": 2, "desktop": 0}
+    assert model.removeShortcuts(ids, True, False) == "Removed 2 Shortcut(s)."
+    assert not (menu / "tkarcade-local-a.desktop").exists()
+    assert not (menu / "tkarcade-local-b.desktop").exists()
 
 
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):

@@ -197,6 +197,7 @@ Kirigami.Page {
     }
     onCardColumnsChanged: gameModel.saveLibraryView(viewMode, listArt, cardColumns)
     property var selectedIds: []
+    readonly property var localSelectedIds: gameModel.localGameIds(selectedIds)
     // Display preferences own their own copies: the games page outlives
     // the Preferences dialog, which announces a successful save.
     property bool libraryBackdrop: false
@@ -2012,9 +2013,16 @@ Kirigami.Page {
         }
         Controls.MenuItem {
             objectName: "menuDesktopShortcut"
-            visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
-            text: qsTr("Create Desktop Shortcut")
-            onTriggered: gamesPage.notify(gameModel.createDesktopShortcut(gamesPage.menuGid))
+            visible: gamesPage.localSelectedIds.length > 0
+            text: qsTr("Shortcut…")
+            onTriggered: {
+                var ids = gamesPage.localSelectedIds
+                var label = ids.length === 1
+                    ? (gameModel.gameNames(ids)[0] || ids[0])
+                    : qsTr("%1 Games").arg(ids.length)
+                shortcutDialog.openFor(
+                    ids, label, gamesPage, gamesPage.selectedIds.length - ids.length)
+            }
         }
         Controls.MenuItem {
             objectName: "menuShader"
@@ -3622,6 +3630,10 @@ Kirigami.Page {
 
     LogViewerDialog {
         id: logViewer
+    }
+
+    ShortcutDialog {
+        id: shortcutDialog
     }
 
     AboutDialog {

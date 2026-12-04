@@ -6480,6 +6480,79 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     qgui_app.processEvents()
 
 
+def test_shortcut_dialog_offers_both_targets(qgui_app, xdg_env):
+    """The shortcut dialog starts with menu and desktop checked when available."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-short"
+    cfg.general.name = "Shortcut Test"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    (xdg_env["home"] / "Desktop").mkdir()
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    dialog = win.findChild(QObject, "shortcutDialog")
+    dialog.openFor(["local-short"], "Shortcut Test", page, 0)
+    swin = _modal_window(qgui_app, ("Shortcut: Shortcut Test",))
+    menu = swin.findChild(QQuickItem, "shortcutMenu")
+    desktop = swin.findChild(QQuickItem, "shortcutDesktop")
+    assert menu.property("checked") is True
+    assert desktop.property("checked") is True
+    assert desktop.property("enabled") is True
+    assert swin.findChild(QQuickItem, "shortcutMenuState").property("text") == "Not Installed"
+    assert swin.findChild(QQuickItem, "shortcutDesktopState").property("text") == "Not Installed"
+    assert swin.findChild(QQuickItem, "shortcutRemove").property("enabled") is False
+    _click(swin, "dialogCancel")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_shortcut_dialog_removes_existing_targets(qgui_app, xdg_env):
+    """Opening a game with shortcuts lets Remove delete the checked files."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+    from tkarcade import xdg
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-short"
+    cfg.general.name = "Shortcut Test"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    desktop = xdg_env["home"] / "Desktop"
+    desktop.mkdir()
+    menu_path = xdg.data_home() / "applications" / "tkarcade-local-short.desktop"
+    menu_path.parent.mkdir(parents=True, exist_ok=True)
+    menu_path.write_text("[Desktop Entry]\n", encoding="utf-8")
+    desktop_path = desktop / menu_path.name
+    desktop_path.write_text("[Desktop Entry]\n", encoding="utf-8")
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    dialog = win.findChild(QObject, "shortcutDialog")
+    dialog.openFor(["local-short"], "Shortcut Test", page, 0)
+    swin = _modal_window(qgui_app, ("Shortcut: Shortcut Test",))
+    assert swin.findChild(QQuickItem, "shortcutMenuState").property("text") == "Installed"
+    assert swin.findChild(QQuickItem, "shortcutDesktopState").property("text") == "Installed"
+    assert swin.findChild(QQuickItem, "shortcutRemove").property("enabled") is True
+    _click(swin, "shortcutRemove")
+    assert _wait_for(lambda: not menu_path.exists() and not desktop_path.exists())
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_export_dialog_offers_artwork(qgui_app, xdg_env):
     """Export asks for the artwork option before the save picker."""
     from PySide6.QtCore import QObject
