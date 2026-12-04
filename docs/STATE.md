@@ -10,11 +10,11 @@ commit; run `/handoff` only when stopping mid-task.
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and fifteen batches. The latest: local games get
-  a Desktop/application-menu shortcut, and the selection menu exports
-  chosen games with profiles and optional art. Before it: the live log
-  viewer and diagnostics.
-- Verified: `scripts/check.sh --qml` (895 passed) on this diff; ruff
+- Landed: one hundred and sixteen batches. The latest: icon-only
+  controls and status/issue badges expose Accessible names for screen
+  readers. Before it: desktop shortcuts and selected exports; the live
+  log viewer.
+- Verified: `scripts/check.sh --qml` (896 passed) on this diff; ruff
   clean. Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass and release pass). Every real-display check passed 2026-12-02,

@@ -214,6 +214,9 @@ failure. `AGENTS.md` links here.
   wrapper log rotates, replacing the inode. Poll the tail on a short
   timer while the dialog is visible and Follow is on; never load the
   whole file.
+- Icon-only controls need an `Accessible.name`; a tooltip alone is not
+  read by screen readers. The header, artwork, column and lock controls
+  set it, and the status/issue badges expose their tooltip text.
 - `QSortFilterProxyModel` owns a numeric `sortRole` property: a custom
   `sortRole` on the model shadows it and QML reads 0. Library sort state
   uses `librarySortRole` / `librarySortDescending`, and `sortBy`

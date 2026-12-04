@@ -4751,6 +4751,7 @@ Window {
                                         Controls.ToolButton {
                                             icon.name: "list-remove"
                                             display: Controls.AbstractButton.IconOnly
+                                            Accessible.name: qsTr("Remove Environment Variable")
                                             onClicked: {
                                                 envModel.remove(index)
                                                 envForm.currentRow = -1
