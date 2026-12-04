@@ -836,6 +836,9 @@ Kirigami.Page {
         function onSaved() {
             gamesPage.reloadDisplayPrefs()
         }
+        function onLanguageChanged() {
+            restartDialog.open(Controls.ApplicationWindow.window)
+        }
     }
 
     Connections {
@@ -3321,6 +3324,20 @@ Kirigami.Page {
             gamesPage.notify(qsTr("Game ID Changed to %1.").arg(newId))
             gamesPage.select(newId)
             idRenameDialog.close()
+        }
+    }
+
+    ConfirmDialog {
+        id: restartDialog
+        objectName: "languageRestartDialog"
+        title: qsTr("Restart TKArcade")
+        question: qsTr("Restart TKArcade to Apply the New Language?")
+        detail: qsTr("The Interface Language Changes Only on the Next Start.")
+        acceptText: qsTr("Restart Now")
+        rejectText: qsTr("Later")
+        onAccepted: {
+            close()
+            gameModel.restartApp()
         }
     }
 

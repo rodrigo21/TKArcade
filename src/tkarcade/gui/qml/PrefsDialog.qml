@@ -34,6 +34,9 @@ Window {
     // The page re-reads display preferences after a successful save: the
     // backdrop and hover preview live in the games page, not this dialog.
     signal saved()
+    // The interface catalog is installed before the QML loads, so a
+    // language change only applies on the next start.
+    signal languageChanged()
     // Runtime archive downloads: one entry per layer, fed by the model
     // signals so the dialog keeps its state across reopenings.
     property var archiveBusy: ({"dxvk": false, "vkd3d": false})
@@ -758,12 +761,17 @@ Window {
                     // The Wine manager saves its list on every action; take
                     // those two keys fresh so Save cannot write stale ones.
                     var fresh = gameModel.loadPrefs()
+                    var oldLanguage = fresh.language ?? "system"
                     prefsDialog.setPref("wineVersions", fresh.wineVersions ?? "")
                     prefsDialog.setPref("wineDefault", fresh.wineDefault ?? "")
                     prefsDialog.setPref("protonDefault", fresh.protonDefault ?? "")
                     if (gameModel.savePrefs(prefsDialog.values)) {
+                        var newLanguage = prefsDialog.values.language ?? "system"
                         prefsDialog.saved()
                         prefsDialog.close()
+                        if (newLanguage !== oldLanguage) {
+                            prefsDialog.languageChanged()
+                        }
                     } else if (page !== null) {
                         page.notify(qsTr("Could Not Save Preferences."))
                     }
