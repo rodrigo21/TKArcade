@@ -397,6 +397,74 @@ def test_export_import_roundtrip(xdg_env, tmp_path):
     assert C.load_tags() == ["Co-op", "Retro"]
 
 
+def test_export_import_includes_artwork(xdg_env, tmp_path):
+    """Include Artwork adds grids, the manifest and manual slots; import restores them."""
+    import tarfile
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-art"
+    cfg.general.name = "Art"
+    C.save(cfg)
+    cache = C.xdg.app_cache_dir()
+    grid = cache / "grids" / "local-art.png"
+    manifest = cache / "grids" / "local-art.json"
+    manual = cache / "artwork" / "local-art" / "icon.png"
+    for path, data in (
+        (grid, b"cover"),
+        (manifest, b'{"cover": "steam"}'),
+        (manual, b"icon"),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    dest = tmp_path / "backup.tar.gz"
+    C.export_configs(dest)
+    with tarfile.open(dest) as tar:
+        assert not any(name.startswith("cache/") for name in tar.getnames())
+
+    C.export_configs(dest, include_artwork=True)
+    with tarfile.open(dest) as tar:
+        names = set(tar.getnames())
+    assert {
+        "cache/grids/local-art.png",
+        "cache/grids/local-art.json",
+        "cache/artwork/local-art/icon.png",
+    } <= names
+
+    for path in (grid, manifest, manual):
+        path.unlink()
+    manual.parent.rmdir()
+    imported = C.import_configs(dest)
+    assert imported == ["local-art"]
+    assert grid.read_bytes() == b"cover"
+    assert manifest.read_bytes() == b'{"cover": "steam"}'
+    assert manual.read_bytes() == b"icon"
+
+
+def test_import_ignores_cache_paths_outside_the_roots(xdg_env, tmp_path):
+    """A cache member may only land in grids/ or artwork/<game>/."""
+    import io
+    import tarfile
+
+    evil = tmp_path / "evil.tar.gz"
+    with tarfile.open(evil, "w:gz") as tar:
+        for name, data in (
+            ("games/local-evil.toml", b"x"),
+            ("cache/grids/ok.png", b"ok"),
+            ("cache/grids/../../escape.png", b"bad"),
+            ("cache/artwork/a/b/c.png", b"bad"),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    C.import_configs(evil)
+    cache = C.xdg.app_cache_dir()
+    assert (cache / "grids" / "ok.png").read_bytes() == b"ok"
+    assert not (C.xdg.app_config_dir() / "escape.png").exists()
+    assert not (cache / "escape.png").exists()
+    assert not (cache / "artwork" / "a").exists()
+
+
 def test_import_rejects_junk(xdg_env, tmp_path):
     import io
     import tarfile

@@ -3722,14 +3722,14 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return False
 
-    @Slot(str, result=str)
-    def exportTarball(self, path: str) -> str:
+    @Slot(str, bool, result=str)
+    def exportTarball(self, path: str, include_artwork: bool = False) -> str:
         """Export configs to a tarball; returns the status message ('' skips)."""
         path = (path or "").strip()
         if not path:
             return ""
         try:
-            saved = cfgmod.export_configs(path)
+            saved = cfgmod.export_configs(path, include_artwork=bool(include_artwork))
         except (OSError, ValueError) as e:
             return f"Export Failed: {e}"
         return f"Exported to {saved}"
