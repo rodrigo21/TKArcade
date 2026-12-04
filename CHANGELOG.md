@@ -6,6 +6,13 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- A local game's context menu creates a **Desktop Shortcut**: an XDG
+  application entry in the menu and, when a desktop directory exists, a
+  copy there. It launches `tkarcade --game-id …` and uses the game's
+  cached icon. Steam games are refused because Steam owns their entries.
+- **Export Selected…** exports the chosen games with their profiles and
+  optional artwork; the global defaults, preferences, categories and
+  tags travel too so the selection imports cleanly.
 - A game's context menu opens a live **Logs** viewer with Game, Proton
   and Launcher sources, a **Follow** switch, Copy, Copy Diagnostics and
   Open Folder. The Proton source appears when debug logging is enabled;

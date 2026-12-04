@@ -3319,6 +3319,7 @@ def test_context_menu_actions_follow_origin(qgui_app, xdg_env, tmp_path):
     assert item("menuCopyId").property("text") == "Copy Game ID"
     assert item("menuCopySteamAppId").property("visible") is True
     assert item("menuCopySteamAppId").property("text") == "Copy Steam AppID"
+    assert item("menuDesktopShortcut").property("visible") is False
     assert item("menuProtonDB").property("visible") is True
     assert item("menuInstall").property("enabled") is False
     assert item("menuPrefix").property("visible") is True
@@ -3336,6 +3337,7 @@ def test_context_menu_actions_follow_origin(qgui_app, xdg_env, tmp_path):
     assert item("menuCopyCommand").property("visible") is True
     assert item("menuCopyId").property("visible") is True
     assert item("menuCopySteamAppId").property("visible") is False
+    assert item("menuDesktopShortcut").property("visible") is True
     assert item("menuProtonDB").property("visible") is False
     assert item("menuInstall").property("visible") is True
     assert item("menuInstall").property("enabled") is True

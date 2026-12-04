@@ -3694,6 +3694,23 @@ class GameListModel(QAbstractTableModel):
             return f"Export Failed: {e}"
         return f"Exported to {saved}"
 
+    @Slot(str, bool, "QVariantList", result=str)
+    def exportSelectedTarball(self, path: str, include_artwork: bool, appids) -> str:
+        """Export the selected games (and their profiles/art) to a tarball."""
+        path = (path or "").strip()
+        if not path:
+            return ""
+        selected = [str(appid) for appid in appids]
+        if not selected:
+            return "Choose at Least One Game."
+        try:
+            saved = cfgmod.export_configs(
+                path, include_artwork=bool(include_artwork), appids=selected
+            )
+        except (OSError, ValueError) as e:
+            return f"Export Failed: {e}"
+        return f"Exported to {saved}"
+
     @Slot(str, result=str)
     def importTarball(self, path: str) -> str:
         """Import an export tarball; returns the status message ('' skips)."""
@@ -4085,6 +4102,50 @@ class GameListModel(QAbstractTableModel):
             except Exception as e:
                 lines.append(f"Game {appid} — config unreadable: {e}")
         return "\n".join(lines)
+
+    @Slot(str, result=str)
+    def createDesktopShortcut(self, appid: str) -> str:
+        """Create an XDG application entry that launches a local game."""
+        import sys
+
+        appid = str(appid or "").strip()
+        if not appid or steammod.is_steam_id(appid):
+            return "Desktop Shortcuts Are for Local Games."
+        try:
+            cfg = cfgmod.load(appid)
+        except Exception as e:
+            return f"Could Not Read the Game: {e}"
+        name = (cfg.general.name or appid).replace("\n", " ").strip()
+        icon = artmod.resolve_icon(appid)
+        if icon is None:
+            icon = Path(__file__).resolve().parent.parent / "icons" / "tkarcade.svg"
+        exec_line = shlex.join([sys.executable, "-m", "tkarcade", "--game-id", appid])
+        target = xdg.data_home() / "applications" / f"tkarcade-{xdg.safe_stem(appid)}.desktop"
+        text = "\n".join(
+            [
+                "[Desktop Entry]",
+                "Type=Application",
+                f"Name={name}",
+                f"Comment=Play {name} with TKArcade",
+                f"Exec={exec_line}",
+                f"Icon={icon}",
+                "Terminal=false",
+                "Categories=Game;",
+                "StartupNotify=false",
+                "",
+            ]
+        )
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            desktop = xdg.user_desktop_dir()
+            if desktop is not None:
+                desktop_target = desktop / target.name
+                desktop_target.write_text(text, encoding="utf-8")
+                desktop_target.chmod(0o755)
+        except OSError as e:
+            return f"Could Not Create Desktop Shortcut: {e}"
+        return f"Desktop Shortcut Created: {target}"
 
     @Slot(str, str, str)
     def checkCoverage(self, appid: str, name_override: str, game_name: str = "") -> None:

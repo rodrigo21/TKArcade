@@ -965,6 +965,7 @@ Kirigami.Page {
 
     property string browsePurpose: ""
     property bool exportIncludeArtwork: false
+    property var exportAppids: []
 
     Connections {
         target: gameModel
@@ -973,10 +974,14 @@ Kirigami.Page {
                 return
             }
             if (gamesPage.browsePurpose === "exportSave") {
-                var msg = gameModel.exportTarball(picked, gamesPage.exportIncludeArtwork)
+                var msg = gamesPage.exportAppids.length > 0
+                    ? gameModel.exportSelectedTarball(
+                        picked, gamesPage.exportIncludeArtwork, gamesPage.exportAppids)
+                    : gameModel.exportTarball(picked, gamesPage.exportIncludeArtwork)
                 if (msg !== "") {
                     gamesPage.notify(msg)
                 }
+                gamesPage.exportAppids = []
             }
             gamesPage.browsePurpose = ""
         }
@@ -1470,6 +1475,7 @@ Kirigami.Page {
                                         objectName: "menuExport"
                                         text: qsTr("Export...")
                                         onTriggered: {
+                                            gamesPage.exportAppids = []
                                             exportArtworkCheck.checked = false
                                             exportDialog.open(Controls.ApplicationWindow.window)
                                         }
@@ -1999,6 +2005,12 @@ Kirigami.Page {
             }
         }
         Controls.MenuItem {
+            objectName: "menuDesktopShortcut"
+            visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
+            text: qsTr("Create Desktop Shortcut")
+            onTriggered: gamesPage.notify(gameModel.createDesktopShortcut(gamesPage.menuGid))
+        }
+        Controls.MenuItem {
             objectName: "menuShader"
             visible: gamesPage.menuIsSteam
                 && gamesPage.selectedIds.length <= 1
@@ -2062,6 +2074,17 @@ Kirigami.Page {
             objectName: "menuDownloadMetadata"
             text: qsTr("Download Metadata…")
             onTriggered: gamesPage.openBulkMetadata()
+        }
+        Controls.MenuItem {
+            objectName: "menuExportSelected"
+            text: gamesPage.selectedIds.length === 1
+                ? qsTr("Export Selected Game…")
+                : qsTr("Export %1 Selected Games…").arg(gamesPage.selectedIds.length)
+            onTriggered: {
+                gamesPage.exportAppids = gamesPage.selectedIds.slice()
+                exportArtworkCheck.checked = false
+                exportDialog.open(Controls.ApplicationWindow.window)
+            }
         }
     }
 
@@ -3353,8 +3376,16 @@ Kirigami.Page {
     DialogWindow {
         id: exportDialog
         objectName: "exportDialog"
-        title: qsTr("Export Configurations")
+        title: gamesPage.exportAppids.length > 0
+            ? qsTr("Export %1 Game(s)").arg(gamesPage.exportAppids.length)
+            : qsTr("Export Configurations")
         acceptText: qsTr("Export")
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: gamesPage.exportAppids.length > 0
+            text: qsTr("Only the Selected Games, Their Profiles and Artwork Are Included; the Global Stores Travel Too.")
+        }
         Controls.CheckBox {
             id: exportArtworkCheck
             objectName: "exportArtwork"
@@ -3373,7 +3404,12 @@ Kirigami.Page {
         onAccepted: {
             gamesPage.exportIncludeArtwork = exportArtworkCheck.checked
             gamesPage.browsePurpose = "exportSave"
-            gameModel.pickSavePath(qsTr("Export Configurations"), qsTr("Save"), "tkarcade-configs.tar.gz")
+            gameModel.pickSavePath(
+                gamesPage.exportAppids.length > 0
+                    ? qsTr("Export Selected Games") : qsTr("Export Configurations"),
+                qsTr("Save"),
+                gamesPage.exportAppids.length > 0
+                    ? "tkarcade-selected.tar.gz" : "tkarcade-configs.tar.gz")
         }
     }
 
