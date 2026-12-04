@@ -210,6 +210,11 @@ failure. `AGENTS.md` links here.
   the dependency engine. The empty state binds to
   `gameFilter.filteredCount`, a `Property` with `notify` fed by the
   proxy's insert/remove/reset/layout signals; the footer uses it too.
+- `QSortFilterProxyModel` owns a numeric `sortRole` property: a custom
+  `sortRole` on the model shadows it and QML reads 0. Library sort state
+  uses `librarySortRole` / `librarySortDescending`, and `sortBy`
+  invalidates after changing the custom role (same-order `sort()` alone
+  does not reorder).
 - A full-size `Item` overlay carrying its own `HoverHandler` swallows
   hover from the siblings painted below it. The library's row preview
   used to sit above the game-name cell, so the status and validation

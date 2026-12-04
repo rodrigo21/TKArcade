@@ -222,8 +222,8 @@ Kirigami.Page {
     // re-select the first row behind the user's back.
     property bool selectionCleared: false
     property int hoveredRow: -1
-    property string sortRole: "gameName"
-    property bool sortDescending: false
+    property string sortRole: gameFilter.librarySortRole
+    property bool sortDescending: gameFilter.librarySortDescending
     property string notice: ""
     // Sticky status line (widgets QLabel): "Launched X." stayed until the
     // next message, while `notice` is the transient one.
@@ -395,9 +395,7 @@ Kirigami.Page {
     }
 
     function setSort(role, descending) {
-        sortRole = role
-        sortDescending = descending
-        gameFilter.sortBy(sortRole, sortDescending)
+        gameFilter.sortBy(role, descending)
         // QSortFilterProxyModel.sort() does not make TableView re-request
         // its rows (measured: the view stays one order behind). Force the
         // layout so the first click already shows the new order.

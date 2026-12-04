@@ -6499,6 +6499,7 @@ class GameFilterModel(QSortFilterProxyModel):
     tagsChanged = Signal()
     tagMatchChanged = Signal()
     filteredCountChanged = Signal()
+    sortChanged = Signal()
 
     TABLE_COLUMNS = (
         "#",
@@ -6550,9 +6551,10 @@ class GameFilterModel(QSortFilterProxyModel):
         self._tag_match_any = bool(prefs.tag_match_any)
         self._order, self._hidden = self._load_columns()
         self._widths = self._load_widths()
-        self._sort_role = "gameName"
+        saved_role = str(getattr(prefs, "sort_role", "gameName") or "gameName")
+        self._sort_role = saved_role if saved_role in GameListModel.ROLE_NAMES else "gameName"
         self._sort_role_id = GameListModel.NameRole
-        self._sort_descending = False
+        self._sort_descending = bool(getattr(prefs, "sort_descending", False))
         # QML cannot track rowCount(): a property with a notify signal lets
         # the empty state and the footer react to a filter change.
         for signal in (self.rowsInserted, self.rowsRemoved, self.modelReset, self.layoutChanged):
@@ -6930,6 +6932,7 @@ class GameFilterModel(QSortFilterProxyModel):
             except (RuntimeError, TypeError):
                 pass
         super().setSourceModel(model)
+        self.sortBy(self._sort_role, self._sort_descending)
         if model is not None:
             model.refreshed.connect(self._prune_tag_selection)
 
@@ -7125,6 +7128,25 @@ class GameFilterModel(QSortFilterProxyModel):
             0,
             Qt.SortOrder.DescendingOrder if descending else Qt.SortOrder.AscendingOrder,
         )
+        # sort() with the same column/order is a no-op when only the custom
+        # role changes; invalidate so the new role actually reorders rows.
+        self.invalidate()
+        prefs = cfgmod.load_preferences()
+        prefs.sort_role = self._sort_role
+        prefs.sort_descending = self._sort_descending
+        cfgmod.save_preferences(prefs)
+        self.sortChanged.emit()
+
+    def _get_sort_role(self) -> str:
+        return self._sort_role
+
+    def _get_sort_descending(self) -> bool:
+        return self._sort_descending
+
+    # QSortFilterProxyModel already owns a numeric `sortRole`; keep our
+    # names out of its way for QML.
+    librarySortRole = Property(str, _get_sort_role, notify=sortChanged)
+    librarySortDescending = Property(bool, _get_sort_descending, notify=sortChanged)
 
     def lessThan(self, left: QModelIndex, right: QModelIndex) -> bool:
         model = self.sourceModel()
