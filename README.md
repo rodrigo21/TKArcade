@@ -221,8 +221,8 @@ art, the banner drawn behind the name in the Game column, chosen in
 its arrow menu) and Cards (2–6 per row, four by default, covers kept
 whole inside a 2:3 frame), with Ctrl+1 and Ctrl+2 switching between
 them; Ctrl+F focuses the filter, F5 reloads the library and Ctrl+,
-opens Preferences; the view, the list art and the column count are
-remembered across starts;
+opens Preferences; the view, the list art, the column count and the sort
+order are remembered across starts;
 right-click a row for Edit/Copy/Open/Validate/Clone/Remove (multi-select
 works for Remove and Reset, multi shows only multi-game actions). Copy
 Game ID copies the canonical ID; Steam games also offer Copy Steam AppID

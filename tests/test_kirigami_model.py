@@ -327,6 +327,33 @@ def test_proxy_sort_by_role(qgui_app, xdg_env):
     assert ids() == ["a-game", "b-game"]
 
 
+def test_sort_persists_across_models(qgui_app, xdg_env):
+    """Sort role and direction are restored with the library view."""
+    from tkarcade.gui.model import GameFilterModel, GameListModel
+
+    for appid in ("b-game", "a-game"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        C.save(cfg)
+    model = GameListModel()
+    proxy = GameFilterModel()
+    proxy.setSourceModel(model)
+    proxy.sortBy("gameId", True)
+    prefs = C.load_preferences()
+    assert prefs.sort_role == "gameId"
+    assert prefs.sort_descending is True
+
+    restored = GameFilterModel()
+    restored.setSourceModel(model)
+    assert restored.librarySortRole == "gameId"
+    assert restored.librarySortDescending is True
+    ids = [
+        restored.data(restored.index(row, 0), GameListModel.IdRole)
+        for row in range(restored.rowCount())
+    ]
+    assert ids == ["b-game", "a-game"]
+
+
 def test_filter_model_source_and_text(qgui_app, xdg_env):
     from tkarcade.gui.model import GameFilterModel, GameListModel
 

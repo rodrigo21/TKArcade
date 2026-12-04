@@ -583,6 +583,9 @@ class Preferences:
     # Library tag filter: selected names and the AND (all) / OR (any) mode.
     tag_filter: list[str] = field(default_factory=list)
     tag_match_any: bool = False
+    # Library sort: role name and direction, restored with the view.
+    sort_role: str = "gameName"
+    sort_descending: bool = False
     tray_quick_launch: bool = True  # recent games section in the tray menu
     tray_quick_count: int = 5  # recent games shown (1-10)
     language: str = "system"  # system locale, "en" for English, or a locale code
@@ -1671,6 +1674,8 @@ def load_preferences() -> Preferences:
     out.hidden_columns = _clean_int_list(str(ui.get("hidden_columns", "") or ""))
     out.tag_filter = normalize_categories(ui.get("tag_filter", []))
     out.tag_match_any = _as_bool(ui.get("tag_match_any", False), False)
+    out.sort_role = str(ui.get("sort_role", "gameName") or "gameName")
+    out.sort_descending = _as_bool(ui.get("sort_descending", False), False)
     out.column_widths = _clean_width_map(str(ui.get("column_widths", "") or ""))
     try:
         out.column_layout_version = max(0, int(ui.get("column_layout_version", 0) or 0))
@@ -1965,6 +1970,8 @@ def save_preferences(prefs: Preferences) -> Path:
             "column_layout_version": max(0, int(prefs.column_layout_version or 0)),
             "tag_filter": list(prefs.tag_filter),
             "tag_match_any": bool(prefs.tag_match_any),
+            "sort_role": prefs.sort_role,
+            "sort_descending": bool(prefs.sort_descending),
             "tray_quick_launch": bool(prefs.tray_quick_launch),
             "tray_quick_count": _clamp_quick_count(prefs.tray_quick_count),
             "language": prefs.language if isinstance(prefs.language, str) else "system",
