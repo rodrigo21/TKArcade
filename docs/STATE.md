@@ -10,13 +10,14 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and seven batches. The latest: the user guide
-  has a TOC and short sections, and the current docs point at it; the
-  frozen-record index marks superseded entries. Before it: the README
-  split; the language-change restart prompt; the pt_BR catalog;
-  the vsync audit; the shims are gone.
-- Verified: `scripts/check.sh --qml` (891 passed) on the landed diff;
-  `ruff` clean. The venv was refreshed after the push.
+- Landed: one hundred and eight batches. The latest: the Restart Now
+  spawn result is checked, three unused helpers/slots are gone, dev
+  extras and a hosted CI (ruff + fast suite) landed. Before it: the
+  user guide revision; README split; restart prompt; pt_BR catalog;
+  vsync audit; shims gone.
+- Verified: `scripts/check.sh --qml` (892 passed) on the landed diff;
+  `ruff` clean. The venv was refreshed after the push. The QML driver
+  is not in hosted CI (system Kirigami/Qt version).
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass and release pass). Every real-display check passed 2026-12-02,
   including the VNDB Release Cover row and the 500-game memory pass;
