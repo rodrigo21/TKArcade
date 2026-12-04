@@ -154,11 +154,11 @@ use `QCoreApplication.translate()` in a `TrayMenu` context. Display text
 and saved data stay split in combos so translations never break config
 round-trips. CLI/launcher text stays English by design.
 
-Translations are suspended until 1.0 (2026-11-08). Do not run the
-refresh script or translate new strings: they ship in English and fall
-back to the source text under pt_BR, and the catalog tests in
-`tests/test_i18n.py` are skipped. At 1.0, run the script, translate
-every message, remove the skips and update this section.
+Translations are part of the 1.0 gate: every QML `qsTr()` and the tray
+menu strings must have a pt_BR translation. After a UI change, run the
+refresh script; it reports the untranslated/unfinished entries and
+refuses to write the `.qm` until they are filled. `tests/test_i18n.py`
+keeps the catalog complete.
 
 ```bash
 bash scripts/refresh-translations.sh  # lupdate + the untranslated/unfinished report

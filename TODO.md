@@ -7,8 +7,8 @@ and git, standing decisions in `docs/POLICIES.md`, and hard-won
 QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 `docs/README.md`. The order:
 
-1. The 1.0 gate on the maintainer's release call: visual pass,
-   translations, release pass.
+1. The 1.0 gate on the maintainer's release call: visual pass and
+   release pass.
 2. Epic and GOG as origins in 2.0: the 1.0 gate removes the rename
    machinery a new ID prefix would need, so a store game records its
    store in a `[store]` field and keeps a `local` ID.
@@ -19,12 +19,6 @@ QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 
 Release, only when the maintainer opens the subject:
 
-- [ ] **1.0: restore translations.** Translations are suspended until
-  1.0 (2026-11-08): new QML strings ship in English,
-  `tests/test_i18n.py` catalog tests are skipped and
-  `scripts/refresh-translations.sh` is not run. At 1.0, run the script,
-  translate every message, remove the skips and update
-  `docs/DEVELOPMENT.md`.
 - [ ] Release pass: group the `Unreleased` entries, update the `-git`
   PKGBUILD, `diff -r` against TKSteamLaunch, check package versions,
   confirm `icoextract` and `pefile` ship in the AppImage bundle and run

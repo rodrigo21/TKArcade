@@ -348,6 +348,8 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- The pt_BR catalog is complete again: every QML and tray string is
+  translated, and `tests/test_i18n.py` is no longer skipped.
 - **BREAKING**: 1.0 drops the compatibility shims. `--appid` and
   `--migrate-ids` are gone, IDs are no longer renamed on startup or on
   import, bare numeric AppIDs are not migrated for configs, profiles,
