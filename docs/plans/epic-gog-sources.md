@@ -4,11 +4,11 @@ Status: proposal, not approved. Awaiting the maintainer's decisions
 below; when it lands it becomes `docs/decisions/game-sources.md` with a
 landing banner and this file is deleted.
 Target: 2.0, after the 1.0 release. The origin becomes a `[store]` config
-field, not an ID prefix: the 1.0 gate removes `--migrate-ids` and the
+field, not an ID prefix: the 1.0 release removed `--migrate-ids` and the
 automatic rename, so a `gog-*`/`epic-*` prefix would have no migration
 left. A store game imported before 2.0 keeps a `local` ID.
-Created: 2026-11-11. Read `TODO.md` "Other game sources" and
-`docs/STATE.md` "Next" for the current snapshot.
+Created: 2026-11-11. Read `TODO.md` "2.0" and `docs/STATE.md` "Next" for
+the current snapshot.
 
 ## Goal
 
