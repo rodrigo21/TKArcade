@@ -168,7 +168,7 @@ Read the triggered document **before** the first change in that area;
 | Before you touch | Read |
 | --- | --- |
 | a branch, commit, merge or push | `docs/GIT.md` |
-| config keys, launch order, exit codes, XDG paths | `docs/POLICIES.md`, then `README.md` ("Local games", "Config files") |
+| config keys, launch order, exit codes, XDG paths | `docs/POLICIES.md`, then `docs/GUIDE.md` ("Local games", "Config files") |
 | any `.qml`, or a QML test | `docs/QML-NOTES.md` |
 | GUI strings or translations (`.ts`/`.qm`) | `docs/DEVELOPMENT.md` |
 | tests, venv, packaging, tags/releases, AppImage | `docs/DEVELOPMENT.md` |
