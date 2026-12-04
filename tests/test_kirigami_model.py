@@ -230,6 +230,35 @@ def test_shortcuts_apply_to_a_local_selection(qgui_app, xdg_env):
     assert not (menu / "tkarcade-local-b.desktop").exists()
 
 
+def test_shortcuts_follow_rename_and_removal(qgui_app, xdg_env):
+    """A renamed game's entries move; removing the game removes them."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-old"
+    cfg.general.name = "Old Name"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    desktop = xdg_env["home"] / "Desktop"
+    desktop.mkdir()
+    model = GameListModel()
+    assert model.createShortcut("local-old", True, True).startswith("Shortcut Created:")
+    old_menu = xdg.data_home() / "applications" / "tkarcade-local-old.desktop"
+    old_desk = desktop / old_menu.name
+    assert old_menu.is_file() and old_desk.is_file()
+    result = model.renameGameId("local-old", "local-new")
+    assert result == {"id": "local-new", "error": ""}
+    new_menu = xdg.data_home() / "applications" / "tkarcade-local-new.desktop"
+    new_desk = desktop / new_menu.name
+    assert new_menu.is_file() and new_desk.is_file()
+    assert not old_menu.exists() and not old_desk.exists()
+    assert "--game-id local-new" in new_menu.read_text(encoding="utf-8")
+    assert model.removeGames(["local-new"]) == ""
+    assert not new_menu.exists() and not new_desk.exists()
+
+
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
     steam.general.appid = "steam-213"

@@ -242,9 +242,10 @@ targets and **Remove** deletes the checked ones that exist; Steam
 selections are skipped because Steam owns their entries. Each row shows
 **Installed** / **Not Installed** (or “N of M Installed” for a
 selection); Remove reports missing targets instead of pretending they
-were deleted. The Desktop box is disabled when no XDG desktop folder
-exists. The entry launches `tkarcade --game-id …` and uses the cached
-icon.
+were deleted. Renaming a local game moves its shortcuts to the new ID;
+removing the game deletes them. The Desktop box is disabled when no XDG
+desktop folder exists. The entry launches `tkarcade --game-id …` and
+uses the cached icon.
 
 **Export Selected…** exports the chosen games with profiles and optional
 artwork. Global defaults, preferences, categories and tags travel too,
