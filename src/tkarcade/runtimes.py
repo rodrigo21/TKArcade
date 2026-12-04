@@ -59,15 +59,6 @@ class GraphicsVersion:
         return (self.root / "x64" / GRAPHICS_DLLS.get(self.kind, "")).is_file()
 
 
-def _split_dirs(extra: str) -> list[Path]:
-    out = []
-    for raw in str(extra or "").split(os.pathsep):
-        text = raw.strip()
-        if text:
-            out.append(Path(text).expanduser())
-    return out
-
-
 def _looks_like_proton(path: Path) -> bool:
     try:
         return (path / "proton").is_file()

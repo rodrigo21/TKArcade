@@ -3746,7 +3746,8 @@ class GameListModel(QAbstractTableModel):
         command = f"sleep 1; exec {shlex.join(args)}"
         log.info("restarting the GUI")
         try:
-            started = QProcess.startDetached("/bin/sh", ["-c", command])
+            result = QProcess.startDetached("/bin/sh", ["-c", command])
+            started = result[0] if isinstance(result, tuple) else bool(result)
         except Exception as e:
             log.warning("restart failed: %s", e)
             started = False
@@ -5981,16 +5982,6 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return []
         return [[str(a), str(n)] for a, n in cands]
-
-    @Slot(result=list)
-    def orphanedProfiles(self) -> list:
-        """Orphaned profiles as [appid, name, count] rows."""
-        try:
-            names = self._all_names()
-            rows = cfgmod.orphaned_profiles()
-        except Exception:
-            return []
-        return [[a, names.get(a, a), c] for a, c in rows]
 
     @Slot(result=list)
     def historySummary(self) -> list:

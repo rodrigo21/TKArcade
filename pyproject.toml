@@ -56,7 +56,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = []
+dev = [
+  "pytest>=8",
+  "ruff>=0.9",
+]
 
 [project.urls]
 Homepage = "https://github.com/rodrigo21/TKArcade"

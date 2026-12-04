@@ -1706,12 +1706,6 @@ def _load_graphics_prefs(ui: dict, out: Preferences) -> None:
                 add_external_dir(kind, path.strip())
 
 
-def _clean_path_list(text: object) -> str:
-    """Normalize a path-separator list: strip entries, drop empties."""
-    parts = str(text or "").split(os.pathsep)
-    return os.pathsep.join(p.strip() for p in parts if p.strip())
-
-
 def parse_wine_versions(text: object) -> list[tuple[str, str]]:
     """``[ui] wine_versions`` -> (name, path) pairs; malformed ones dropped."""
     out: list[tuple[str, str]] = []
