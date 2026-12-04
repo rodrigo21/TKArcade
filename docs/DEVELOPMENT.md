@@ -22,11 +22,11 @@ scripts/check.sh tests/test_config.py  # the given targets only
 ```
 
 GitHub Actions (`.github/workflows/checks.yml`) runs ruff on 3.12 and
-the fast suite on 3.12–3.14. The QML driver is not in the hosted CI: it
-needs Kirigami and the `org.kde.desktop` style built against the same
-Qt 6.12 as the running PySide6, which the Ubuntu runners do not provide.
-It stays in the local gate (`scripts/check.sh --qml`) and needs a
-self-hosted or Arch container job if it should run remotely. The dev
+the non-GUI suite on 3.12–3.14. The GUI/QML tests need Kirigami and the
+`org.kde.desktop` style built against the same Qt 6.12 as the running
+PySide6, which the Ubuntu runners do not provide; they carry the `gui`
+marker and stay in the local gate (`scripts/check.sh --qml`). A
+self-hosted or Arch container job can run them remotely later. The dev
 extras (`pip install -e ".[dev]"`) provide pytest and ruff; the local
 flow still uses the system ruff by design.
 

@@ -76,6 +76,7 @@ pythonpath = ["src"]
 addopts = ["--tb=short", "--no-header"]
 markers = [
   "qml: offscreen QML suite (slow: one short-lived subprocess per case)",
+  "gui: loads Kirigami/QML or the native tray; hosted CI skips it",
 ]
 
 # AppImage (single entry) via pyproject-appimage; see packaging/appimage/.

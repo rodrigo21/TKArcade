@@ -5,6 +5,8 @@ import os
 
 import pytest
 
+pytestmark = pytest.mark.gui
+
 
 @pytest.fixture(autouse=True)
 def _no_style_leak():
