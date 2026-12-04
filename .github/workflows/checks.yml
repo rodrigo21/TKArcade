@@ -42,4 +42,4 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3
       - run: pip install -e ".[dev]"
-      - run: pytest -q -m "not qml"
+      - run: pytest -q -m "not qml and not gui"

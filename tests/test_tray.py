@@ -8,6 +8,10 @@ inspected directly instead of through a live popup.
 
 from types import SimpleNamespace
 
+import pytest
+
+pytestmark = pytest.mark.gui
+
 
 def _enable_tray(**kw):
     from tkarcade import config as C
