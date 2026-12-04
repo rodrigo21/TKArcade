@@ -7785,7 +7785,7 @@ def test_settings_metadata_and_protondb(qgui_app, xdg_env):
     from tkarcade import protondb as P
 
     cfg = C.GameConfig()
-    cfg.general.appid = "620"
+    cfg.general.appid = "steam-620"
     cfg.general.name = "Portal 2"
     cfg.runtime.type = "proton"
     cfg.metadata.status = "played"

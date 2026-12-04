@@ -348,6 +348,13 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- **BREAKING**: 1.0 drops the compatibility shims. `--appid` and
+  `--migrate-ids` are gone, IDs are no longer renamed on startup or on
+  import, bare numeric AppIDs are not migrated for configs, profiles,
+  logs, history or artwork, and a Wine prefix left at the base is no
+  longer folded into its game folder. Run `--migrate-ids` with a
+  pre-1.0 build before upgrading. `STEAMAPPID` still resolves to
+  `steam-<appid>`.
 - Saving a game drops the stale `[general] game_type` and `platform`
   keys; the runtime comes from `[runtime] type` and the platform is
   derived from it. Unknown future keys are still preserved.

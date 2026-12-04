@@ -493,10 +493,9 @@ games `local-<slug>`, so a future store with numeric IDs cannot collide
 with Steam AppIDs. Export/import the configs with
 `tkarcade --export FILE` / `--import FILE` (or the GUI buttons); the GUI
 Export can also include the stored artwork.
-`tkarcade --migrate-ids` renames IDs written by older versions (bare
-Steam AppIDs and the old local slug rules; the GUI and the launcher do
-it on startup); the config, profiles, winetricks state, logs, history
-and local artwork move together.
+TKArcade 1.0 reads only the canonical IDs: run `--migrate-ids` with a
+pre-1.0 build before upgrading, because the command and the automatic
+rename are gone.
 
 A local game's ID follows its name while the ID still equals the name's
 slug: editing the name moves the ID and everything keyed by it. The

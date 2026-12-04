@@ -92,7 +92,7 @@ def test_role_names_match_role_ids(qgui_app):
 
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
-    steam.general.appid = "213"
+    steam.general.appid = "steam-213"
     C.save(steam)
     local = C.GameConfig()
     local.general.appid = "local-zebra"
@@ -366,7 +366,7 @@ def test_sort_persists_across_models(qgui_app, xdg_env):
 def test_filter_model_source_and_text(qgui_app, xdg_env):
     from tkarcade.gui.model import GameFilterModel, GameListModel
 
-    for appid, name in (("213", ""), ("local-doom", "Doom"), ("local-quake", "Quake")):
+    for appid, name in (("steam-213", ""), ("local-doom", "Doom"), ("local-quake", "Quake")):
         cfg = C.GameConfig()
         cfg.general.appid = appid
         cfg.general.name = name
@@ -3479,13 +3479,13 @@ def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):
     assert state["steam"] is False
 
 
-def _filtered(qgui_app, appids=("213", "local-doom")):
+def _filtered(qgui_app, appids=("steam-213", "local-doom")):
     from tkarcade.gui.model import GameFilterModel, GameListModel
 
     for appid in appids:
         cfg = C.GameConfig()
         cfg.general.appid = appid
-        if not appid[0].isdigit():
+        if appid == "local-doom":
             cfg.general.name = "Doom"
         C.save(cfg)
     source = GameListModel()

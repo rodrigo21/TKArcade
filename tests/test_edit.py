@@ -39,7 +39,7 @@ def test_parse_args_defaults():
 def test_parse_args_flags():
     from tkarcade.gui import edit
 
-    args = edit.parse_args(["--appid", "7", "--pick", "--menu", "--no-can-launch"])
+    args = edit.parse_args(["--game-id", "7", "--pick", "--menu", "--no-can-launch"])
     assert (args.appid, args.pick, args.menu) == ("7", True, True)
     assert args.can_launch is False
 
@@ -47,7 +47,7 @@ def test_parse_args_flags():
 def test_parse_args_first_run():
     from tkarcade.gui import edit
 
-    args = edit.parse_args(["--appid", "7", "--first-run", "--runtime", "proton"])
+    args = edit.parse_args(["--game-id", "7", "--first-run", "--runtime", "proton"])
     assert args.first_run is True
     assert args.runtime == "proton"
 
@@ -57,7 +57,7 @@ def test_main_without_a_display_is_unavailable(monkeypatch, capsys):
 
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    assert edit.main(["--appid", "7"]) == 2
+    assert edit.main(["--game-id", "7"]) == 2
     assert "needs a display" in capsys.readouterr().err
 
 
@@ -82,7 +82,7 @@ def test_main_prints_the_protocol_line(monkeypatch, capsys):
         return "launch", "588950"
 
     monkeypatch.setattr(edit, "run_editor", fake_run_editor)
-    assert edit.main(["--appid", "7", "--menu"]) == 0
+    assert edit.main(["--game-id", "7", "--menu"]) == 0
     out = capsys.readouterr().out
     assert json.loads(out.splitlines()[-1]) == {"outcome": "launch", "appid": "588950"}
     assert seen == {
@@ -106,7 +106,7 @@ def test_main_passes_the_first_run_mode(monkeypatch, capsys):
         return "launch", appid
 
     monkeypatch.setattr(edit, "run_editor", fake_run_editor)
-    assert edit.main(["--appid", "7", "--first-run", "--runtime", "proton"]) == 0
+    assert edit.main(["--game-id", "7", "--first-run", "--runtime", "proton"]) == 0
     out = capsys.readouterr().out
     assert json.loads(out.splitlines()[-1]) == {"outcome": "launch", "appid": "7"}
     assert seen["first_run"] is True
@@ -126,7 +126,7 @@ def test_main_asks_for_the_picker_only_without_an_appid(monkeypatch, capsys):
     monkeypatch.setattr(edit, "run_editor", fake_run_editor)
     assert edit.main(["--pick"]) == 0
     assert seen["pick"] is True
-    assert edit.main(["--appid", "9", "--pick"]) == 0
+    assert edit.main(["--game-id", "9", "--pick"]) == 0
     assert seen["pick"] is False
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["outcome"] == "cancelled"
 
@@ -136,7 +136,7 @@ def test_main_reports_unavailable_when_the_ui_cannot_load(monkeypatch):
 
     monkeypatch.setattr(edit, "_ensure_qapp", lambda tool: True)
     monkeypatch.setattr(edit, "run_editor", lambda *a, **k: ("unavailable", ""))
-    assert edit.main(["--appid", "7"]) == 2
+    assert edit.main(["--game-id", "7"]) == 2
 
 
 def test_run_editor_actually_starts_the_qml_host(qgui_app, xdg_env, monkeypatch):

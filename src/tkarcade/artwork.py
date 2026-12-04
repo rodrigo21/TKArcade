@@ -704,38 +704,6 @@ def cache_keys() -> set[str]:
     return keys
 
 
-def migrate_cache_keys() -> list[tuple[str, str]]:
-    """Rename numeric Steam cache names to `steam-<appid>` (idempotent).
-
-    Steam art used to be keyed by the bare AppID. Every cache directory
-    that still carries the old name is renamed in place; an existing
-    target is left alone, never overwritten.
-    """
-    renamed: list[tuple[str, str]] = []
-    cache = xdg.app_cache_dir()
-    for base in ("grids", "artwork", "protondb", "steam-release"):
-        try:
-            entries = list((cache / base).iterdir())
-        except OSError:
-            continue
-        for entry in entries:
-            digits = len(entry.name) - len(entry.name.lstrip("0123456789"))
-            if not digits:
-                continue
-            rest = entry.name[digits:]
-            if rest and not rest.startswith(("-", ".")):
-                continue
-            dest = entry.with_name(f"steam-{entry.name}")
-            try:
-                if dest.exists():
-                    continue
-                entry.rename(dest)
-                renamed.append((entry.name, dest.name))
-            except OSError as e:
-                log.debug("artwork: cannot rename %s: %s", entry, e)
-    return renamed
-
-
 # --------------------------------------------------------------------
 # Resolution (local only, never the network)
 

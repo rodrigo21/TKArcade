@@ -7,8 +7,8 @@ and git, standing decisions in `docs/POLICIES.md`, and hard-won
 QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 `docs/README.md`. The order:
 
-1. The 1.0 gate on the maintainer's release call: visual pass, shim
-   removal, translations, release pass.
+1. The 1.0 gate on the maintainer's release call: visual pass,
+   translations, release pass.
 2. Epic and GOG as origins in 2.0: the 1.0 gate removes the rename
    machinery a new ID prefix would need, so a store game records its
    store in a `[store]` field and keeps a `local` ID.
@@ -19,14 +19,6 @@ QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 
 Release, only when the maintainer opens the subject:
 
-- [ ] **1.0: drop every compatibility shim.** 1.0 should read only the
-  current format; the compatibility promise starts after it. Remove
-  `--migrate-ids` and the automatic rename plus numeric lookups for bare
-  AppIDs (configs, profiles, logs, history, artwork), old numeric AppIDs
-  in launch options, the `--appid` alias, the legacy `environment` key
-  that load ignores and save drops, and `move_legacy_prefix`. Keep the
-  `config_version` newer-file warning and the third-party importers (they
-  read other tools, not old TKArcade builds).
 - [ ] **1.0: restore translations.** Translations are suspended until
   1.0 (2026-11-08): new QML strings ship in English,
   `tests/test_i18n.py` catalog tests are skipped and
