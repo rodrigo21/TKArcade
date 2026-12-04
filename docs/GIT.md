@@ -76,8 +76,14 @@ before starting the steps below.
 6. `git push origin main`. Push each batch; never rewrite pushed
    history or tags, and never force-push.
 
-After the push, run `/handoff` (refresh and commit `docs/STATE.md`),
-then start a new session when the context budget calls for it.
+The batch commit already carries `docs/STATE.md`: update it before the
+commit and include it in the squash. Do not add a separate
+`docs: update the work state` commit for an unchanged landing. Run
+`/handoff` and commit its result only when stopping mid-task, or when
+the landing changed the recorded state; never amend pushed history, so
+a late correction is a new commit.
+
+Then start a new session when the context budget calls for it.
 
 ## 4. Tags and releases
 
@@ -92,5 +98,7 @@ runs the display checks; see `DEVELOPMENT.md` and `POLICIES.md`.
   landed, verification numbers, the next concrete step and blockers.
   No commit hash (it changes on every commit) and no history.
 - PKGBUILD `pkgver` churn is never recorded as work.
-- The handoff commit (`docs: update the work state`) closes the landing
-  batch; push it when the branch is already on the remote.
+- The batch commit carries the updated state; there is no separate
+  handoff commit for a normal landing. A `docs: update the work state`
+  commit is only for a mid-task stop or a post-landing correction, and
+  it is pushed as a new commit, never as an amend.
