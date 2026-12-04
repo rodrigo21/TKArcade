@@ -1353,9 +1353,11 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, str, result="QVariantMap")
     def renameGameId(self, old: str, new: str) -> dict:
         """Manual ID change for a local game; answers {id, error}."""
+        state = self.shortcutState(old)
         err = cfgmod.rename_game_id(old, new)
         if err:
             return {"id": "", "error": err}
+        self._migrate_shortcuts(old, new.strip(), state)
         self.refresh()
         return {"id": new.strip(), "error": ""}
 
@@ -1406,16 +1408,17 @@ class GameListModel(QAbstractTableModel):
         self._fetch_on_save(appid, is_new or cfg.metadata.steam_appid != old_link)
         return appid
 
-    @staticmethod
-    def _follow_name_id(appid: str, cfg, old_name: str) -> str:
+    def _follow_name_id(self, appid: str, cfg, old_name: str) -> str:
         """The new ID when a local game's name move should carry it."""
         base = cfgmod.local_id_base(cfg.general.name)
         if base == appid:
             return appid
+        state = self.shortcutState(appid)
         err = cfgmod.rename_game_id(appid, base, cfg)
         if err:
             log.info("saveGame(%s): ID kept (%s)", appid, err)
             return appid
+        self._migrate_shortcuts(appid, base, state)
         return base
 
     def _fetch_on_save(self, appid: str, needed: bool) -> None:
@@ -4244,6 +4247,30 @@ class GameListModel(QAbstractTableModel):
             return 0, 0, f"Could Not Remove Shortcut: {e}"
         return removed, missing, ""
 
+    def _migrate_shortcuts(self, old: str, new: str, state: dict) -> None:
+        """Move existing menu/desktop entries to a renamed game ID."""
+        if state.get("menu"):
+            message = self.createShortcut(new, True, False)
+            if message.startswith("Shortcut Created"):
+                self.removeShortcut(old, True, False)
+            else:
+                log.warning("shortcut rename (%s): %s", old, message)
+        if state.get("desktop"):
+            message = self.createShortcut(new, False, True)
+            if message.startswith("Shortcut Created"):
+                self.removeShortcut(old, False, True)
+            else:
+                log.warning("shortcut rename (%s): %s", old, message)
+
+    def _remove_all_shortcuts(self, appid: str) -> None:
+        """Best-effort cleanup when a game leaves the library."""
+        try:
+            self.removeShortcut(appid, True, False)
+            if xdg.user_desktop_dir() is not None:
+                self.removeShortcut(appid, False, True)
+        except Exception as e:
+            log.warning("shortcut cleanup (%s) failed: %s", appid, e)
+
     @staticmethod
     def _shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[Path], str]:
         if not in_menu and not on_desktop:
@@ -5491,6 +5518,7 @@ class GameListModel(QAbstractTableModel):
                 cfgmod.game_file(appid).unlink(missing_ok=True)
             except Exception as e:
                 errors.append(f"{appid}: {e}")
+            self._remove_all_shortcuts(appid)
         self.refresh()
         return "\n".join(errors)
 

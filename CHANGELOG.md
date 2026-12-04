@@ -13,6 +13,8 @@ Breaking config changes are called out explicitly under `Changed`.
   skipped because Steam owns their entries. Each row reports
   **Installed** / **Not Installed** and Remove reports any missing
   target, so removing a shortcut that was never created is explicit.
+  Renaming a local game moves its shortcuts to the new ID, and removing
+  the game deletes them.
   The Desktop box is disabled without an XDG desktop folder. The entry launches
   `tkarcade --game-id …` and uses the cached icon. Steam games are
   refused because Steam owns their entries.
