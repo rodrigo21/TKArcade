@@ -4103,25 +4103,172 @@ class GameListModel(QAbstractTableModel):
                 lines.append(f"Game {appid} — config unreadable: {e}")
         return "\n".join(lines)
 
-    @Slot(str, result=str)
-    def createDesktopShortcut(self, appid: str) -> str:
-        """Create an XDG application entry that launches a local game."""
-        import sys
+    @Slot(result=str)
+    def desktopDir(self) -> str:
+        """The existing XDG desktop directory, or "" (GUI disables the box)."""
+        folder = xdg.user_desktop_dir()
+        return os.fspath(folder) if folder is not None else ""
 
+    @Slot(str, bool, bool, result=str)
+    def createShortcut(self, appid: str, in_menu: bool, on_desktop: bool) -> str:
+        """Write the chosen .desktop entries for a local game."""
         appid = str(appid or "").strip()
         if not appid or steammod.is_steam_id(appid):
             return "Desktop Shortcuts Are for Local Games."
+        targets, error = self._shortcut_targets(appid, in_menu, on_desktop)
+        if error:
+            return error
         try:
             cfg = cfgmod.load(appid)
         except Exception as e:
             return f"Could Not Read the Game: {e}"
+        text = self._shortcut_text(cfg, appid)
+        try:
+            for target in targets:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+            if on_desktop:
+                targets[-1].chmod(0o755)
+        except OSError as e:
+            return f"Could Not Create Shortcut: {e}"
+        return "Shortcut Created: " + " and ".join(os.fspath(t) for t in targets)
+
+    @Slot("QVariantList", result="QVariantList")
+    def localGameIds(self, appids) -> list:
+        """Selected IDs that are local games (shortcut targets)."""
+        return [
+            str(appid)
+            for appid in appids
+            if str(appid or "").strip() and not steammod.is_steam_id(str(appid))
+        ]
+
+    @Slot("QVariantList", bool, bool, result=str)
+    def createShortcuts(self, appids, in_menu: bool, on_desktop: bool) -> str:
+        """Write the checked targets for every selected local game."""
+        ids = self.localGameIds(appids)
+        if not ids:
+            return "No Local Games Selected."
+        created = 0
+        errors = []
+        for appid in ids:
+            message = self.createShortcut(appid, in_menu, on_desktop)
+            if message.startswith("Shortcut Created:"):
+                created += 1
+            else:
+                errors.append(message)
+        if errors:
+            return f"Created {created} Shortcut(s); {len(errors)} Failed: {errors[0]}"
+        return f"Created {created} Shortcut(s)."
+
+    @Slot("QVariantList", bool, bool, result=str)
+    def removeShortcuts(self, appids, in_menu: bool, on_desktop: bool) -> str:
+        """Delete the checked existing targets for every selected local game."""
+        ids = self.localGameIds(appids)
+        if not ids:
+            return "No Local Games Selected."
+        removed = missing = 0
+        errors = []
+        for appid in ids:
+            gone, absent, error = self._remove_shortcut_targets(appid, in_menu, on_desktop)
+            if error:
+                errors.append(error)
+            else:
+                removed += gone
+                missing += absent
+        if errors:
+            return f"Removed {removed} Shortcut(s); {len(errors)} Failed: {errors[0]}"
+        if removed and missing:
+            return f"Removed {removed} Shortcut Target(s); {missing} Not Found."
+        if removed:
+            return f"Removed {removed} Shortcut(s)." if removed != 1 else "Shortcut Removed."
+        return "No Shortcut to Remove."
+
+    @Slot(str, result="QVariantMap")
+    def shortcutState(self, appid: str) -> dict:
+        """Which shortcut targets already exist for a local game."""
+        appid = str(appid or "").strip()
+        if not appid or steammod.is_steam_id(appid):
+            return {"menu": False, "desktop": False, "menuPath": "", "desktopPath": ""}
+        filename = f"tkarcade-{xdg.safe_stem(appid)}.desktop"
+        menu = xdg.data_home() / "applications" / filename
+        desktop_dir = xdg.user_desktop_dir()
+        desktop = desktop_dir / filename if desktop_dir is not None else None
+        return {
+            "menu": menu.is_file(),
+            "desktop": bool(desktop and desktop.is_file()),
+            "menuPath": os.fspath(menu),
+            "desktopPath": os.fspath(desktop) if desktop is not None else "",
+        }
+
+    @Slot("QVariantList", result="QVariantMap")
+    def shortcutStateMany(self, appids) -> dict:
+        """Existing shortcut counts across the selected local games."""
+        ids = self.localGameIds(appids)
+        menu = desktop = 0
+        for appid in ids:
+            state = self.shortcutState(appid)
+            menu += 1 if state["menu"] else 0
+            desktop += 1 if state["desktop"] else 0
+        return {"local": len(ids), "menu": menu, "desktop": desktop}
+
+    @Slot(str, bool, bool, result=str)
+    def removeShortcut(self, appid: str, in_menu: bool, on_desktop: bool) -> str:
+        """Delete the chosen existing shortcut entries."""
+        removed, missing, error = self._remove_shortcut_targets(appid, in_menu, on_desktop)
+        if error:
+            return error
+        if removed and missing:
+            return f"Removed {removed} Shortcut Target(s); {missing} Not Found."
+        if removed:
+            return "Shortcut Removed."
+        return "No Shortcut to Remove."
+
+    def _remove_shortcut_targets(
+        self, appid: str, in_menu: bool, on_desktop: bool
+    ) -> tuple[int, int, str]:
+        appid = str(appid or "").strip()
+        if not appid or steammod.is_steam_id(appid):
+            return 0, 0, "Desktop Shortcuts Are for Local Games."
+        targets, error = self._shortcut_targets(appid, in_menu, on_desktop)
+        if error:
+            return 0, 0, error
+        removed = missing = 0
+        try:
+            for target in targets:
+                if target.is_file():
+                    target.unlink()
+                    removed += 1
+                else:
+                    missing += 1
+        except OSError as e:
+            return 0, 0, f"Could Not Remove Shortcut: {e}"
+        return removed, missing, ""
+
+    @staticmethod
+    def _shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[Path], str]:
+        if not in_menu and not on_desktop:
+            return [], "Choose Application Menu, Desktop or Both."
+        desktop = xdg.user_desktop_dir() if on_desktop else None
+        if on_desktop and desktop is None:
+            return [], "No Desktop Folder Found."
+        filename = f"tkarcade-{xdg.safe_stem(appid)}.desktop"
+        targets: list[Path] = []
+        if in_menu:
+            targets.append(xdg.data_home() / "applications" / filename)
+        if desktop is not None:
+            targets.append(desktop / filename)
+        return targets, ""
+
+    @staticmethod
+    def _shortcut_text(cfg, appid: str) -> str:
+        import sys
+
         name = (cfg.general.name or appid).replace("\n", " ").strip()
         icon = artmod.resolve_icon(appid)
         if icon is None:
             icon = Path(__file__).resolve().parent.parent / "icons" / "tkarcade.svg"
         exec_line = shlex.join([sys.executable, "-m", "tkarcade", "--game-id", appid])
-        target = xdg.data_home() / "applications" / f"tkarcade-{xdg.safe_stem(appid)}.desktop"
-        text = "\n".join(
+        return "\n".join(
             [
                 "[Desktop Entry]",
                 "Type=Application",
@@ -4135,17 +4282,6 @@ class GameListModel(QAbstractTableModel):
                 "",
             ]
         )
-        try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
-            desktop = xdg.user_desktop_dir()
-            if desktop is not None:
-                desktop_target = desktop / target.name
-                desktop_target.write_text(text, encoding="utf-8")
-                desktop_target.chmod(0o755)
-        except OSError as e:
-            return f"Could Not Create Desktop Shortcut: {e}"
-        return f"Desktop Shortcut Created: {target}"
 
     @Slot(str, str, str)
     def checkCoverage(self, appid: str, name_override: str, game_name: str = "") -> None:

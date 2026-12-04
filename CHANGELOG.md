@@ -6,10 +6,16 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
-- A local game's context menu creates a **Desktop Shortcut**: an XDG
-  application entry in the menu and, when a desktop directory exists, a
-  copy there. It launches `tkarcade --game-id …` and uses the game's
-  cached icon. Steam games are refused because Steam owns their entries.
+- A local game's context menu opens **Shortcut…** with **Application
+  Menu** and **Desktop** choices. **Create** writes the checked targets
+  and **Remove** deletes the checked ones that exist; the same dialog
+  applies to every selected local game, and Steam selections are
+  skipped because Steam owns their entries. Each row reports
+  **Installed** / **Not Installed** and Remove reports any missing
+  target, so removing a shortcut that was never created is explicit.
+  The Desktop box is disabled without an XDG desktop folder. The entry launches
+  `tkarcade --game-id …` and uses the cached icon. Steam games are
+  refused because Steam owns their entries.
 - **Accessibility**: icon-only toolbar, artwork and lock controls carry
   `Accessible.name`; validation/status badges expose their tooltip text
   to screen readers. Tests pin the names.
