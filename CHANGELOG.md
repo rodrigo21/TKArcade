@@ -10,6 +10,9 @@ Breaking config changes are called out explicitly under `Changed`.
   application entry in the menu and, when a desktop directory exists, a
   copy there. It launches `tkarcade --game-id …` and uses the game's
   cached icon. Steam games are refused because Steam owns their entries.
+- **Accessibility**: icon-only toolbar, artwork and lock controls carry
+  `Accessible.name`; validation/status badges expose their tooltip text
+  to screen readers. Tests pin the names.
 - **Export Selected…** exports the chosen games with their profiles and
   optional artwork; the global defaults, preferences, categories and
   tags travel too so the selection imports cleanly.

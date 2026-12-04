@@ -20,4 +20,7 @@ Controls.ToolButton {
         ? qsTr("Locked Against Metadata Downloads; Click to Unlock")
         : qsTr("Lock This Field Against Metadata Downloads")
     Controls.ToolTip.visible: hovered
+    Accessible.name: locked
+        ? qsTr("Locked Against Metadata Downloads; Click to Unlock")
+        : qsTr("Lock This Field Against Metadata Downloads")
 }

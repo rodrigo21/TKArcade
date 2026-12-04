@@ -1405,12 +1405,14 @@ Kirigami.Page {
                     objectName: "viewButton"
                     icon.name: gamesPage.viewIcon()
                     display: Controls.AbstractButton.IconOnly
+                    Accessible.name: qsTr("Switch Library View")
                     onClicked: gamesPage.cycleView()
                 }
                 Controls.ToolButton {
                     id: viewArrow
                     objectName: "viewArrow"
                     text: "▼"
+                    Accessible.name: qsTr("View Options")
                     // Deferred past the release: opening synchronously
                     // lets the same release dismiss the popup instantly.
                     onClicked: Qt.callLater(viewOptions.open)
@@ -1419,6 +1421,7 @@ Kirigami.Page {
                     objectName: "columnsButton"
                     icon.name: gameModel.iconName(["view-column", "view-split-left-right", "configure"])
                     display: Controls.AbstractButton.IconOnly
+                    Accessible.name: qsTr("Configure Columns")
                     onClicked: gamesPage.openDialog(columnsDialog)
                 }
                 Controls.ToolSeparator {
@@ -1428,6 +1431,7 @@ Kirigami.Page {
                     objectName: "prefsButton"
                     icon.name: gameModel.iconName(["preferences-system", "configure", "settings-configure"])
                     display: Controls.AbstractButton.IconOnly
+                    Accessible.name: qsTr("Preferences")
                     onClicked: {
                         prefsDialog.load()
                         prefsDialog.open()
@@ -1437,6 +1441,7 @@ Kirigami.Page {
                     objectName: "defaultsButton"
                     icon.name: gameModel.iconName(["settings-configure", "document-properties", "configure"])
                     display: Controls.AbstractButton.IconOnly
+                    Accessible.name: qsTr("Global Defaults")
                     onClicked: gamesPage.openDefaultsSettings()
                 }
                 Controls.ToolSeparator {
@@ -1445,6 +1450,7 @@ Kirigami.Page {
                 Controls.ToolButton {
                     objectName: "hamburgerButton"
                     icon.name: gameModel.iconName(["overflow-menu", "application-menu"])
+                    Accessible.name: qsTr("More Actions")
                     // Test-facing state: tests never wrap the Menu in
                     // Python (docs/QML-NOTES.md), so the popup reports
                     // itself and its entries here.
@@ -2639,6 +2645,7 @@ Kirigami.Page {
                             height: width
                             radius: width / 2
                             color: model?.gameStatusBg ?? "transparent"
+                            Accessible.name: gamesPage.statusLabel(model?.gameStatus ?? "")
                             StatusGlyph {
                                 objectName: "statusGlyph"
                                 anchors.fill: parent
@@ -2671,6 +2678,7 @@ Kirigami.Page {
                         Kirigami.Icon {
                             objectName: "issueBadge"
                             visible: (model?.gameIssueLevel ?? "") !== ""
+                            Accessible.name: model?.gameIssuesTip ?? ""
                             source: model?.gameIssueLevel === "error"
                                 ? gameModel.iconName(["dialog-error", "dialog-warning"])
                                 : gameModel.iconName(["dialog-warning", "dialog-information"])

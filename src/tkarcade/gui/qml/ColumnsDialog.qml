@@ -76,6 +76,7 @@ DialogWindow {
                 display: Controls.AbstractButton.IconOnly
                 enabled: page !== null && page.columnOrder.indexOf(logical) > 2
                 onClicked: page.moveColumn(logical, -1)
+                Accessible.name: qsTr("Move Up")
             }
             Controls.ToolButton {
                 icon.name: "go-down"
@@ -83,6 +84,7 @@ DialogWindow {
                 display: Controls.AbstractButton.IconOnly
                 enabled: page !== null && page.columnOrder.indexOf(logical) < page.columnOrder.length - 1
                 onClicked: page.moveColumn(logical, 1)
+                Accessible.name: qsTr("Move Down")
             }
         }
     }

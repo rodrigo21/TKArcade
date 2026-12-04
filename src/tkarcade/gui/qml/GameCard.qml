@@ -179,6 +179,7 @@ Kirigami.Card {
         anchors.right: parent.right
         anchors.margins: Kirigami.Units.smallSpacing
         visible: gameCard.gameIssueLevel !== ""
+        Accessible.name: gameCard.gameIssuesTip
         source: gameCard.gameIssueLevel === "error"
             ? gameModel.iconName(["dialog-error", "dialog-warning"])
             : gameModel.iconName(["dialog-warning", "dialog-information"])
@@ -210,6 +211,7 @@ Kirigami.Card {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Kirigami.Units.smallSpacing
+        Accessible.name: gameCard.statusLabel(gameCard.gameStatus)
         visible: gameCard.gameStatus !== ""
         width: cardStatusLabel.implicitWidth + Kirigami.Units.largeSpacing
         height: cardStatusLabel.implicitHeight + Kirigami.Units.smallSpacing

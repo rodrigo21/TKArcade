@@ -70,6 +70,22 @@ def test_every_dialog_has_a_default_button():
         assert "gameModel.pressDefault" in src, name
 
 
+def test_icon_only_controls_have_accessible_names():
+    """Icon-only controls need a name for screen readers."""
+    for name in (
+        "ArtworkPreview.qml",
+        "ColumnsDialog.qml",
+        "EditLockButton.qml",
+        "LockButton.qml",
+        "MainPage.qml",
+    ):
+        src = (QML / name).read_text()
+        assert "Accessible.name" in src, name
+    main = (QML / "MainPage.qml").read_text()
+    for label in ("Switch Library View", "Configure Columns", "More Actions"):
+        assert label in main, label
+
+
 def test_kirigami_quit_action_neutered():
     """Kirigami's built-in Quit (close()) must not own Ctrl+Q."""
     src = (QML / "main.qml").read_text()

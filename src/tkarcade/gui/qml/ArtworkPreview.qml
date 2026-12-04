@@ -150,6 +150,7 @@ ColumnLayout {
             onClicked: preview.urlRequested()
             Controls.ToolTip.text: qsTr("Use an Image From a URL")
             Controls.ToolTip.visible: hovered
+            Accessible.name: qsTr("Use an Image From a URL")
         }
         Controls.ToolButton {
             objectName: "artPreviewClear"
@@ -165,6 +166,7 @@ ColumnLayout {
             onClicked: preview.clearRequested()
             Controls.ToolTip.text: qsTr("Clear This Artwork")
             Controls.ToolTip.visible: hovered && preview.filled
+            Accessible.name: qsTr("Clear This Artwork")
         }
     }
 

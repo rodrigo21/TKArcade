@@ -20,4 +20,7 @@ Controls.ToolButton {
         ? qsTr("Locked; Click to Edit")
         : qsTr("Unlocked; Click to Lock")
     Controls.ToolTip.visible: hovered
+    Accessible.name: locked
+        ? qsTr("Locked; Click to Edit")
+        : qsTr("Unlocked; Click to Lock")
 }
