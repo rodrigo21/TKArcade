@@ -88,8 +88,9 @@ def normalize_runtime(value: object) -> str:
     """Return a known runtime type, or "" (unset).
 
     Legacy configs carry the runtime in ``[general] environment`` (older
-    still: ``game_type``, or "auto"); all of them load as unset and the
-    key is dropped on the next save (no migration shims before 1.0).
+    still: ``game_type``, or "auto") and a free-form ``platform`` label;
+    all of them load as unset and those keys are dropped on the next
+    save (no migration shims before 1.0).
     """
     text = str(value or "").strip().lower()
     return text if text in RUNTIME_TYPES else ""
@@ -1234,6 +1235,8 @@ SECTION_KEYS: dict[str, set[str]] = {
         "custom_executable",
         "environment",  # legacy (pre-1.0): ignored on load, dropped on save
         "appid",  # legacy (pre-1.0): identity lives in the filename, dropped on save
+        "game_type",  # legacy (pre-1.0): runtime lives in [runtime] type, dropped on save
+        "platform",  # legacy (pre-1.0): derived from the runtime, dropped on save
         "show_menu",
         "menu_timeout",
         "custom_prefix",

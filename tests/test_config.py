@@ -465,6 +465,26 @@ def test_import_ignores_cache_paths_outside_the_roots(xdg_env, tmp_path):
     assert not (cache / "artwork" / "a").exists()
 
 
+def test_save_drops_legacy_general_keys(xdg_env):
+    """Stale game_type/platform/environment/appid leave the file; extras stay."""
+    import tomllib
+
+    games = C.xdg.games_dir()
+    games.mkdir(parents=True, exist_ok=True)
+    path = games / "local-legacy.toml"
+    path.write_text(
+        '[general]\nname = "Legacy"\ngame_type = "native"\nplatform = "PC"\n'
+        'environment = "proton"\nappid = "123"\nfuture_key = "keep"\n\n'
+        '[runtime]\ntype = "native"\n',
+        encoding="utf-8",
+    )
+    C.save(C.load("local-legacy"))
+    general = tomllib.loads(path.read_text(encoding="utf-8"))["general"]
+    assert not {"game_type", "platform", "environment", "appid"} & general.keys()
+    assert general["future_key"] == "keep"
+    assert tomllib.loads(path.read_text(encoding="utf-8"))["runtime"]["type"] == "native"
+
+
 def test_import_rejects_junk(xdg_env, tmp_path):
     import io
     import tarfile
@@ -1889,14 +1909,15 @@ def test_legacy_keys_load_as_unset(xdg_env, tmp_path, monkeypatch):
     assert not hasattr(cfg.general, "platform")
     C.save(cfg)
     # Full snapshots carry gameid now; the renamed and dropped keys are
-    # known-but-ignored, while the older unknown keys ride along (forward
+    # known-but-ignored, while unknown future keys ride along (forward
     # compat), never rewritten into the new one.
     text = path.read_text()
     assert 'type = ""' in text
     assert 'gameid = "9"' in text
     assert "\nappid = " not in text  # the key, not artwork_appid
     assert "environment" not in text
-    assert 'game_type = "native"' in text
+    assert "game_type" not in text
+    assert "platform" not in text
 
 
 def test_artwork_source_defaults_to_steam_and_rejects_junk(xdg_env):

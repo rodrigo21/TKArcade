@@ -348,6 +348,9 @@ Breaking config changes are called out explicitly under `Changed`.
   count), and the editor keeps only the icon and the game list.
 
 ### Changed
+- Saving a game drops the stale `[general] game_type` and `platform`
+  keys; the runtime comes from `[runtime] type` and the platform is
+  derived from it. Unknown future keys are still preserved.
 - Preferences opens five tabs — General, Library, Artwork, Runtime and
   Tray — replacing the three mixed tabs. General gives Language and the
   game-dialog preview a section each; Library holds the hover preview, the
