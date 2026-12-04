@@ -10,13 +10,13 @@ commit; run `/handoff` only when stopping mid-task.
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and ten batches. The latest: CI uses actions v7,
-  per-ref concurrency and a 3.12/3.14 matrix; `STATE.md` now travels in
-  the batch commit, with no separate handoff commit for a landing.
-  Before it: hosted CI skips the GUI/QML modules via the `gui` marker.
-- Verified: `scripts/check.sh --qml` (892 passed) on the branch diff;
-  `ruff` clean. The venv was refreshed before the commit. Hosted CI
-  covers lint plus the non-GUI suite on 3.12 and 3.14.
+- Landed: one hundred and eleven batches. The latest: work branches
+  stay local unless the hosted CI must validate a workflow/risky change
+  before landing. Before it: actions v7, the 3.12/3.14 matrix and
+  `STATE.md` in the batch commit.
+- Verified: `scripts/check.sh --qml` (892 passed) on the previous
+  branch diff; `ruff` clean. The venv was refreshed before that commit.
+  Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass and release pass). Every real-display check passed 2026-12-02,
   including the VNDB Release Cover row and the 500-game memory pass;
