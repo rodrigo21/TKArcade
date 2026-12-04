@@ -26,6 +26,9 @@ def _env(xdg_env):
 
 
 def _save(appid, **kw):
+    from tkarcade import steam as steammod
+
+    appid = steammod.canonical_id(appid)
     cfg = C.GameConfig()
     cfg.general.appid = appid
     cfg.runtime.type = "native"
@@ -41,10 +44,17 @@ def test_dry_run(xdg_env):
     r = _run(_env(xdg_env), "--game-id", "steam-1", "--dry-run", "--", "/bin/echo", "hi")
     assert r.returncode == 0
     assert "Game ID: steam-1" in r.stdout and "/bin/echo hi" in r.stdout
-    # --appid stays as the alias until the 1.0 cleanup.
+
+
+def test_removed_appid_alias_is_rejected(xdg_env):
+    _save("1")
     r = _run(_env(xdg_env), "--appid", "1", "--dry-run", "--", "/bin/echo", "hi")
-    assert r.returncode == 0
-    assert "Game ID: steam-1" in r.stdout
+    assert r.returncode == 2
+
+
+def test_removed_migrate_ids_flag_is_rejected(xdg_env):
+    r = _run(_env(xdg_env), "--migrate-ids")
+    assert r.returncode == 2
 
 
 def test_no_appid(xdg_env):
@@ -56,7 +66,7 @@ def test_unset_environment_exits_18(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "local-unset"
     C.save(cfg)
-    r = _run(_env(xdg_env), "--appid", "local-unset", "/bin/true")
+    r = _run(_env(xdg_env), "--game-id", "local-unset", "/bin/true")
     assert r.returncode == 18
     assert "runtime not set" in r.stderr
 
@@ -93,7 +103,14 @@ def test_unconfigured_steam_game_infers_proton(xdg_env):
     C.save(cfg)
     proton = "/home/u/.steam/steamapps/common/Proton - Experimental/proton"
     r = _run(
-        _env(xdg_env), "--appid", "39", "--dry-run", "--", proton, "waitforexitandrun", "/game.exe"
+        _env(xdg_env),
+        "--game-id",
+        "39",
+        "--dry-run",
+        "--",
+        proton,
+        "waitforexitandrun",
+        "/game.exe",
     )
     assert r.returncode == 0
     assert "Proton - Experimental/proton" in r.stdout
@@ -104,7 +121,7 @@ def test_unconfigured_steam_game_infers_native(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "39"
     C.save(cfg)
-    r = _run(_env(xdg_env), "--appid", "39", "--dry-run", "--", "/bin/echo", "hi")
+    r = _run(_env(xdg_env), "--game-id", "39", "--dry-run", "--", "/bin/echo", "hi")
     assert r.returncode == 0
     assert "Final: /bin/echo hi" in r.stdout
 
@@ -196,7 +213,7 @@ def test_local_game_cannot_borrow_proton(xdg_env):
     cfg.general.appid = "local-nope"
     cfg.runtime.type = "proton"
     C.save(cfg)
-    r = _run(_env(xdg_env), "--appid", "local-nope", "/bin/true")
+    r = _run(_env(xdg_env), "--game-id", "local-nope", "/bin/true")
     assert r.returncode == 18
     assert "Steam AppID" in r.stderr
 
@@ -218,21 +235,21 @@ def test_wine_missing_binary_exit_14(xdg_env, tmp_path):
     C.save(cfg)
     env = _env(xdg_env)
     env["PATH"] = str(tmp_path / "empty")
-    r = _run(env, "--appid", "local-wine")
+    r = _run(env, "--game-id", "local-wine")
     assert r.returncode == 14
     assert "wine binary not found" in r.stderr
 
 
 def test_run_and_pre_hook_abort(xdg_env):
     _save("steam-2", pre_post={"pre_command": "/bin/echo", "pre_args": ["ok"]})
-    assert _run(_env(xdg_env), "--appid", "steam-2", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "steam-2", "/bin/echo", "hi").returncode == 0
     _save("steam-2", pre_post={"pre_command": "/bin/false"})
-    assert _run(_env(xdg_env), "--appid", "steam-2", "/bin/echo", "hi").returncode == 12
+    assert _run(_env(xdg_env), "--game-id", "steam-2", "/bin/echo", "hi").returncode == 12
 
 
 def test_missing_prefix_exit_14(xdg_env):
     _save("3", general={"custom_prefix": "nope-missing-bin"})
-    assert _run(_env(xdg_env), "--appid", "3", "/bin/echo", "hi").returncode == 14
+    assert _run(_env(xdg_env), "--game-id", "3", "/bin/echo", "hi").returncode == 14
 
 
 def test_wrap_sentinel_recovers_exit_code(xdg_env, fake_bin):
@@ -244,8 +261,8 @@ def test_wrap_sentinel_recovers_exit_code(xdg_env, fake_bin):
     )
     _save("4", ludusavi={"enable": True, "restore": True, "backup": False})
     env = _env(xdg_env)
-    assert _run(env, "--appid", "4", "/bin/false").returncode == 1
-    assert _run(env, "--appid", "4", "/bin/true").returncode == 0
+    assert _run(env, "--game-id", "4", "/bin/false").returncode == 1
+    assert _run(env, "--game-id", "4", "/bin/true").returncode == 0
 
 
 def test_signal_exit_is_128_plus_n(xdg_env):
@@ -254,7 +271,7 @@ def test_signal_exit_is_128_plus_n(xdg_env):
 
     _save("local-sig")
     game = "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"
-    r = _run(_env(xdg_env), "--appid", "local-sig", sys.executable, "-c", game)
+    r = _run(_env(xdg_env), "--game-id", "local-sig", sys.executable, "-c", game)
     assert r.returncode == 128 + signal.SIGTERM
 
 
@@ -286,7 +303,7 @@ def test_playtime_stops_at_game_exit(monkeypatch):
 def test_edit_without_display(xdg_env, monkeypatch):
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    r = _run(_env(xdg_env), "--appid", "5", "--edit", "--", "/bin/echo", "hi")
+    r = _run(_env(xdg_env), "--game-id", "5", "--edit", "--", "/bin/echo", "hi")
     assert r.returncode == 15
 
 
@@ -301,25 +318,6 @@ def test_list(xdg_env, monkeypatch, tmp_path):
     r = _run(env, "--list")
     assert r.returncode == 0
     assert "Configured:" in r.stdout and "7" in r.stdout
-
-
-def test_migrate_ids_cli(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-bad-hero---episode-1"
-    cfg.general.name = "Bad Hero - Episode 1"
-    C.save(cfg)
-    env = _env(xdg_env)
-    steam = C.GameConfig()
-    steam.general.appid = "570"
-    C.save(steam)
-    r = _run(env, "--migrate-ids")
-    assert r.returncode == 0
-    assert "local-bad-hero---episode-1 -> local-bad-hero-episode-1" in r.stdout
-    assert "570 -> steam-570" in r.stdout
-    assert "Numeric Steam AppIDs in old launch" in r.stderr
-    assert C.game_file("local-bad-hero-episode-1").is_file()
-    r = _run(env, "--migrate-ids")
-    assert r.returncode == 0 and "No Game ID needs renaming." in r.stdout
 
 
 def test_export_import_cli(xdg_env, tmp_path):
@@ -356,11 +354,11 @@ def test_launch_notification_toggle(xdg_env, fake_bin, monkeypatch, tmp_path):
     _save("steam-9", notifications={"notify_on_launch": True})
     env = _env(xdg_env)  # inherits fake PATH + DISPLAY
     env.pop("TKARCADE_NO_NOTIFY", None)  # opt out of suite silence
-    assert _run(env, "--appid", "steam-9", "/bin/true").returncode == 0
+    assert _run(env, "--game-id", "steam-9", "/bin/true").returncode == 0
     assert "TKArcade" in log.read_text()
     log.unlink()
     _save("steam-9", notifications={"notify_on_launch": False})
-    assert _run(env, "--appid", "steam-9", "/bin/true").returncode == 0
+    assert _run(env, "--game-id", "steam-9", "/bin/true").returncode == 0
     assert not log.exists()
 
 
@@ -371,7 +369,7 @@ def test_session_end_notification(xdg_env, fake_bin, monkeypatch, tmp_path):
     _save("steam-10", notifications={"notify_on_launch": True})
     env = _env(xdg_env)
     env.pop("TKARCADE_NO_NOTIFY", None)  # opt out of suite silence
-    assert _run(env, "--appid", "steam-10", "/bin/sleep", "0").returncode == 0
+    assert _run(env, "--game-id", "steam-10", "/bin/sleep", "0").returncode == 0
     out = log.read_text()
     assert "Finished steam-10" in out and "Played" in out
 
@@ -396,7 +394,7 @@ def test_validate_reports_issues(xdg_env, monkeypatch, tmp_path):
 def test_validate_cli_exit_code(xdg_env, monkeypatch, tmp_path):
     _save("32", gamemode={"feral_gamemode": True})
     monkeypatch.setenv("PATH", str(tmp_path))  # hide all helper binaries
-    assert _run(_env(xdg_env), "--validate", "--appid", "32").returncode == 17
+    assert _run(_env(xdg_env), "--validate", "--game-id", "32").returncode == 17
 
 
 def test_validate_clean(xdg_env):
@@ -535,7 +533,7 @@ def test_global_log_carries_duration(xdg_env):
 
     _save("11")
     env = _env(xdg_env)
-    assert _run(env, "--appid", "11", "/bin/true").returncode == 0
+    assert _run(env, "--game-id", "11", "/bin/true").returncode == 0
     line = (xdg.app_state_dir() / "launcher.log").read_text()
     assert "appid=steam-11" in line and " dur=" in line
 
@@ -557,9 +555,9 @@ def test_menu_without_display_launches_directly(xdg_env, monkeypatch):
     _save("6", general={"show_menu": True})
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    r = _run(_env(xdg_env), "--appid", "6", "--menu", "--", "/bin/echo", "hi")
+    r = _run(_env(xdg_env), "--game-id", "6", "--menu", "--", "/bin/echo", "hi")
     assert r.returncode == 0
-    r = _run(_env(xdg_env), "--appid", "6", "--", "/bin/echo", "hi")
+    r = _run(_env(xdg_env), "--game-id", "6", "--", "/bin/echo", "hi")
     assert r.returncode == 0
     log = xdg_env["state"] / "tkarcade" / "games" / "steam-6.log"
     assert "launching directly" in log.read_text()
@@ -574,7 +572,7 @@ def test_edit_positional_appid_without_display(xdg_env, monkeypatch):
 
 def test_empty_command_skipped(xdg_env):
     _save("8", mangohud={"enable": True})
-    r = _run(_env(xdg_env), "--appid", "8")
+    r = _run(_env(xdg_env), "--game-id", "8")
     assert r.returncode == 0
     log = xdg_env["state"] / "tkarcade" / "games" / "steam-8.log"
     assert "no game command to run" in log.read_text()
@@ -584,7 +582,7 @@ def test_menu_flag_shows_editor_once_without_display(xdg_env, monkeypatch):
     _save("9", general={})
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    r = _run(_env(xdg_env), "--appid", "9", "--menu", "--", "/bin/echo", "hi")
+    r = _run(_env(xdg_env), "--game-id", "9", "--menu", "--", "/bin/echo", "hi")
     assert r.returncode == 0
     log = xdg_env["state"] / "tkarcade" / "games" / "steam-9.log"
     assert log.read_text().count("launching directly") == 1
@@ -639,7 +637,7 @@ def test_fresh_prefix_disarms_after_wipe(xdg_env, monkeypatch, tmp_path):
     (pfx / "pfx").mkdir(parents=True)
     monkeypatch.setenv("STEAM_COMPAT_DATA_PATH", str(pfx))
     _save("steam-77", runtime={"type": "proton", "fresh_prefix": True})
-    assert _run(_env(xdg_env), "--appid", "steam-77", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert not pfx.exists()
     assert C.load("steam-77").runtime.fresh_prefix is False
 
@@ -662,7 +660,7 @@ def test_fresh_prefix_reruns_winetricks(xdg_env, monkeypatch, tmp_path):
         "steam-77",
         runtime={"type": "proton", "fresh_prefix": True, "winetricks_verbs": ["corefonts"]},
     )
-    assert _run(env, "--appid", "steam-77", "/bin/echo", "hi").returncode == 0
+    assert _run(env, "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert marker.exists()
 
 
@@ -671,7 +669,7 @@ def test_fresh_prefix_is_proton_only(xdg_env, monkeypatch, tmp_path):
     (pfx / "pfx").mkdir(parents=True)
     monkeypatch.setenv("STEAM_COMPAT_DATA_PATH", str(pfx))
     _save("local-78", runtime={"type": "native", "fresh_prefix": True})
-    assert _run(_env(xdg_env), "--appid", "local-78", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "local-78", "/bin/echo", "hi").returncode == 0
     assert (pfx / "pfx").exists()
     assert C.load("local-78").runtime.fresh_prefix is True
 
@@ -681,7 +679,7 @@ def test_fresh_prefix_refuses_another_games_prefix(xdg_env, monkeypatch, tmp_pat
     (other / "pfx").mkdir(parents=True)
     monkeypatch.setenv("STEAM_COMPAT_DATA_PATH", str(other))
     _save("steam-77", runtime={"type": "proton", "fresh_prefix": True})
-    assert _run(_env(xdg_env), "--appid", "steam-77", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert (other / "pfx").exists()
     assert C.load("steam-77").runtime.fresh_prefix is True
 
@@ -693,7 +691,7 @@ def test_fresh_prefix_wipes_the_configured_prefix(xdg_env, monkeypatch, tmp_path
     (configured / "pfx").mkdir(parents=True)
     monkeypatch.setenv("STEAM_COMPAT_DATA_PATH", str(env_prefix))
     _save("steam-77", runtime={"type": "proton", "fresh_prefix": True, "prefix": str(configured)})
-    assert _run(_env(xdg_env), "--appid", "steam-77", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert not configured.exists()
     assert (env_prefix / "pfx").exists()
     assert C.load("steam-77").runtime.fresh_prefix is False
@@ -716,7 +714,7 @@ def test_fresh_prefix_disarm_keeps_the_live_config(xdg_env, monkeypatch, tmp_pat
     live = C.load("steam-77")
     live.general.active_profile = "alt"
     C.save(live)
-    assert _run(_env(xdg_env), "--appid", "steam-77", "/bin/echo", "hi").returncode == 0
+    assert _run(_env(xdg_env), "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert not pfx.exists()
     reloaded = C.load("steam-77")
     assert reloaded.general.name == "Live"
@@ -863,7 +861,7 @@ def test_local_dry_run_uses_custom_executable(xdg_env, tmp_path, capsys):
     cfg.general.custom_executable = str(exe)
     cfg.runtime.type = "native"
     C.save(cfg)
-    assert L.main(["--appid", "local-doom", "--dry-run"]) == 0
+    assert L.main(["--game-id", "local-doom", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "Game ID: local-doom" in out
     assert str(exe) in out
@@ -940,7 +938,7 @@ def test_dry_run_loads_config_once(xdg_env, monkeypatch):
         return real(appid)
 
     monkeypatch.setattr(L.cfgmod, "load_effective", counting)
-    assert L.main(["--appid", "31", "--dry-run", "--", "/bin/true"]) == 0
+    assert L.main(["--game-id", "31", "--dry-run", "--", "/bin/true"]) == 0
     assert calls == ["steam-31"]
 
 
@@ -948,7 +946,7 @@ def test_nonexecutable_exit_13(xdg_env, tmp_path):
     exe = tmp_path / "noexec"
     exe.write_text("#!/bin/sh\necho hi\n")  # deliberately left non-executable
     _save("32")
-    assert _run(_env(xdg_env), "--appid", "32", str(exe)).returncode == 13
+    assert _run(_env(xdg_env), "--game-id", "32", str(exe)).returncode == 13
 
 
 # --- run_editor_menu: the child protocol (in-process, no Qt) ---------------
@@ -976,7 +974,7 @@ def test_editor_menu_parses_the_child_outcome(monkeypatch):
     calls = _fake_child(monkeypatch, stdout='{"outcome": "saved", "appid": "7"}\n')
     assert L.run_editor_menu("7") == ("saved", "7")
     cmd, kwargs = calls[0]
-    assert cmd[1:] == ["-m", "tkarcade.gui.edit", "--appid", "7", "--can-launch"]
+    assert cmd[1:] == ["-m", "tkarcade.gui.edit", "--game-id", "7", "--can-launch"]
     assert kwargs["capture_output"] is True
 
 
@@ -1011,7 +1009,7 @@ def test_edit_targets_a_positional_local_game(xdg_env, monkeypatch):
     calls = _fake_child(monkeypatch, stdout='{"outcome": "cancelled", "appid": "local-glxgears"}')
     assert L.main(["--edit", "local-glxgears"]) == 0
     cmd, _ = calls[0]
-    assert cmd[1:] == ["-m", "tkarcade.gui.edit", "--appid", "local-glxgears", "--can-launch"]
+    assert cmd[1:] == ["-m", "tkarcade.gui.edit", "--game-id", "local-glxgears", "--can-launch"]
 
 
 def test_menu_targets_a_positional_local_game(xdg_env, monkeypatch):
@@ -1027,7 +1025,7 @@ def test_menu_targets_a_positional_local_game(xdg_env, monkeypatch):
     assert cmd[1:] == [
         "-m",
         "tkarcade.gui.edit",
-        "--appid",
+        "--game-id",
         "local-glxgears",
         "--can-launch",
         "--menu",
@@ -1107,7 +1105,7 @@ def test_running_record_covers_the_game(xdg_env):
         f"d = json.load(open({str(record)!r}))\n"
         "sys.exit(0 if d['pid'] == os.getppid() and d['appid'] == 'rec1' else 3)\n"
     )
-    r = _run(_env(xdg_env), "--appid", "rec1", sys.executable, "-c", script)
+    r = _run(_env(xdg_env), "--game-id", "rec1", sys.executable, "-c", script)
     assert r.returncode == 0, r.stderr
     assert not record.exists()
 
@@ -1123,7 +1121,16 @@ def test_terminate_stops_the_game_and_clears_the_record(xdg_env, tmp_path):
     marker = tmp_path / "game.pid"
     game = f"import os, time\nopen({str(marker)!r}, 'w').write(str(os.getpid()))\ntime.sleep(120)\n"
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tkarcade.launcher", "--appid", "rec2", sys.executable, "-c", game],
+        [
+            sys.executable,
+            "-m",
+            "tkarcade.launcher",
+            "--game-id",
+            "rec2",
+            sys.executable,
+            "-c",
+            game,
+        ],
         env=_env(xdg_env),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -1202,7 +1209,7 @@ def test_dry_run_skips_mutations(xdg_env, monkeypatch, tmp_path, capsys):
         general={"show_menu": True},
         runtime={"type": "proton", "fresh_prefix": True, "winetricks_verbs": ["dotnet48"]},
     )
-    assert launcher.main(["--appid", "steam-77", "--dry-run", "--", *game_cmd]) == 0
+    assert launcher.main(["--game-id", "steam-77", "--dry-run", "--", *game_cmd]) == 0
     assert (pfx / "pfx").exists()
     assert C.load("steam-77").runtime.fresh_prefix is True
     assert winetricks_calls == [] and menu_calls == []
@@ -1211,24 +1218,6 @@ def test_dry_run_skips_mutations(xdg_env, monkeypatch, tmp_path, capsys):
     )
     assert rc == 0
     assert shlex.join(expected) in capsys.readouterr().out
-
-
-def test_dry_run_keeps_the_legacy_prefix(xdg_env, tmp_path):
-    """--dry-run checks the legacy move without moving anything."""
-    from tkarcade import launcher
-
-    root = tmp_path / "old"
-    (root / "drive_c").mkdir(parents=True)
-    (root / "system.reg").write_text("", encoding="utf-8")
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-ww"
-    cfg.runtime.type = "wine"
-    cfg.runtime.prefix = str(root)
-    assert launcher._prepare_launch("local-ww", cfg, [], dry_run=True) is None
-    assert sorted(p.name for p in root.iterdir()) == ["drive_c", "system.reg"]
-    # The same call without --dry-run folds the old prefix into its stem.
-    assert launcher._prepare_launch("local-ww", cfg, []) is None
-    assert [p.name for p in root.iterdir()] == [C.prefix_stem("local-ww", "", "")]
 
 
 def test_block_internet_unavailable_exits_14(xdg_env, monkeypatch):

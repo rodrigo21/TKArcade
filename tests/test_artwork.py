@@ -1034,43 +1034,6 @@ def test_steam_cache_uses_the_canonical_key(xdg_env):
     assert art.grid_path("local-doom").name == "local-doom.png"
 
 
-def test_migrate_cache_keys_renames_numeric_names(xdg_env):
-    from tkarcade import xdg as X
-
-    grids = X.app_cache_dir() / "grids"
-    grids.mkdir(parents=True)
-    for name in ("620.png", "620-icon.png", "620.json"):
-        (grids / name).write_bytes(b"x")
-    (grids / "local-doom.png").write_bytes(b"x")
-    manual = X.app_cache_dir() / "artwork" / "620"
-    manual.mkdir(parents=True)
-    protondb = X.app_cache_dir() / "protondb"
-    protondb.mkdir()
-    (protondb / "620.json").write_text("{}")
-
-    renamed = art.migrate_cache_keys()
-    assert len(renamed) == 5
-    assert (grids / "steam-620.png").is_file()
-    assert (grids / "steam-620-icon.png").is_file()
-    assert (grids / "steam-620.json").is_file()
-    assert (protondb / "steam-620.json").is_file()
-    assert (X.app_cache_dir() / "artwork" / "steam-620").is_dir()
-    assert art.cached_path("620", "cover") is not None
-    assert art.migrate_cache_keys() == []
-
-
-def test_migrate_cache_keys_never_overwrites(xdg_env):
-    from tkarcade import xdg as X
-
-    grids = X.app_cache_dir() / "grids"
-    grids.mkdir(parents=True)
-    (grids / "620.png").write_bytes(b"old")
-    (grids / "steam-620.png").write_bytes(b"new")
-    assert art.migrate_cache_keys() == []
-    assert (grids / "620.png").read_bytes() == b"old"
-    assert (grids / "steam-620.png").read_bytes() == b"new"
-
-
 def test_cache_files_and_clear_cover_every_artifact(xdg_env):
     grid = art.grid_path("620", "cover")
     grid.parent.mkdir(parents=True)

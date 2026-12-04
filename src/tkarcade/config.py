@@ -1188,44 +1188,6 @@ def prefix_target(
     return PrefixTarget(container, container, True)
 
 
-def move_legacy_prefix(base: Path, stem: str) -> tuple[bool, str]:
-    """Fold an old prefix (the base itself) into ``<base>/<stem>``.
-
-    ``base`` used to be the WINEPREFIX; it is now the parent of the
-    per-game subfolder. When the target is missing or empty and the base
-    still looks like a Wine prefix, every entry moves inside. Returns
-    (ok, message): ok is False only when the move must block the launch;
-    an empty message means there was nothing to do.
-    """
-    base = Path(base)
-    target = base / stem
-    try:
-        looks_like = xdg.is_wine_prefix(base)
-        occupied = target.is_dir() and any(target.iterdir())
-    except OSError as e:
-        return False, f"could not inspect {target}: {e}"
-    if not looks_like:
-        return True, ""
-    if occupied:
-        return False, f"{target} already has files; move the old prefix there by hand"
-    moved: list[Path] = []
-    try:
-        target.mkdir(parents=True, exist_ok=True)
-        for entry in base.iterdir():
-            if entry == target:
-                continue
-            entry.rename(target / entry.name)
-            moved.append(entry)
-    except OSError as e:
-        for entry in moved:  # best effort: never leave a half-broken prefix
-            try:
-                (target / entry.name).rename(entry)
-            except OSError:
-                continue
-        return False, f"could not move the old prefix into {target}: {e}"
-    return True, f"prefix moved to {target}"
-
-
 # Single source of truth for known sections/keys (load, save, extra).
 SECTION_KEYS: dict[str, set[str]] = {
     "general": {
@@ -2417,94 +2379,6 @@ def clean_local_id(appid: str) -> bool:
     such as a clone target stays exactly as chosen.
     """
     return _CLEAN_ID.fullmatch(str(appid or "").removeprefix("local-")) is not None
-
-
-def _planned_id(appid: str, taken: set[str]) -> tuple[str, str, GameConfig] | None:
-    """(old, new, cfg) for a local game whose ID must change, else None."""
-    from . import running
-
-    if appid.isdigit() or appid.startswith("steam-"):
-        return None
-    if appid.startswith("local-") and clean_local_id(appid):
-        return None
-    try:
-        cfg = load(appid)
-    except Exception as e:
-        log.warning("migrate: cannot read %s (%s); skipped", appid, e)
-        return None
-    name = cfg.general.name.strip()
-    if not name:
-        return None  # nothing to build a slug from
-    record = running.read(appid)
-    if record and running.is_alive(record):
-        log.info("migrate: %s is running; AppID kept", appid)
-        return None
-    base = local_id_base(name)
-    cand, i = base, 2
-    while cand != appid and (cand in taken or game_file(cand).exists()):
-        cand = f"{base}-{i}"
-        i += 1
-    return (appid, cand, cfg) if cand != appid else None
-
-
-def _planned_steam_id(appid: str, taken: set[str]) -> tuple[str, str, GameConfig] | None:
-    """(old, new, cfg) for a legacy bare Steam AppID, else None."""
-    from . import running
-
-    if not appid.isdigit():
-        return None
-    new = f"steam-{appid}"
-    if new in taken or game_file(new).exists():
-        log.warning("migrate: %s -> %s target exists; skipped", appid, new)
-        return None
-    try:
-        cfg = load(appid)
-    except Exception as e:
-        log.warning("migrate: cannot read %s (%s); skipped", appid, e)
-        return None
-    record = running.read(appid)
-    if record and running.is_alive(record):
-        log.info("migrate: %s is running; AppID kept", appid)
-        return None
-    return appid, new, cfg
-
-
-def migrate_ids() -> list[tuple[str, str]]:
-    """Rename legacy IDs to the canonical `<origin>-<body>` form.
-
-    Steam AppIDs become `steam-<appid>`; bare local IDs and IDs left by
-    the older slug rules become `local-<slug>`. Idempotent: a second run
-    finds every ID already canonical. Running games, games without a
-    name (local) and games whose target ID is taken are left alone.
-    Returned pairs are ``(old, new)``, for the caller to log.
-    """
-    from . import history
-
-    appids = list_appids()
-    taken = set(appids)
-    renamed: list[tuple[str, str]] = []
-    for appid in appids:
-        plan = _planned_steam_id(appid, taken) if appid.isdigit() else _planned_id(appid, taken)
-        if plan is None:
-            continue
-        appid, new, cfg = plan
-        try:
-            _move_storage(appid, new, cfg)
-        except Exception as e:
-            log.warning("migrate: %s -> %s failed (%s)", appid, new, e)
-            continue
-        taken.discard(appid)
-        taken.add(new)
-        renamed.append((appid, new))
-
-    if not renamed:
-        return []
-    for old, new in renamed:
-        try:
-            history.rename_appid(xdg.log_file(), old, new)
-        except Exception as e:
-            log.warning("migrate: history rewrite for %s failed (%s)", old, e)
-    return renamed
 
 
 def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:

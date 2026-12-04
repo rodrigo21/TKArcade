@@ -592,22 +592,7 @@ class GameListModel(QAbstractTableModel):
         self._removed_prefixes: dict[str, str] = {}
         self._removed_names: dict[str, str] = {}
         self.destroyed.connect(self._stop_timers)
-        self._migrate_ids()
         self.refresh()
-
-    @staticmethod
-    def _migrate_ids() -> None:
-        """Rename legacy IDs to the canonical origin-prefixed form (GUI startup only)."""
-        try:
-            for old, new in cfgmod.migrate_ids():
-                log.info("migrated AppID %s -> %s", old, new)
-        except Exception as e:
-            log.warning("AppID migration failed: %s", e)
-        try:
-            for old, new in artmod.migrate_cache_keys():
-                log.info("migrated cache key %s -> %s", old, new)
-        except Exception as e:
-            log.warning("cache key migration failed: %s", e)
 
     def _count_total(self) -> int:
         return len(self._rows)
@@ -3747,7 +3732,6 @@ class GameListModel(QAbstractTableModel):
             imported = cfgmod.import_configs(path)
         except (OSError, ValueError) as e:
             return f"Import Failed: {e}"
-        self._migrate_ids()
         self.refresh()
         return f"Imported {len(imported)} Game(s)"
 

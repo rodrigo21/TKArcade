@@ -10,8 +10,8 @@ Standing decisions that shape every change. `AGENTS.md` links here.
   twice. A local game may also store its own Steam store link in
   `[metadata] steam_appid` (digits only): the ID carries no store
   identity, ProtonDB needs one, and the link is ignored for `steam-*`
-  IDs. Legacy bare digits are read as Steam and renamed by
-  `config.migrate_ids()` at startup.
+  IDs. A numeric `STEAMAPPID` from Steam is canonicalized to
+  `steam-<appid>` on input; stored bare IDs are not read.
 - XDG Base Directory for all files; per-game TOML snapshots (full files,
   never sparse); `defaults.toml` is a new-game template only.
 - Never write `shortcuts.vdf`: Steam owns

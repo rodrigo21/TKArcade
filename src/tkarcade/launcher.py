@@ -938,7 +938,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument(
         "--game-id",
-        "--appid",
         dest="appid",
         default="",
         help="Game ID, e.g. steam-570 or local-doom (else STEAMAPPID env)",
@@ -959,12 +958,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default="",
         metavar="FILE",
         help="import configs from a tar.gz and exit",
-    )
-    p.add_argument(
-        "--migrate-ids",
-        dest="migrate_ids",
-        action="store_true",
-        help="rename local game IDs created by older slug rules and exit",
     )
     p.add_argument(
         "--edit",
@@ -1006,7 +999,6 @@ def _has_cli_action(args: argparse.Namespace) -> bool:
         or args.validate
         or args.export
         or args.import_file
-        or args.migrate_ids
         or args.version
         or args.dry_run
         or args.edit
@@ -1083,7 +1075,7 @@ def _editor_cmd(
     """Command line for the child settings editor (menu or first run)."""
     cmd = [sys.executable, "-m", "tkarcade.gui.edit"]
     if (appid or "").strip():
-        cmd += ["--appid", appid.strip()]
+        cmd += ["--game-id", appid.strip()]
     else:
         cmd += ["--pick"]
     cmd += ["--can-launch" if can_launch else "--no-can-launch"]
@@ -1179,21 +1171,8 @@ def _cmd_version() -> int:
     return 0
 
 
-def _migrate_ids() -> list[tuple[str, str]]:
-    """Rename legacy IDs to the canonical origin-prefixed form."""
-    try:
-        renamed = cfgmod.migrate_ids()
-    except Exception as e:
-        log.warning("AppID migration failed: %s", e)
-        return []
-    for old, new in renamed:
-        log.info("migrated AppID %s -> %s", old, new)
-    return renamed
-
-
 def _cmd_list() -> int:
     """Print configured games, then detected-but-unconfigured ones."""
-    _migrate_ids()
     names = dict(steammod.list_games())
     names.update(steammod.local_names())
     configured = cfgmod.list_appids()
@@ -1209,25 +1188,7 @@ def _cmd_list() -> int:
     return 0
 
 
-def _cmd_migrate_ids() -> int:
-    """Rename legacy IDs to the canonical origin-prefixed form, print pairs."""
-    renamed = _migrate_ids()
-    if not renamed:
-        print("No Game ID needs renaming.")
-        return 0
-    for old, new in renamed:
-        print(f"  {old} -> {new}")
-    print(
-        f"Renamed {len(renamed)} game ID(s). Numeric Steam AppIDs in old launch\n"
-        "options keep working; fix a local Game ID there in Steam's properties\n"
-        "dialog if the shortcut passes one.",
-        file=sys.stderr,
-    )
-    return 0
-
-
 def _cmd_export(dest: str) -> int:
-    _migrate_ids()
     try:
         path = cfgmod.export_configs(dest)
     except (OSError, ValueError) as e:
@@ -1243,8 +1204,7 @@ def _cmd_import(src: str) -> int:
     except (OSError, ValueError) as e:
         print(f"tkarcade: import failed: {e}", file=sys.stderr)
         return 16
-    renamed = dict(_migrate_ids())
-    imported = [renamed.get(appid, appid) for appid in imported]
+    imported = cfgmod.import_configs(src)
     print(f"Imported {len(imported)} game(s): {', '.join(imported)}")
     return 0
 
@@ -1256,15 +1216,12 @@ def _run_cli_action(args: argparse.Namespace) -> int | None:
     if args.list:
         return _cmd_list()
     if args.validate:
-        renamed = dict(_migrate_ids())
         appids = [steammod.resolve_appid(args.appid)] if args.appid else cfgmod.list_appids()
-        return cmd_validate([renamed.get(appid, appid) for appid in appids])
+        return cmd_validate(appids)
     if args.export:
         return _cmd_export(args.export)
     if args.import_file:
         return _cmd_import(args.import_file)
-    if args.migrate_ids:
-        return _cmd_migrate_ids()
     return None
 
 
@@ -1321,7 +1278,6 @@ def _load_target(
         log.error("cannot resolve Game ID (use --game-id or STEAMAPPID env). game_cmd=%r", game_cmd)
         print("tkarcade: cannot resolve Game ID", file=sys.stderr)
         return 10, "", None
-    appid = dict(_migrate_ids()).get(appid, appid)
     shortcut_of = ""
     if steammod.is_steam_id(appid) and not cfgmod.game_file(appid).exists():
         sid = steammod.steam_appid(appid)
@@ -1473,35 +1429,6 @@ def _disarm_fresh_prefix(appid: str, prefix: str) -> None:
         log.warning("could not disarm fresh_prefix: %s", e)
 
 
-def _legacy_prefix(
-    appid: str, cfg: cfgmod.GameConfig, environment: str, dry_run: bool = False
-) -> tuple[bool, str]:
-    """Move a prefix that still lives at the base into its subfolder."""
-    if environment not in ("wine", "umu"):
-        return True, ""
-    prefs = cfgmod.load_preferences()
-    base = cfgmod.prefix_dir(
-        appid,
-        cfg.runtime.prefix,
-        prefs.prefix_base,
-        cfg.runtime.prefix_name,
-        cfg.general.name,
-    ).parent
-    stem = cfgmod.prefix_stem(appid, cfg.runtime.prefix_name, cfg.general.name)
-    if dry_run:
-        # Only the check that would block the launch; nothing moves.
-        target = base / stem
-        try:
-            if not xdg.is_wine_prefix(base):
-                return True, ""
-            if target.is_dir() and any(target.iterdir()):
-                return False, f"{target} already has files; move the old prefix there by hand"
-        except OSError as e:
-            return False, f"could not inspect {target}: {e}"
-        return True, ""
-    return cfgmod.move_legacy_prefix(base, stem)
-
-
 def _winetricks_step(
     appid: str, cfg: cfgmod.GameConfig, environment: str, dry_run: bool
 ) -> list[str]:
@@ -1531,23 +1458,11 @@ def _winetricks_step(
 def _prepare_launch(
     appid: str, cfg: cfgmod.GameConfig, game_cmd: list[str], dry_run: bool = False
 ) -> int | None:
-    """Prefix layout migration, one-shot wipe and winetricks, pre-command.
+    """One-shot wipe, winetricks and pre-command before the launch.
 
-    Returns an exit code when the launch must stop (the prefix could not
-    be folded into its subfolder), else None. With --dry-run only the
-    read-only checks run: the wipe, winetricks and the move are skipped.
+    With --dry-run the wipe, winetricks and pre-command are skipped.
     """
     environment = effective_runtime(appid, cfg, game_cmd)
-    ok, message = _legacy_prefix(appid, cfg, environment, dry_run)
-    if not ok:
-        log.error("%s", message)
-        print(f"tkarcade: {message}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", message, "critical")
-        write_global_log(appid, 14, [])
-        return 14
-    if message:
-        log.warning("%s", message)
-        notify_backend.send("TKArcade", message, "normal")
     # Before ludusavi wrap: wipe the broken prefix, Steam recreates it, then
     # restore brings the saves back into it. One-shot: disarm the toggle
     # afterwards so later launches (and winetricks state) stay consistent.

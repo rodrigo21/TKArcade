@@ -82,7 +82,10 @@ What each document is for and where the source of truth lives.
   the rename-everywhere rewrite, the merge rule and icon, and the
   editor losing its delete row.
 - `decisions/origin-prefixed-ids.md` — `<origin>-<body>` game IDs, the
-  derived Steam AppID and the one-time rename migration.
+  derived Steam AppID and the one-time rename migration; the 1.0 shim
+  removal is `decisions/drop-shims.md`.
+- `decisions/drop-shims.md` — the removed `--appid`/`--migrate-ids`
+  paths, numeric cache rename and legacy prefix fold, and what stays.
 - `decisions/game-id-rename.md` — Change Game ID for local games, the
   automatic follow on a name edit, and the storage that moves with it.
 - `decisions/edit-locks.md` — the closed-by-default padlocks on the Game

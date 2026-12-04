@@ -9,7 +9,7 @@ Exit 0 = outcome delivered (launch/saved/cancelled), 2 = unavailable
 (no PySide6 or display). Anything else (including tracebacks) means
 internal error. Anything on stderr is diagnostic noise the parent logs.
 
-Usage: python -m tkarcade.gui.edit [--appid ID] [--pick]
+Usage: python -m tkarcade.gui.edit [--game-id ID] [--pick]
        [--can-launch | --no-can-launch] [--menu]
        [--first-run [--runtime proton|native]]
 """
@@ -114,7 +114,7 @@ def run_editor(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="tkarcade.gui.edit")
-    p.add_argument("--appid", default="")
+    p.add_argument("--game-id", dest="appid", default="")
     p.add_argument("--pick", action="store_true", help="show a game picker when no AppID is given")
     p.add_argument(
         "--can-launch",

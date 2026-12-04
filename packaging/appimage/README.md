@@ -30,4 +30,4 @@ Notes and limits:
   `QT_STYLE_OVERRIDE` is set. Native packages use the system Qt and
   follow the desktop theme.
 * Smoke test after building: `--version`, `--help`, and one
-  `--dry-run --appid <id>` against a configured game.
+  `--dry-run --game-id <id>` against a configured game.
