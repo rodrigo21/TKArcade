@@ -460,12 +460,15 @@ class GameListModel(QAbstractTableModel):
         "gameCategory",
         "gameRunning",
         "gameCover",
+        "gameIssueLevel",
+        "gameIssuesTip",
         "gameReleaseDate",
         "gameInstalledAt",
         "gameStatus",
         "gameStatusBg",
         "gameStatusFg",
         "gameTags",
+        "gameBanner",
     )
 
     refreshed = Signal()
