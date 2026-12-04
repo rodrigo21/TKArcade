@@ -24,20 +24,20 @@ stop. The approval covers that one commit. Never amend a commit that is
 already there; a design change before the commit is a working-tree
 change, not a history rewrite. Landing is a second gate: after the
 branch commit and the venv refresh, stop and wait for the maintainer's
-approval before squash-merging into `main`, pushing or running
-`/handoff` (`docs/GIT.md`). If the scope changes mid-task, stop and ask
-again.
+approval before squash-merging into `main` or pushing (`docs/GIT.md`).
+If the scope changes mid-task, stop and ask again.
 
 ## Work state
 
 `docs/STATE.md`, `docs/README.md` and `docs/GIT.md` are ambient
 instructions (`instructions` in `opencode.json`), so all three are
 already in context: current branch, last landed change and next step;
-the map of every document; and the branch/commit/push rules. Refresh
-`STATE.md` with `/handoff` before stopping mid-task and after each
-landing (`docs/GIT.md`); a design is a committed doc too: an unapproved
-proposal in `docs/plans/`, a landed one in `docs/decisions/`. Never keep
-a design as a plan-mode scratch file outside the repo.
+the map of every document; and the branch/commit/push rules. Update
+`STATE.md` before the batch commit and include it in that commit; run
+`/handoff` only when stopping mid-task or correcting the landed state
+(`docs/GIT.md`). A design is a committed doc too: an unapproved
+proposal in `docs/plans/`, a landed one in `docs/decisions/`. Never
+keep a design as a plan-mode scratch file outside the repo.
 
 ## Context hygiene
 
@@ -46,10 +46,11 @@ average, 116-184k in the marathon sessions and 17-38k in the short
 ones. Cost grows with steps times context, not with the size of the
 project.
 
-- One theme per batch (normally one commit): `/handoff` after each
-  landing/push; start a new session when the context budget calls for
-  it (`docs/GIT.md`). A session that carries several features is the
-  main way one reaches the context limit.
+- One theme per batch (normally one commit): update `STATE.md` in the
+  same commit and start a new session when the context budget calls for
+  it (`docs/GIT.md`). A separate `/handoff` commit is only for a
+  mid-task stop or a landed-state correction. A session that carries
+  several features is the main way one reaches the context limit.
 - Watch the cost, do not cap it: past ~60 steps, or when a step
   re-sends more than ~100k tokens, say so and prefer a new session for
   the next theme.

@@ -24,7 +24,8 @@ What each document is for and where the source of truth lives.
 - `STATE.md`, `GIT.md` and this map are the ambient documents (injected
   through `opencode.json`), so an agent always knows where each answer
   lives and which git rules apply without searching: keep them short
-  and refresh `STATE.md` with `/handoff`.
+  and update `STATE.md` in the batch commit; `/handoff` is only for a
+  mid-task stop.
 - `AGENTS.md` routes by trigger ("before touching X, read Y"); this map
   is the exhaustive index behind it.
 - `decisions/` are frozen landing records: they describe the state at
