@@ -53,6 +53,17 @@ Post-1.0; no behaviour change.
   `test_role_names_match_role_ids` as the guard. The drift that dropped
   `gameIssueLevel`, `gameIssuesTip` and `gameBanner` from `ROLE_NAMES`
   was fixed on 2026-12-04.
+- [ ] **Split the god modules.** `gui/model.py` (7.3k lines, 436
+  functions), `config.py` (2.5k), `artwork.py` (2.1k) and `launcher.py`
+  (1.7k) hold several domains each; split the GUI model into library,
+  metadata, artwork, runtime and preferences services, and config into
+  per-domain modules, without changing the public slots.
+- [ ] **Type and coverage gates.** Add pyright/mypy incrementally and a
+  coverage run with a floor, then tighten both as the split lands.
+- [ ] **Audit silent broad excepts.** The launch path's best-effort
+  `except Exception` is deliberate; review the GUI/backend silent
+  `except Exception: pass` sites and add at least `log.debug` where a
+  failure would otherwise be invisible.
 
 ## 2.0
 

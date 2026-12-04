@@ -90,6 +90,23 @@ def test_role_names_match_role_ids(qgui_app):
     assert names == list(GameListModel.ROLE_NAMES)
 
 
+def test_restart_app_checks_the_spawn_result(qgui_app, monkeypatch):
+    """A failed detached start must not quit; a successful one does."""
+    from PySide6.QtCore import QCoreApplication, QProcess
+
+    from tkarcade.gui.model import GameListModel
+
+    quit_calls: list[bool] = []
+    monkeypatch.setattr(QProcess, "startDetached", staticmethod(lambda *args: (False, 0)))
+    monkeypatch.setattr(QCoreApplication, "quit", staticmethod(lambda: quit_calls.append(True)))
+    model = GameListModel()
+    model.restartApp()
+    assert quit_calls == []
+    monkeypatch.setattr(QProcess, "startDetached", staticmethod(lambda *args: (True, 123)))
+    model.restartApp()
+    assert quit_calls == [True]
+
+
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
     steam.general.appid = "steam-213"
