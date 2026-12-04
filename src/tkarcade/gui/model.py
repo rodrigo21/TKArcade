@@ -3735,6 +3735,26 @@ class GameListModel(QAbstractTableModel):
         self.refresh()
         return f"Imported {len(imported)} Game(s)"
 
+    @Slot()
+    def restartApp(self) -> None:
+        """Relaunch the GUI after the single-instance server releases the name."""
+        import sys
+
+        from PySide6.QtCore import QCoreApplication, QProcess
+
+        args = [sys.executable, "-m", "tkarcade", "--gui"]
+        command = f"sleep 1; exec {shlex.join(args)}"
+        log.info("restarting the GUI")
+        try:
+            started = QProcess.startDetached("/bin/sh", ["-c", command])
+        except Exception as e:
+            log.warning("restart failed: %s", e)
+            started = False
+        if not started:
+            log.warning("restart failed: could not start the new process")
+            return
+        QCoreApplication.quit()
+
     @Slot(result=list)
     def stlCandidates(self) -> list:
         """Configured games that also have an STL config: [[appid, name]]."""

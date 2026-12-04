@@ -4145,6 +4145,32 @@ def test_prefs_runtime_manager(qgui_app, xdg_env, monkeypatch):
     qgui_app.processEvents()
 
 
+def test_prefs_language_change_offers_restart(qgui_app, xdg_env):
+    """Saving a new language asks for a restart; Later keeps the saved value."""
+    from PySide6.QtCore import QObject
+
+    from tkarcade import config as C
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dialog = win.findChild(QObject, "prefsDialog")
+    dialog.setProperty("values", {"language": "pt_BR"})
+    dialog.open()
+    swin = _modal_window(qgui_app, ("Preferences",))
+    _click(swin, "prefsSave")
+    restart = win.findChild(QObject, "languageRestartDialog")
+    assert _wait_for(lambda: restart.property("visible") is True), "restart prompt missing"
+    assert restart.property("question") == "Restart TKArcade to Apply the New Language?"
+    assert C.load_preferences().language == "pt_BR"
+    rwin = _modal_window(qgui_app, ("Restart TKArcade",))
+    _click(rwin, "confirmCancel")
+    assert _wait_for(lambda: restart.property("visible") is False), "Later left it open"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_prefs_runtime_release_combo_elides(qgui_app, xdg_env, monkeypatch):
     """The release combo elides its own text instead of double-painting it."""
     from PySide6.QtCore import QObject
