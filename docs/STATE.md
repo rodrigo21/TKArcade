@@ -10,12 +10,13 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred batches. The latest: `ROLE_NAMES` mirrors
-  `roleNames()` again (the issue and banner roles were missing), with a
-  test pinning the lists. Before it: Export can include the stored
-  artwork; Manage Versions installs a local archive; the library sort
-  role persists; the filtered empty state and validation reports landed.
-- Verified: `scripts/check.sh --qml` (900 passed, 3 skipped) on the
+- Landed: one hundred and one batches. The latest: saving a game drops
+  the stale `[general] game_type` and `platform` keys; unknown future
+  keys still ride along. Before it: `ROLE_NAMES` mirrors `roleNames()`;
+  Export can include artwork; Manage Versions installs a local archive;
+  the library sort role persists; the filtered empty state and
+  validation reports landed.
+- Verified: `scripts/check.sh --qml` (901 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). Every real-display
