@@ -10,14 +10,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: ninety-nine batches. The latest: Export can include the
-  stored artwork (off by default), and import restores it under the
-  artwork cache with path checks. Before it: Manage Versions installs a
-  local DXVK/vkd3d archive; the library sort role and direction persist;
-  a filtered library says No Games Match and offers Clear Filters;
-  validation badges open the game's report, Validate All Games covers
-  the library, both reports copy, and Ctrl+F/F5/Ctrl+, are wired.
-- Verified: `scripts/check.sh --qml` (899 passed, 3 skipped) on the
+- Landed: one hundred batches. The latest: `ROLE_NAMES` mirrors
+  `roleNames()` again (the issue and banner roles were missing), with a
+  test pinning the lists. Before it: Export can include the stored
+  artwork; Manage Versions installs a local archive; the library sort
+  role persists; the filtered empty state and validation reports landed.
+- Verified: `scripts/check.sh --qml` (900 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). Every real-display
