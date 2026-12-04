@@ -10,13 +10,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: ninety-six batches. The latest: a filtered library with no
-  matches says so and offers Clear Filters; validation badges open the
-  game's report, Validate All Games lists the whole library, and both
-  reports copy; Ctrl+F/F5/Ctrl+, are wired. Before it: the list's
-  validation and status badge tooltips work again (the row preview
-  overlay used to swallow their hover).
-- Verified: `scripts/check.sh --qml` (895 passed, 3 skipped) on the
+- Landed: ninety-seven batches. The latest: the library sort role and
+  direction persist across starts. Before it: a filtered library with
+  no matches says so and offers Clear Filters; validation badges open
+  the game's report, Validate All Games lists the whole library, and
+  both reports copy; Ctrl+F/F5/Ctrl+, are wired.
+- Verified: `scripts/check.sh --qml` (896 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
   pass, shim removal, translations, release pass). Every real-display
