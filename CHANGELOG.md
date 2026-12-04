@@ -6,6 +6,11 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- A game's context menu opens a live **Logs** viewer with Game, Proton
+  and Launcher sources, a **Follow** switch, Copy, Copy Diagnostics and
+  Open Folder. The Proton source appears when debug logging is enabled;
+  the wrapper log's rotation is handled by polling. Diagnostics list
+  versions, distro, session, GPU, paths and validation without secrets.
 - The library's empty state understands filters: when games exist but
   none match, it says **No Games Match** and offers **Clear Filters**
   (search, issues, tags, category and origin) instead of claiming no

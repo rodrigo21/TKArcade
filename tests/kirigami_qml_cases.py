@@ -3814,6 +3814,47 @@ def test_history_view_follows_a_finished_session(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_log_viewer_opens_and_follows(qgui_app, xdg_env):
+    """The game log viewer shows the current log and polls for new lines."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+    from tkarcade import xdg
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-log"
+    cfg.general.name = "Log Test"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    log_path = xdg.game_log_file("local-log")
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.write_text("first line\n", encoding="utf-8")
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    viewer = win.findChild(QObject, "logViewer")
+    assert viewer is not None
+    viewer.openFor("local-log", "Log Test", page)
+    swin = _modal_window(qgui_app, ("Logs: Log Test",))
+    text = swin.findChild(QQuickItem, "logText")
+    assert text is not None
+    assert "first line" in text.property("text")
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write("second line\n")
+    QTest.qWait(600)
+    assert _wait_for(lambda: "second line" in text.property("text")), "follow missed the new line"
+    _click(swin, "dialogCancel")
+    assert _wait_for(lambda: viewer.property("visible") is False), "viewer stayed open"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_prefs_save_roundtrip(qgui_app, xdg_env):
     """Preferences dialog writes through to the prefs file."""
     from PySide6.QtCore import QObject, Qt

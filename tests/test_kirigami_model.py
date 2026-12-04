@@ -107,6 +107,37 @@ def test_restart_app_checks_the_spawn_result(qgui_app, monkeypatch):
     assert quit_calls == [True]
 
 
+def test_log_tail_and_diagnostics(qgui_app, xdg_env):
+    """The viewer reads bounded tails and diagnostics avoid secrets."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-log"
+    cfg.general.name = "Log Test"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    log_path = xdg.game_log_file("local-log")
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.write_text("\n".join(f"line {i}" for i in range(1, 701)) + "\n")
+    model = GameListModel()
+    assert model.logPath("local-log", "game") == str(log_path)
+    tail = model.logTail("local-log", "game").splitlines()
+    assert len(tail) == 500
+    assert tail[-1] == "line 700"
+    assert tail[0] == "line 201"
+    assert model.logTail("local-missing", "game") == ""
+    launcher_log = xdg.log_file()
+    launcher_log.parent.mkdir(parents=True, exist_ok=True)
+    launcher_log.write_text("launcher line\n")
+    assert model.logTail("", "launcher") == "launcher line"
+    diagnostics = model.diagnostics("local-log")
+    assert diagnostics.startswith("TKArcade ")
+    assert "local-log" in diagnostics and "Validation" in diagnostics
+    assert "sgdb" not in diagnostics.lower()
+
+
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
     steam.general.appid = "steam-213"

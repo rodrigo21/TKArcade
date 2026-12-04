@@ -68,6 +68,8 @@ examples are in the [user guide](docs/GUIDE.md#local-games).
   focuses the filter, F5 reloads and Ctrl+, opens Preferences.
 - **Games** — Add → Steam/Local; right-click for Edit/Copy/Open/
   Validate/Clone/Remove; double-click plays, middle-click opens settings.
+  **View Logs…** opens the live Game/Proton/Launcher viewer and
+  **Copy Diagnostics** bundles versions, paths and validation.
 - **Validation** — warning/error badges show a tooltip and open the
   report; Tools → Validate All Games checks the whole library.
 - **Settings** — Preferences holds the global options and Global Defaults
