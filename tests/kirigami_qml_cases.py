@@ -6411,6 +6411,32 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     qgui_app.processEvents()
 
 
+def test_export_dialog_offers_artwork(qgui_app, xdg_env):
+    """Export asks for the artwork option before the save picker."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-99"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dialog = win.findChild(QObject, "exportDialog")
+    dialog.setProperty("visible", True)
+    swin = _modal_window(qgui_app, ("Export Configurations",))
+    artwork = swin.findChild(QQuickItem, "exportArtwork")
+    assert artwork is not None
+    assert artwork.property("text") == "Include Artwork"
+    assert artwork.property("checked") is False
+    dialog.close()
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_import_tarball_flow(qgui_app, xdg_env, tmp_path):
     """Backup tab imports the picked tarball and notifies."""
     from PySide6.QtCore import QObject

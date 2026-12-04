@@ -2540,33 +2540,76 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
     return ""
 
 
-def export_configs(dest: str | Path) -> Path:
-    """Pack games/profiles/defaults/preferences/categories/tags TOML files for migration."""
+def export_configs(dest: str | Path, include_artwork: bool = False) -> Path:
+    """Pack games/profiles/defaults/preferences/categories/tags TOML files for migration.
+
+    With ``include_artwork``, every configured game's cached and manual
+    artwork (and its provider manifest) goes under ``cache/``.
+    """
     import tarfile
 
     dest = Path(dest)
     if dest.suffixes[-2:] != [".tar", ".gz"]:
         dest = dest.with_suffix(".tar.gz") if dest.suffix != ".gz" else dest
     with tarfile.open(dest, "w:gz") as tar:
-        for path, arcname in (
-            (xdg.defaults_file(), "defaults.toml"),
-            (xdg.preferences_file(), "preferences.toml"),
-            (categories_file(), "categories.toml"),
-            (tags_file(), "tags.toml"),
-        ):
-            if path.exists():
-                tar.add(path, arcname=arcname)
-        games = xdg.games_dir()
-        if games.exists():
-            for path in sorted(games.glob("*.toml")):
-                tar.add(path, arcname=f"games/{path.name}")
-        profiles = profiles_dir()
-        if profiles.is_dir():
-            for path in sorted(profiles.rglob("*.toml")):
-                rel = path.relative_to(profiles)
-                if len(rel.parts) == 2 and path.is_file():
-                    tar.add(path, arcname=f"profiles/{rel.as_posix()}")
+        _add_configs(tar)
+        if include_artwork:
+            _add_artwork(tar)
     return dest
+
+
+def _add_configs(tar) -> None:
+    """Add defaults, preferences, category/tag stores, games and profiles."""
+    for path, arcname in (
+        (xdg.defaults_file(), "defaults.toml"),
+        (xdg.preferences_file(), "preferences.toml"),
+        (categories_file(), "categories.toml"),
+        (tags_file(), "tags.toml"),
+    ):
+        if path.exists():
+            tar.add(path, arcname=arcname)
+    games = xdg.games_dir()
+    if games.exists():
+        for path in sorted(games.glob("*.toml")):
+            tar.add(path, arcname=f"games/{path.name}")
+    profiles = profiles_dir()
+    if profiles.is_dir():
+        for path in sorted(profiles.rglob("*.toml")):
+            rel = path.relative_to(profiles)
+            if len(rel.parts) == 2 and path.is_file():
+                tar.add(path, arcname=f"profiles/{rel.as_posix()}")
+
+
+def _add_artwork(tar) -> None:
+    """Add every configured game's cached and manual art under cache/."""
+    from . import artwork as artmod
+
+    cache_root = xdg.app_cache_dir()
+    for appid in list_appids():
+        for path in artmod.cache_files(appid):
+            try:
+                rel = path.relative_to(cache_root)
+            except ValueError:
+                continue
+            tar.add(path, arcname=f"cache/{rel.as_posix()}")
+
+
+def _cache_member_name(name: str) -> str:
+    """Safe cache path inside an import tarball, or "" when refused.
+
+    Only ``cache/grids/<file>`` and ``cache/artwork/<game>/<file>`` are
+    accepted: no absolute path, no ``..`` and no extra directory level.
+    """
+    parts = name.split("/")
+    if not parts or parts[0] != "cache":
+        return ""
+    if any(part in ("", ".", "..") for part in parts):
+        return ""
+    if len(parts) == 3 and parts[1] == "grids":
+        return "/".join(parts[1:])
+    if len(parts) == 4 and parts[1] == "artwork":
+        return "/".join(parts[1:])
+    return ""
 
 
 def import_configs(src: str | Path) -> list[str]:
@@ -2588,8 +2631,15 @@ def import_configs(src: str | Path) -> list[str]:
         raise ValueError(f"invalid archive: {e}") from e
     with tar:
         members = []
+        cache_members = []
         for member in tar.getmembers():
             name = member.name
+            cached = _cache_member_name(name)
+            if cached:
+                if member.isfile():
+                    member.name = cached
+                    cache_members.append(member)
+                continue
             if (
                 name in ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml")
                 or (
@@ -2609,4 +2659,8 @@ def import_configs(src: str | Path) -> list[str]:
         if not members:
             raise ValueError("archive contains no TKArcade configs")
         tar.extractall(path=base, members=members, filter="data")
+        if cache_members:
+            cache_root = xdg.app_cache_dir()
+            cache_root.mkdir(parents=True, exist_ok=True)
+            tar.extractall(path=cache_root, members=cache_members, filter="data")
     return sorted(Path(m.name).stem for m in members if m.name.startswith("games/"))

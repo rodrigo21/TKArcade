@@ -490,8 +490,9 @@ warn instead of silently resetting.
 
 Game IDs are origin-prefixed: Steam games use `steam-<appid>` and local
 games `local-<slug>`, so a future store with numeric IDs cannot collide
-with Steam AppIDs. Export/import everything with
-`tkarcade --export FILE` / `--import FILE` (or the GUI buttons).
+with Steam AppIDs. Export/import the configs with
+`tkarcade --export FILE` / `--import FILE` (or the GUI buttons); the GUI
+Export can also include the stored artwork.
 `tkarcade --migrate-ids` renames IDs written by older versions (bare
 Steam AppIDs and the old local slug rules; the GUI and the launcher do
 it on startup); the config, profiles, winetricks state, logs, history

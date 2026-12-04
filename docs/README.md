@@ -171,6 +171,8 @@ What each document is for and where the source of truth lives.
 - `decisions/artwork-storage.md` — Qt-decoded imports (AVIF, JPEG XL,
   HEIF, SVG and the rest), the stored-format setting and its fallback
   chain, the pixel limits, the executable icon and the re-encode pass.
+- `decisions/artwork-export.md` — the optional artwork pass in Export,
+  the cache archive paths and the import path checks.
 - `decisions/metadata-merge.md` — the default list merge for Download
   Metadata: tags append, an age rating replaces its own board, the
   Replace switch stays the wholesale overwrite, and the preview shows

@@ -961,6 +961,7 @@ Kirigami.Page {
     }
 
     property string browsePurpose: ""
+    property bool exportIncludeArtwork: false
 
     Connections {
         target: gameModel
@@ -969,7 +970,7 @@ Kirigami.Page {
                 return
             }
             if (gamesPage.browsePurpose === "exportSave") {
-                var msg = gameModel.exportTarball(picked)
+                var msg = gameModel.exportTarball(picked, gamesPage.exportIncludeArtwork)
                 if (msg !== "") {
                     gamesPage.notify(msg)
                 }
@@ -1466,8 +1467,8 @@ Kirigami.Page {
                                         objectName: "menuExport"
                                         text: qsTr("Export...")
                                         onTriggered: {
-                                            gamesPage.browsePurpose = "exportSave"
-                                            gameModel.pickSavePath(qsTr("Export Configurations"), qsTr("Save"), "tkarcade-configs.tar.gz")
+                                            exportArtworkCheck.checked = false
+                                            exportDialog.open(Controls.ApplicationWindow.window)
                                         }
                                     }
                                     Controls.MenuItem {
@@ -3320,6 +3321,33 @@ Kirigami.Page {
             gamesPage.notify(qsTr("Game ID Changed to %1.").arg(newId))
             gamesPage.select(newId)
             idRenameDialog.close()
+        }
+    }
+
+    DialogWindow {
+        id: exportDialog
+        objectName: "exportDialog"
+        title: qsTr("Export Configurations")
+        acceptText: qsTr("Export")
+        Controls.CheckBox {
+            id: exportArtworkCheck
+            objectName: "exportArtwork"
+            Layout.fillWidth: true
+            text: qsTr("Include Artwork")
+            Controls.ToolTip.text: qsTr("Adds Every Stored Image and Its Provider Data. The Archive Gets Much Larger.")
+            Controls.ToolTip.visible: hovered
+        }
+        Controls.Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            opacity: 0.75
+            text: qsTr("Without Artwork the Archive Holds Only the Configs, Profiles, Categories and Tags.")
+        }
+        onAccepted: {
+            gamesPage.exportIncludeArtwork = exportArtworkCheck.checked
+            gamesPage.browsePurpose = "exportSave"
+            gameModel.pickSavePath(qsTr("Export Configurations"), qsTr("Save"), "tkarcade-configs.tar.gz")
         }
     }
 

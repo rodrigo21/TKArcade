@@ -15,6 +15,10 @@ Breaking config changes are called out explicitly under `Changed`.
   report when clicked, and **Validate All Games** in the Tools menu
   lists every configured game with issues; both reports have **Copy
   Report**.
+- **Export Configurations** offers **Include Artwork**: the tarball also
+  carries every stored image (covers, icons, banners, backgrounds, the
+  executable icon and manual slots) plus the provider manifest, under
+  `cache/`; import restores them. Off by default.
 - **Install From File…** in the DXVK/vkd3d version manager installs an
   archive already on disk through the same safe extractor; no network
   and no cache copy.
