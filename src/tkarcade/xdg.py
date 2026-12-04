@@ -119,3 +119,19 @@ def iter_prefixes(base: str = "") -> list[Path]:
 
 def preferences_file() -> Path:
     return app_config_dir() / "preferences.toml"
+
+
+def user_desktop_dir() -> Path | None:
+    """The XDG desktop directory when it exists (no directory is created)."""
+    home = Path.home()
+    config = config_home() / "user-dirs.dirs"
+    try:
+        for line in config.read_text(encoding="utf-8").splitlines():
+            if line.startswith("XDG_DESKTOP_DIR="):
+                value = line.split("=", 1)[1].strip().strip('"').replace("$HOME", str(home))
+                path = Path(value).expanduser()
+                return path if path.is_dir() else None
+    except OSError:
+        pass
+    fallback = home / "Desktop"
+    return fallback if fallback.is_dir() else None

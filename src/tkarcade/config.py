@@ -2411,25 +2411,32 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
     return ""
 
 
-def export_configs(dest: str | Path, include_artwork: bool = False) -> Path:
+def export_configs(
+    dest: str | Path, include_artwork: bool = False, appids: list[str] | None = None
+) -> Path:
     """Pack games/profiles/defaults/preferences/categories/tags TOML files for migration.
 
-    With ``include_artwork``, every configured game's cached and manual
-    artwork (and its provider manifest) goes under ``cache/``.
+    With ``include_artwork``, every selected game's cached and manual
+    artwork (and its provider manifest) goes under ``cache/``. ``appids``
+    limits the game configs, profiles and art to that selection; the
+    global stores still travel so the selection can be imported.
     """
     import tarfile
 
+    selected = None if appids is None else {str(appid) for appid in appids}
+    if selected is not None and not selected:
+        raise ValueError("no games selected")
     dest = Path(dest)
     if dest.suffixes[-2:] != [".tar", ".gz"]:
         dest = dest.with_suffix(".tar.gz") if dest.suffix != ".gz" else dest
     with tarfile.open(dest, "w:gz") as tar:
-        _add_configs(tar)
+        _add_configs(tar, selected)
         if include_artwork:
-            _add_artwork(tar)
+            _add_artwork(tar, selected)
     return dest
 
 
-def _add_configs(tar) -> None:
+def _add_configs(tar, selected: set[str] | None = None) -> None:
     """Add defaults, preferences, category/tag stores, games and profiles."""
     for path, arcname in (
         (xdg.defaults_file(), "defaults.toml"),
@@ -2442,21 +2449,28 @@ def _add_configs(tar) -> None:
     games = xdg.games_dir()
     if games.exists():
         for path in sorted(games.glob("*.toml")):
-            tar.add(path, arcname=f"games/{path.name}")
+            if selected is None or path.stem in selected:
+                tar.add(path, arcname=f"games/{path.name}")
     profiles = profiles_dir()
     if profiles.is_dir():
         for path in sorted(profiles.rglob("*.toml")):
             rel = path.relative_to(profiles)
-            if len(rel.parts) == 2 and path.is_file():
+            if (
+                len(rel.parts) == 2
+                and path.is_file()
+                and (selected is None or rel.parts[0] in selected)
+            ):
                 tar.add(path, arcname=f"profiles/{rel.as_posix()}")
 
 
-def _add_artwork(tar) -> None:
-    """Add every configured game's cached and manual art under cache/."""
+def _add_artwork(tar, selected: set[str] | None = None) -> None:
+    """Add the selected (or every) configured game's art under cache/."""
     from . import artwork as artmod
 
     cache_root = xdg.app_cache_dir()
     for appid in list_appids():
+        if selected is not None and appid not in selected:
+            continue
         for path in artmod.cache_files(appid):
             try:
                 rel = path.relative_to(cache_root)

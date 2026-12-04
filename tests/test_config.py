@@ -441,6 +441,41 @@ def test_export_import_includes_artwork(xdg_env, tmp_path):
     assert manual.read_bytes() == b"icon"
 
 
+def test_export_selected_appids_limits_games_and_art(xdg_env, tmp_path):
+    """A selected export carries only those configs, profiles and art."""
+    import tarfile
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        C.save(cfg)
+        profile = C.GameConfig()
+        profile.general.appid = appid
+        C.save_profile(appid, "p", profile)
+        grid = C.xdg.app_cache_dir() / "grids" / f"{appid}.png"
+        grid.parent.mkdir(parents=True, exist_ok=True)
+        grid.write_bytes(b"x")
+    C.save_preferences(C.load_preferences())
+    dest = tmp_path / "selected.tar.gz"
+    C.export_configs(dest, include_artwork=True, appids=["local-a"])
+    with tarfile.open(dest) as tar:
+        names = set(tar.getnames())
+    assert "games/local-a.toml" in names
+    assert "games/local-b.toml" not in names
+    assert "profiles/local-a/p.toml" in names
+    assert "profiles/local-b/p.toml" not in names
+    assert "cache/grids/local-a.png" in names
+    assert "cache/grids/local-b.png" not in names
+    assert "preferences.toml" in names or "defaults.toml" in names
+    try:
+        C.export_configs(dest, appids=[])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty selection accepted")
+
+
 def test_import_ignores_cache_paths_outside_the_roots(xdg_env, tmp_path):
     """A cache member may only land in grids/ or artwork/<game>/."""
     import io
