@@ -10,18 +10,16 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 - Branch: `main`, pushed, clean. The working tree carries only the
   maintainer's `pkgver` churn in
   `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and one batches. The latest: saving a game drops
-  the stale `[general] game_type` and `platform` keys; unknown future
-  keys still ride along. Before it: `ROLE_NAMES` mirrors `roleNames()`;
-  Export can include artwork; Manage Versions installs a local archive;
-  the library sort role persists; the filtered empty state and
-  validation reports landed.
-- Verified: `scripts/check.sh --qml` (901 passed, 3 skipped) on the
+- Landed: one hundred and two batches. The latest: the pre-1.0
+  compatibility shims are gone (`--appid`, `--migrate-ids`, automatic
+  ID rename, numeric cache rename and legacy prefix fold). Before it:
+  saving a game drops the stale `[general] game_type`/`platform` keys.
+- Verified: `scripts/check.sh --qml` (888 passed, 3 skipped) on the
   landed diff; `ruff` clean. The venv was refreshed after the push.
 - Next: the 1.0 gate waits on the maintainer's release call (visual
-  pass, shim removal, translations, release pass). Every real-display
-  check passed 2026-12-02, including the VNDB Release Cover row and the
-  500-game memory pass; re-run the runbook only before a release.
+  pass, translations, release pass). Every real-display check passed
+  2026-12-02, including the VNDB Release Cover row and the 500-game
+  memory pass; re-run the runbook only before a release.
   Playnite is parked for 3.0, only if another operating system is
   supported. Epic/GOG is 2.0, and so is the IGDB per-user credential
   review.
