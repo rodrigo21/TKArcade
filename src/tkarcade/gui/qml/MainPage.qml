@@ -2019,6 +2019,15 @@ Kirigami.Page {
             onTriggered: gamesPage.openValidateDialog(gamesPage.menuGid)
         }
         Controls.MenuItem {
+            objectName: "menuViewLogs"
+            visible: gamesPage.selectedIds.length <= 1 && gamesPage.menuGid !== ""
+            text: qsTr("View Logs…")
+            onTriggered: logViewer.openFor(
+                gamesPage.menuGid,
+                gameModel.gameNames([gamesPage.menuGid])[0] || gamesPage.menuGid,
+                gamesPage)
+        }
+        Controls.MenuItem {
             visible: gamesPage.selectedIds.length <= 1
             text: qsTr("Clear History")
             onTriggered: gamesPage.openDialog(historyDialog)
@@ -3565,6 +3574,10 @@ Kirigami.Page {
     PrefsDialog {
         id: prefsDialog
         page: gamesPage
+    }
+
+    LogViewerDialog {
+        id: logViewer
     }
 
     AboutDialog {

@@ -3996,6 +3996,96 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return ""
 
+    @staticmethod
+    def _tail_file(path: Path, max_lines: int = 500, max_bytes: int = 256 * 1024) -> str:
+        """Last lines of a log without reading a huge file into memory."""
+        try:
+            with path.open("rb") as f:
+                f.seek(0, 2)
+                size = f.tell()
+                start = max(0, size - max_bytes)
+                f.seek(start)
+                data = f.read()
+        except OSError:
+            return ""
+        text = data.decode("utf-8", errors="replace")
+        if start:
+            # Drop the partial first line after the seek.
+            text = text.split("\n", 1)[-1] if "\n" in text else ""
+        return "\n".join(text.splitlines()[-max_lines:])
+
+    @Slot(str, str, result=str)
+    def logPath(self, appid: str, kind: str) -> str:
+        """Path of the current log for a source: game, proton or launcher."""
+        try:
+            if kind == "game":
+                return os.fspath(xdg.game_log_file(appid))
+            if kind == "launcher":
+                return os.fspath(xdg.log_file())
+            if kind == "proton":
+                folder = launchermod.proton_log_dir(appid)
+                files = [p for p in folder.iterdir() if p.is_file()] if folder.is_dir() else []
+                if not files:
+                    return ""
+                return os.fspath(max(files, key=lambda p: p.stat().st_mtime))
+        except OSError:
+            pass
+        return ""
+
+    @Slot(str, str, result=str)
+    def logTail(self, appid: str, kind: str) -> str:
+        """Last 500 lines of a log source; empty when it does not exist."""
+        path = self.logPath(appid, kind)
+        return self._tail_file(Path(path)) if path else ""
+
+    @Slot(str, result=str)
+    def diagnostics(self, appid: str) -> str:
+        """Plain-text support bundle: versions, paths, GPU and validation."""
+        import platform
+
+        from .. import __version__ as appversion
+        from .. import gpu as gpumod
+
+        lines = [
+            f"TKArcade {appversion}",
+            f"Python {platform.python_version()}",
+            f"System {platform.platform()}",
+        ]
+        try:
+            release = dict(
+                line.split("=", 1)
+                for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines()
+                if "=" in line
+            )
+            if release.get("PRETTY_NAME"):
+                lines.append(f"Distro {release['PRETTY_NAME'].strip(chr(34))}")
+        except OSError:
+            pass
+        session = os.environ.get("XDG_SESSION_TYPE", "")
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "")
+        if session or desktop:
+            lines.append(f"Session {session or '?'} / {desktop or '?'}")
+        vendors = sorted(gpumod.detect_vendors())
+        lines.append(f"GPU {' '.join(vendors) if vendors else 'unknown'}")
+        lines.extend(
+            [
+                f"Config {xdg.app_config_dir()}",
+                f"State {xdg.app_state_dir()}",
+                f"Cache {xdg.app_cache_dir()}",
+                f"Launcher log {xdg.log_file()}",
+            ]
+        )
+        if appid:
+            try:
+                cfg = cfgmod.load(appid)
+                lines.append(f"Game {appid} — {cfg.general.name or appid}")
+                lines.append(f"Game log {xdg.game_log_file(appid)}")
+                issues = self.validateGame(appid)
+                lines.append("Validation " + ("; ".join(issues) if issues else "clean"))
+            except Exception as e:
+                lines.append(f"Game {appid} — config unreadable: {e}")
+        return "\n".join(lines)
+
     @Slot(str, str, str)
     def checkCoverage(self, appid: str, name_override: str, game_name: str = "") -> None:
         """Ludusavi coverage check off the GUI thread (coverageFinished).

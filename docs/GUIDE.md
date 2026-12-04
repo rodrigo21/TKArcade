@@ -231,6 +231,11 @@ Right-click a game for Edit/Copy/Open/Validate/Clone/Remove; multi-select
 works for Remove and Reset and shows only multi-game actions. Copy Game
 ID copies the canonical ID; Steam games also offer Copy Steam AppID.
 
+**View Logs…** opens the live viewer: Game (the wrapper log), Proton
+(only when `[debug] proton_log` is on) and Launcher (the global
+one-line-per-run log). It follows new lines, copies the current source,
+copies a diagnostics bundle and opens the log folder.
+
 Open actions follow origin and runtime: local games open the executable's
 folder (or `launch_cwd`), only Wine/UMU games offer a prefix, and Steam
 adds ProtonDB and its shader cache. Double-click plays; middle-click opens

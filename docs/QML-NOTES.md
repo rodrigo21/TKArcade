@@ -210,6 +210,10 @@ failure. `AGENTS.md` links here.
   the dependency engine. The empty state binds to
   `gameFilter.filteredCount`, a `Property` with `notify` fed by the
   proxy's insert/remove/reset/layout signals; the footer uses it too.
+- A live log viewer polls instead of using `QFileSystemWatcher`: the
+  wrapper log rotates, replacing the inode. Poll the tail on a short
+  timer while the dialog is visible and Follow is on; never load the
+  whole file.
 - `QSortFilterProxyModel` owns a numeric `sortRole` property: a custom
   `sortRole` on the model shadows it and QML reads 0. Library sort state
   uses `librarySortRole` / `librarySortDescending`, and `sortBy`
