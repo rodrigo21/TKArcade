@@ -2,7 +2,7 @@
 
 _basename=tkarcade
 pkgname=tkarcade-git
-pkgver=0.0.0.r356.g197de7a
+pkgver=0.0.0.r895.gc7956ff
 pkgrel=1
 pkgdesc='Minimal Steam launch wrapper'
 arch=('any')
@@ -12,14 +12,14 @@ depends=('hicolor-icon-theme' 'python' 'pyside6' 'python-vdf' 'python-jeepney' '
 makedepends=('git' 'python-build' 'python-installer' 'python-hatchling' 'python-uv-dynamic-versioning' 'qt6-tools')
 checkdepends=('python-pytest')
 optdepends=('gamemode: Feral GameMode support'
-            'gamescope: Gamescope session support'
-            'mangohud: MangoHud overlay support'
-            'ludusavi: save backup and restore support (AUR)'
-            'protontricks: winetricks verbs support'
-            'linux-rt-upscaler: real-time upscaling support (local package)'
-            'libnotify: desktop notifications'
-            'qt6-imageformats: WebP and TIFF artwork support'
-            'kimageformats: AVIF, JPEG XL, HEIF and more artwork formats')
+    'gamescope: Gamescope session support'
+    'mangohud: MangoHud overlay support'
+    'ludusavi: save backup and restore support (AUR)'
+    'protontricks: winetricks verbs support'
+    'linux-rt-upscaler: real-time upscaling support (local package)'
+    'libnotify: desktop notifications'
+    'qt6-imageformats: WebP and TIFF artwork support'
+    'kimageformats: AVIF, JPEG XL, HEIF and more artwork formats')
 conflicts=('tkarcade')
 provides=("tkarcade=${pkgver}")
 source=("$_basename::git+https://github.com/rodrigo21/TKArcade.git#branch=main")

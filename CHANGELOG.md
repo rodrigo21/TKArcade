@@ -5,7 +5,22 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+### Highlights
+- First stable release of the standalone TKArcade: canonical game IDs
+  only, the pre-1.0 migration shims removed, and the pt_BR catalog
+  complete.
+- Five Preferences tabs, a filter-aware library empty state, a
+  reorganization of Runtime and Library, and clickable validation
+  reports with Validate All.
+- A live Game/Proton/Launcher log viewer with Copy Diagnostics.
+- Selected-game export with optional artwork, and local Desktop/application
+  menu shortcuts that follow renames and removals.
+- Accessibility names for icon-only controls and status/issue badges.
+
 ### Added
+
 - A local game's context menu opens **Shortcut…** with **Application
   Menu** and **Desktop** choices. **Create** writes the checked targets
   and **Remove** deletes the checked ones that exist; the same dialog
@@ -370,7 +385,383 @@ Breaking config changes are called out explicitly under `Changed`.
   it and keeps its icon) and Delete (the confirmation names the game
   count), and the editor keeps only the icon and the game list.
 
+- Categories work like Lutris's: the Library sidebar lists every
+  category with its icon and game count under a Categories section,
+  below a separator and the iconed Origins section (All Games/Steam/
+  Local, each with its own icon: grid, Steam logo, computer); `All
+  Categories` carries the library count, and clicking a
+  category filters the game list (clicking it again, or All Categories,
+  clears the filter). Categories persist in `categories.toml`, so one
+  stays listed with `(0)` after its last game loses it. Origins uses
+  the game-library folder icon and Categories a tag icon, and an
+  `Edit Categories` action (gear and label, framed by separator lines)
+  at the top of the section
+  opens a manager whose per-category editor
+  checks the games that carry it, changes its icon (folder by default,
+  through KDE's icon picker, like Dolphin) and deletes it from the store
+  and every game. The Set Categories dialog and the General tab's Add button
+  share the checkable CategoryPicker, with a partially checked state for
+  mixed selections and a field for new categories; categories are
+  trimmed and deduplicated case-insensitively, and the filter matches
+  any spelling. The separate category filter dialog is gone, and
+  `TKARCADE_OPEN=category` expands the sidebar instead.
+- Steam Linux Runtime for local native games: Settings → Runtime gains a
+  `Steam Runtime:` combo (`[runtime] steam_runtime = scout|soldier|
+  sniper|steamrt4`, empty = disabled, no migration needed) and the launch
+  runs the game through `umu-run` with `PROTONPATH=umu-<name>` and
+  `GAMEID=tkarcade-<appid>`, like Faugus. The field only applies to a
+  local `native` game: Steam brings its own runtime for Steam games and a
+  Windows build runs under Wine/umu. A runtime umu has not downloaded yet
+  is a hint, not an error: the dialog names it, `--validate` prints a
+  `(note)` line and umu downloads it on the first launch (the exit code
+  contract is unchanged). The list's Runtime column shows the short form
+  (`Steam Runtime (sniper)`).
+- Winetricks UI in Settings → Runtime → Prefix: `Add…` opens a
+  searchable `winetricks list-all` picker (parsed once per process) that
+  appends verbs to the field the launcher already runs, and the section
+  lists what the prefix holds from its own `winetricks.log`, apart from
+  the verbs the field only installs at the next launch. `Protontricks…`
+  (Steam) or `Winetricks…` (local games, with the resolved `WINEPREFIX`
+  and `WINE`) opens the interactive tool in its own window and refreshes
+  the list when it exits; a missing binary, an uncreated prefix and a
+  Steam game with a custom `[runtime] prefix` (protontricks cannot
+  target it) are refused with a message instead of opening the wrong
+  prefix. The wrapped prefix hint no longer widens the form past the
+  frame: at the 612 px minimum the Prefix buttons were unreachable.
+- `TKARCADE_OPEN=<surface>` opens one GUI dialog at launch (`settings`,
+  `settings:<appid>`, `artwork:<appid>`, `defaults`, `add`, `category`,
+  `prefs`, `about`), and `scripts/display-check.sh` launches the shell
+  against a throwaway profile with three seeded games. Together they are
+  the runbook in `docs/runbooks/real-display-checks.md` for the checks
+  offscreen tests cannot verdict. Nothing changes without the variable.
+- Block Internet per game (Settings, "Network" section): the game runs
+  in an unprivileged network namespace (`unshare -Urn`), so it has no
+  route, DNS or interface except loopback. Multiplayer, achievements,
+  online services and anything else that needs the network stop working,
+  which is the point. The wrapper is applied innermost: pre/post hooks
+  and the Ludusavi cloud restore/backup keep their own network. When the
+  kernel or a sandbox forbids unprivileged user namespaces, the launcher
+  refuses to start the game (exit 14) instead of silently going online,
+  and `--validate` reports it. Known caveats (Proton and anti-cheat
+  behaviour) are in `docs/decisions/network-isolation.md`.
+- Running indicator and Terminate action in the GUI: the launcher
+  records the game it is playing under
+  `$XDG_STATE_HOME/tkarcade/running/` and removes the record on exit, so
+  every launch path (GUI, tray, Steam's launch options) shows the game
+  as running in the table, icons and cards views. `Terminate` in the
+  game context menu (and on the card) sends SIGTERM to the launcher,
+  which forwards it to the game's process group — wrappers such as
+  `gamemoderun`, `gamescope` and `ludusavi wrap` included — and then
+  restores the display, audio and nightlight sessions on the way out;
+  a launcher that ignores the signal is SIGKILLed with its group after
+  ten seconds. Stale records left by a crashed launcher are swept at the
+  next launch or by the GUI.
+- Add game flow: the Add dialog keeps its two sources (Steam Game,
+  Local Game) and, for local games, a Game Type combo (Linux native,
+  Windows Wine, Windows Proton via UMU) that preselects the same field
+  in Settings. The type stays editable there afterwards.
+- Settings warns when the configured executable ends in `.exe`/`.bat`/
+  `.msi` but the game type is Linux (native), and offers a one-click
+  switch to Wine (local games) or Proton (Steam games). The hint does
+  not block saving.
+- Friendly prefix names for local Windows games: `[runtime] prefix_name`
+  puts the prefix under the prefix base as a readable directory instead
+  of the game id (`prefix_dir` still wins when set). Settings offers a
+  name field, a hint with the resolved directory and a picker of the
+  existing Wine prefixes under the base; sharing a prefix between games
+  stays possible and is reported there. Renaming only changes the config
+  — nothing on disk is moved.
+- Settings Compatibility for local games: a Windows runtime section
+  (Wine binary or one of the discovered umu Proton installs, prefix dir
+  with the Preferences default as placeholder, graphics layer) and a
+  "Remove from prefix" button that deletes only the files the graphics
+  marker records.
+- Graphics layers for local Windows games: DXVK, vkd3d-proton or Wine's
+  builtin vkd3d per game. At launch the newest version found in the
+  configured directories is copied into the prefix and selected with
+  `WINEDLLOVERRIDES`; a marker file records exactly what was copied, so
+  removal (GUI button or `uninstall`) never touches other files, and
+  switching layers does not delete anything. Missing versions warn and
+  fall back to the builtin DLLs instead of blocking the launch.
+- Local Windows games: the explicit game type now includes Wine (system
+  `wine` or a configured binary) and Proton through `umu-run`. Both use
+  `WINEPREFIX` under the configurable prefix base (per-game override
+  wins) and never borrow Steam's Proton runtime; `umu` also needs a
+  chosen Proton install (`PROTONPATH`). Missing pieces fail with exit 14
+  (or 13 when no executable is configured) instead of a broken launch.
+- Winetricks for local Windows games: `[runtime] winetricks_verbs` runs
+  the host `winetricks` against the game prefix before launch, with
+  `WINE` set to the chosen Wine binary or, for umu, the selected
+  Proton's `files/bin/wine`. The prefix must exist (launch once first);
+  the recorded prefix+verbs skip the rerun, and failures only warn.
+- Pre-launch menu (widgets parity): landscape artwork with a play-icon
+  fallback, the "name (appid)" header and the "Proton: <tool>" line.
+- Settings General (widgets parity): the Game name field shows the Steam
+  name read-only for Steam ids (it used to appear only for local games),
+  a read-only Detected Runtime row reports the Proton tool/version, and
+  the Game type row moves into the widgets field order.
+- Session history (widgets parity): bold header row (Game, Last played,
+  Sessions, Total time, Failures), per-game Sessions/Failures columns,
+  and a confirmed "Clear History..." bulk action in the footer.
+- Toolbar icon fallback: the columns button (and later buttons) pick
+  the first name the theme ships (`iconName` slot) — `view-column`
+  exists only in some themes, `table` in others.
+- Theme-proof icons: runtime chains everywhere (`view-column` →
+  `view-split-left-right` → `configure`; gamepad → `applications-games`;
+  hamburger → `application-menu`) plus our own hicolor fallbacks for
+  `view-column`/`overflow-menu` shipped by the package.
+- Per-game settings as a modal window (point 1, widgets parity): a
+  separate resizable `Window` (`WindowModal`, transient on the main
+  window) with the centered capped scrolling form; the pageStack
+  experiment is reverted (tiled wrong on a real display). Model
+  load/save/profile slots and the profile-name prompt stay as landed.
+- Settings gains Environment and Pre/Post Commands tabs (env table
+  with add/remove, shell-quoted args fields).
+- Scan, history and preferences as modal windows (point 2, widgets
+  parity): separate resizable `Window`s (`WindowModal`, transient on
+  the main window) with `open()` keeping the old call sites; the scan
+  list scrolls. Confirms/about/utilities stay small dialogs.
+- Settings Performance tab (System group with the mutually exclusive
+  GameMode pair).
+- Settings Display tab (Display Mode with Refresh + dip rule, Gamescope
+  with presets, MangoHud with config combo + New flow, RT Upscaler).
+- Settings Ludusavi tab (enable/restore/backup/override/prompts +
+  threaded coverage check) and System tab (Notifications, Idle
+  Suspend, Night Light groups); General gains the log file row.
+- Settings Wine / Proton tab (fresh prefix, winetricks verbs, Proton
+  log + Open, Wine Debug combo; off for native local games).
+- Settings Reset (factory fields, saved on Save) and Global Defaults
+  window (same tabs over the template); tray gains its Defaults entry.
+- AddSource chooser (Steam game picker opens settings for the AppID,
+  Local opens blank); save creates missing Steam configs.
+- Clone Settings To... (game picker + overwrite confirm) and Reset to
+  Global Defaults in bulk (confirm), in the game menu.
+- Env Bulk Edit (KEY=value text) and Add Preset (chooser with driver/
+  Proton tags, mismatch confirm, merge-missing).
+- Settings show config load warnings and disable tool toggles whose
+  binaries are missing (gamemoderun, gamescope, mangohud, ludusavi).
+- Launch command preview (collapsible, Refresh, wrapper line) and Diff
+  vs Defaults for the live dialog state; the settings window defaults
+  taller so tab controls stay above the fold.
+- Dependency Status box (widgets parity): the draft's custom prefix,
+  executable/hook paths and tool/Steam launch-options checks as two
+  columns of ✓/⚠/● lines, in the widgets' nested panel below the tabs,
+  with the same wording and an "Open folder" link for broken paths.
+  Refreshed with the preview; only opening the dialog scans the Steam
+  userdata.
+- Settings Display tab (widgets parity): the Display Mode, Gamescope,
+  MangoHud and RT Upscaler groups draw as centered framed sections
+  again, their checkboxes sit in the field column, and the Gamescope/
+  Upscaler option rows gained the widgets' labels.
+- Settings forms fill their panel: a `WidgetsFormLayout` sizes the label
+  column to its labels and hands the rest to the field column, so fields
+  reach the panel edge instead of a compact form centered with a hole
+  left of the labels.
+- Settings Performance/System/Ludusavi/Wine tabs (widgets parity): the
+  groups draw as centered framed sections like Display's, every form
+  fills the tab (the General tab lost its centered width cap), and the
+  Ludusavi tab becomes a widgets form — checkboxes indented into the
+  field column, "Game Name Override:"/"Coverage:" right-aligned labels
+  and the prompts note in a spanning row.
+- Settings Environment tab (widgets parity): a bold Variable/Value
+  header row over the field columns and the widgets' Add/Remove pair —
+  Remove drops the row whose field last took focus (the table selection
+  it replaces); the per-row remove buttons stay.
+- Settings window title and footer (widgets parity): the title names the
+  game (`Game Settings — <name> (<appid>)`, `Game Settings (<appid>)`
+  when unnamed) and the button box matches the widgets' — Diff vs
+  Defaults and Reset to Global Defaults lead, Save (default, save icon)
+  and Cancel close the row on the right.
+- Dialogs (widgets parity): About looks like the widgets'
+  `QMessageBox.about` (information icon, text beside it, window sized to
+  the content, one right-aligned OK), Preferences becomes a widgets
+  QFormLayout (right-aligned label column, checkboxes indented in the
+  field column, form-sized window, widgets tooltips; the
+  kirigami-addons FormCard is gone) and every dialog button row
+  right-aligns Save/OK/Add Selected as the default button (Add, Scan,
+  Import, Pre-launch, Category, Columns, editor picker, the settings
+  prompts and the profile bulk edit).
+- Profile semantics (widgets parity): Save writes to the active profile
+  target (live file keeps only the selection), dirty profile switches
+  ask to discard first, Save As/Clone/Delete confirm overwrites, Reset
+  confirms then persists factory now.
+- General tab pilot on Kirigami.FormLayout: side-by-side aligned labels
+  when wide (QFormLayout parity), stacked labels when narrow.
+- pt_BR catalog complete (719 strings, QML + Python): translator install
+  in the Kirigami app, language picker in Preferences (restart to apply).
+- Library phase: categories/tags (settings field, drawer filter, bulk
+  set, Category column), Lutris-parity columns (Last Played, Platform,
+  Runner, Wine, Install Dir), manual artwork (icon/cover/banner +
+  Steam donor fallback in the table), per-game Wine prefix
+  (point/create/clear) and compat-tool selector, launch args/cwd
+  overrides, MangoHud FPS limit (libstrangle fallback), per-game
+  audio sink with restore on exit.
+- FormLayout across settings: Pre/Post fully, Display Mode and MangoHud
+  groups, Wine fully; tables/checks-only groups and single-pair tabs
+  stay stacked (a label column would orphan their checkboxes).
+- File Export/Import (step 4): portal save picker, Export/Import menu
+  entries, one modal Import window (tarball / STL checklist /
+  predecessor copy). Lutris/Playnite/Faugus formats stay for the
+  library phase.
+- Confirms as PromptDialog (step 5): remove/cleanup/shader/history
+  (Warning) and validate (Information, issues as subtitle); actions
+  keep objectNames and fire via trigger(), cleanup keeps its checklist
+  as mainItem.
+- Column drag-reorder (step 7): title drag past a threshold drops the
+  column in view order (step-swaps, persisted); taps still sort
+  (TapHandler folded into the same gesture).
+- About as a modal window too; Ctrl+Q always quits for real
+  (Close-to-tray never blocks it, widgets parity): explicit sequence
+  at application scope, `Keys.onPressed` on every window root, and a
+  window-scoped Python filter — plus Kirigami's built-in Quit action
+  (which calls close() instead) cleared of the sequence.
+- System tray with recent games (step 6): `QApplication` migration,
+  native context menu in the tray controller (Show/Hide, recents via
+  Play, Preferences, About, Quit), close/minimize-to-tray in the shell;
+  Global Defaults entry returns with the defaults UI.
+- Drawer collapsed state persists: closing open reopens open (was
+  always forced collapsed); dead mode-switch helper removed.
+- Header bottom line spans the full width like the foot rule.
+- Rule closing the table above the status line (same 1px/0.18
+  hairline family).
+- Drawer header without the collapse button: gamepad icon toggles,
+  centered Library (balanced spacer), Kirigami built-in close row
+  off, footer buttons centered.
+- Gamepad icon (`input-gamepad`) for icon-less games and the drawer
+  handle: `applications-games` renders as card suits in some themes.
+- Drawer mode switch in the drawer footer as icon buttons (reachable
+  when the toolbar overflows; hidden with a collapsed drawer); tiny
+  pages collapse the title spacers so the icons never hide.
+- Header separator double-click autofits the column to its contents
+  (measured on the model, persisted per column, survives restarts);
+  fresh profiles and resets start fitted capped at 300px instead of
+  the old fixed widths. Header cells tile manually so fitted widths
+  apply live.
+  Separators also drag-resize (live preview, persists on release),
+  the fit counts the sort glyph and the game icon, and the game
+  column absorbs leftover width so fitted tables still fill up. A
+  horizontal bar rescues columns dragged past the edge, with the
+  header row following the scroll. Narrow windows shrink fitted
+  columns to fit (24px floors) instead of overflowing. Divider
+  gestures never sort, and
+  the release after a double-click no longer re-applies the drag
+  width over the fresh autofit.
+- `--edit` and the pre-launch `--menu` are wired to the QML settings
+  window: the launcher spawns `python -m tkarcade.gui.edit` with a
+  sanitized environment (`clean_gui_env`) and reads one JSON line
+  (`{"outcome", "appid"}`) — exit 2 means "no PySide6/display", any
+  crash reads as cancelled (never launch on unknown intent). The child
+  loads a small `Editor.qml` host that shows the settings window (with
+  Launch and Save & Launch when a game command exists, `--pick` listing
+  configured + Steam + local games) or the `PrelaunchMenu` (Launch /
+  Settings… / Cancel, `menu_timeout` countdown stopped — not resumed —
+  when Settings… opens, exactly like the widgets `MenuDialog`).
+- `--menu` accepts a positional AppID like `--edit` (`tkarcade --menu
+  588950`), and both take a configured local game id too (`tkarcade
+  --edit local-glxgears`): a lone positional naming a game — Steam
+  digits or a configured id — is read as the AppID, never as a command.
+  Before, a local id fell through to the picker (and `--menu` opened an
+  empty pre-launch menu), because only all-digit tokens were peeled.
+- Single GUI instance: the shell listens on a per-user local socket
+  (`$TMPDIR/tkarcade-gui-<uid>`, QtNetwork, no new dependency) and a
+  second launch pings it and exits 0; the primary comes back from the
+  tray (clears minimized, shows, raises, activates). A socket left
+  behind by a crash is removed and reclaimed.
+- Developer setup: `scripts/bootstrap.sh` recreates the venv (system
+  site packages), the editable install and the commit hook on a fresh
+  clone, writing only inside the working tree. `.opencode-model` is
+  versioned now, so `AI-Model:` trailers match on every machine.
+
+- View switcher with per-view icons and Ctrl+1/2/3 shortcuts;
+  menu button uses the vertical ellipsis.
+- Single-row toolbar (title, centered actions, search, views,
+  columns gear, hamburger); Tools lives in the hamburger with a
+  persisted Drawer Mode section; Configure Columns dialog
+  (show/hide + Up/Down) plus header right-click.
+- List is a native table (Addons ListTableView): real header with
+  relief, centered titles and sort indicator, row selection with
+  highlight, gutter numbers; needs kirigami-addons at runtime.
+- Movable data columns (Move left/right menu, Reset Columns) with
+  order and visibility persisted to prefs; Game stays first.
+- Tools menu (Scan Steam Library, History viewer, Ludusavi, Logs,
+  Clean Profiles, Reload, Preferences, About, Quit), issues-only
+  filter, shown count in the footer, 3-button empty state, and
+  background ProtonDB/artwork refresh with an offline kill-switch.
+- Drawer options below a separator (sources stay on top) and
+  window geometry: 1280x720 default, last size/maximized restored
+  and persisted debounced.
+- Multi-selection (Ctrl toggles, Shift extends, single tap resets)
+  with toolbar Play/Add/Edit/Remove, per-game context menu (copies,
+  install/prefix folders, shader cache, ProtonDB, validate, clear
+  history, remove with profile cleanup), footer notices.
+- List matches the widgets table: plain left-aligned headers over
+  the data, single-line names (no played sub-line), row numbers in
+  an outside gutter, played hover tooltip, tier badge opens ProtonDB
+  on double-click, `gamePlayedTip` role and `openProtonDB` slot.
+- Gallery-style drawer modes (Overlay/Sidebar/Collapsible Sidebar
+  with collapse header) and gallery-style views: details list,
+  icons grid and cards (Kirigami CardsLayout) behind a split-button
+  view switcher (button cycles, arrow opens the Zoom/Sort panel);
+  uniform delegate selection overlay across views, `idAt` proxy
+  slot so keyboard navigation follows the highlight.
+- List view selection (tap + arrow keys + highlight), positional
+  `#` column, Columns menu (App ID/Played/ProtonDB/Source driven
+  by proxy flags), styled header with sort indicators.
+- Main-window UI parity in Kirigami: source drawer with counts,
+  search field, rich rows (name, ID · played, tier badge), status
+  counts. Filtering runs through a proxy model (tested in Python).
+- List view like the widgets table (Game/App ID/Played/ProtonDB/
+  Source, clickable headers, per-view row height).
+- Async native file picker: Browse never freezes the UI (worker
+  thread + result signal); `TKARCADE_VERBOSE=1` (or `--verbose`)
+  shows portal handshake debug lines.
+- Native file picker: the Add dialog uses the desktop's own picker
+  via xdg-desktop-portal (jeepney) instead of the Qt fallback.
+- Kirigami spike (branch only): QtWidgets parked under `widgets/`
+  as reference, new Kirigami list/add/launch UI in `gui/` reusing
+  the stdlib core untouched; `--gui` opens it, `--edit`/`--menu`
+  report unavailable until its settings UI lands.
+
+- New application icon: arcade cabinet with TK screen and play
+  triangle (monochrome outline variant for the tray).
+- Double-click plays the game, middle-click opens its settings
+  (ProtonDB column still opens the page).
+- Centered main toolbar actions; window opens at 1280x720 and
+  remembers its size across runs (floored at 640x480).
+- View menu with a Main Toolbar toggle; toolbar buttons show icon
+  beside text.
+- `TKARCADE_NO_NOTIFY` kill-switch: the test suite sets it, so test
+  runs (and PKGBUILD checks) never pop desktop notifications.
+- Main window restores maximized state across runs (size kept
+  separately, never overwritten while maximized).
+- Dependency Status hides Steam-only entries for local games.
+- Display modes load on first opening the Display tab (Refresh and
+  provider/output edits still re-query).
+
+- Source sidebar: All/Steam/Local filter list with counts beside
+  the games table (future sources appear there on their own).
+- TKSteamLaunch import: one click copies games/profiles/defaults/
+  preferences from the predecessor XDG dirs (missing files only,
+  never overwrites) — do it early, formats still match.
+- Menu bar + slim toolbar replace the Games/Tools/Application button
+  rows (File/Game/Tools/Settings/Help; Play/Add/Edit/Remove up front).
+  Copy Launch Options and the rest of the per-game actions live only
+  in the row menu now, shown per source (no ProtonDB page for local
+  games); Validate/Clone guard empty selections.
+- Single Add Game entry: a source chooser (Steam / Local Linux)
+  replaces the per-source buttons; room for Wine and UMU later.
+- Local native Linux games: Add Local... (name + executable, unique
+  `local-<slug>` ID), direct Play (detached, same logs/history/menu
+  skip as Steam), Copy Launch Command, and exe-dir working directory.
+  Settings show the editable name and hide Steam-only bits; clone and
+  validation accept local IDs (missing custom executables flagged).
+- Game identity groundwork for local (non-Steam) games: string IDs
+  (`local-<slug>` alongside numeric Steam AppIDs), per-game display
+  names, and a Source column (Steam/Local) in the games list.
+  Steam-only lookups (ProtonDB, artwork) skip local rows.
+
 ### Changed
+
 - Changing the interface language asks for a restart when the
   Preferences save it: **Restart Now** relaunches the GUI, **Later**
   applies it on the next start.
@@ -449,121 +840,6 @@ Breaking config changes are called out explicitly under `Changed`.
   untouched; and the window opens half the work area wide and at its
   whole height.
 
-### Fixed
-- The list's validation and status badges show their tooltips again:
-  the background-preview overlay covered the name cell and swallowed
-  the badge hover, so only the card view explained the issue. The
-  preview now hangs off the cell, below the row content, and stays
-  closed while a badge tooltip is open.
-- The library window and the editor/pre-launch windows report `tkarcade`
-  as their Wayland app id, matching the installed desktop entry, so
-  Plasma's task manager shows the TKArcade icon instead of the generic
-  Wayland one.
-- The choice prompts (Take Artwork From…, Gamescope preset, MangoHud
-  template), Add Env Preset and Clone Settings open as a modal overlay
-  over the large Search Data, settings or library window, so the combo
-  list has room; the editor game picker shows the games as a list in its
-  own window.
-- The library backdrop no longer crops the background art to the window:
-  a sharp aspect-fit copy shows the whole picture, and a blurred copy of
-  the same art fills the page behind it.
-- The library header actions (view, Columns, Preferences, Defaults and
-  the hamburger) no longer disappear on a window clamped below the
-  1280 minimum: with the Tags button the title row overran the slot
-  Kirigami reserves, so the tag button now goes icon-only in compact
-  mode and the filter yields instead of hiding the actions row.
-- Editing a field in the game dialog no longer resolves the artwork a
-  dozen times: one model slot returns the four previews, their origin
-  tokens, the status and the provider in a single pass (one config read
-  instead of one per slot).
-- Card covers and grid icons decode off the UI thread, so a large grid
-  does not freeze while the pictures load.
-- A background artwork pass no longer discards every cached validation
-  result: the badge, the tip and the issues filter recompute a game only
-  when its config or the preferences changed since the last check.
-- The Categories sidebar is built in the same pass that loads the table
-  rows, instead of four to five scans of every game config per refresh
-  (and a refresh follows every save, fetch and re-encode).
-- Selecting many games no longer scans the whole visible list per id:
-  the filter maps each AppID through the source row index.
-- An image download stops at the read cap instead of buffering the whole
-  body first: a 2 GB response or a stalled CDN can no longer exhaust the
-  GUI's memory before the size check runs.
-- A configured download mirror must be an `https://` prefix. A plain
-  `http://` one is ignored and the asset downloads direct, matching what
-  Preferences and the manual already promise; the URL and the bytes no
-  longer travel in clear text.
-- A runtime archive that fails to extract is renamed with a `.failed`
-  suffix, so the background scan stops retrying it on every game dialog.
-  An archive TKArcade downloaded itself is deleted instead, and the tar
-  extractor rejects symlinks and hard links that would dangle once the
-  staging directory is removed.
-- A save no longer deletes another process's in-flight temp file. The
-  atomic writer swept every `.<name>.*.tmp` in the directory before its
-  own write, so a GUI save during a launch could make the launcher's
-  rename fail and lose that write.
-- The artwork sidecar is written atomically like the config files. A
-  crash or a second worker mid-write used to truncate it, and the next
-  read returned `{}`, losing every recorded provider and cached
-  SteamGridDB/IGDB id.
-- The IGDB token cache is private to the account: the file is `0600` and
-  its directory `0700`, so the Twitch bearer token is no longer readable
-  by other local users.
-- A page that answers `200` but is not an image (a Cloudflare challenge,
-  an error page) is no longer stored as artwork. The empty slot made the
-  kind look filled, so the providers were never asked again and only a
-  manual repair recovered it.
-- Stored executable icons now join the storage format: the background
-  pass after startup and Re-encode Existing Artwork rewrite them as AVIF
-  (or the chosen format) and record the suffix in the sidecar, so no
-  generated image stays outside the format and the cache still hits
-  instead of re-extracting the executable.
-- A local game's executable icon no longer loses to official Steam art
-  (the 32x32 client icon): manual and SteamGridDB/IGDB icons still win,
-  and a donor's cached cover no longer becomes the icon ahead of it.
-  A Fetch Artwork or the first background pass now upgrades a 32x32
-  official icon from SteamGridDB when a key is set; a game with no
-  community icon keeps the official one. The pass runs once, guarded by
-  `grids/.icon-upgrade-v1`.
-- An icon extracted automatically from an executable stored the ICO as
-  it came, and Qt reads its first frame: the 16x16 one. The cache now
-  keeps the best frame (a PNG frame extracted, a BMP-only icon reordered
-  largest first) and icons cached by the previous version are
-  re-extracted once. Stored icons are also capped at 1024 px on the
-  longest side, since nothing in the interface draws them bigger.
-- The Global Defaults editor no longer offers fields the template never
-  keeps: personal Notes and the Ludusavi game-name override are per game,
-  so they hide there instead of disappearing on save. The template is
-  also trimmed when it is read, so a hand-edited or pre-split
-  `defaults.toml` cannot pre-fill a new game with an identity, runtime,
-  graphics, audio, artwork, notes or a save-name override.
-- A long category name no longer widens the whole sidebar: the drawer
-  paints a nested action without eliding it, so the name is elided to the
-  width left by the count and the game count stays whole. Hovering a
-  category shows its full name and count. The sidebar opens 12 grid
-  units wide and its edge can be dragged (10–25 units, persisted as
-  `[ui] drawer_width`); the elide follows the resulting width.
-- An imported game splits a trailing `[version]` from its name into
-  `[metadata] version` at read time (Lutris and Faugus), so the name, the
-  new `local-*` ID and name matching use the plain title without waiting
-  for the game dialog's save.
-- Imported games start from Global Defaults and imported profiles from
-  the existing game's config, instead of a blank object that erased the
-  defaults: the source fills its own fields, turns MangoHud, Gamescope,
-  GameMode and idle inhibition only on, and merges its environment.
-  Lutris Gamescope maps onto `[gamescope]` (window mode, game and output
-  resolutions, FPS limiter, flags, grab cursor, HDR), and `MANGOHUD`,
-  `MANGOHUD_DLSYM` and `MANGOHUD_CONFIGFILE` (a file inside the MangoHud
-  directory) become `[mangohud]` options instead of `[env]` entries.
-- A game name's display suffixes read back the way they are shown: a
-  trailing parenthesized state label (`(Completed)`, `(On Hold)` and the
-  other status words) moves into `[metadata] tag`, and a version token
-  before it (`Game [v17] (Completed)`) into `[metadata] version`. A
-  trailing bracket must look like a version to count, so `[ENG]` and
-  `[Repack]` stay in the name, as do ordinary parentheses such as
-  `(1993)` or `(Director's Cut)`.
-
-### Changed
 - Download Metadata merges the list fields instead of dropping them:
   the accepted provider tags append to the game's own list (its order
   first, deduped case-insensitively), and an age rating replaces only
@@ -857,7 +1133,312 @@ Breaking config changes are called out explicitly under `Changed`.
   save; `date` accepts `YYYY-MM-DD`, `YYYY-MM` or `YYYY` and is
   validated before saving.
 
+- **BREAKING**: `[artwork] donor_appid` is now
+  `[artwork] artwork_appid`, the Steam AppID whose art a game uses (it
+  does not have to be installed): a local game can borrow a Steam game's
+  images. The field is renamed "Artwork Source AppID", and the art is
+  resolved per kind (icon, cover, banner) through the manual slot, the
+  cache, Steam's own cache and the source AppID's.
+- Artwork is now fetched from Steam first: the official assets (client
+  icon, `library_600x900` capsule, `library_hero`) come from Steam's
+  public CDN and need no key. A multi-size client icon is unwrapped to
+  its 256x256 PNG, since Qt reads the 16x16 frame otherwise. SteamGridDB
+  is the community fallback and still needs a key; a new Preferences
+  setting, "Artwork Source" (`[ui] artwork_source`, `steam` by default),
+  lets a fetch try SteamGridDB first and use the official art only for
+  what the community has no entry for. `Fetch Artwork` in the
+  Artwork/Notes tab re-downloads the three kinds (so a provider change
+  takes effect) and the Status row names the provider — "Official Steam
+  Artwork" or "SteamGridDB Artwork" — while the art's copy lives in a
+  sidecar. The background fetch covers games whose source AppID is set.
+  "Find…" filters by the AppID or name already typed in the field.
+- "Clear…" (Artwork/Notes) removes the artwork downloaded for the
+  Artwork Source AppID — the cache belongs to that AppID, so every game
+  pointing there falls back together — and marks it, so the background
+  fetch stops filling it back until `Fetch Artwork` is pressed again.
+  Manual picks are untouched. The Status row now says "Artwork Cleared"
+  while that mark stands, instead of showing the game as one whose
+  artwork simply never arrived; `Fetch Artwork` still restores it.
+- The cards view's banner uses the per-game cover now and falls back to
+  the icon, so the `cover` slot has a consumer at last. The banner keeps
+  the art's own aspect and fits it whole instead of cropping a portrait
+  cover into a landscape frame; `CardsLayout` still stretches every card
+  in the row to the tallest one. The Artwork Status messages lost the
+  repeated "Use Fetch Artwork" wording, which used to wrap mid-sentence
+  next to that button at the 612 px settings minimum.
+- **BREAKING**: the per-game runtime settings live in one `[runtime]`
+  section. `[runtime] prefix` replaces `[proton] wine_prefix` (Steam
+  compatdata dir) and `[runtime] prefix_dir` (local `WINEPREFIX`), and
+  `[runtime] tool` replaces `[proton] wine_version` (Steam compat tool),
+  `[runtime] wine_binary` and `[runtime] proton_path`: the key means
+  whatever `[general] environment` needs (compatdata dir vs full prefix;
+  compat tool vs Wine binary vs `PROTONPATH`). `[proton]` disappears and
+  `winetricks_verbs`/`fresh_prefix` move to `[runtime]`. There is no
+  migration shim (pre-1.0): old files keep the stale keys as ignored
+  unknown entries (nothing reads them) and the moved settings must be
+  re-picked in Settings.
+- The game dialog drops the Launch and Compatibility tabs: Game and
+  Launch merge on General, the pre/post commands move next to the env
+  vars on Environment, and the new Runtime tab holds the environment
+  selector, the tool, the prefix, winetricks verbs, the graphics layers
+  and the Proton debug switches. System now lists Night Light before
+  Network, and the executable row reads "Game Executable:" for local
+  games and "Custom Executable (Override):" for Steam games. The other
+  tabs keep their names.
+- Local AppIDs get a proper slug. Runs of non-alphanumerics collapse into
+  one dash and apostrophes are elided, so `Bad Hero - Episode 1` becomes
+  `local-bad-hero-episode-1` instead of `local-bad-hero---episode-1`, and
+  `Hero's Rhapsody -_- Jianghu Dream` becomes
+  `local-heros-rhapsody-jianghu-dream`. Accents are folded to ASCII
+  (`Pokémon Café` → `local-pokemon-cafe`); a name with no ASCII letters
+  left (Japanese, Cyrillic, Arabic) uses a short stable hash of the name
+  (`local-1f0c3a9d`) instead of a run of underscores. IDs are still
+  generated once, when the game is added, and renaming a game never
+  changes its ID.
+- **BREAKING**: existing local AppIDs are migrated automatically once, at
+  GUI startup, and on demand with `tkarcade --migrate-ids`. The game
+  config, profiles, artwork, grid images, per-game log, winetricks state
+  and session-history lines move to the new ID, and `[artwork]
+  donor_appid` references are repointed. Prefix directories are never
+  renamed (Wine's registry holds absolute paths): the config pins the old
+  directory through `[runtime] prefix_name` instead. Steam shortcuts
+  created before this change still pass the old AppID in their launch
+  options and must be fixed by hand; a running game keeps its old ID
+  until it exits.
+- Tools → Clean Profiles is now **Clean Up Leftovers**: it still deletes
+  saved profiles of games that were removed, and now also their session
+  log, Proton logs and session-history lines. A new optional checkbox
+  deletes the Proton/Wine prefix too (off by default; Steam's
+  `compatdata` is never touched, and a prefix shared with a configured
+  game is kept).
+- **BREAKING**: the game type is explicit. `auto` and configs without a
+  `game_type` load as "not set": the settings window blocks Save until
+  Steam games pick Windows (Proton) or Linux (native), and the launcher
+  refuses to guess with exit 18. There is no migration shim (pre-1.0);
+  existing files are kept as they are, nothing is rewritten or deleted.
+  Local games now pick native, Wine or Proton via `umu-run` explicitly.
+- **BREAKING**: graphics layers combine instead of picking one.
+  `graphics.layer` is replaced by `graphics.dxvk` (bool) and
+  `graphics.vkd3d` (`"proton"`, `"wine"` or off): DXVK covers
+  D3D9/10/11 and vkd3d-proton covers D3D12, so both run in the same
+  prefix, selected per API through `WINEDLLOVERRIDES`. Settings show a
+  DXVK checkbox plus a D3D12 layer combo, and the status line/removal
+  covers both. Configs with the old key load with every layer off (no
+  migration shim, pre-1.0).
+- UI wording is Title Case across the program: labels, buttons, menus,
+  window and dialog titles, checkboxes, table columns and status
+  messages, in English and in the pt_BR catalog. Tool names keep their
+  own spelling (`wine`, `umu-run`, `winetricks`, `vkd3d-proton`,
+  `MangoHud`, `DXVK`, `logind`, `compatibilitytools.d`), command-line
+  flags and paths stay verbatim, and the "(s)"/"(ies)" plural markers
+  stay lowercase.
+- Package metadata requires `PySide6>=6.12`: Qt 6.12.0 is the first
+  branch with the fixes for CVE-2026-8168 (SVG nesting DoS),
+  CVE-2026-105923 (VectorImage null dereference) and CVE-2026-15037
+  (QDom XML injection). Tool and AppImage installs now resolve a
+  patched Qt; the Arch package already depended on 6.12.
+- vkBasalt is out of scope, roadmap included, and any successor would
+  be a separate project. The SteamTinkerLaunch importer therefore stops
+  carrying `VKBASALT_*` variables and stops counting STL's two vkBasalt
+  toggles among the ignored settings; a profile that enabled vkBasalt in
+  STL imports without it (the layer was never installed by TKArcade, so
+  the variables did nothing here).
+
+- Settings window: every tab now shares the same framed sections. General
+  splits into Game and Profile, Environment gets an "Environment
+  Variables" box that fills the tab (its Add/Bulk Edit/Add Preset/Remove
+  row stays under the frame), and the Notes box is five lines tall
+  instead of a half-page editor. The last tab is "Artwork/Notes": an
+  ampersand in a QQC2 button text is a mnemonic, and the escaped source
+  elided at the default width.
+- Compatibility stays reachable for local games: the Proton box is
+  hidden and the Wine fields are disabled with a note saying the
+  settings apply to Steam games only, instead of a greyed-out tab button.
+- Settings window: eight tabs instead of ten. The new Launch tab gathers
+  the executable, prefix, extra args, working directory, pre-launch menu
+  and log file, with the pre/post commands as a group of their own;
+  Ludusavi becomes a "Saves" group inside System and Notes sits under
+  Artwork; MangoHud and the RT upscaler join Performance; Wine/Proton
+  becomes Compatibility, split into Wine and Proton groups.
+- Settings footer blocks (Dependency Status, Launch Command Preview)
+  start collapsed: they are reference material, and expanded they cost
+  every tab a third of its height. Expanding one still persists the
+  choice for the next window.
+- Dialog bodies use a 12px layout margin, matching the widgets
+  `QDialog`/`QMessageBox` (10px under Breeze, 11px offscreen), and each
+  content-driven window height reads that margin back from its body.
+- Dialog sizes follow the widgets windows (r240): About is 396 wide
+  (400 there), Preferences 414 (420), the pre-launch chooser 468 (480)
+  with a height that hugs its content instead of a fixed 198px box, and
+  Scan (Add Games) and Import size themselves to their lists instead of
+  a fixed rectangle — the STL import buttons leave the scrolling list
+  for a widgets-style Select All / Select None / Import row, and the
+  Import window follows the page on screen (a long STL list no longer
+  stretches the backup-file page).
+- Environment tab: a game without variables opens with one empty row
+  already there (the widgets table always showed one to type into; an
+  empty key is still dropped on save), the four buttons are centered and
+  ordered Add, Bulk Edit..., Add Preset..., Remove, and every tab keeps
+  a wider gap before the Dependency Status block below it.
+- Settings bottom blocks: Dependency Status and Launch Command Preview
+  are group boxes with a centered checkbox title now (the dependency
+  list also lost its redundant second, nested frame) and unchecking
+  either one collapses the whole block, giving the tabs their room
+  back. Both choices persist (`[ui] show_dependency_status`, the
+  preview reuses the existing `show_preview`, so the Preferences dialog
+  and the dialog stay in sync).
+- The tray context menu is a QML menu now, opened at the icon through
+  the model; entries, recent games and Close/Minimize-to-tray behave
+  as before, and `Quit` still bypasses Close-to-tray. The shell still
+  builds a `QApplication`: on Plasma the tray comes from the platform
+  theme as a `KStatusNotifierItem`, which creates a `QMenu` (a widget)
+  in its constructor, so a `QGuiApplication` aborts the process inside
+  `QSystemTrayIcon.show()`.
+- TKArcade starts here as a standalone repo renamed from
+  TKSteamLaunch 1.1.1 (full history preserved, new remote).
+  **BREAKING**: config/state/cache now live under the `tkarcade`
+  XDG directories, so no settings carry over automatically.
+- Pre-0.1: `-git` is the only Arch package (normal PKGBUILD
+  returns with the 0.1.0 release); third-party recipes under
+  `packaging/arch/` stay in sync with TKSteamLaunch until this
+  project supplants it.
+- AppImage release asset now carries the version
+  (`TKArcade-<version>.AppImage`).
+
+- **BREAKING**: `[general] game_type` is now `[general] environment`,
+  with the same values (`proton`, `native`, `wine`, `umu`) and the same
+  launch behaviour. The field answers "how does it run", not "what is
+  it": origin (Steam/Local) and platform (Linux/Windows) are derived.
+  A config with the old key loads with the environment unset, so the
+  launcher refuses to launch (exit 18) until it is chosen again; the
+  old key stays in the file untouched (no migration shim).
+- **BREAKING**: the free `[general] platform` label is removed. The
+  Platform column no longer holds a typed label such as "PC"; it shows
+  the system the game is built for (`Linux` for `native`, `Windows`
+  otherwise), derived from the environment. Categories cover labels
+  like "Steam Deck".
+- Library and settings vocabulary follows Lutris: `Source` is now
+  `Origin` (Steam/Local), `Platform` is the target system and `Runner`
+  names the environment (`Steam Proton`, `Steam Runtime`, `Native`,
+  `Wine`, `Proton (UMU)`). Settings renames "Game Type" to
+  "Environment" and drops the platform hint from its choices, because
+  Windows is a platform, not an environment.
+
 ### Fixed
+
+- The list's validation and status badges show their tooltips again:
+  the background-preview overlay covered the name cell and swallowed
+  the badge hover, so only the card view explained the issue. The
+  preview now hangs off the cell, below the row content, and stays
+  closed while a badge tooltip is open.
+- The library window and the editor/pre-launch windows report `tkarcade`
+  as their Wayland app id, matching the installed desktop entry, so
+  Plasma's task manager shows the TKArcade icon instead of the generic
+  Wayland one.
+- The choice prompts (Take Artwork From…, Gamescope preset, MangoHud
+  template), Add Env Preset and Clone Settings open as a modal overlay
+  over the large Search Data, settings or library window, so the combo
+  list has room; the editor game picker shows the games as a list in its
+  own window.
+- The library backdrop no longer crops the background art to the window:
+  a sharp aspect-fit copy shows the whole picture, and a blurred copy of
+  the same art fills the page behind it.
+- The library header actions (view, Columns, Preferences, Defaults and
+  the hamburger) no longer disappear on a window clamped below the
+  1280 minimum: with the Tags button the title row overran the slot
+  Kirigami reserves, so the tag button now goes icon-only in compact
+  mode and the filter yields instead of hiding the actions row.
+- Editing a field in the game dialog no longer resolves the artwork a
+  dozen times: one model slot returns the four previews, their origin
+  tokens, the status and the provider in a single pass (one config read
+  instead of one per slot).
+- Card covers and grid icons decode off the UI thread, so a large grid
+  does not freeze while the pictures load.
+- A background artwork pass no longer discards every cached validation
+  result: the badge, the tip and the issues filter recompute a game only
+  when its config or the preferences changed since the last check.
+- The Categories sidebar is built in the same pass that loads the table
+  rows, instead of four to five scans of every game config per refresh
+  (and a refresh follows every save, fetch and re-encode).
+- Selecting many games no longer scans the whole visible list per id:
+  the filter maps each AppID through the source row index.
+- An image download stops at the read cap instead of buffering the whole
+  body first: a 2 GB response or a stalled CDN can no longer exhaust the
+  GUI's memory before the size check runs.
+- A configured download mirror must be an `https://` prefix. A plain
+  `http://` one is ignored and the asset downloads direct, matching what
+  Preferences and the manual already promise; the URL and the bytes no
+  longer travel in clear text.
+- A runtime archive that fails to extract is renamed with a `.failed`
+  suffix, so the background scan stops retrying it on every game dialog.
+  An archive TKArcade downloaded itself is deleted instead, and the tar
+  extractor rejects symlinks and hard links that would dangle once the
+  staging directory is removed.
+- A save no longer deletes another process's in-flight temp file. The
+  atomic writer swept every `.<name>.*.tmp` in the directory before its
+  own write, so a GUI save during a launch could make the launcher's
+  rename fail and lose that write.
+- The artwork sidecar is written atomically like the config files. A
+  crash or a second worker mid-write used to truncate it, and the next
+  read returned `{}`, losing every recorded provider and cached
+  SteamGridDB/IGDB id.
+- The IGDB token cache is private to the account: the file is `0600` and
+  its directory `0700`, so the Twitch bearer token is no longer readable
+  by other local users.
+- A page that answers `200` but is not an image (a Cloudflare challenge,
+  an error page) is no longer stored as artwork. The empty slot made the
+  kind look filled, so the providers were never asked again and only a
+  manual repair recovered it.
+- Stored executable icons now join the storage format: the background
+  pass after startup and Re-encode Existing Artwork rewrite them as AVIF
+  (or the chosen format) and record the suffix in the sidecar, so no
+  generated image stays outside the format and the cache still hits
+  instead of re-extracting the executable.
+- A local game's executable icon no longer loses to official Steam art
+  (the 32x32 client icon): manual and SteamGridDB/IGDB icons still win,
+  and a donor's cached cover no longer becomes the icon ahead of it.
+  A Fetch Artwork or the first background pass now upgrades a 32x32
+  official icon from SteamGridDB when a key is set; a game with no
+  community icon keeps the official one. The pass runs once, guarded by
+  `grids/.icon-upgrade-v1`.
+- An icon extracted automatically from an executable stored the ICO as
+  it came, and Qt reads its first frame: the 16x16 one. The cache now
+  keeps the best frame (a PNG frame extracted, a BMP-only icon reordered
+  largest first) and icons cached by the previous version are
+  re-extracted once. Stored icons are also capped at 1024 px on the
+  longest side, since nothing in the interface draws them bigger.
+- The Global Defaults editor no longer offers fields the template never
+  keeps: personal Notes and the Ludusavi game-name override are per game,
+  so they hide there instead of disappearing on save. The template is
+  also trimmed when it is read, so a hand-edited or pre-split
+  `defaults.toml` cannot pre-fill a new game with an identity, runtime,
+  graphics, audio, artwork, notes or a save-name override.
+- A long category name no longer widens the whole sidebar: the drawer
+  paints a nested action without eliding it, so the name is elided to the
+  width left by the count and the game count stays whole. Hovering a
+  category shows its full name and count. The sidebar opens 12 grid
+  units wide and its edge can be dragged (10–25 units, persisted as
+  `[ui] drawer_width`); the elide follows the resulting width.
+- An imported game splits a trailing `[version]` from its name into
+  `[metadata] version` at read time (Lutris and Faugus), so the name, the
+  new `local-*` ID and name matching use the plain title without waiting
+  for the game dialog's save.
+- Imported games start from Global Defaults and imported profiles from
+  the existing game's config, instead of a blank object that erased the
+  defaults: the source fills its own fields, turns MangoHud, Gamescope,
+  GameMode and idle inhibition only on, and merges its environment.
+  Lutris Gamescope maps onto `[gamescope]` (window mode, game and output
+  resolutions, FPS limiter, flags, grab cursor, HDR), and `MANGOHUD`,
+  `MANGOHUD_DLSYM` and `MANGOHUD_CONFIGFILE` (a file inside the MangoHud
+  directory) become `[mangohud]` options instead of `[env]` entries.
+- A game name's display suffixes read back the way they are shown: a
+  trailing parenthesized state label (`(Completed)`, `(On Hold)` and the
+  other status words) moves into `[metadata] tag`, and a version token
+  before it (`Game [v17] (Completed)`) into `[metadata] version`. A
+  trailing bracket must look like a version to count, so `[ENG]` and
+  `[Repack]` stay in the name, as do ordinary parentheses such as
+  `(1993)` or `(Director's Cut)`.
+
 - Fetch Artwork with IGDB works directly: without a stored id it
   searches the title, takes an exact match automatically or lists
   provider-tagged candidates in the same picker, and writes the resolved
@@ -1140,422 +1721,6 @@ Breaking config changes are called out explicitly under `Changed`.
   delegate writes through its row index, and the QML test clicks the
   checkbox instead of setting `checked`.
 
-### Added
-- Categories work like Lutris's: the Library sidebar lists every
-  category with its icon and game count under a Categories section,
-  below a separator and the iconed Origins section (All Games/Steam/
-  Local, each with its own icon: grid, Steam logo, computer); `All
-  Categories` carries the library count, and clicking a
-  category filters the game list (clicking it again, or All Categories,
-  clears the filter). Categories persist in `categories.toml`, so one
-  stays listed with `(0)` after its last game loses it. Origins uses
-  the game-library folder icon and Categories a tag icon, and an
-  `Edit Categories` action (gear and label, framed by separator lines)
-  at the top of the section
-  opens a manager whose per-category editor
-  checks the games that carry it, changes its icon (folder by default,
-  through KDE's icon picker, like Dolphin) and deletes it from the store
-  and every game. The Set Categories dialog and the General tab's Add button
-  share the checkable CategoryPicker, with a partially checked state for
-  mixed selections and a field for new categories; categories are
-  trimmed and deduplicated case-insensitively, and the filter matches
-  any spelling. The separate category filter dialog is gone, and
-  `TKARCADE_OPEN=category` expands the sidebar instead.
-- Steam Linux Runtime for local native games: Settings → Runtime gains a
-  `Steam Runtime:` combo (`[runtime] steam_runtime = scout|soldier|
-  sniper|steamrt4`, empty = disabled, no migration needed) and the launch
-  runs the game through `umu-run` with `PROTONPATH=umu-<name>` and
-  `GAMEID=tkarcade-<appid>`, like Faugus. The field only applies to a
-  local `native` game: Steam brings its own runtime for Steam games and a
-  Windows build runs under Wine/umu. A runtime umu has not downloaded yet
-  is a hint, not an error: the dialog names it, `--validate` prints a
-  `(note)` line and umu downloads it on the first launch (the exit code
-  contract is unchanged). The list's Runtime column shows the short form
-  (`Steam Runtime (sniper)`).
-- Winetricks UI in Settings → Runtime → Prefix: `Add…` opens a
-  searchable `winetricks list-all` picker (parsed once per process) that
-  appends verbs to the field the launcher already runs, and the section
-  lists what the prefix holds from its own `winetricks.log`, apart from
-  the verbs the field only installs at the next launch. `Protontricks…`
-  (Steam) or `Winetricks…` (local games, with the resolved `WINEPREFIX`
-  and `WINE`) opens the interactive tool in its own window and refreshes
-  the list when it exits; a missing binary, an uncreated prefix and a
-  Steam game with a custom `[runtime] prefix` (protontricks cannot
-  target it) are refused with a message instead of opening the wrong
-  prefix. The wrapped prefix hint no longer widens the form past the
-  frame: at the 612 px minimum the Prefix buttons were unreachable.
-- `TKARCADE_OPEN=<surface>` opens one GUI dialog at launch (`settings`,
-  `settings:<appid>`, `artwork:<appid>`, `defaults`, `add`, `category`,
-  `prefs`, `about`), and `scripts/display-check.sh` launches the shell
-  against a throwaway profile with three seeded games. Together they are
-  the runbook in `docs/runbooks/real-display-checks.md` for the checks
-  offscreen tests cannot verdict. Nothing changes without the variable.
-- Block Internet per game (Settings, "Network" section): the game runs
-  in an unprivileged network namespace (`unshare -Urn`), so it has no
-  route, DNS or interface except loopback. Multiplayer, achievements,
-  online services and anything else that needs the network stop working,
-  which is the point. The wrapper is applied innermost: pre/post hooks
-  and the Ludusavi cloud restore/backup keep their own network. When the
-  kernel or a sandbox forbids unprivileged user namespaces, the launcher
-  refuses to start the game (exit 14) instead of silently going online,
-  and `--validate` reports it. Known caveats (Proton and anti-cheat
-  behaviour) are in `docs/decisions/network-isolation.md`.
-- Running indicator and Terminate action in the GUI: the launcher
-  records the game it is playing under
-  `$XDG_STATE_HOME/tkarcade/running/` and removes the record on exit, so
-  every launch path (GUI, tray, Steam's launch options) shows the game
-  as running in the table, icons and cards views. `Terminate` in the
-  game context menu (and on the card) sends SIGTERM to the launcher,
-  which forwards it to the game's process group — wrappers such as
-  `gamemoderun`, `gamescope` and `ludusavi wrap` included — and then
-  restores the display, audio and nightlight sessions on the way out;
-  a launcher that ignores the signal is SIGKILLed with its group after
-  ten seconds. Stale records left by a crashed launcher are swept at the
-  next launch or by the GUI.
-- Add game flow: the Add dialog keeps its two sources (Steam Game,
-  Local Game) and, for local games, a Game Type combo (Linux native,
-  Windows Wine, Windows Proton via UMU) that preselects the same field
-  in Settings. The type stays editable there afterwards.
-- Settings warns when the configured executable ends in `.exe`/`.bat`/
-  `.msi` but the game type is Linux (native), and offers a one-click
-  switch to Wine (local games) or Proton (Steam games). The hint does
-  not block saving.
-- Friendly prefix names for local Windows games: `[runtime] prefix_name`
-  puts the prefix under the prefix base as a readable directory instead
-  of the game id (`prefix_dir` still wins when set). Settings offers a
-  name field, a hint with the resolved directory and a picker of the
-  existing Wine prefixes under the base; sharing a prefix between games
-  stays possible and is reported there. Renaming only changes the config
-  — nothing on disk is moved.
-- Settings Compatibility for local games: a Windows runtime section
-  (Wine binary or one of the discovered umu Proton installs, prefix dir
-  with the Preferences default as placeholder, graphics layer) and a
-  "Remove from prefix" button that deletes only the files the graphics
-  marker records.
-- Graphics layers for local Windows games: DXVK, vkd3d-proton or Wine's
-  builtin vkd3d per game. At launch the newest version found in the
-  configured directories is copied into the prefix and selected with
-  `WINEDLLOVERRIDES`; a marker file records exactly what was copied, so
-  removal (GUI button or `uninstall`) never touches other files, and
-  switching layers does not delete anything. Missing versions warn and
-  fall back to the builtin DLLs instead of blocking the launch.
-- Local Windows games: the explicit game type now includes Wine (system
-  `wine` or a configured binary) and Proton through `umu-run`. Both use
-  `WINEPREFIX` under the configurable prefix base (per-game override
-  wins) and never borrow Steam's Proton runtime; `umu` also needs a
-  chosen Proton install (`PROTONPATH`). Missing pieces fail with exit 14
-  (or 13 when no executable is configured) instead of a broken launch.
-- Winetricks for local Windows games: `[runtime] winetricks_verbs` runs
-  the host `winetricks` against the game prefix before launch, with
-  `WINE` set to the chosen Wine binary or, for umu, the selected
-  Proton's `files/bin/wine`. The prefix must exist (launch once first);
-  the recorded prefix+verbs skip the rerun, and failures only warn.
-- Pre-launch menu (widgets parity): landscape artwork with a play-icon
-  fallback, the "name (appid)" header and the "Proton: <tool>" line.
-- Settings General (widgets parity): the Game name field shows the Steam
-  name read-only for Steam ids (it used to appear only for local games),
-  a read-only Detected Runtime row reports the Proton tool/version, and
-  the Game type row moves into the widgets field order.
-- Session history (widgets parity): bold header row (Game, Last played,
-  Sessions, Total time, Failures), per-game Sessions/Failures columns,
-  and a confirmed "Clear History..." bulk action in the footer.
-- Toolbar icon fallback: the columns button (and later buttons) pick
-  the first name the theme ships (`iconName` slot) — `view-column`
-  exists only in some themes, `table` in others.
-- Theme-proof icons: runtime chains everywhere (`view-column` →
-  `view-split-left-right` → `configure`; gamepad → `applications-games`;
-  hamburger → `application-menu`) plus our own hicolor fallbacks for
-  `view-column`/`overflow-menu` shipped by the package.
-- Per-game settings as a modal window (point 1, widgets parity): a
-  separate resizable `Window` (`WindowModal`, transient on the main
-  window) with the centered capped scrolling form; the pageStack
-  experiment is reverted (tiled wrong on a real display). Model
-  load/save/profile slots and the profile-name prompt stay as landed.
-- Settings gains Environment and Pre/Post Commands tabs (env table
-  with add/remove, shell-quoted args fields).
-- Scan, history and preferences as modal windows (point 2, widgets
-  parity): separate resizable `Window`s (`WindowModal`, transient on
-  the main window) with `open()` keeping the old call sites; the scan
-  list scrolls. Confirms/about/utilities stay small dialogs.
-- Settings Performance tab (System group with the mutually exclusive
-  GameMode pair).
-- Settings Display tab (Display Mode with Refresh + dip rule, Gamescope
-  with presets, MangoHud with config combo + New flow, RT Upscaler).
-- Settings Ludusavi tab (enable/restore/backup/override/prompts +
-  threaded coverage check) and System tab (Notifications, Idle
-  Suspend, Night Light groups); General gains the log file row.
-- Settings Wine / Proton tab (fresh prefix, winetricks verbs, Proton
-  log + Open, Wine Debug combo; off for native local games).
-- Settings Reset (factory fields, saved on Save) and Global Defaults
-  window (same tabs over the template); tray gains its Defaults entry.
-- AddSource chooser (Steam game picker opens settings for the AppID,
-  Local opens blank); save creates missing Steam configs.
-- Clone Settings To... (game picker + overwrite confirm) and Reset to
-  Global Defaults in bulk (confirm), in the game menu.
-- Env Bulk Edit (KEY=value text) and Add Preset (chooser with driver/
-  Proton tags, mismatch confirm, merge-missing).
-- Settings show config load warnings and disable tool toggles whose
-  binaries are missing (gamemoderun, gamescope, mangohud, ludusavi).
-- Launch command preview (collapsible, Refresh, wrapper line) and Diff
-  vs Defaults for the live dialog state; the settings window defaults
-  taller so tab controls stay above the fold.
-- Dependency Status box (widgets parity): the draft's custom prefix,
-  executable/hook paths and tool/Steam launch-options checks as two
-  columns of ✓/⚠/● lines, in the widgets' nested panel below the tabs,
-  with the same wording and an "Open folder" link for broken paths.
-  Refreshed with the preview; only opening the dialog scans the Steam
-  userdata.
-- Settings Display tab (widgets parity): the Display Mode, Gamescope,
-  MangoHud and RT Upscaler groups draw as centered framed sections
-  again, their checkboxes sit in the field column, and the Gamescope/
-  Upscaler option rows gained the widgets' labels.
-- Settings forms fill their panel: a `WidgetsFormLayout` sizes the label
-  column to its labels and hands the rest to the field column, so fields
-  reach the panel edge instead of a compact form centered with a hole
-  left of the labels.
-- Settings Performance/System/Ludusavi/Wine tabs (widgets parity): the
-  groups draw as centered framed sections like Display's, every form
-  fills the tab (the General tab lost its centered width cap), and the
-  Ludusavi tab becomes a widgets form — checkboxes indented into the
-  field column, "Game Name Override:"/"Coverage:" right-aligned labels
-  and the prompts note in a spanning row.
-- Settings Environment tab (widgets parity): a bold Variable/Value
-  header row over the field columns and the widgets' Add/Remove pair —
-  Remove drops the row whose field last took focus (the table selection
-  it replaces); the per-row remove buttons stay.
-- Settings window title and footer (widgets parity): the title names the
-  game (`Game Settings — <name> (<appid>)`, `Game Settings (<appid>)`
-  when unnamed) and the button box matches the widgets' — Diff vs
-  Defaults and Reset to Global Defaults lead, Save (default, save icon)
-  and Cancel close the row on the right.
-- Dialogs (widgets parity): About looks like the widgets'
-  `QMessageBox.about` (information icon, text beside it, window sized to
-  the content, one right-aligned OK), Preferences becomes a widgets
-  QFormLayout (right-aligned label column, checkboxes indented in the
-  field column, form-sized window, widgets tooltips; the
-  kirigami-addons FormCard is gone) and every dialog button row
-  right-aligns Save/OK/Add Selected as the default button (Add, Scan,
-  Import, Pre-launch, Category, Columns, editor picker, the settings
-  prompts and the profile bulk edit).
-- Profile semantics (widgets parity): Save writes to the active profile
-  target (live file keeps only the selection), dirty profile switches
-  ask to discard first, Save As/Clone/Delete confirm overwrites, Reset
-  confirms then persists factory now.
-- General tab pilot on Kirigami.FormLayout: side-by-side aligned labels
-  when wide (QFormLayout parity), stacked labels when narrow.
-- pt_BR catalog complete (719 strings, QML + Python): translator install
-  in the Kirigami app, language picker in Preferences (restart to apply).
-- Library phase: categories/tags (settings field, drawer filter, bulk
-  set, Category column), Lutris-parity columns (Last Played, Platform,
-  Runner, Wine, Install Dir), manual artwork (icon/cover/banner +
-  Steam donor fallback in the table), per-game Wine prefix
-  (point/create/clear) and compat-tool selector, launch args/cwd
-  overrides, MangoHud FPS limit (libstrangle fallback), per-game
-  audio sink with restore on exit.
-- FormLayout across settings: Pre/Post fully, Display Mode and MangoHud
-  groups, Wine fully; tables/checks-only groups and single-pair tabs
-  stay stacked (a label column would orphan their checkboxes).
-- File Export/Import (step 4): portal save picker, Export/Import menu
-  entries, one modal Import window (tarball / STL checklist /
-  predecessor copy). Lutris/Playnite/Faugus formats stay for the
-  library phase.
-- Confirms as PromptDialog (step 5): remove/cleanup/shader/history
-  (Warning) and validate (Information, issues as subtitle); actions
-  keep objectNames and fire via trigger(), cleanup keeps its checklist
-  as mainItem.
-- Column drag-reorder (step 7): title drag past a threshold drops the
-  column in view order (step-swaps, persisted); taps still sort
-  (TapHandler folded into the same gesture).
-- About as a modal window too; Ctrl+Q always quits for real
-  (Close-to-tray never blocks it, widgets parity): explicit sequence
-  at application scope, `Keys.onPressed` on every window root, and a
-  window-scoped Python filter — plus Kirigami's built-in Quit action
-  (which calls close() instead) cleared of the sequence.
-- System tray with recent games (step 6): `QApplication` migration,
-  native context menu in the tray controller (Show/Hide, recents via
-  Play, Preferences, About, Quit), close/minimize-to-tray in the shell;
-  Global Defaults entry returns with the defaults UI.
-- Drawer collapsed state persists: closing open reopens open (was
-  always forced collapsed); dead mode-switch helper removed.
-- Header bottom line spans the full width like the foot rule.
-- Rule closing the table above the status line (same 1px/0.18
-  hairline family).
-- Drawer header without the collapse button: gamepad icon toggles,
-  centered Library (balanced spacer), Kirigami built-in close row
-  off, footer buttons centered.
-- Gamepad icon (`input-gamepad`) for icon-less games and the drawer
-  handle: `applications-games` renders as card suits in some themes.
-- Drawer mode switch in the drawer footer as icon buttons (reachable
-  when the toolbar overflows; hidden with a collapsed drawer); tiny
-  pages collapse the title spacers so the icons never hide.
-- Header separator double-click autofits the column to its contents
-  (measured on the model, persisted per column, survives restarts);
-  fresh profiles and resets start fitted capped at 300px instead of
-  the old fixed widths. Header cells tile manually so fitted widths
-  apply live.
-  Separators also drag-resize (live preview, persists on release),
-  the fit counts the sort glyph and the game icon, and the game
-  column absorbs leftover width so fitted tables still fill up. A
-  horizontal bar rescues columns dragged past the edge, with the
-  header row following the scroll. Narrow windows shrink fitted
-  columns to fit (24px floors) instead of overflowing. Divider
-  gestures never sort, and
-  the release after a double-click no longer re-applies the drag
-  width over the fresh autofit.
-- `--edit` and the pre-launch `--menu` are wired to the QML settings
-  window: the launcher spawns `python -m tkarcade.gui.edit` with a
-  sanitized environment (`clean_gui_env`) and reads one JSON line
-  (`{"outcome", "appid"}`) — exit 2 means "no PySide6/display", any
-  crash reads as cancelled (never launch on unknown intent). The child
-  loads a small `Editor.qml` host that shows the settings window (with
-  Launch and Save & Launch when a game command exists, `--pick` listing
-  configured + Steam + local games) or the `PrelaunchMenu` (Launch /
-  Settings… / Cancel, `menu_timeout` countdown stopped — not resumed —
-  when Settings… opens, exactly like the widgets `MenuDialog`).
-- `--menu` accepts a positional AppID like `--edit` (`tkarcade --menu
-  588950`), and both take a configured local game id too (`tkarcade
-  --edit local-glxgears`): a lone positional naming a game — Steam
-  digits or a configured id — is read as the AppID, never as a command.
-  Before, a local id fell through to the picker (and `--menu` opened an
-  empty pre-launch menu), because only all-digit tokens were peeled.
-- Single GUI instance: the shell listens on a per-user local socket
-  (`$TMPDIR/tkarcade-gui-<uid>`, QtNetwork, no new dependency) and a
-  second launch pings it and exits 0; the primary comes back from the
-  tray (clears minimized, shows, raises, activates). A socket left
-  behind by a crash is removed and reclaimed.
-- Developer setup: `scripts/bootstrap.sh` recreates the venv (system
-  site packages), the editable install and the commit hook on a fresh
-  clone, writing only inside the working tree. `.opencode-model` is
-  versioned now, so `AI-Model:` trailers match on every machine.
-
-### Changed
-- **BREAKING**: `[artwork] donor_appid` is now
-  `[artwork] artwork_appid`, the Steam AppID whose art a game uses (it
-  does not have to be installed): a local game can borrow a Steam game's
-  images. The field is renamed "Artwork Source AppID", and the art is
-  resolved per kind (icon, cover, banner) through the manual slot, the
-  cache, Steam's own cache and the source AppID's.
-- Artwork is now fetched from Steam first: the official assets (client
-  icon, `library_600x900` capsule, `library_hero`) come from Steam's
-  public CDN and need no key. A multi-size client icon is unwrapped to
-  its 256x256 PNG, since Qt reads the 16x16 frame otherwise. SteamGridDB
-  is the community fallback and still needs a key; a new Preferences
-  setting, "Artwork Source" (`[ui] artwork_source`, `steam` by default),
-  lets a fetch try SteamGridDB first and use the official art only for
-  what the community has no entry for. `Fetch Artwork` in the
-  Artwork/Notes tab re-downloads the three kinds (so a provider change
-  takes effect) and the Status row names the provider — "Official Steam
-  Artwork" or "SteamGridDB Artwork" — while the art's copy lives in a
-  sidecar. The background fetch covers games whose source AppID is set.
-  "Find…" filters by the AppID or name already typed in the field.
-- "Clear…" (Artwork/Notes) removes the artwork downloaded for the
-  Artwork Source AppID — the cache belongs to that AppID, so every game
-  pointing there falls back together — and marks it, so the background
-  fetch stops filling it back until `Fetch Artwork` is pressed again.
-  Manual picks are untouched. The Status row now says "Artwork Cleared"
-  while that mark stands, instead of showing the game as one whose
-  artwork simply never arrived; `Fetch Artwork` still restores it.
-- The cards view's banner uses the per-game cover now and falls back to
-  the icon, so the `cover` slot has a consumer at last. The banner keeps
-  the art's own aspect and fits it whole instead of cropping a portrait
-  cover into a landscape frame; `CardsLayout` still stretches every card
-  in the row to the tallest one. The Artwork Status messages lost the
-  repeated "Use Fetch Artwork" wording, which used to wrap mid-sentence
-  next to that button at the 612 px settings minimum.
-- **BREAKING**: the per-game runtime settings live in one `[runtime]`
-  section. `[runtime] prefix` replaces `[proton] wine_prefix` (Steam
-  compatdata dir) and `[runtime] prefix_dir` (local `WINEPREFIX`), and
-  `[runtime] tool` replaces `[proton] wine_version` (Steam compat tool),
-  `[runtime] wine_binary` and `[runtime] proton_path`: the key means
-  whatever `[general] environment` needs (compatdata dir vs full prefix;
-  compat tool vs Wine binary vs `PROTONPATH`). `[proton]` disappears and
-  `winetricks_verbs`/`fresh_prefix` move to `[runtime]`. There is no
-  migration shim (pre-1.0): old files keep the stale keys as ignored
-  unknown entries (nothing reads them) and the moved settings must be
-  re-picked in Settings.
-- The game dialog drops the Launch and Compatibility tabs: Game and
-  Launch merge on General, the pre/post commands move next to the env
-  vars on Environment, and the new Runtime tab holds the environment
-  selector, the tool, the prefix, winetricks verbs, the graphics layers
-  and the Proton debug switches. System now lists Night Light before
-  Network, and the executable row reads "Game Executable:" for local
-  games and "Custom Executable (Override):" for Steam games. The other
-  tabs keep their names.
-- Local AppIDs get a proper slug. Runs of non-alphanumerics collapse into
-  one dash and apostrophes are elided, so `Bad Hero - Episode 1` becomes
-  `local-bad-hero-episode-1` instead of `local-bad-hero---episode-1`, and
-  `Hero's Rhapsody -_- Jianghu Dream` becomes
-  `local-heros-rhapsody-jianghu-dream`. Accents are folded to ASCII
-  (`Pokémon Café` → `local-pokemon-cafe`); a name with no ASCII letters
-  left (Japanese, Cyrillic, Arabic) uses a short stable hash of the name
-  (`local-1f0c3a9d`) instead of a run of underscores. IDs are still
-  generated once, when the game is added, and renaming a game never
-  changes its ID.
-- **BREAKING**: existing local AppIDs are migrated automatically once, at
-  GUI startup, and on demand with `tkarcade --migrate-ids`. The game
-  config, profiles, artwork, grid images, per-game log, winetricks state
-  and session-history lines move to the new ID, and `[artwork]
-  donor_appid` references are repointed. Prefix directories are never
-  renamed (Wine's registry holds absolute paths): the config pins the old
-  directory through `[runtime] prefix_name` instead. Steam shortcuts
-  created before this change still pass the old AppID in their launch
-  options and must be fixed by hand; a running game keeps its old ID
-  until it exits.
-- Tools → Clean Profiles is now **Clean Up Leftovers**: it still deletes
-  saved profiles of games that were removed, and now also their session
-  log, Proton logs and session-history lines. A new optional checkbox
-  deletes the Proton/Wine prefix too (off by default; Steam's
-  `compatdata` is never touched, and a prefix shared with a configured
-  game is kept).
-- **BREAKING**: the game type is explicit. `auto` and configs without a
-  `game_type` load as "not set": the settings window blocks Save until
-  Steam games pick Windows (Proton) or Linux (native), and the launcher
-  refuses to guess with exit 18. There is no migration shim (pre-1.0);
-  existing files are kept as they are, nothing is rewritten or deleted.
-  Local games now pick native, Wine or Proton via `umu-run` explicitly.
-- **BREAKING**: graphics layers combine instead of picking one.
-  `graphics.layer` is replaced by `graphics.dxvk` (bool) and
-  `graphics.vkd3d` (`"proton"`, `"wine"` or off): DXVK covers
-  D3D9/10/11 and vkd3d-proton covers D3D12, so both run in the same
-  prefix, selected per API through `WINEDLLOVERRIDES`. Settings show a
-  DXVK checkbox plus a D3D12 layer combo, and the status line/removal
-  covers both. Configs with the old key load with every layer off (no
-  migration shim, pre-1.0).
-- UI wording is Title Case across the program: labels, buttons, menus,
-  window and dialog titles, checkboxes, table columns and status
-  messages, in English and in the pt_BR catalog. Tool names keep their
-  own spelling (`wine`, `umu-run`, `winetricks`, `vkd3d-proton`,
-  `MangoHud`, `DXVK`, `logind`, `compatibilitytools.d`), command-line
-  flags and paths stay verbatim, and the "(s)"/"(ies)" plural markers
-  stay lowercase.
-- Package metadata requires `PySide6>=6.12`: Qt 6.12.0 is the first
-  branch with the fixes for CVE-2026-8168 (SVG nesting DoS),
-  CVE-2026-105923 (VectorImage null dereference) and CVE-2026-15037
-  (QDom XML injection). Tool and AppImage installs now resolve a
-  patched Qt; the Arch package already depended on 6.12.
-- vkBasalt is out of scope, roadmap included, and any successor would
-  be a separate project. The SteamTinkerLaunch importer therefore stops
-  carrying `VKBASALT_*` variables and stops counting STL's two vkBasalt
-  toggles among the ignored settings; a profile that enabled vkBasalt in
-  STL imports without it (the layer was never installed by TKArcade, so
-  the variables did nothing here).
-
-### Removed
-- Scan Steam Library… (the batch add of unconfigured Steam games) and
-  its dialog: Add Game already lists the same games and opens the full
-  settings dialog for the one picked. A per-source batch import returns
-  with the Epic/GOG sources (`TODO.md`).
-- The parked QtWidgets implementation (`src/tkarcade/widgets/` and its
-  test module): the Kirigami QML shell replaced it, the launcher already
-  opened the QML app, and the tray menu was the last piece to move.
-  `--edit`/`--menu` are wired to the QML windows through
-  `gui/edit.py` (the same subprocess protocol the widgets child used).
-- The pt_BR catalog dropped the widget strings with their sources; the
-  refresh script is one `lupdate6` pass (QML plus the tray menu) and
-  `lrelease6`, and `-no-obsolete` prunes dead entries instead of letting
-  them pile up.
-
-### Fixed
 - Header sorting now repaints the table on the first click. The proxy
   order was correct, but QtQuick's TableView did not re-request its rows
   after `QSortFilterProxyModel.sort()`, so the view stayed one order
@@ -1841,182 +2006,24 @@ Breaking config changes are called out explicitly under `Changed`.
   — the CLI, a second editor — shows up without reopening the dialog,
   and an active profile that vanished on disk is cleared.
 
-### Added
-- View switcher with per-view icons and Ctrl+1/2/3 shortcuts;
-  menu button uses the vertical ellipsis.
-- Single-row toolbar (title, centered actions, search, views,
-  columns gear, hamburger); Tools lives in the hamburger with a
-  persisted Drawer Mode section; Configure Columns dialog
-  (show/hide + Up/Down) plus header right-click.
-- List is a native table (Addons ListTableView): real header with
-  relief, centered titles and sort indicator, row selection with
-  highlight, gutter numbers; needs kirigami-addons at runtime.
-- Movable data columns (Move left/right menu, Reset Columns) with
-  order and visibility persisted to prefs; Game stays first.
-- Tools menu (Scan Steam Library, History viewer, Ludusavi, Logs,
-  Clean Profiles, Reload, Preferences, About, Quit), issues-only
-  filter, shown count in the footer, 3-button empty state, and
-  background ProtonDB/artwork refresh with an offline kill-switch.
-- Drawer options below a separator (sources stay on top) and
-  window geometry: 1280x720 default, last size/maximized restored
-  and persisted debounced.
-- Multi-selection (Ctrl toggles, Shift extends, single tap resets)
-  with toolbar Play/Add/Edit/Remove, per-game context menu (copies,
-  install/prefix folders, shader cache, ProtonDB, validate, clear
-  history, remove with profile cleanup), footer notices.
-- List matches the widgets table: plain left-aligned headers over
-  the data, single-line names (no played sub-line), row numbers in
-  an outside gutter, played hover tooltip, tier badge opens ProtonDB
-  on double-click, `gamePlayedTip` role and `openProtonDB` slot.
-- Gallery-style drawer modes (Overlay/Sidebar/Collapsible Sidebar
-  with collapse header) and gallery-style views: details list,
-  icons grid and cards (Kirigami CardsLayout) behind a split-button
-  view switcher (button cycles, arrow opens the Zoom/Sort panel);
-  uniform delegate selection overlay across views, `idAt` proxy
-  slot so keyboard navigation follows the highlight.
-- List view selection (tap + arrow keys + highlight), positional
-  `#` column, Columns menu (App ID/Played/ProtonDB/Source driven
-  by proxy flags), styled header with sort indicators.
-- Main-window UI parity in Kirigami: source drawer with counts,
-  search field, rich rows (name, ID · played, tier badge), status
-  counts. Filtering runs through a proxy model (tested in Python).
-- List view like the widgets table (Game/App ID/Played/ProtonDB/
-  Source, clickable headers, per-view row height).
-- Async native file picker: Browse never freezes the UI (worker
-  thread + result signal); `TKARCADE_VERBOSE=1` (or `--verbose`)
-  shows portal handshake debug lines.
-- Native file picker: the Add dialog uses the desktop's own picker
-  via xdg-desktop-portal (jeepney) instead of the Qt fallback.
-- Kirigami spike (branch only): QtWidgets parked under `widgets/`
-  as reference, new Kirigami list/add/launch UI in `gui/` reusing
-  the stdlib core untouched; `--gui` opens it, `--edit`/`--menu`
-  report unavailable until its settings UI lands.
-
-### Added
-- New application icon: arcade cabinet with TK screen and play
-  triangle (monochrome outline variant for the tray).
-- Double-click plays the game, middle-click opens its settings
-  (ProtonDB column still opens the page).
-- Centered main toolbar actions; window opens at 1280x720 and
-  remembers its size across runs (floored at 640x480).
-- View menu with a Main Toolbar toggle; toolbar buttons show icon
-  beside text.
-- `TKARCADE_NO_NOTIFY` kill-switch: the test suite sets it, so test
-  runs (and PKGBUILD checks) never pop desktop notifications.
-- Main window restores maximized state across runs (size kept
-  separately, never overwritten while maximized).
-- Dependency Status hides Steam-only entries for local games.
-- Display modes load on first opening the Display tab (Refresh and
-  provider/output edits still re-query).
-
-### Fixed
 - Diff vs Defaults ignores identity fields (appid, name) and the
   profile selection memory.
 
-### Added
-- Source sidebar: All/Steam/Local filter list with counts beside
-  the games table (future sources appear there on their own).
-- TKSteamLaunch import: one click copies games/profiles/defaults/
-  preferences from the predecessor XDG dirs (missing files only,
-  never overwrites) — do it early, formats still match.
-- Menu bar + slim toolbar replace the Games/Tools/Application button
-  rows (File/Game/Tools/Settings/Help; Play/Add/Edit/Remove up front).
-  Copy Launch Options and the rest of the per-game actions live only
-  in the row menu now, shown per source (no ProtonDB page for local
-  games); Validate/Clone guard empty selections.
-- Single Add Game entry: a source chooser (Steam / Local Linux)
-  replaces the per-source buttons; room for Wine and UMU later.
-- Local native Linux games: Add Local... (name + executable, unique
-  `local-<slug>` ID), direct Play (detached, same logs/history/menu
-  skip as Steam), Copy Launch Command, and exe-dir working directory.
-  Settings show the editable name and hide Steam-only bits; clone and
-  validation accept local IDs (missing custom executables flagged).
-- Game identity groundwork for local (non-Steam) games: string IDs
-  (`local-<slug>` alongside numeric Steam AppIDs), per-game display
-  names, and a Source column (Steam/Local) in the games list.
-  Steam-only lookups (ProtonDB, artwork) skip local rows.
+### Removed
 
-### Changed
-- Settings window: every tab now shares the same framed sections. General
-  splits into Game and Profile, Environment gets an "Environment
-  Variables" box that fills the tab (its Add/Bulk Edit/Add Preset/Remove
-  row stays under the frame), and the Notes box is five lines tall
-  instead of a half-page editor. The last tab is "Artwork/Notes": an
-  ampersand in a QQC2 button text is a mnemonic, and the escaped source
-  elided at the default width.
-- Compatibility stays reachable for local games: the Proton box is
-  hidden and the Wine fields are disabled with a note saying the
-  settings apply to Steam games only, instead of a greyed-out tab button.
-- Settings window: eight tabs instead of ten. The new Launch tab gathers
-  the executable, prefix, extra args, working directory, pre-launch menu
-  and log file, with the pre/post commands as a group of their own;
-  Ludusavi becomes a "Saves" group inside System and Notes sits under
-  Artwork; MangoHud and the RT upscaler join Performance; Wine/Proton
-  becomes Compatibility, split into Wine and Proton groups.
-- Settings footer blocks (Dependency Status, Launch Command Preview)
-  start collapsed: they are reference material, and expanded they cost
-  every tab a third of its height. Expanding one still persists the
-  choice for the next window.
-- Dialog bodies use a 12px layout margin, matching the widgets
-  `QDialog`/`QMessageBox` (10px under Breeze, 11px offscreen), and each
-  content-driven window height reads that margin back from its body.
-- Dialog sizes follow the widgets windows (r240): About is 396 wide
-  (400 there), Preferences 414 (420), the pre-launch chooser 468 (480)
-  with a height that hugs its content instead of a fixed 198px box, and
-  Scan (Add Games) and Import size themselves to their lists instead of
-  a fixed rectangle — the STL import buttons leave the scrolling list
-  for a widgets-style Select All / Select None / Import row, and the
-  Import window follows the page on screen (a long STL list no longer
-  stretches the backup-file page).
-- Environment tab: a game without variables opens with one empty row
-  already there (the widgets table always showed one to type into; an
-  empty key is still dropped on save), the four buttons are centered and
-  ordered Add, Bulk Edit..., Add Preset..., Remove, and every tab keeps
-  a wider gap before the Dependency Status block below it.
-- Settings bottom blocks: Dependency Status and Launch Command Preview
-  are group boxes with a centered checkbox title now (the dependency
-  list also lost its redundant second, nested frame) and unchecking
-  either one collapses the whole block, giving the tabs their room
-  back. Both choices persist (`[ui] show_dependency_status`, the
-  preview reuses the existing `show_preview`, so the Preferences dialog
-  and the dialog stay in sync).
-- The tray context menu is a QML menu now, opened at the icon through
-  the model; entries, recent games and Close/Minimize-to-tray behave
-  as before, and `Quit` still bypasses Close-to-tray. The shell still
-  builds a `QApplication`: on Plasma the tray comes from the platform
-  theme as a `KStatusNotifierItem`, which creates a `QMenu` (a widget)
-  in its constructor, so a `QGuiApplication` aborts the process inside
-  `QSystemTrayIcon.show()`.
-- TKArcade starts here as a standalone repo renamed from
-  TKSteamLaunch 1.1.1 (full history preserved, new remote).
-  **BREAKING**: config/state/cache now live under the `tkarcade`
-  XDG directories, so no settings carry over automatically.
-- Pre-0.1: `-git` is the only Arch package (normal PKGBUILD
-  returns with the 0.1.0 release); third-party recipes under
-  `packaging/arch/` stay in sync with TKSteamLaunch until this
-  project supplants it.
-- AppImage release asset now carries the version
-  (`TKArcade-<version>.AppImage`).
-
-### Changed
-- **BREAKING**: `[general] game_type` is now `[general] environment`,
-  with the same values (`proton`, `native`, `wine`, `umu`) and the same
-  launch behaviour. The field answers "how does it run", not "what is
-  it": origin (Steam/Local) and platform (Linux/Windows) are derived.
-  A config with the old key loads with the environment unset, so the
-  launcher refuses to launch (exit 18) until it is chosen again; the
-  old key stays in the file untouched (no migration shim).
-- **BREAKING**: the free `[general] platform` label is removed. The
-  Platform column no longer holds a typed label such as "PC"; it shows
-  the system the game is built for (`Linux` for `native`, `Windows`
-  otherwise), derived from the environment. Categories cover labels
-  like "Steam Deck".
-- Library and settings vocabulary follows Lutris: `Source` is now
-  `Origin` (Steam/Local), `Platform` is the target system and `Runner`
-  names the environment (`Steam Proton`, `Steam Runtime`, `Native`,
-  `Wine`, `Proton (UMU)`). Settings renames "Game Type" to
-  "Environment" and drops the platform hint from its choices, because
-  Windows is a platform, not an environment.
+- Scan Steam Library… (the batch add of unconfigured Steam games) and
+  its dialog: Add Game already lists the same games and opens the full
+  settings dialog for the one picked. A per-source batch import returns
+  with the Epic/GOG sources (`TODO.md`).
+- The parked QtWidgets implementation (`src/tkarcade/widgets/` and its
+  test module): the Kirigami QML shell replaced it, the launcher already
+  opened the QML app, and the tray menu was the last piece to move.
+  `--edit`/`--menu` are wired to the QML windows through
+  `gui/edit.py` (the same subprocess protocol the widgets child used).
+- The pt_BR catalog dropped the widget strings with their sources; the
+  refresh script is one `lupdate6` pass (QML plus the tray menu) and
+  `lrelease6`, and `-no-obsolete` prunes dead entries instead of letting
+  them pile up.
 
 ## [1.1.1] - 2026-10-05
 

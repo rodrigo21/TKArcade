@@ -92,7 +92,10 @@ section covers tags and releases only.
 
 Tags are `vVER` (annotated, signed), releases `VER` with CHANGELOG
 notes. After a tag: bump the release PKGBUILD (`pkgver` + tarball sha),
-rebuild `-git`, check upscale/presets.
+rebuild `-git`, check upscale/presets. The stable PKGBUILD sources the
+`vVER` tarball, so its `sha256sums` is filled in a follow-up commit
+once the tag exists; the tag itself cannot contain a checksum of its
+own archive.
 
 ## Packaging
 
