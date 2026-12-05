@@ -22,8 +22,14 @@ rm -f "$OUT_DIR"/TKArcade*.AppImage
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
+# The 2026 continuous appimagetool rejects the 0700 directories inside the
+# Python base image; 1.9.0 only warns, so the bundle still builds. Drop the
+# pin once appimagetool accepts that runtime again.
+APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage"
+
 pyproject-appimage \
     --output "$OUT_DIR/$NAME" \
+    --appimagekit-url "$APPIMAGETOOL_URL" \
     --work-dir "$WORK_DIR"
 chmod +x "$OUT_DIR/$NAME"
 echo "built: $OUT_DIR/$NAME"
