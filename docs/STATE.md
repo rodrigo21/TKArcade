@@ -7,20 +7,19 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`, pushed, clean. The working tree carries only the
-  maintainer's `pkgver` churn in
-  `packaging/arch/tkarcade-git/PKGBUILD`, never committed.
-- Landed: one hundred and eighteen batches. The latest: local-game
-  shortcuts move with a renamed ID and are deleted when the game leaves
-  the library. Before it: the shortcut create/remove dialog, log viewer,
+- Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
+  committed; no maintainer churn is left in the tree.
+- Landed: one hundred and twenty batches. The latest: `v1.0.0` is
+  tagged and pushed, with the grouped changelog and the stable Arch
+  package added after the tag (its tarball checksum). Before it: local
+  shortcuts follow renames/removals; the shortcut dialog, log viewer,
   selected exports and accessibility names.
-- Verified: `scripts/check.sh --qml` (899 passed) on this diff; ruff
-  clean; venv refreshed for the maintainer's test. Hosted CI covers
+- Verified: `scripts/check.sh --qml` (899 passed) on the release diff;
+  ruff clean; venv refreshed at `1.0.0.post1.dev0`. Hosted CI covers
   lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: the 1.0 gate waits on the maintainer's release call (visual
-  pass and release pass). Every real-display check passed 2026-12-02,
-  including the VNDB Release Cover row and the 500-game memory pass;
-  re-run the runbook only before a release.
+- Next: the maintainer builds the stable package and AppImage, runs the
+  display checks and publishes the GitHub release. Every real-display
+  check passed 2026-12-02; re-run the runbook before publishing.
   Playnite is parked for 3.0, only if another operating system is
   supported. Epic/GOG is 2.0, and so is the IGDB per-user credential
   review.
