@@ -9,20 +9,19 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty batches. The latest: `v1.0.0` is
-  tagged and pushed, with the grouped changelog and the stable Arch
-  package added after the tag (its tarball checksum). Before it: local
-  shortcuts follow renames/removals; the shortcut dialog, log viewer,
-  selected exports and accessibility names.
+- Landed: one hundred and twenty-one batches. The latest: the AppImage
+  build pins `appimagetool` 1.9.0 because the 2026 `continuous` tool
+  rejects the 0700 directories in the Python base image. Before it:
+  `v1.0.0` tagged and pushed, the grouped changelog and the stable Arch
+  package after the tag, and the GitHub release with the AppImage and
+  the package attached.
 - Verified: `scripts/check.sh --qml` (899 passed) on the release diff;
-  ruff clean; venv refreshed at `1.0.0.post1.dev0`. Hosted CI covers
-  lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: the maintainer builds the stable package and AppImage, runs the
-  display checks and publishes the GitHub release. Every real-display
-  check passed 2026-12-02; re-run the runbook before publishing.
-  Playnite is parked for 3.0, only if another operating system is
-  supported. Epic/GOG is 2.0, and so is the IGDB per-user credential
-  review.
+  ruff clean; the AppImage script built end to end and its bundle
+  answered `--version`. Venv refreshed at `1.0.0.post1.dev0`. Hosted CI
+  covers lint plus the non-GUI suite on 3.12 and 3.14.
+- Next: nothing before 2.0. Playnite is parked for 3.0, only if another
+  operating system is supported. Epic/GOG is 2.0, and so is the IGDB
+  per-user credential review.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
@@ -38,9 +37,9 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds belong to the maintainer. Translations
   are active: new strings need a pt_BR entry and `tests/test_i18n.py`
   must stay green.
-- Local: an earlier `makepkg -f` left a package at r810 in
-  `~/Curioso/Packages/makepkg/Packages/`; nothing is installed, and the
-  installed app stays at r799.
+- Local: the maintainer installed `tkarcade` 1.0.0 from the stable
+  package; the release AppImage is
+  `packaging/appimage/dist/TKArcade-1.0.0.AppImage`.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
