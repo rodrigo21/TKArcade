@@ -463,6 +463,11 @@ them; **New…**, **Rename…** and **Delete** manage the named ones, and
 fields only; a named profile also stores the runtime choice, the graphics
 layers and the audio sink, while its prefix and identity stay per game.
 
+**Apply Profile…** (game window and context menu) copies the chosen
+settings into a game: one game gets a per-field comparison, several use
+the group checkboxes. Only changed fields start checked; the environment
+merges, and the game's prefix and identity are never touched.
+
 **Profiles** are named snapshots per game. Selecting one changes what
 launches; saving with a profile active writes the profile and leaves Game
 Defaults pristine. **Save As...**/**Clone...** manage profiles. The dialog

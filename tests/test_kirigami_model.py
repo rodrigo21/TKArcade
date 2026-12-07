@@ -3673,6 +3673,43 @@ def test_global_profile_editor_slots(qgui_app, xdg_env):
     assert model.globalProfiles() == ["Default"]
 
 
+def test_profile_diff_and_field_apply(qgui_app, xdg_env):
+    """Only the chosen profile fields are written to a game."""
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-apply"
+    cfg.general.name = "Apply"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    cfg.env.vars = {"KEEP": "1"}
+    C.save(cfg)
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    profile.runtime.tool = "/usr/bin/wine"
+    profile.graphics.dxvk = True
+    profile.audio.sink = "hdmi"
+    profile.env.vars = {"PROFILE": "2"}
+    C.save_global_profile("Wine", profile)
+
+    model = GameListModel()
+    rows = {row["key"]: row for row in model.profileDiff("local-apply", "Wine")}
+    assert rows["runtime.tool"]["changed"] is True
+    assert rows["runtime.tool"]["profile"] == "/usr/bin/wine"
+    assert rows["graphics.dxvk"]["changed"] is True
+
+    report = model.applyProfileToGames(["local-apply"], "Wine", ["runtime.tool", "audio.sink"])
+    assert "Applied" in report
+    saved = C.load("local-apply")
+    assert saved.runtime.type == "native"
+    assert saved.runtime.tool == "/usr/bin/wine"
+    assert saved.audio.sink == "hdmi"
+    assert saved.graphics.dxvk is False
+    assert saved.env.vars == {"KEEP": "1"}
+    assert saved.general.profile == "Wine"
+
+
 def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):
     from tkarcade.gui.model import GameListModel
 

@@ -37,6 +37,9 @@ Window {
     property bool profileMode: false
     property string profileName: "Default"
     property var profileChoices: []
+
+    // Ask the shell to open Apply Profile for this game.
+    signal applyProfileRequested(string appid)
     // Name shown in the window title (widgets GameDialog set it once from
     // the Steam name / config name), not the live field text.
     property string loadedName: ""
@@ -3288,6 +3291,11 @@ Window {
             objectName: "settingsProfileBar"
             Layout.fillWidth: true
             visible: editAppid !== "" && gameSettings.profileBarVisible
+            Controls.Button {
+                objectName: "settingsApplyProfile"
+                text: qsTr("Apply Profile…")
+                onClicked: gameSettings.applyProfileRequested(editAppid)
+            }
             Controls.Label {
                 text: qsTr("Profile")
             }

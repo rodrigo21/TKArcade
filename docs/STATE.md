@@ -9,19 +9,19 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-six batches. The latest: the
-  Lutris/Faugus import has a **Profile** selector and six group
-  checkboxes; a named profile seeds each new game before the source
-  fields, unchecked groups are skipped, and existing games stay
-  untouched. Before it: the Profiles window and global profile storage.
-- Verified: `scripts/check.sh --qml` (907 passed) on this diff; ruff
-  clean; catalogs 1091 finished. Venv refreshed at `1.0.0.post6.dev0`.
+- Landed: one hundred and twenty-seven batches. The latest: **Apply
+  Profile…** copies a global profile into a game from the game window
+  and the context menu; one game gets the per-field dialog (changed
+  fields checked), several get the six group checkboxes. Before it: the
+  Profiles window and the import profile selection.
+- Verified: `scripts/check.sh --qml` (908 passed) on this diff; ruff
+  clean; catalogs 1151 finished. Venv refreshed at `1.0.0.post7.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: batch 4 of `plans/global-profiles.md`: the detailed Apply
-  Profile dialog for one game, group checkboxes for several, and the
-  entry points in the game window and context menu. Then batch 5 removes
-  the per-game profiles. Playnite is parked for 3.0, only if another
-  operating system is supported; Epic/GOG is 2.0.
+- Next: batch 5 of `plans/global-profiles.md`: remove the per-game
+  profiles (profile bar, `active_profile` launch path, import-created
+  profiles, export/cleanup) and land the migration/docs. Playnite is
+  parked for 3.0, only if another operating system is supported;
+  Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
