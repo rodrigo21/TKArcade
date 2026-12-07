@@ -6483,8 +6483,64 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     assert C.load("local-native-flow").general.name == "Native Flow"
     page = win.findChild(QObject, "gamesPage")
     assert _wait_for(lambda: page.property("notice").startswith("Imported"))
+    # A single new game opens its editor once the import dialog closes.
+    _settings_window(qgui_app)
+    editor = win.findChild(QObject, "gameSettings")
+    assert editor.property("editAppid") == "local-native-flow"
+    editor.close()
+    qgui_app.processEvents()
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_import_library_two_games_skip_editor(qgui_app, xdg_env):
+    """A multi-game import only notifies; no editor window opens."""
+    import json
+    import os
+    from pathlib import Path
+
+    from PySide6.QtCore import QObject
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtTest import QTest
+
+    data = Path(os.environ["XDG_DATA_HOME"]) / "faugus-launcher"
+    data.mkdir(parents=True)
+    (data / "games.json").write_text(
+        json.dumps(
+            [
+                {
+                    "gameid": "many-one",
+                    "title": "Many One",
+                    "path": str(data / "one"),
+                    "runner": "Linux-Native",
+                },
+                {
+                    "gameid": "many-two",
+                    "title": "Many Two",
+                    "path": str(data / "two"),
+                    "runner": "Linux-Native",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    dlg = win.findChild(QObject, "importDialog")
+    dlg.openLibrary("faugus")
+    swin = _modal_window(qgui_app, ("Import Configurations",))
+    assert _wait_for(lambda: dlg.property("libraryRows").toVariant())
+    _click(swin, "importLibraryConfirm")
+    assert _wait_for(lambda: page.property("notice").startswith("Imported 2"))
+    for _ in range(15):
+        assert not any(
+            w.isVisible() and w.objectName() == "gameSettings"
+            for w in QGuiApplication.topLevelWindows()
+        )
+        QTest.qWait(20)
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()
@@ -10088,7 +10144,7 @@ def test_metadata_window_local_without_link_searches_by_name(qgui_app, xdg_env):
     assert provider.property("currentIndex") == 0, provider.property("currentIndex")
     assert awin.findChild(QQuickItem, "settingsSearchQuery").property("text") == "Doom"
     # Back to the local game's default source for the rest of the case.
-    provider.setProperty("currentIndex", 1)
+    provider.setProperty("currentIndex", 2)
     assert QMetaObject.invokeMethod(dlg, "changeSearchSource") is True
     _click(awin, "settingsMetadataSearch")
     # The default source for a local game is VNDB, which searches by name.
@@ -10118,7 +10174,7 @@ def test_metadata_igdb_provider_and_picker(qgui_app, xdg_env):
     status = awin.findChild(QQuickItem, "settingsMetadataStatus")
     searches = []
     model.searchMetadata = lambda appid, name, title: searches.append((name, appid, title))
-    provider.setProperty("currentIndex", 2)
+    provider.setProperty("currentIndex", 1)
     assert QMetaObject.invokeMethod(dlg, "changeSearchSource") is True
 
     # Without the Twitch credential the action says so and calls nothing.

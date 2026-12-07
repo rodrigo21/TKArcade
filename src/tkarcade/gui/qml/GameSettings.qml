@@ -2234,7 +2234,7 @@ Window {
         languageFilter = ""
         searchSource = defaultMetadataProvider()
         searchSourceBox.currentIndex = Math.max(0,
-            ["steam", "vndb", "igdb"].indexOf(searchSource))
+            ["steam", "igdb", "vndb"].indexOf(searchSource))
         searchQueryField.text = nameField.text.trim()
         searchData.open(gameSettings)
         searchTabs.currentIndex = 0
@@ -2258,7 +2258,7 @@ Window {
         if (searchSource === "") {
             searchSource = defaultMetadataProvider()
             searchSourceBox.currentIndex = Math.max(0,
-                ["steam", "vndb", "igdb"].indexOf(searchSource))
+                ["steam", "igdb", "vndb"].indexOf(searchSource))
         }
         refreshArtStatus()
         searchData.open(gameSettings)
@@ -5933,8 +5933,8 @@ Window {
                             Layout.fillWidth: true
                             model: [
                                 { "text": qsTr("Steam"), "data": "steam" },
-                                { "text": qsTr("VNDB"), "data": "vndb" },
-                                { "text": qsTr("IGDB"), "data": "igdb" }
+                                { "text": qsTr("IGDB"), "data": "igdb" },
+                                { "text": qsTr("VNDB"), "data": "vndb" }
                             ]
                             textRole: "text"
                             valueRole: "data"
