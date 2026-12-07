@@ -1429,6 +1429,13 @@ Kirigami.Page {
                     orientation: Qt.Vertical
                 }
                 Controls.ToolButton {
+                    objectName: "defaultsButton"
+                    icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
+                    display: Controls.AbstractButton.IconOnly
+                    Accessible.name: qsTr("Profiles")
+                    onClicked: gamesPage.openDefaultsSettings()
+                }
+                Controls.ToolButton {
                     objectName: "prefsButton"
                     icon.name: gameModel.iconName(["preferences-system", "configure", "settings-configure"])
                     display: Controls.AbstractButton.IconOnly
@@ -1437,13 +1444,6 @@ Kirigami.Page {
                         prefsDialog.load()
                         prefsDialog.open()
                     }
-                }
-                Controls.ToolButton {
-                    objectName: "defaultsButton"
-                    icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
-                    display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Profiles")
-                    onClicked: gamesPage.openDefaultsSettings()
                 }
                 Controls.ToolSeparator {
                     orientation: Qt.Vertical

@@ -9,12 +9,11 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-eight batches. The latest: global
-  profiles replace the per-game snapshots (Profiles window, import
-  selection, per-field Apply Profile, spaces in names); the per-game
-  profile bar, `active_profile` launch path, import-created profiles and
-  profile exports are gone. Before it: the three global-profile UI
-  batches.
+- Landed: one hundred and twenty-nine batches. The latest: the header
+  toolbar puts **Profiles** before **Preferences**. Before it: global
+  profiles replaced the per-game snapshots; the profile bar,
+  `active_profile` launch path, import-created profiles and profile
+  exports are gone.
 - Verified: `scripts/check.sh --qml` (898 passed) on this diff; ruff
   clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post8.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
