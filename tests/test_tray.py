@@ -126,7 +126,7 @@ def test_menu_interleaves_recents_and_defaults(qgui_app, xdg_env):
             "Show / Hide",
             "Doom 3 (1h)",
             "Doom (30m)",
-            "Global Defaults...",
+            "Profiles...",
             "Preferences...",
             "About...",
             "Quit",
@@ -166,7 +166,7 @@ def test_menu_refreshes_recents_on_about_to_show(qgui_app, xdg_env):
         assert _menu_texts(ctl.menu) == [
             "Show / Hide",
             "Doom 3 (1h)",
-            "Global Defaults...",
+            "Profiles...",
             "Preferences...",
             "About...",
             "Quit",

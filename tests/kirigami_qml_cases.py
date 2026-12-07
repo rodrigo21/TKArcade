@@ -4994,7 +4994,7 @@ def test_header_global_defaults_button(qgui_app, xdg_env):
     dlg = win.findChild(QObject, "gameSettings")
     assert dlg.property("defaultsMode") is True
     assert dlg.property("visible") is True
-    dswin = _modal_window(qgui_app, ("Global Defaults",))
+    dswin = _modal_window(qgui_app, ("Profiles — Default",))
     assert (
         dswin.findChild(QQuickItem, "settingsReset").property("text") == "Reset to Factory Defaults"
     )
@@ -6496,6 +6496,58 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     qgui_app.processEvents()
 
 
+def test_import_library_applies_profile(qgui_app, xdg_env):
+    """The import profile seeds new games; unchecked groups stay out."""
+    import json
+    import os
+    from pathlib import Path
+
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    profile = C.GameConfig()
+    profile.graphics.dxvk = True
+    profile.audio.sink = "hdmi"
+    profile.env.vars = {"PROFILE_VAR": "2"}
+    C.save_global_profile("Wine", profile)
+    data = Path(os.environ["XDG_DATA_HOME"]) / "faugus-launcher"
+    data.mkdir(parents=True)
+    (data / "games.json").write_text(
+        json.dumps(
+            [
+                {
+                    "gameid": "profiled",
+                    "title": "Profiled",
+                    "path": str(data / "profiled"),
+                    "runner": "Linux-Native",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dlg = win.findChild(QObject, "importDialog")
+    dlg.openLibrary("faugus")
+    swin = _modal_window(qgui_app, ("Import Configurations",))
+    assert _wait_for(lambda: dlg.property("libraryRows").toVariant())
+    combo = swin.findChild(QQuickItem, "importProfile")
+    assert combo.property("count") == 2
+    dlg.setProperty("libraryProfile", "Wine")
+    dlg.setProperty("libraryGroups", ["commands", "system", "runtime", "audio"])
+    _click(swin, "importLibraryConfirm")
+    assert _wait_for(lambda: C.game_file("local-profiled").is_file())
+    cfg = C.load("local-profiled")
+    assert cfg.env.vars.get("PROFILE_VAR") == "2"
+    assert cfg.audio.sink == "hdmi"
+    assert cfg.graphics.dxvk is False
+    assert cfg.general.profile == "Wine"
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_import_library_two_games_skip_editor(qgui_app, xdg_env):
     """A multi-game import only notifies; no editor window opens."""
     import json
@@ -6906,7 +6958,7 @@ def test_settings_ludusavi_open_button(qgui_app, xdg_env, monkeypatch):
     # offers it too, while Coverage stays a per-game action.
     dlg.openDefaults()
     QTest.qWait(150)
-    dswin = _modal_window(qgui_app, ("Global Defaults",))
+    dswin = _modal_window(qgui_app, ("Profiles — Default",))
     dswin.findChild(QQuickItem, "settingsTabs").setProperty("currentIndex", TAB_SYSTEM)
     QTest.qWait(150)
     assert dswin.findChild(QQuickItem, "luOpen").isVisible()
@@ -7411,6 +7463,53 @@ def test_settings_winetricks_verbs_ui(qgui_app, xdg_env, fake_bin):
     qgui_app.processEvents()
 
 
+def test_profiles_window_crud(qgui_app, xdg_env):
+    """Profiles creates, saves, renames and deletes a named preset."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    dlg.openProfiles("Default")
+    swin = _modal_window(qgui_app, ("Profiles — Default",))
+    combo = swin.findChild(QQuickItem, "settingsProfilesChoice")
+    assert combo.property("count") == 1
+
+    _click(swin, "settingsGlobalNew")
+    prompt = _confirm_window(qgui_app, "settingsNamePrompt")
+    prompt.findChild(QQuickItem, "settingsPromptField").setProperty("text", "RPG")
+    dlg.acceptProfileName()
+    swin = _modal_window(qgui_app, ("Profiles — RPG",))
+    assert dlg.property("profileMode") is True
+    runtime = swin.findChild(QQuickItem, "settingsRuntimeType")
+    assert runtime.property("count") == 3, runtime.property("count")
+    runtime.setProperty("currentIndex", 2)
+    dlg.save()
+    dlg.openProfiles("RPG")
+    swin = _modal_window(qgui_app, ("Profiles — RPG",))
+    assert swin.findChild(QQuickItem, "settingsRuntimeType").property("currentIndex") == 2
+
+    _click(swin, "settingsGlobalRename")
+    prompt = _confirm_window(qgui_app, "settingsNamePrompt")
+    field = prompt.findChild(QQuickItem, "settingsPromptField")
+    assert field.property("text") == "RPG"
+    field.setProperty("text", "Story")
+    dlg.acceptProfileName()
+    swin = _modal_window(qgui_app, ("Profiles — Story",))
+
+    _click(swin, "settingsGlobalDelete")
+    _confirm_window(qgui_app, "settingsConfirm")
+    dlg.acceptConfirm()
+    swin = _modal_window(qgui_app, ("Profiles — Default",))
+    model = engine.rootContext().contextProperty("gameModel")
+    assert model.globalProfiles() == ["Default"]
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_settings_defaults_and_reset_flow(qgui_app, xdg_env):
     """Reset applies the Global Defaults template; Defaults edits it."""
     from PySide6.QtCore import QObject, QPointF, Qt
@@ -7469,7 +7568,7 @@ def test_settings_defaults_and_reset_flow(qgui_app, xdg_env):
     assert C.list_profiles("local-doom") == ["keepme"]
     dlg.openDefaults()
     qgui_app.processEvents()
-    dswin = _modal_window(qgui_app, ("Global Defaults",))
+    dswin = _modal_window(qgui_app, ("Profiles — Default",))
     # The defaults editor offers the widgets "Reset to Factory Defaults".
     reset = dswin.findChild(QQuickItem, "settingsReset")
     assert reset.property("visible") is True

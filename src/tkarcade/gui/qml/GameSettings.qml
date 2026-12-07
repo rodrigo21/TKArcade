@@ -14,7 +14,7 @@ Window {
     id: gameSettings
     objectName: "gameSettings"
     title: defaultsMode
-        ? qsTr("Global Defaults")
+        ? qsTr("Profiles — %1").arg(profileName || "Default")
         : (editAppid === ""
             ? qsTr("Add Game")
             : (loadedName !== ""
@@ -32,6 +32,11 @@ Window {
 
     property string editAppid: ""
     property bool defaultsMode: false
+    // The Profiles window: defaultsMode edits the named preset instead of
+    // the Default template. Default keeps the launch-only field set.
+    property bool profileMode: false
+    property string profileName: "Default"
+    property var profileChoices: []
     // Name shown in the window title (widgets GameDialog set it once from
     // the Steam name / config name), not the live field text.
     property string loadedName: ""
@@ -280,22 +285,32 @@ Window {
         Qt.callLater(fitToScreen)
     }
 
-    function openDefaults() {
-        editAppid = ""
+    function openProfiles(name) {
+        name = name || "Default"
+        profileChoices = gameModel.globalProfiles()
+        if (profileChoices.indexOf(name) < 0) {
+            name = "Default"
+        }
+        profileName = name
+        profileMode = name !== "Default"
         defaultsMode = true
-        fields = gameModel.loadDefaults()
+        editAppid = ""
+        fields = gameModel.loadProfileEditor(name)
         pushToControls()
+        profilesBox.currentIndex = Math.max(0, profileChoices.indexOf(name))
+        lastLoaded = snapshot()
         refreshNewerFlag()
         errorText = ""
-        // Details only explains what stays per game: the template's fields
-        // start on Execution (Launch).
+        // Execution first: named profiles start at the runtime choice.
         tabBar.currentIndex = 1
         gameModel.watchDialogKeys(gameSettings)
         fitToScreen()
         visible = true
-        // Re-run once mapped: the work area is only known after the
-        // window lands on a screen.
         Qt.callLater(fitToScreen)
+    }
+
+    function openDefaults() {
+        openProfiles("Default")
     }
 
     // Close reporting a user outcome, for the standalone editor (gui/edit.py):
@@ -337,6 +352,10 @@ Window {
     // Widgets _refresh_newer_flag: the live file, the active profile file
     // or the Global Defaults template, whichever the dialog is showing.
     function refreshNewerFlag() {
+        if (profileMode) {
+            newerVersion = false
+            return
+        }
         newerVersion = gameModel.needsNewerApp(
             defaultsMode ? "" : editAppid, defaultsMode ? "" : dialogProfile)
     }
@@ -344,7 +363,7 @@ Window {
     // Read-only runtime row; tracks the Runtime combo so switching
     // clears it (Steam) or names the local Wine/umu runtime.
     function runtimeValues() {
-        return (defaultsMode || (fields.is_steam || false))
+        return (defaultsMode && !profileMode) || (fields.is_steam || false)
             ? ["proton", "native"]
             : ["native", "umu", "wine"]
     }
@@ -1403,7 +1422,7 @@ Window {
     }
 
     function isDirty() {
-        return !defaultsMode && snapshot() !== lastLoaded
+        return (profileMode || !defaultsMode) && snapshot() !== lastLoaded
     }
 
     function profileRows(names) {
@@ -1499,6 +1518,14 @@ Window {
         if (confirmPurpose === "discardSwitch") {
             confirmDialog.close()
             switchProfile(pendingProfile)
+        } else if (confirmPurpose === "discardGlobal") {
+            confirmDialog.close()
+            openProfiles(pendingProfile)
+        } else if (confirmPurpose === "deleteGlobal") {
+            confirmDialog.close()
+            if (gameModel.deleteGlobalProfile(profileName)) {
+                openProfiles("Default")
+            }
         } else if (confirmPurpose === "overwriteProfile") {
             confirmDialog.close()
             if (!gameModel.saveGameProfile(editAppid, pendingName, collect())) {
@@ -2835,6 +2862,15 @@ Window {
             settingsError.text = qsTr("Release Date Must Be YYYY-MM-DD, YYYY-MM or YYYY.")
             return false
         }
+        if (profileMode) {
+            if (!gameModel.saveProfileEditor(profileName, collect())) {
+                settingsError.text = qsTr("Could Not Save the Profile.")
+                return false
+            }
+            lastLoaded = snapshot()
+            newerVersion = false
+            return true
+        }
         if (defaultsMode) {
             if (!gameModel.saveDefaults(collect())) {
                 settingsError.text = qsTr("Could Not Save the Defaults.")
@@ -2899,10 +2935,58 @@ Window {
         namePrompt.open(gameSettings)
     }
 
+    function askGlobalProfileName(purpose) {
+        pendingPrompt = purpose
+        pendingName = ""
+        promptField.text = purpose === "renameGlobal" ? profileName : ""
+        promptError.text = ""
+        namePrompt.open(gameSettings)
+    }
+
+    function switchGlobalProfile(index) {
+        var name = index >= 0 ? gameSettings.profileChoices[index] : "Default"
+        if (name === profileName) {
+            return
+        }
+        if (isDirty()) {
+            pendingProfile = name
+            setupConfirm("discardGlobal", qsTr("Unsaved Changes"),
+                qsTr("Discard the Unsaved Changes to Profile '%1'?").arg(profileName),
+                qsTr("Discard"))
+            confirmDialog.softIcon = true
+            confirmDialog.open(gameSettings)
+            profilesBox.currentIndex = Math.max(0, gameSettings.profileChoices.indexOf(profileName))
+            return
+        }
+        openProfiles(name)
+    }
+
     function acceptProfileName() {
         var name = promptField.text.trim()
         if (name === "") {
             promptError.text = qsTr("Give the Profile a Name.")
+            return
+        }
+        if (pendingPrompt === "newGlobal" || pendingPrompt === "renameGlobal") {
+            if (name === "Default") {
+                promptError.text = qsTr("Default Is Reserved.")
+                return
+            }
+            if (pendingPrompt === "newGlobal") {
+                if (gameModel.globalProfileExists(name)) {
+                    promptError.text = qsTr("A Profile with This Name Already Exists.")
+                    return
+                }
+                if (!gameModel.saveProfileEditor(name, collect())) {
+                    promptError.text = qsTr("Could Not Save the Profile.")
+                    return
+                }
+            } else if (!gameModel.renameGlobalProfile(profileName, name)) {
+                promptError.text = qsTr("Could Not Rename the Profile.")
+                return
+            }
+            namePrompt.close()
+            openProfiles(name)
             return
         }
         if (pendingPrompt === "mhName") {
@@ -3163,6 +3247,43 @@ Window {
         }
         // Profile is a preset of the whole config, not of one tab: its
         // controls sit above the TabBar and stay reachable everywhere.
+        RowLayout {
+            objectName: "settingsProfilesBar"
+            Layout.fillWidth: true
+            visible: defaultsMode
+            Controls.Label {
+                text: qsTr("Profile")
+            }
+            AppComboBox {
+                id: profilesBox
+                objectName: "settingsProfilesChoice"
+                Layout.fillWidth: true
+                model: gameSettings.profileChoices
+                onActivated: (index) => gameSettings.switchGlobalProfile(index)
+            }
+            Controls.Button {
+                objectName: "settingsGlobalNew"
+                text: qsTr("New…")
+                onClicked: gameSettings.askGlobalProfileName("newGlobal")
+            }
+            Controls.Button {
+                objectName: "settingsGlobalRename"
+                text: qsTr("Rename…")
+                enabled: gameSettings.profileMode
+                onClicked: gameSettings.askGlobalProfileName("renameGlobal")
+            }
+            Controls.Button {
+                objectName: "settingsGlobalDelete"
+                text: qsTr("Delete")
+                enabled: gameSettings.profileMode
+                onClicked: {
+                    gameSettings.setupConfirm("deleteGlobal", qsTr("Delete Profile"),
+                        qsTr("Delete Profile '%1'? This Cannot Be Undone.").arg(gameSettings.profileName),
+                        qsTr("Delete"))
+                    confirmDialog.open(gameSettings)
+                }
+            }
+        }
         RowLayout {
             objectName: "settingsProfileBar"
             Layout.fillWidth: true
@@ -4008,11 +4129,13 @@ Window {
                             visible: defaultsMode
                             wrapMode: Text.WordWrap
                             horizontalAlignment: Text.AlignHCenter
-                            text: qsTr("Runtime, Prefix and Graphics Switches Are Per Game; Set Them in the Game's Settings.")
+                            text: profileMode
+                                ? qsTr("Only the Runtime Choice Is Shared; Prefix and Verbs Stay per Game.")
+                                : qsTr("Runtime, Prefix and Graphics Switches Are Per Game; Set Them in the Game's Settings.")
                         }
                         SectionBox {
                             title: qsTr("Runtime")
-                            visible: !defaultsMode
+                            visible: !defaultsMode || profileMode
                             Layout.fillWidth: true
                             WidgetsFormLayout {
                                 id: runtimeForm
@@ -4025,7 +4148,8 @@ Window {
                                     // The origin decides the choices: Steam
                                     // games use the Steam Proton runtime, local
                                     // games their own Wine or umu-run Proton.
-                                    model: (defaultsMode || (fields.is_steam || false))
+                                    model: (defaultsMode && !profileMode)
+                                        || (fields.is_steam || false)
                                         ? [qsTr("Proton"), qsTr("Native (Steam Runtime)")]
                                         : [
                                             qsTr("Native"),
@@ -4170,7 +4294,8 @@ Window {
                                 // the minimum window width.
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    visible: !defaultsMode && !(fields.is_steam || false)
+                                    visible: (!defaultsMode || profileMode)
+                                        && !(fields.is_steam || false)
                                         && gameSettings.runtimeKind() === "native"
                                         && steamRuntimeHint.text !== ""
                                     Controls.Label {
@@ -4498,8 +4623,16 @@ Window {
                             Layout.fillWidth: true
                             // Only a plain Wine prefix takes the layers: umu
                             // and Proton ship their own DXVK/vkd3d.
-                            visible: !defaultsMode && !gameSettings.wineAvailable
-                                && gameSettings.runtimeKind() === "wine"
+                            visible: profileMode || (!defaultsMode
+                                && !gameSettings.wineAvailable
+                                && gameSettings.runtimeKind() === "wine")
+                            Controls.Label {
+                                objectName: "settingsGraphicsProfileNote"
+                                visible: profileMode
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Applied Only to Wine/umu Games; Proton and Native Ignore These Layers.")
+                            }
                             WidgetsFormLayout {
                                 id: graphicsForm
                                 labelWidth: executionColumn.labelWidth
@@ -4580,6 +4713,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !profileMode
                                     Controls.Label {
                                         objectName: "settingsGfxStatus"
                                         Layout.fillWidth: true
@@ -4610,13 +4744,13 @@ Window {
                         SectionBox {
                             title: qsTr("Debug")
                             Layout.fillWidth: true
-                            visible: !defaultsMode && gameSettings.wineAvailable
+                            visible: profileMode || (!defaultsMode && gameSettings.wineAvailable)
                             WidgetsFormLayout {
                                 id: debugForm
                                 labelWidth: executionColumn.labelWidth
                                 Layout.fillWidth: true
                                 RowLayout {
-                                    visible: editAppid !== ""
+                                    visible: editAppid !== "" || profileMode
                                     Layout.fillWidth: true
                                     Controls.CheckBox {
                                         id: ptLog
@@ -4628,6 +4762,7 @@ Window {
                                     }
                                     Controls.Button {
                                         objectName: "ptLogOpen"
+                                        visible: editAppid !== ""
                                         Layout.preferredWidth: gameSettings.runtimeButtonWidth
                                         Layout.minimumWidth: gameSettings.runtimeButtonWidth
                                         text: qsTr("Open")
@@ -5197,7 +5332,7 @@ Window {
                                 Layout.fillWidth: true
                                 // The sink is per game; no empty frame in the
                                 // defaults editor.
-                                visible: !defaultsMode
+                                visible: !defaultsMode || profileMode
                                 WidgetsFormLayout {
                                     id: audioForm
                                     labelWidth: sysForm.labelWidth
@@ -5461,7 +5596,11 @@ Window {
     DialogWindow {
         id: namePrompt
         objectName: "settingsNamePrompt"
-        title: pendingPrompt === "mhName" ? qsTr("New MangoHud Configuration") : (pendingPrompt === "clone" ? qsTr("Clone Profile") : qsTr("Save Profile"))
+        title: pendingPrompt === "mhName" ? qsTr("New MangoHud Configuration")
+            : (pendingPrompt === "clone" ? qsTr("Clone Profile")
+                : (pendingPrompt === "renameGlobal" ? qsTr("Rename Profile")
+                    : (pendingPrompt === "newGlobal" ? qsTr("New Profile")
+                        : qsTr("Save Profile"))))
         onAccepted: gameSettings.acceptProfileName()
         Controls.TextField {
             id: promptField

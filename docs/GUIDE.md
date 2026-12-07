@@ -456,6 +456,13 @@ chosen status appears as a colored disc in the list and a pill on cards.
 
 ### Profiles and Global Defaults
 
+**Profiles…** in the header and the tray edits the **Default** template
+and the named global profiles. The selector at the top switches between
+them; **New…**, **Rename…** and **Delete** manage the named ones, and
+**Save** writes the profile on screen. Default keeps the launch-behaviour
+fields only; a named profile also stores the runtime choice, the graphics
+layers and the audio sink, while its prefix and identity stay per game.
+
 **Profiles** are named snapshots per game. Selecting one changes what
 launches; saving with a profile active writes the profile and leaves Game
 Defaults pristine. **Save As...**/**Clone...** manage profiles. The dialog
@@ -481,7 +488,9 @@ games start checked, games already in the library start unchecked, are
 marked **In Library** and import as a `lutris`/`faugus` profile. Runners
 without a TKArcade equivalent are disabled with the reason. Importing a
 single new game opens its settings window; a larger import only reports
-how many were created.
+how many were created. A **Profile** selector and the group checkboxes
+seed the new games before the source fields; unchecked groups are
+skipped.
 
 An imported game keeps the other launcher's WINEPREFIX
 (`[runtime] prefix_exact`), arguments, environment, hooks,

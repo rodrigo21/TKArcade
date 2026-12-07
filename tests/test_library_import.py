@@ -593,6 +593,40 @@ def test_profile_base_keeps_the_live_config(xdg_env):
     assert cfg.mangohud.config_file == "No_Display.conf"
 
 
+def test_import_applies_global_profile_groups(xdg_env, monkeypatch):
+    """A selected profile seeds the new game before the source fields."""
+    game = li.LibraryGame(
+        source="faugus",
+        source_id="profiled",
+        name="Profiled",
+        exe="/games/profiled.exe",
+        runtime="",
+        env={"GAME_VAR": "1"},
+    )
+    monkeypatch.setattr(li, "candidates", lambda source: ([li.Candidate(game)], ""))
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    profile.runtime.tool = "/usr/bin/wine"
+    profile.graphics.dxvk = True
+    profile.audio.sink = "hdmi"
+    profile.env.vars = {"PROFILE_VAR": "2"}
+    result = li.import_games(
+        "faugus",
+        ["profiled"],
+        profile=profile,
+        groups=["commands", "runtime", "graphics", "audio"],
+        profile_name="Wine",
+    )
+    assert len(result.created) == 1
+    cfg = C.load(result.created[0])
+    assert cfg.runtime.type == "wine"
+    assert cfg.runtime.tool == "/usr/bin/wine"
+    assert cfg.graphics.dxvk is True
+    assert cfg.audio.sink == "hdmi"
+    assert cfg.env.vars == {"GAME_VAR": "1", "PROFILE_VAR": "2"}
+    assert cfg.general.profile == "Wine"
+
+
 def test_faugus_title_version_splits(xdg_env):
     _write_faugus(
         xdg_env,

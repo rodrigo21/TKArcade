@@ -1440,9 +1440,9 @@ Kirigami.Page {
                 }
                 Controls.ToolButton {
                     objectName: "defaultsButton"
-                    icon.name: gameModel.iconName(["settings-configure", "document-properties", "configure"])
+                    icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
                     display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Global Defaults")
+                    Accessible.name: qsTr("Profiles")
                     onClicked: gamesPage.openDefaultsSettings()
                 }
                 Controls.ToolSeparator {
