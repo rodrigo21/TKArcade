@@ -1837,6 +1837,7 @@ def test_metadata_batch_searches_and_flags_only_the_exact_title(qgui_app, xdg_en
     exact = C.GameConfig()
     exact.general.appid = "local-doom"
     exact.general.name = "DOOM"
+    exact.metadata.date = "1993-12-10"
     C.save(exact)
     near = C.GameConfig()
     near.general.appid = "local-doom2"
@@ -1865,6 +1866,9 @@ def test_metadata_batch_searches_and_flags_only_the_exact_title(qgui_app, xdg_en
     assert (row["state"], row["exact"], row["searched"]) == ("ok", True, True)
     assert row["match"] == "DOOM (1993)"
     assert row["target"] == "2280"
+    assert model._same_title("DOOM", "DOOM (2016)", "1993") is False
+    assert model._same_title("DOOM", "DOOM (1993)", "1993") is True
+    assert model._same_title("DOOM", "DOOM (1993)", "") is False
     row = model._metadata_batch_row("local-doom2", "steam")
     assert (row["state"], row["exact"]) == ("ok", False)
     row = model._metadata_batch_row("local-filled", "steam")
@@ -6117,3 +6121,47 @@ def test_stored_images_keeps_a_kind_named_game_cover(xdg_env):
     cover.parent.mkdir(parents=True, exist_ok=True)
     cover.write_bytes(b"x")
     assert (cover, "cover") in artio.stored_images()
+
+
+def test_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui import model as M
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-vn"
+    cfg.metadata.vndb_id = "v2002"
+    cfg.metadata.vndb_release = "r1234"
+    C.save(cfg)
+    calls = []
+    monkeypatch.setattr(
+        M.metamod,
+        "download",
+        lambda provider, appid, target="", release="": (
+            calls.append((provider, target, release)) or {"description": "Syn"}
+        ),
+    )
+    row = M.GameListModel()._metadata_batch_row("local-vn", "vndb")
+    assert row["searched"] is False
+    assert calls == [("vndb", "v2002", "r1234")]
+
+
+def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui import model as M
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-vn"
+    cfg.metadata.vndb_id = "v2002"
+    cfg.metadata.vndb_release = "r1234"
+    C.save(cfg)
+    calls = []
+    monkeypatch.setattr(
+        M.metamod,
+        "download",
+        lambda provider, appid, target="", release="": (
+            calls.append(release) or {"description": "Syn"}
+        ),
+    )
+    message = M.GameListModel().applyMetadataBatch(
+        [{"id": "local-vn", "provider": "vndb", "target": "v2002", "searched": False}]
+    )
+    assert calls == ["r1234"]
+    assert "Filled 1" in message

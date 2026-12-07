@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -167,7 +168,7 @@ def _token(client_id: str, secret: str, timeout: int = 15) -> str:
     return token
 
 
-def _query(body: str, timeout: int = 15) -> list[dict]:
+def _query(body: str, timeout: int = 15, retry: bool = True) -> list[dict]:
     """One Apicalypse query; [] on a missing key, a failure or a bad answer."""
     client_id, secret = credentials()
     if not (client_id and secret):
@@ -189,6 +190,14 @@ def _query(body: str, timeout: int = 15) -> list[dict]:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403) and retry:
+            # Twitch revoked or rotated the token: a cached one would fail
+            # every query until its expiry, with no way back from the UI.
+            _token_path().unlink(missing_ok=True)
+            return _query(body, timeout, retry=False)
+        log.debug("igdb request failed: %s", e)
+        return []
     except Exception as e:
         log.debug("igdb request failed: %s", e)
         return []
