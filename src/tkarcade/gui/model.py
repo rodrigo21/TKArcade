@@ -1379,7 +1379,7 @@ class GameListModel(QAbstractTableModel):
                 cfg.general.name = str(data.get("name", "")).strip()
         is_new = not cfgmod.game_file(appid).is_file()
         old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
-        self._apply_map(cfg, data)
+        self._apply_map(cfg, data, old_name)
         try:
             cfgmod.save(cfg)
         except Exception as e:
@@ -1451,11 +1451,13 @@ class GameListModel(QAbstractTableModel):
         return cfg
 
     @staticmethod
-    def _pin_prefix_name(cfg) -> None:
+    def _pin_prefix_name(cfg, previous_name: str = "") -> None:
         """Pin the folder name derived from the game name.
 
         A rename must never move the prefix, so the derived name is kept
         in ``[runtime] prefix_name`` (the dialog shows it from then on).
+        A rename of an unpinned game pins the name the prefix was created
+        with, not the new one.
         """
         if (
             cfg.runtime.prefix_exact
@@ -1463,12 +1465,12 @@ class GameListModel(QAbstractTableModel):
             or steammod.is_steam_id(cfg.general.appid)
         ):
             return
-        stem = xdg.folder_stem(cfg.general.name)
+        stem = xdg.folder_stem(previous_name or cfg.general.name)
         if stem:
             cfg.runtime.prefix_name = stem
 
     @staticmethod
-    def _apply_map(cfg, data: dict) -> None:
+    def _apply_map(cfg, data: dict, previous_name: str = "") -> None:
         """Write settings form fields into a config (no save, no refresh)."""
         cfg.general.custom_executable = str(data.get("custom_executable", "")).strip()
         cfg.runtime.type = cfgmod.normalize_runtime(data.get("runtime_type", ""))
@@ -1489,7 +1491,7 @@ class GameListModel(QAbstractTableModel):
             and not steammod.is_steam_id(cfg.general.appid)
         )
         cfg.runtime.prefix_name = str(data.get("runtime_prefix_name", "")).strip()
-        GameListModel._pin_prefix_name(cfg)
+        GameListModel._pin_prefix_name(cfg, previous_name)
         cfg.runtime.tool = str(data.get("runtime_tool", "")).strip()
         cfg.runtime.steam_runtime = cfgmod.normalize_steam_runtime(
             data.get("runtime_steam_runtime", "")
@@ -3793,7 +3795,7 @@ class GameListModel(QAbstractTableModel):
             if not raw:
                 skipped.append(appid)
                 continue
-            cfg, report = stimod.map_to_gameconfig(appid, raw)
+            cfg, report = stimod.map_to_gameconfig(appid, raw, base=cfgmod.load(appid))
             try:
                 cfgmod.save(cfg)
             except Exception as e:

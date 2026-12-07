@@ -1,5 +1,6 @@
 """SteamTinkerLaunch importer: parsing, mapping, AppID matching."""
 
+from tkarcade import config as cfgmod
 from tkarcade import stl_import as sti
 
 
@@ -80,6 +81,19 @@ def test_map_customcmd_as_pre_with_args():
     assert cfg.pre_post.pre_command == "/s/helper"
     assert cfg.pre_post.pre_args == ["--a", "--b"]
     assert any("alongside" in note for note in report)
+
+
+def test_map_keeps_fields_the_stl_file_does_not_set():
+    base = cfgmod.GameConfig()
+    base.general.appid = "steam-64"
+    base.general.name = "Doom 3"
+    base.metadata.tags = ["classic"]
+    base.notes.text = "Hand-written note."
+    cfg, _ = sti.map_to_gameconfig("steam-64", {"USEGAMEMODERUN": "1"}, base=base)
+    assert cfg.general.name == "Doom 3"
+    assert cfg.metadata.tags == ["classic"]
+    assert cfg.notes.text == "Hand-written note."
+    assert cfg.gamemode.feral_gamemode is True
 
 
 def test_map_empty_and_unknown_winedebug():

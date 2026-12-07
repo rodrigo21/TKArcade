@@ -1450,6 +1450,24 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
     assert model.renameGameId("local-doom-ii", other)["error"] == "That ID Is Already Taken."
 
 
+def test_rename_pins_the_prefix_folder_in_use(qgui_app, xdg_env, tmp_path):
+    """Renaming an unpinned game keeps the prefix its name had before."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    exe = tmp_path / "doom"
+    exe.write_text("#!/bin/sh\n")
+    model = GameListModel()
+    appid = model.addLocal("Doom", str(exe))
+    cfg = C.load(appid)
+    cfg.runtime.prefix_name = ""  # a game created before the pin existed
+    C.save(cfg)
+
+    renamed = model.saveGame(appid, {"name": "Doom II"})
+    assert renamed == "local-doom-ii"
+    assert C.load(renamed).runtime.prefix_name == xdg.folder_stem("Doom")
+
+
 def test_settings_save_keeps_a_custom_winedebug(qgui_app, xdg_env):
     """A hand-written WINEDEBUG value survives an unrelated dialog save."""
     from tkarcade.gui.model import GameListModel
@@ -3520,6 +3538,8 @@ def test_stl_import_flow(qgui_app, xdg_env, monkeypatch):
     monkeypatch.setattr(steammod, "list_games", lambda: [("steam-99", "Doom 3")])
     cfg = C.GameConfig()
     cfg.general.appid = "steam-99"
+    cfg.general.name = "Doom 3"
+    cfg.metadata.tags = ["classic"]
     C.save(cfg)
     stl_id = Path(os.environ["XDG_CONFIG_HOME"]) / "steamtinkerlaunch" / "gamecfgs" / "id"
     stl_id.mkdir(parents=True)
@@ -3527,7 +3547,10 @@ def test_stl_import_flow(qgui_app, xdg_env, monkeypatch):
     model = GameListModel()
     assert model.stlCandidates() == [["steam-99", "Doom 3"]]
     assert "Applied the SteamTinkerLaunch Settings" in model.importStl(["steam-99"])
-    assert C.load("steam-99").general.appid == "steam-99"
+    imported = C.load("steam-99")
+    assert imported.general.appid == "steam-99"
+    assert imported.general.name == "Doom 3"
+    assert imported.metadata.tags == ["classic"]
     assert "Skipped" in model.importStl(["steam-100"])
     assert model.importStl([]) == "Nothing Selected."
 
