@@ -6108,12 +6108,13 @@ class GameListModel(QAbstractTableModel):
         return "", ""
 
     @staticmethod
-    def _same_title(left: str, right: str) -> bool:
+    def _same_title(left: str, right: str, known_year: str = "") -> bool:
         """Whether a searched candidate is this game, not a sequel.
 
         Case, accents and punctuation are ignored. A provider label that
-        adds a release year (``DOOM (1993)``) still counts; a subtitle or
-        an edition suffix leaves the match to the user.
+        adds a release year (``DOOM (1993)``) still counts when it matches
+        the game's known year; with no known year, or a different one, it
+        stays for the user. A subtitle or an edition suffix also stays.
         """
 
         def flat(text: str) -> str:
@@ -6129,7 +6130,17 @@ class GameListModel(QAbstractTableModel):
             return True
         if not candidate.startswith(wanted + " "):
             return False
-        return bool(re.match(r"\d{4}\b", candidate[len(wanted) :].strip()))
+        match = re.match(r"\d{4}\b", candidate[len(wanted) :].strip())
+        return bool(match and known_year and match.group(0) == known_year)
+
+    @staticmethod
+    def _known_year(cfg) -> str:
+        """The release year the config states, in its date or its name."""
+        date = str(cfg.metadata.date or "").strip()
+        if re.match(r"\d{4}", date):
+            return date[:4]
+        match = re.search(r"\b(?:19|20)\d{2}\b", cfg.general.name)
+        return match.group(0) if match else ""
 
     def _metadata_batch_row(self, appid: str, source: str) -> dict:
         """Resolve one selected game: stored identity first, else a search.
@@ -6173,9 +6184,10 @@ class GameListModel(QAbstractTableModel):
             row["searched"] = True
             row["target"] = str(candidates[0].get("id", ""))
             row["match"] = str(candidates[0].get("name", ""))
-            row["exact"] = self._same_title(name, row["match"])
+            row["exact"] = self._same_title(name, row["match"], self._known_year(cfg))
+        release = cfg.metadata.vndb_release if provider == "vndb" and not row["searched"] else ""
         try:
-            data = metamod.download(provider, appid, row["target"])
+            data = metamod.download(provider, appid, row["target"], release=release)
         except Exception as e:
             log.debug("metadata batch(%s) download failed: %s", appid, e)
             data = None
@@ -6281,7 +6293,12 @@ class GameListModel(QAbstractTableModel):
                 continue
             try:
                 cfg = cfgmod.load(appid)
-                data = metamod.download(provider, appid, target)
+                release = (
+                    cfg.metadata.vndb_release
+                    if provider == "vndb" and not entry.get("searched")
+                    else ""
+                )
+                data = metamod.download(provider, appid, target, release=release)
                 changed = _fill_metadata(cfg, data) if data else False
                 if entry.get("searched") and self._write_metadata_target(cfg, provider, target):
                     changed = True

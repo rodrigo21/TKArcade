@@ -289,3 +289,24 @@ def test_art_options_lists_every_banner_candidate(monkeypatch, xdg_env):
     assert groups["cover"][0]["auto"] is True
     assert groups["cover"][0]["thumb"].endswith("/t_cover_big_2x/co1.jpg")
     assert groups["banner"][0]["thumb"].endswith("/t_screenshot_big/ar1.jpg")
+
+
+def test_rejected_token_is_dropped_and_reauthenticated(monkeypatch, xdg_env):
+    """A 401 on the API invalidates the cached token and retries once."""
+    _creds()
+    tokens = []
+    api_calls = []
+
+    def fake_open(request, timeout=15):
+        if "id.twitch.tv" in request.full_url:
+            tokens.append(request)
+            return _Resp({"access_token": f"tok{len(tokens)}", "expires_in": 3600})
+        api_calls.append(request)
+        if len(api_calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+        return _Resp([{"id": 1}])
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_open)
+    assert igdb._query('search "doom";') == [{"id": 1}]
+    assert len(tokens) == 2
+    assert len(api_calls) == 2

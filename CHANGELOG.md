@@ -47,6 +47,14 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- Bulk Download Metadata passes a game's stored VNDB release, so its
+  date and publisher come from the picked release instead of the visual
+  novel's earliest one.
+- A search candidate whose label adds a different year is no longer
+  pre-checked as the game; a year only matches when it equals the date
+  or year in the game's own name.
+- An IGDB token rejected with 401/403 is dropped and requested again,
+  instead of leaving every IGDB lookup empty until its expiry.
 - A download shorter than its `Content-Length` is rejected instead of
   replacing good artwork with a truncated image; an artwork write goes
   through a temp file, and a manual slot drops its old format only after
