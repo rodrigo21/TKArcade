@@ -172,8 +172,10 @@ def _mount_table() -> tuple[tuple[str, str], ...]:
 def _offline_mount(value: object, mounts: tuple[tuple[str, str], ...] | None = None) -> str:
     """Autofs mountpoint holding this path, or "" when not an autofs path.
 
-    An autofs entry still present in mountinfo means the filesystem is not
-    mounted: the external drive is disconnected. No stat is attempted.
+    systemd keeps the automount's autofs entry under the filesystem it
+    mounts at the same path, so an autofs entry alone means the drive is
+    disconnected. A non-autofs mount at the same depth wins. No stat is
+    attempted.
     """
     text = _expand(value)
     if not text or not os.path.isabs(text):
@@ -183,8 +185,12 @@ def _offline_mount(value: object, mounts: tuple[tuple[str, str], ...] | None = N
     best_type = ""
     for mount, fstype in mounts if mounts is not None else _mount_table():
         prefix = "/" if mount == "/" else mount.rstrip("/") + "/"
-        if (target == mount or target.startswith(prefix)) and len(mount) > len(best):
+        if target != mount and not target.startswith(prefix):
+            continue
+        if len(mount) > len(best):
             best = mount
+            best_type = fstype
+        elif len(mount) == len(best) and fstype != "autofs":
             best_type = fstype
     return best if best and best_type == "autofs" else ""
 

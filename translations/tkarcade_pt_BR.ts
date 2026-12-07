@@ -3330,7 +3330,7 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
     <name>ImportDialog</name>
     <message>
         <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="13" />
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="217" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="226" />
         <source>Import Configurations</source>
         <translation>Importar Configurações</translation>
     </message>
@@ -3345,17 +3345,17 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Faugus</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="168" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="177" />
         <source>Backup File…</source>
         <translation>Arquivo de Backup…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="173" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="194" />
         <source>SteamTinkerLaunch…</source>
         <translation>SteamTinkerLaunch…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="177" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="198" />
         <source>TKSteamLaunch…</source>
         <translation>TKSteamLaunch…</translation>
     </message>
@@ -3365,94 +3365,99 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Lutris…</translation>
     </message>
     <message>
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="116" />
+        <source>External drive not connected: %1</source>
+        <translation>Unidade Externa Não Conectada: %1</translation>
+    </message>
+    <message>
         <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="188" />
         <source>Faugus…</source>
         <translation>Faugus…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="203" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="212" />
         <source>A Tarball Created by Export:</source>
         <translation>Um Tarball Criado pela Exportação:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="214" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="223" />
         <source>Browse…</source>
         <translation>Procurar…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="217" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="226" />
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="223" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="232" />
         <source>Import</source>
         <translation>Importar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="239" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="248" />
         <source>Configured Games with an STL Config (Imports as Profiles):</source>
         <translation>Jogos Configurados com Config STL (Importa Como Perfis):</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="282" />
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="427" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="291" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="436" />
         <source>Select All</source>
         <translation>Selecionar Todos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="292" />
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="441" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="301" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="450" />
         <source>Select None</source>
         <translation>Selecionar Nenhum</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="300" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="309" />
         <source>Import from SteamTinkerLaunch</source>
         <translation>Importar do SteamTinkerLaunch</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="317" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="326" />
         <source>Copy Configs from the Predecessor Project (Missing Files Only, Never Overwrites):</source>
         <translation>Copiar Configs do Projeto Antecessor (Só Arquivos Ausentes, Nunca Sobrescreve):</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="321" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="330" />
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="338" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="347" />
         <source>Reading %1…</source>
         <translation>Lendo %1…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="341" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="350" />
         <source>%1 Games (New Games Are Checked; Existing Ones Import as a Profile):</source>
         <translation>%1 Jogos (Jogos Novos São Marcados; Os Existentes São Importados Como Perfil):</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="386" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="395" />
         <source>In Library</source>
         <translation>Na Biblioteca</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="386" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="395" />
         <source>Unavailable</source>
         <translation>Indisponível</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="415" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="424" />
         <source>Already in the Library as %1</source>
         <translation>Já Está na Biblioteca Como %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="451" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="460" />
         <source>Import from %1</source>
         <translation>Importar de %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="470" />
+        <location filename="../src/tkarcade/gui/qml/ImportDialog.qml" line="479" />
         <source>Close</source>
         <translation>Fechar</translation>
     </message>

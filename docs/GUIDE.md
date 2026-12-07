@@ -473,8 +473,8 @@ silently resetting.
 
 ## Imports
 
-**Import…** reads an export tarball, SteamTinkerLaunch configs, the
-predecessor project, or a Lutris/Faugus library.
+**Import…** reads an export tarball, a Lutris or Faugus library,
+SteamTinkerLaunch configs, or the predecessor project.
 
 The Lutris and Faugus pages list installed games with a checkbox: new
 games start checked, games already in the library start unchecked, are
