@@ -1679,6 +1679,63 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return False
 
+    @Slot(str, result=str)
+    def gameProfile(self, appid: str) -> str:
+        """The profile last applied to a game (provenance marker)."""
+        try:
+            return cfgmod.load(appid).general.profile
+        except Exception:
+            return ""
+
+    @Slot(str, str, result="QVariantList")
+    def profileDiff(self, appid: str, profile: str) -> list:
+        """Shareable fields with the game and profile values."""
+        try:
+            cfg = cfgmod.load(appid)
+            name = str(profile or "").strip()
+            wanted = (
+                cfgmod.load_defaults()
+                if not name or name.casefold() == "default"
+                else cfgmod.load_global_profile(name)
+            )
+            return cfgmod.profile_field_diff(cfg, wanted)
+        except Exception as e:
+            log.warning("profileDiff(%s) failed: %s", appid, e)
+            return []
+
+    @Slot(list, result=list)
+    def profileGroupFields(self, groups) -> list:
+        try:
+            return cfgmod.profile_group_fields(groups)
+        except Exception:
+            return []
+
+    @Slot(list, str, list, result=str)
+    def applyProfileToGames(self, appids, profile, keys) -> str:
+        """Copy the chosen fields from a profile into the given games."""
+        name = str(profile or "").strip() or "Default"
+        try:
+            wanted = (
+                cfgmod.load_defaults()
+                if name.casefold() == "default"
+                else cfgmod.load_global_profile(name)
+            )
+        except Exception as e:
+            log.warning("applyProfileToGames(%s) failed: %s", name, e)
+            return "Could Not Read the Profile."
+        count = 0
+        for appid in [str(a) for a in appids or []]:
+            try:
+                cfg = cfgmod.load(appid)
+                cfgmod.apply_profile_fields(cfg, wanted, keys, name=name)
+                cfgmod.save(cfg)
+                count += 1
+            except Exception as e:
+                log.warning("applyProfileToGames(%s) failed: %s", appid, e)
+                return f"Could Not Apply the Profile to {appid}."
+        self.refresh()
+        return f"Applied Profile '{name}' to {count} Game(s)."
+
     @Slot(str, str, result=bool)
     def renameGlobalProfile(self, old: str, new: str) -> bool:
         return cfgmod.rename_global_profile(old, new) == ""

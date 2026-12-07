@@ -7510,6 +7510,53 @@ def test_profiles_window_crud(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_apply_profile_dialog_writes_checked_fields(qgui_app, xdg_env):
+    """The detailed dialog checks changed fields and applies them."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-apply"
+    cfg.general.name = "Apply"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    cfg.env.vars = {"KEEP": "1"}
+    C.save(cfg)
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    profile.runtime.tool = "/usr/bin/wine"
+    profile.graphics.dxvk = True
+    profile.audio.sink = "hdmi"
+    profile.env.vars = {"PROFILE": "2"}
+    C.save_global_profile("Wine", profile)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-apply")
+    swin = _settings_window(qgui_app)
+    _click(swin, "settingsApplyProfile")
+    awin = _modal_window(qgui_app, ("Apply Profile",))
+    QTest.qWait(200)
+    awin.setProperty("profileName", "Wine")
+    awin.load()
+    QTest.qWait(200)
+    checked = awin.property("checkedKeys").toVariant()
+    assert checked.get("runtime.tool") is True
+    assert checked.get("graphics.dxvk") is True
+    awin.accepted.emit()
+    assert _wait_for(lambda: C.load("local-apply").runtime.tool == "/usr/bin/wine")
+    saved = C.load("local-apply")
+    assert saved.runtime.type == "wine"
+    assert saved.graphics.dxvk is True
+    assert saved.audio.sink == "hdmi"
+    assert saved.env.vars == {"KEEP": "1", "PROFILE": "2"}
+    assert saved.general.profile == "Wine"
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_settings_defaults_and_reset_flow(qgui_app, xdg_env):
     """Reset applies the Global Defaults template; Defaults edits it."""
     from PySide6.QtCore import QObject, QPointF, Qt

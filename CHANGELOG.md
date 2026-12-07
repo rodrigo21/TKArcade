@@ -16,6 +16,10 @@ Breaking config changes are called out explicitly under `Changed`.
   checkboxes. The chosen profile seeds each new game before the source
   fields; unchecked groups are skipped, and games already in the library
   stay untouched.
+- **Apply Profile…** in the game window and the context menu copies a
+  global profile into a game: one game gets a per-field comparison with
+  checkboxes (only changed fields start checked), several games get the
+  six group checkboxes. The game's prefix and identity stay its own.
 
 ### Changed
 

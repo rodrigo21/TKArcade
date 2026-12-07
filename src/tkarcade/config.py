@@ -926,6 +926,54 @@ def delete_profile(appid: str, name: str) -> None:
 #: Settings a global profile may carry, in the order the apply dialog shows.
 PROFILE_GROUPS = ("commands", "performance", "system", "runtime", "graphics", "audio")
 
+#: (group, section, attribute) applied by a profile, in dialog order.
+_PROFILE_FIELDS = (
+    ("commands", "general", "show_menu"),
+    ("commands", "general", "menu_timeout"),
+    ("commands", "general", "custom_prefix"),
+    ("commands", "general", "launch_args"),
+    ("commands", "env", "vars"),
+    ("commands", "pre_post", "pre_command"),
+    ("commands", "pre_post", "pre_args"),
+    ("commands", "pre_post", "post_command"),
+    ("commands", "pre_post", "post_args"),
+    ("commands", "pre_post", "timeout"),
+    ("commands", "pre_post", "run_in_shell"),
+    ("performance", "gamemode", "feral_gamemode"),
+    ("performance", "gamemode", "cachyos_game_performance"),
+    ("performance", "gamescope", "enable"),
+    ("performance", "gamescope", "args"),
+    ("performance", "mangohud", "enable"),
+    ("performance", "mangohud", "args"),
+    ("performance", "mangohud", "config_file"),
+    ("performance", "mangohud", "fps_limit"),
+    ("performance", "rtupscale", "enable"),
+    ("performance", "rtupscale", "args"),
+    ("performance", "debug", "proton_log"),
+    ("performance", "debug", "winedebug"),
+    ("system", "display", "provider"),
+    ("system", "display", "output"),
+    ("system", "display", "mode"),
+    ("system", "display", "dip_seconds"),
+    ("system", "notifications", "notify_on_launch"),
+    ("system", "session", "inhibit_idle"),
+    ("system", "network", "block_internet"),
+    ("system", "nightlight", "disable_during_game"),
+    ("system", "nightlight", "provider"),
+    ("system", "ludusavi", "enable"),
+    ("system", "ludusavi", "restore"),
+    ("system", "ludusavi", "backup"),
+    ("system", "ludusavi", "use_gui"),
+    ("runtime", "runtime", "type"),
+    ("runtime", "runtime", "tool"),
+    ("runtime", "runtime", "steam_runtime"),
+    ("graphics", "graphics", "dxvk"),
+    ("graphics", "graphics", "dxvk_version"),
+    ("graphics", "graphics", "vkd3d"),
+    ("graphics", "graphics", "vkd3d_version"),
+    ("audio", "audio", "sink"),
+)
+
 _PROFILE_DROP_SECTIONS = ("store", "metadata", "artwork", "notes")
 _PROFILE_DROP_GENERAL = (
     "gameid",
@@ -1039,6 +1087,56 @@ def rename_global_profile(old: str, new: str) -> str:
     return ""
 
 
+def _field_get(cfg: GameConfig, section: str, attr: str):
+    return getattr(getattr(cfg, section), attr)
+
+
+def _field_set(cfg: GameConfig, section: str, attr: str, value) -> None:
+    setattr(getattr(cfg, section), attr, copy.deepcopy(value))
+
+
+def profile_group_fields(groups) -> list[str]:
+    """The 'section.attr' keys belonging to the selected groups."""
+    selected = {str(group).strip().casefold() for group in groups or ()}
+    unknown = selected - set(PROFILE_GROUPS)
+    if unknown:
+        raise ValueError(f"unknown profile group(s): {', '.join(sorted(unknown))}")
+    return [f"{section}.{attr}" for group, section, attr in _PROFILE_FIELDS if group in selected]
+
+
+def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict]:
+    """Every shareable field with the game and profile values."""
+    out = []
+    for group, section, attr in _PROFILE_FIELDS:
+        current = _field_get(cfg, section, attr)
+        wanted = _field_get(profile, section, attr)
+        out.append(
+            {
+                "key": f"{section}.{attr}",
+                "group": group,
+                "current": copy.deepcopy(current),
+                "profile": copy.deepcopy(wanted),
+                "changed": current != wanted,
+            }
+        )
+    return out
+
+
+def apply_profile_fields(cfg: GameConfig, profile: GameConfig, keys, name: str = "") -> None:
+    """Copy only the named fields from a profile; the environment merges."""
+    wanted = {str(key).strip() for key in keys or ()}
+    for _group, section, attr in _PROFILE_FIELDS:
+        key = f"{section}.{attr}"
+        if key not in wanted:
+            continue
+        if key == "env.vars":
+            cfg.env.vars.update(copy.deepcopy(profile.env.vars))
+        else:
+            _field_set(cfg, section, attr, _field_get(profile, section, attr))
+    if name:
+        cfg.general.profile = str(name).strip()
+
+
 def apply_profile(cfg: GameConfig, profile: GameConfig, groups, name: str = "") -> None:
     """Copy the selected shareable groups from a global profile into cfg.
 
@@ -1046,42 +1144,7 @@ def apply_profile(cfg: GameConfig, profile: GameConfig, groups, name: str = "") 
     its verbs stay with the game. Commands merge the environment, so a
     game-specific variable survives the profile.
     """
-    selected = {str(group).strip().casefold() for group in groups or ()}
-    unknown = selected - set(PROFILE_GROUPS)
-    if unknown:
-        raise ValueError(f"unknown profile group(s): {', '.join(sorted(unknown))}")
-    if "commands" in selected:
-        cfg.general.show_menu = profile.general.show_menu
-        cfg.general.menu_timeout = profile.general.menu_timeout
-        cfg.general.custom_prefix = profile.general.custom_prefix
-        cfg.general.launch_args = profile.general.launch_args
-        cfg.env.vars.update(copy.deepcopy(profile.env.vars))
-        cfg.pre_post = copy.deepcopy(profile.pre_post)
-    if "performance" in selected:
-        cfg.gamemode = copy.deepcopy(profile.gamemode)
-        cfg.gamescope = copy.deepcopy(profile.gamescope)
-        cfg.mangohud = copy.deepcopy(profile.mangohud)
-        cfg.rtupscale = copy.deepcopy(profile.rtupscale)
-        cfg.debug = copy.deepcopy(profile.debug)
-    if "system" in selected:
-        cfg.display = copy.deepcopy(profile.display)
-        cfg.notifications = copy.deepcopy(profile.notifications)
-        cfg.session = copy.deepcopy(profile.session)
-        cfg.network = copy.deepcopy(profile.network)
-        cfg.nightlight = copy.deepcopy(profile.nightlight)
-        keep_name = cfg.ludusavi.name_override
-        cfg.ludusavi = copy.deepcopy(profile.ludusavi)
-        cfg.ludusavi.name_override = keep_name
-    if "runtime" in selected:
-        cfg.runtime.type = profile.runtime.type
-        cfg.runtime.tool = profile.runtime.tool
-        cfg.runtime.steam_runtime = profile.runtime.steam_runtime
-    if "graphics" in selected:
-        cfg.graphics = copy.deepcopy(profile.graphics)
-    if "audio" in selected:
-        cfg.audio = copy.deepcopy(profile.audio)
-    if name:
-        cfg.general.profile = str(name).strip()
+    apply_profile_fields(cfg, profile, profile_group_fields(groups), name=name)
 
 
 def clone_game(src_appid: str, dest_appid: str) -> None:

@@ -2073,6 +2073,12 @@ Kirigami.Page {
             onTriggered: gamesPage.openRemoveDialog()
         }
         Controls.MenuItem {
+            objectName: "menuApplyProfile"
+            text: qsTr("Apply Profile…")
+            visible: gamesPage.selectedIds.length > 0
+            onTriggered: profileApplyDialog.openFor(gamesPage.selectedIds.slice())
+        }
+        Controls.MenuItem {
             text: qsTr("Reset to Global Defaults")
             onTriggered: gamesPage.openResetDialog()
         }
@@ -3125,6 +3131,7 @@ Kirigami.Page {
 
     GameSettings {
         id: gameSettings
+        onApplyProfileRequested: (appid) => profileApplyDialog.openFor([appid])
     }
 
     AddDialog {
@@ -3138,10 +3145,20 @@ Kirigami.Page {
         onOpenSettingsRequested: (appid) => openGameSettings(appid)
     }
 
+    ProfileApplyDialog {
+        id: profileApplyDialog
+        page: gamesPage
+    }
+
     function openGameSettings(appid) {
         gameSettings.page = gamesPage
         gameSettings.transientParent = Controls.ApplicationWindow.window
         gameSettings.openFor(appid)
+    }
+
+    // The Apply Profile dialog (single game per field, selection per group).
+    function openProfileApply(appids) {
+        profileApplyDialog.openFor(appids)
     }
 
     function openNewGameSettings(runtimeType) {
