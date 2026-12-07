@@ -18,6 +18,8 @@ DialogWindow {
     acceptText: qsTr("Apply")
     acceptEnabled: profileApplyDialog.hasChecked
 
+    signal applied(var ids)
+
     property var page: null
     property var appids: []
     property var profileChoices: []
@@ -27,6 +29,7 @@ DialogWindow {
     property var checkedKeys: ({})
     property var multiGroups: []
     property bool showUnchanged: false
+    property bool steamOnly: false
     readonly property bool hasChecked: single ? changedCount() > 0 : multiGroups.length > 0
 
     readonly property var fieldLabels: ({
@@ -79,6 +82,7 @@ DialogWindow {
     function openFor(ids) {
         appids = (ids || []).slice()
         single = appids.length === 1
+        steamOnly = !single && gameModel.appidsAllSteam(appids)
         profileChoices = gameModel.globalProfiles()
         var marker = single ? (gameModel.gameProfile(appids[0]) || "") : ""
         profileName = profileChoices.indexOf(marker) >= 0 ? marker : "Default"
@@ -169,6 +173,7 @@ DialogWindow {
         var report = gameModel.applyProfileToGames(appids, profileName, keys)
         if (page !== null)
             page.notify(report)
+        applied(appids)
         close()
     }
 
@@ -212,6 +217,7 @@ DialogWindow {
                 required property string modelData
                 objectName: "profileApplyGroup-" + modelData
                 text: profileApplyDialog.groupLabel(modelData)
+                visible: !(profileApplyDialog.steamOnly && modelData === "runtime")
                 checked: profileApplyDialog.groupChecked(modelData)
                 onToggled: profileApplyDialog.toggleGroup(modelData, checked)
             }

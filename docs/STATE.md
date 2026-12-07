@@ -9,16 +9,17 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-nine batches. The latest: the header
-  toolbar puts **Profiles** before **Preferences**. Before it: global
-  profiles replaced the per-game snapshots; the profile bar,
-  `active_profile` launch path, import-created profiles and profile
-  exports are gone.
-- Verified: `scripts/check.sh --qml` (898 passed) on this diff; ruff
-  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post8.dev0`.
+- Landed: one hundred and thirty batches. The latest: the profile audit
+  fixes (local runtime and Steam Runtime in the editor, Apply reloads
+  the open game, Steam games skip the runtime group, strict profile
+  names, delete clears markers, Diff hides provenance). Before it:
+  global profiles replaced the per-game snapshots and the header moved
+  Profiles before Preferences.
+- Verified: `scripts/check.sh --qml` (901 passed) on this diff; ruff
+  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post10.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: nothing queued. `docs/plans/global-profiles.md` became
-  `docs/decisions/global-profiles.md`; the Default carrying
+- Next: nothing queued for the profiles work. A whole-repository audit
+  is a separate session if wanted; the Default carrying
   Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
   3.0, only if another operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

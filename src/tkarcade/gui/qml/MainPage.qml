@@ -3148,17 +3148,17 @@ Kirigami.Page {
     ProfileApplyDialog {
         id: profileApplyDialog
         page: gamesPage
+        onApplied: (ids) => {
+            if (gameSettings.visible && ids.indexOf(gameSettings.editAppid) >= 0) {
+                gameSettings.reloadApplied()
+            }
+        }
     }
 
     function openGameSettings(appid) {
         gameSettings.page = gamesPage
         gameSettings.transientParent = Controls.ApplicationWindow.window
         gameSettings.openFor(appid)
-    }
-
-    // The Apply Profile dialog (single game per field, selection per group).
-    function openProfileApply(appids) {
-        profileApplyDialog.openFor(appids)
     }
 
     function openNewGameSettings(runtimeType) {

@@ -7463,6 +7463,7 @@ def test_profiles_window_crud(qgui_app, xdg_env):
 def test_apply_profile_dialog_writes_checked_fields(qgui_app, xdg_env):
     """The detailed dialog checks changed fields and applies them."""
     from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QTest
 
     from tkarcade import config as C
@@ -7502,6 +7503,39 @@ def test_apply_profile_dialog_writes_checked_fields(qgui_app, xdg_env):
     assert saved.audio.sink == "hdmi"
     assert saved.env.vars == {"KEEP": "1", "PROFILE": "2"}
     assert saved.general.profile == "Wine"
+    QTest.qWait(120)
+    assert swin.findChild(QQuickItem, "settingsRuntimeType").property("currentIndex") == 2
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_profile_editor_shows_steam_runtime_for_native(qgui_app, xdg_env):
+    """A named profile with Native exposes the Steam Runtime choice."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    profile = C.GameConfig()
+    profile.runtime.type = "native"
+    profile.runtime.steam_runtime = "soldier"
+    C.save_global_profile("Native", profile)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    dlg.openProfiles("Native")
+    swin = _modal_window(qgui_app, ("Profiles — Native",))
+    runtime = swin.findChild(QQuickItem, "settingsRuntimeType")
+    assert runtime.property("currentIndex") == 0
+    sr = swin.findChild(QQuickItem, "settingsSteamRuntime")
+    assert sr is not None and sr.property("visible") is True
+    assert sr.property("currentIndex") == 2
+    sr.setProperty("currentIndex", 1)
+    dlg.save()
+    dlg.openProfiles("Native")
+    _modal_window(qgui_app, ("Profiles — Native",))
+    model = engine.rootContext().contextProperty("gameModel")
+    assert model.loadProfileEditor("Native")["runtime_steam_runtime"] == "scout"
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()

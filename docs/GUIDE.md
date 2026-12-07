@@ -462,7 +462,9 @@ them; **New…**, **Rename…** and **Delete** manage the named ones, and
 **Save** writes the profile on screen. Names keep spaces and Unicode.
 Default keeps the launch-behaviour fields only; a named profile also
 stores the runtime choice, the graphics layers and the audio sink, while
-its prefix and identity stay per game.
+its prefix and identity stay per game. With Native, the profile also
+stores the Steam Runtime; its Wine/umu tool is the local tool, not
+Steam's compat tool.
 
 **Apply Profile…** (game window and context menu) copies the chosen
 settings into a game: one game gets a per-field comparison, several use
