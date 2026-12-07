@@ -209,3 +209,7 @@ the newer record; the bodies stay untouched.
   through Heroic's files, the local-family launch choice, the import flow
   and four decisions the maintainer still owes; targeted at 2.0, after
   the 1.0 release.
+- `plans/global-profiles.md` — named global presets replacing the
+  per-game profiles: the copy-on-apply model, the six field groups, the
+  Profiles window, import selection, the Metadata-style apply dialog and
+  the five delivery batches.
