@@ -9,16 +9,16 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-two batches. The latest: an external
-  drive mounted through a systemd automount is no longer reported as
-  disconnected, the import tooltip translates that reason, and
-  Lutris/Faugus sit right after Backup File. Before it: the AppImage
-  build pins `appimagetool` 1.9.0; `v1.0.0` tagged and published with
-  the AppImage and the stable Arch package.
+- Landed: one hundred and twenty-three batches. The latest: importing
+  a single new library game opens its settings window (larger imports
+  only report the count), and the Search Data source menu reads Steam,
+  IGDB, VNDB. Before it: drives mounted over autofs are recognized, the
+  import reason is translated, and Lutris/Faugus follow Backup File.
 - Verified: `scripts/check.sh --qml` (900 passed) on this diff; ruff
-  clean; catalogs 1074 finished. Venv refreshed at `1.0.0.post3.dev0`.
+  clean; catalogs 1074 finished. Venv refreshed at `1.0.0.post4.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: nothing before 2.0. Playnite is parked for 3.0, only if another
+- Next: the maintainer is deciding a profiles redesign; nothing before
+  2.0 is committed. Playnite is parked for 3.0, only if another
   operating system is supported. Epic/GOG is 2.0, and so is the IGDB
   per-user credential review.
 - Deferred: the audit's #15 (launch parse) has no description in the

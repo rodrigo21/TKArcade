@@ -50,6 +50,9 @@ Window {
     property string pickPurpose: ""
     property var page: null
 
+    // A single imported game opens its settings once the dialog closes.
+    signal openSettingsRequested(string appid)
+
     function open() {
         transientParent = Controls.ApplicationWindow.window
         gameModel.watchDialogKeys(importDialog)
@@ -133,12 +136,16 @@ Window {
             }
             importDialog.applyLibraryData(data)
         }
-        function onLibraryImportFinished(report) {
+        function onLibraryImportFinished(report, created) {
             importDialog.libraryLoading = false
             gameModel.refresh()
             if (report !== "") {
                 importDialog.notify(report)
                 importDialog.close()
+                // One new game is the only case where opening the editor
+                // is not noise; the rest stay in the library notification.
+                if ((created || []).length === 1)
+                    Qt.callLater(function() { importDialog.openSettingsRequested(created[0]) })
             }
         }
     }

@@ -9,6 +9,10 @@ Breaking config changes are called out explicitly under `Changed`.
 
 - Import sources list **Lutris…** and **Faugus…** right after **Backup
   File…**; the two project-specific sources follow.
+- A library import that creates **one** new game opens its settings
+  window after the dialog closes. Several games only report the count,
+  so a large import never stacks windows.
+- The Search Data **Source** menu reads Steam, IGDB, VNDB.
 
 ### Fixed
 

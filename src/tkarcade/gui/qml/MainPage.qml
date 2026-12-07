@@ -3135,6 +3135,7 @@ Kirigami.Page {
     ImportDialog {
         id: importDialog
         page: gamesPage
+        onOpenSettingsRequested: (appid) => openGameSettings(appid)
     }
 
     function openGameSettings(appid) {

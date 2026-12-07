@@ -496,7 +496,7 @@ class GameListModel(QAbstractTableModel):
     # Foreign library import (Lutris/Faugus): the reader runs off the GUI
     # thread, because a large YAML set or a slow mount must not freeze it.
     libraryCandidatesReady = Signal(str, dict)
-    libraryImportFinished = Signal(str)
+    libraryImportFinished = Signal(str, "QVariantList")
     # Runtime archive work: download/extraction progress (kind, message),
     # the end of one download (kind, "" = installed) and the managed
     # versions changed. GUI-only; the launcher never imports that helper.
@@ -3870,7 +3870,7 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, list, result=str)
     def importLibrary(self, source, keys) -> str:
         """Import the selected rows (synchronous, tests)."""
-        report = self._library_import_report(source, list(keys or []))
+        report, _created = self._library_import_report(source, list(keys or []))
         self.refresh()
         return report
 
@@ -3887,18 +3887,18 @@ class GameListModel(QAbstractTableModel):
         ).start()
 
     def _library_import_worker(self, source: str, keys: list[str]) -> None:
-        report = self._library_import_report(source, keys)
+        report, created = self._library_import_report(source, keys)
         self._library_busy = False
-        self.libraryImportFinished.emit(report)
+        self.libraryImportFinished.emit(report, created)
 
-    def _library_import_report(self, source: str, keys: list[str]) -> str:
+    def _library_import_report(self, source: str, keys: list[str]) -> tuple[str, list[str]]:
         from .. import library_import as libmod
 
         try:
             result = libmod.import_games(source, list(keys or []))
         except Exception as e:
             log.warning("importLibrary(%s) failed: %s", source, e)
-            return f"Import Failed: {e}"
+            return f"Import Failed: {e}", []
         label = libmod.SOURCE_LABELS.get(source, source)
         lines = []
         if result.created:
@@ -3918,7 +3918,7 @@ class GameListModel(QAbstractTableModel):
                 lines.append(f"  {name}: {'; '.join(notes)}")
             if len(result.notes) > 10:
                 lines.append(f"  … and {len(result.notes) - 10} more")
-        return "\n".join(lines) or "Nothing Selected."
+        return ("\n".join(lines) or "Nothing Selected."), list(result.created)
 
     @Slot(str, str)
     def refreshDisplayModes(self, provider: str, output: str) -> None:

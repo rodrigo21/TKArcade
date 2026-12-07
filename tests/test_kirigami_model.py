@@ -3636,6 +3636,7 @@ def test_library_workers_emit(qgui_app, xdg_env, monkeypatch):
     model.startLibraryImport("faugus", ["x"])
     assert done.wait(2000) or done.count() > 0
     assert "Imported 1 New Game(s) from Faugus." in str(done.at(0)[0])
+    assert list(done.at(0)[1]) == ["local-x"]
 
 
 def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):

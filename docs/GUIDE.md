@@ -479,7 +479,9 @@ SteamTinkerLaunch configs, or the predecessor project.
 The Lutris and Faugus pages list installed games with a checkbox: new
 games start checked, games already in the library start unchecked, are
 marked **In Library** and import as a `lutris`/`faugus` profile. Runners
-without a TKArcade equivalent are disabled with the reason.
+without a TKArcade equivalent are disabled with the reason. Importing a
+single new game opens its settings window; a larger import only reports
+how many were created.
 
 An imported game keeps the other launcher's WINEPREFIX
 (`[runtime] prefix_exact`), arguments, environment, hooks,
