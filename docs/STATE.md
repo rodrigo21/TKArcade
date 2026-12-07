@@ -9,18 +9,19 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-four batches. The latest: global
-  profile storage (profiles/<name>.toml, trimmed shareable groups, apply
-  with env merge, provenance marker, rename). Before it: a single import
-  opens the editor, the Search Data source order, and the automount fix.
-- Verified: `tests/test_profiles_global.py`, `test_config.py` and
-  `test_docs.py` (130 passed); ruff clean. The QML suite has not run on
-  this foundation. Venv refreshed at `1.0.0.post5.dev0`.
-- Next: the Profiles window (batch 2 of `plans/global-profiles.md`):
-  selector, New/Rename/Delete and the save path. The maintainer is still
-  deciding nothing else before 2.0; Playnite is parked for 3.0, only if
-  another operating system is supported. Epic/GOG is 2.0, and so is the
-  IGDB per-user credential review.
+- Landed: one hundred and twenty-six batches. The latest: the
+  Lutris/Faugus import has a **Profile** selector and six group
+  checkboxes; a named profile seeds each new game before the source
+  fields, unchecked groups are skipped, and existing games stay
+  untouched. Before it: the Profiles window and global profile storage.
+- Verified: `scripts/check.sh --qml` (907 passed) on this diff; ruff
+  clean; catalogs 1091 finished. Venv refreshed at `1.0.0.post6.dev0`.
+  Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
+- Next: batch 4 of `plans/global-profiles.md`: the detailed Apply
+  Profile dialog for one game, group checkboxes for several, and the
+  entry points in the game window and context menu. Then batch 5 removes
+  the per-game profiles. Playnite is parked for 3.0, only if another
+  operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag

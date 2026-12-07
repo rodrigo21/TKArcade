@@ -8,6 +8,7 @@ candidate list first. Nothing here writes to the other launcher's files.
 from __future__ import annotations
 
 import configparser
+import copy
 import json
 import os
 import re
@@ -783,6 +784,19 @@ def list_games(source: str) -> tuple[list[LibraryGame], str]:
 # --- Mapping and matching ----------------------------------------------
 
 
+def _apply_source_runtime(cfg: cfgmod.GameConfig, game: LibraryGame) -> None:
+    """Runtime choice from the source; empty fields keep the base value."""
+    if game.runtime in _RUNTIME_KINDS:
+        cfg.runtime.type = game.runtime
+    if game.runtime_tool:
+        cfg.runtime.tool = game.runtime_tool
+    if game.prefix:
+        cfg.runtime.prefix = game.prefix
+        cfg.runtime.prefix_exact = game.runtime in ("wine", "umu")
+    if game.steam_runtime:
+        cfg.runtime.steam_runtime = game.steam_runtime
+
+
 def _apply_source_fields(cfg: cfgmod.GameConfig, game: LibraryGame, set_name: bool) -> None:
     """The per-game fields a non-Steam source writes onto a config."""
     if set_name:
@@ -790,11 +804,7 @@ def _apply_source_fields(cfg: cfgmod.GameConfig, game: LibraryGame, set_name: bo
         cfg.metadata.version = game.version
         cfg.metadata.tag = game.tag
     cfg.general.custom_executable = game.exe
-    cfg.runtime.type = game.runtime if game.runtime in _RUNTIME_KINDS else ""
-    cfg.runtime.tool = game.runtime_tool
-    cfg.runtime.prefix = game.prefix
-    cfg.runtime.prefix_exact = bool(game.prefix) and game.runtime in ("wine", "umu")
-    cfg.runtime.steam_runtime = game.steam_runtime
+    _apply_source_runtime(cfg, game)
     if game.store_kind:
         cfg.store.kind = game.store_kind
         cfg.store.id = game.store_id
@@ -946,12 +956,22 @@ class ImportResult:
     notes: dict[str, list[str]] = field(default_factory=dict)
 
 
-def import_games(source: str, keys: list[str] | tuple[str, ...]) -> ImportResult:
+def import_games(
+    source: str,
+    keys: list[str] | tuple[str, ...],
+    *,
+    profile: cfgmod.GameConfig | None = None,
+    groups: tuple[str, ...] | list[str] = (),
+    profile_name: str = "",
+) -> ImportResult:
     """Import the selected source keys: live configs for new, profiles for old."""
     chosen = {str(key) for key in keys or []}
     result = ImportResult()
     found, _hint = candidates(source)
     by_key = {candidate.game.source_id: candidate for candidate in found}
+    base = cfgmod.load_defaults()
+    if profile is not None:
+        cfgmod.apply_profile(base, profile, groups, name=profile_name)
     for key in chosen:
         candidate = by_key.get(key)
         if candidate is None:
@@ -974,7 +994,7 @@ def import_games(source: str, keys: list[str] | tuple[str, ...]) -> ImportResult
                 result.profiled.append(candidate.target)
             else:
                 appid = cfgmod.new_local_id(game.name)
-                cfg, notes = to_gameconfig(game, appid)
+                cfg, notes = to_gameconfig(game, appid, base=copy.deepcopy(base))
                 cfgmod.save(cfg)
                 result.created.append(appid)
         except Exception as e:

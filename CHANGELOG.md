@@ -5,6 +5,18 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+
+- The header and tray entries are now **Profiles…**. The window lists
+  **Default** plus named global presets and can create, rename, delete
+  and save them. Default keeps the launch-behaviour field set; a named
+  profile also stores the runtime choice, graphics layers and audio
+  sink.
+- The Lutris/Faugus import has a **Profile** selector and six group
+  checkboxes. The chosen profile seeds each new game before the source
+  fields; unchecked groups are skipped, and games already in the library
+  stay untouched.
+
 ### Changed
 
 - Import sources list **Lutris…** and **Faugus…** right after **Backup

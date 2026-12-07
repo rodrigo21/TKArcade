@@ -46,6 +46,9 @@ Window {
     property string libraryName: ""
     property string librarySource: ""
     property bool libraryLoading: false
+    property string libraryProfile: "Default"
+    property var importProfiles: []
+    property var libraryGroups: ["commands", "performance", "system", "runtime", "graphics", "audio"]
     property string tarballPath: ""
     property string pickPurpose: ""
     property var page: null
@@ -66,9 +69,27 @@ Window {
         libraryName = kind === "lutris" ? qsTr("Lutris") : qsTr("Faugus")
         librarySource = kind
         libraryLoading = true
+        libraryProfile = "Default"
+        importProfiles = gameModel.globalProfiles()
+        libraryGroups = ["commands", "performance", "system", "runtime", "graphics", "audio"]
         source = 3
         open()
         gameModel.startLibraryCandidates(kind)
+    }
+
+    function groupChecked(key) {
+        return libraryGroups.indexOf(key) >= 0
+    }
+
+    function toggleGroup(key, on) {
+        var kept = libraryGroups.slice()
+        var at = kept.indexOf(key)
+        if (on && at < 0) {
+            kept.push(key)
+        } else if (!on && at >= 0) {
+            kept.splice(at, 1)
+        }
+        libraryGroups = kept
     }
 
     function applyLibraryData(data) {
@@ -356,6 +377,61 @@ Window {
                             ? importDialog.libraryHint
                             : qsTr("%1 Games (New Games Are Checked; Existing Ones Import as a Profile):").arg(importDialog.libraryName)
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Controls.Label {
+                        text: qsTr("Profile:")
+                    }
+                    AppComboBox {
+                        id: importProfileBox
+                        objectName: "importProfile"
+                        Layout.fillWidth: true
+                        model: importDialog.importProfiles
+                        onActivated: importDialog.libraryProfile = textAt(currentIndex)
+                        Controls.ToolTip.text: qsTr("Applied to New Games Before the Library Fields.")
+                        Controls.ToolTip.visible: hovered
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    Controls.CheckBox {
+                        objectName: "importGroupCommands"
+                        text: qsTr("Commands")
+                        checked: importDialog.groupChecked("commands")
+                        onToggled: importDialog.toggleGroup("commands", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupPerformance"
+                        text: qsTr("Performance")
+                        checked: importDialog.groupChecked("performance")
+                        onToggled: importDialog.toggleGroup("performance", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupSystem"
+                        text: qsTr("System")
+                        checked: importDialog.groupChecked("system")
+                        onToggled: importDialog.toggleGroup("system", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupRuntime"
+                        text: qsTr("Runtime")
+                        checked: importDialog.groupChecked("runtime")
+                        onToggled: importDialog.toggleGroup("runtime", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupGraphics"
+                        text: qsTr("Graphics")
+                        checked: importDialog.groupChecked("graphics")
+                        onToggled: importDialog.toggleGroup("graphics", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupAudio"
+                        text: qsTr("Audio")
+                        checked: importDialog.groupChecked("audio")
+                        onToggled: importDialog.toggleGroup("audio", checked)
+                    }
+                }
                 Controls.ScrollView {
                     clip: true
                     objectName: "importLibraryScroll"
@@ -469,7 +545,9 @@ Window {
                             && importDialog.libraryPicked.length > 0
                         onClicked: {
                             importDialog.libraryLoading = true
-                            gameModel.startLibraryImport(importDialog.librarySource, importDialog.libraryPicked)
+                            gameModel.startLibraryImportProfile(
+                                importDialog.librarySource, importDialog.libraryPicked,
+                                importDialog.libraryProfile, importDialog.libraryGroups)
                         }
                     }
                 }

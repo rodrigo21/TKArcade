@@ -1172,7 +1172,7 @@ class GameListModel(QAbstractTableModel):
     def _game_to_map(cfg, appid: str, warning: str = "") -> dict:
         """Settings form fields for a config (games, factory, defaults)."""
         try:
-            profiles = cfgmod.list_profiles(appid)
+            profiles = cfgmod.list_profiles(appid) if appid else []
         except Exception:
             profiles = []
         g = cfg.general
@@ -1630,6 +1630,68 @@ class GameListModel(QAbstractTableModel):
             cfgmod.save_defaults(cfg)
         except Exception as e:
             log.warning("saveDefaults failed: %s", e)
+            return False
+        return True
+
+    @Slot(result=list)
+    def globalProfiles(self) -> list:
+        """Profile names for the selector: Default first."""
+        try:
+            names = cfgmod.list_global_profiles()
+        except Exception as e:
+            log.warning("globalProfiles failed: %s", e)
+            names = []
+        return ["Default"] + names
+
+    @Slot(str, result="QVariantMap")
+    def loadProfileEditor(self, name: str) -> dict:
+        """Form fields for a global profile (Default is defaults.toml)."""
+        name = str(name or "").strip()
+        if not name or name.casefold() == "default":
+            return self.loadDefaults()
+        try:
+            cfg = cfgmod.load_global_profile(name)
+        except Exception as e:
+            log.warning("loadProfileEditor(%s) failed: %s", name, e)
+            return {}
+        return self._game_to_map(cfg, "")
+
+    @Slot(str, "QVariantMap", result=bool)
+    def saveProfileEditor(self, name, values) -> bool:
+        """Persist a global profile, or the Default template."""
+        name = str(name or "").strip()
+        if not name or name.casefold() == "default":
+            return self.saveDefaults(values)
+        try:
+            cfg = cfgmod.GameConfig()
+            self._apply_map(cfg, dict(values or {}))
+            cfgmod.save_global_profile(name, cfg)
+        except Exception as e:
+            log.warning("saveProfileEditor(%s) failed: %s", name, e)
+            return False
+        return True
+
+    @Slot(str, result=bool)
+    def globalProfileExists(self, name: str) -> bool:
+        try:
+            wanted = str(name or "").strip()
+            return wanted != "" and wanted in cfgmod.list_global_profiles()
+        except Exception:
+            return False
+
+    @Slot(str, str, result=bool)
+    def renameGlobalProfile(self, old: str, new: str) -> bool:
+        return cfgmod.rename_global_profile(old, new) == ""
+
+    @Slot(str, result=bool)
+    def deleteGlobalProfile(self, name: str) -> bool:
+        name = str(name or "").strip()
+        if not name or name.casefold() == "default":
+            return False
+        try:
+            cfgmod.delete_global_profile(name)
+        except Exception as e:
+            log.warning("deleteGlobalProfile(%s) failed: %s", name, e)
             return False
         return True
 
@@ -3870,32 +3932,67 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, list, result=str)
     def importLibrary(self, source, keys) -> str:
         """Import the selected rows (synchronous, tests)."""
-        report, _created = self._library_import_report(source, list(keys or []))
+        return self.importLibraryProfile(source, keys, "", [])
+
+    @Slot(str, list, str, list, result=str)
+    def importLibraryProfile(self, source, keys, profile, groups) -> str:
+        """Import with a global profile applied to the new games."""
+        report, _created = self._library_import_report(
+            source, list(keys or []), str(profile or ""), list(groups or [])
+        )
         self.refresh()
         return report
 
     @Slot(str, list)
     def startLibraryImport(self, source, keys) -> None:
         """Import on a worker; the caller refreshes on the finished signal."""
+        self.startLibraryImportProfile(source, keys, "", [])
+
+    @Slot(str, list, str, list)
+    def startLibraryImportProfile(self, source, keys, profile, groups) -> None:
+        """Import with a profile on a worker; finished via the signal."""
         if self._library_busy:
             return
         self._library_busy = True
         threading.Thread(
             target=self._library_import_worker,
-            args=(str(source), list(keys or [])),
+            args=(str(source), list(keys or []), str(profile or ""), list(groups or [])),
             daemon=True,
         ).start()
 
-    def _library_import_worker(self, source: str, keys: list[str]) -> None:
-        report, created = self._library_import_report(source, keys)
+    def _library_import_worker(
+        self, source: str, keys: list[str], profile: str = "", groups=()
+    ) -> None:
+        report, created = self._library_import_report(source, keys, profile, groups)
         self._library_busy = False
         self.libraryImportFinished.emit(report, created)
 
-    def _library_import_report(self, source: str, keys: list[str]) -> tuple[str, list[str]]:
+    @staticmethod
+    def _import_profile(profile: str):
+        """(config, name) for the import profile; Default means no overlay."""
+        name = str(profile or "").strip()
+        if not name or name.casefold() == "default":
+            return None, ""
+        try:
+            return cfgmod.load_global_profile(name), name
+        except Exception as e:
+            log.warning("importProfile(%s) failed: %s", name, e)
+            return None, ""
+
+    def _library_import_report(
+        self, source: str, keys: list[str], profile: str = "", groups=()
+    ) -> tuple[str, list[str]]:
         from .. import library_import as libmod
 
+        profile_cfg, profile_name = self._import_profile(profile)
         try:
-            result = libmod.import_games(source, list(keys or []))
+            result = libmod.import_games(
+                source,
+                list(keys or []),
+                profile=profile_cfg,
+                groups=list(groups or []),
+                profile_name=profile_name,
+            )
         except Exception as e:
             log.warning("importLibrary(%s) failed: %s", source, e)
             return f"Import Failed: {e}", []

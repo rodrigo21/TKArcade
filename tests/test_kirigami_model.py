@@ -3590,7 +3590,7 @@ def test_library_candidates_and_import_report(qgui_app, xdg_env, monkeypatch):
     monkeypatch.setattr(
         libmod,
         "import_games",
-        lambda source, keys: libmod.ImportResult(
+        lambda source, keys, **kwargs: libmod.ImportResult(
             created=["local-new-game"],
             skipped=[("Bad", "no runner")],
             notes={"New Game": ["no executable recorded"]},
@@ -3630,13 +3630,47 @@ def test_library_workers_emit(qgui_app, xdg_env, monkeypatch):
     monkeypatch.setattr(
         libmod,
         "import_games",
-        lambda source, keys: libmod.ImportResult(created=["local-x"]),
+        lambda source, keys, **kwargs: libmod.ImportResult(created=["local-x"]),
     )
     done = QSignalSpy(model.libraryImportFinished)
     model.startLibraryImport("faugus", ["x"])
     assert done.wait(2000) or done.count() > 0
     assert "Imported 1 New Game(s) from Faugus." in str(done.at(0)[0])
     assert list(done.at(0)[1]) == ["local-x"]
+
+
+def test_global_profile_editor_slots(qgui_app, xdg_env):
+    """The Profiles window reads, writes, renames and deletes presets."""
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    assert model.globalProfiles() == ["Default"]
+
+    values = model.loadDefaults()
+    values.update(
+        {
+            "name": "ignored",
+            "runtime_type": "wine",
+            "runtime_tool": "/usr/bin/wine",
+            "graphics_dxvk": True,
+            "audio_sink": "hdmi",
+        }
+    )
+    assert model.saveProfileEditor("RPG", values) is True
+    assert model.globalProfiles() == ["Default", "RPG"]
+
+    loaded = model.loadProfileEditor("RPG")
+    assert loaded["runtime_type"] == "wine"
+    assert loaded["runtime_tool"] == "/usr/bin/wine"
+    assert loaded["graphics_dxvk"] is True
+    assert loaded["audio_sink"] == "hdmi"
+    assert loaded["name"] == ""
+
+    assert model.globalProfileExists("RPG") is True
+    assert model.renameGlobalProfile("RPG", "Story") is True
+    assert model.globalProfiles() == ["Default", "Story"]
+    assert model.deleteGlobalProfile("Story") is True
+    assert model.globalProfiles() == ["Default"]
 
 
 def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):

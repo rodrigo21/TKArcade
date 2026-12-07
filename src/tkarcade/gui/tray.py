@@ -129,7 +129,7 @@ class TrayController:
         if self._defaults_available():
             add(
                 "trayDefaults",
-                QCoreApplication.translate("TrayMenu", "Global Defaults..."),
+                QCoreApplication.translate("TrayMenu", "Profiles..."),
                 "defaults",
             )
         add("trayPrefs", QCoreApplication.translate("TrayMenu", "Preferences..."), "prefs")
