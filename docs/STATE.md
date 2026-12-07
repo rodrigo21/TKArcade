@@ -9,18 +9,17 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty-three batches. The latest: the security
-  batch (a cancelled Export/Import picker no longer arms the next
-  Browse, a late Fetch Artwork answer is ignored, the download mirror
-  needs a sha256 digest and the bytes must match the release size and
-  stay on https, an import backs up the global stores). Before it: the
-  data-safety batch and the profiles work with its audit fixes.
-- Verified: `scripts/check.sh --qml` (912 passed) on this diff; ruff
+- Landed: one hundred and thirty-four batches. The latest: the artwork
+  batch (short downloads rejected, atomic image writes, a rename moves
+  every format with the manifest and executable icon, a kind-suffix game
+  ID keeps its cover). Before it: the security, data-safety and profiles
+  batches.
+- Verified: `scripts/check.sh --qml` (915 passed) on this diff; ruff
   clean; catalogs 1141 finished. Venv refreshed after the commit and
   after the merge. Hosted CI covers lint plus the non-GUI suite on 3.12
   and 3.14.
-- Next: the audit batches 3–6 (artwork, metadata, GUI threads, QML) in
-  new sessions. The Default carrying Runtime/Graphics/Audio stays a
+- Next: the audit batches 4–6 (metadata, GUI threads, QML) in new
+  sessions. The Default carrying Runtime/Graphics/Audio stays a
   `TODO.md` item. Playnite is parked for 3.0, only if another operating
   system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

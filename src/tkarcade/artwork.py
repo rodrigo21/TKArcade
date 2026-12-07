@@ -22,8 +22,10 @@ from __future__ import annotations
 import html
 import json
 import logging
+import os
 import re
 import struct
+import tempfile
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -204,6 +206,18 @@ def _cache_key(appid: str) -> str:
     return f"steam-{numeric}" if numeric else str(appid)
 
 
+def live_cache_keys() -> set[str]:
+    """Cache keys of the games that still exist in the library.
+
+    A kind-suffixed file whose whole stem is a live key belongs to that
+    game's cover, not to the game whose ID prefixes it.
+    """
+    try:
+        return {xdg.safe_stem(_cache_key(appid)) for appid in cfgmod.list_appids()}
+    except Exception:
+        return set()
+
+
 def grid_path(appid: str, kind: str = "cover") -> Path:
     """Canonical cache path for one kind (always the .png name).
 
@@ -215,6 +229,13 @@ def grid_path(appid: str, kind: str = "cover") -> Path:
     if kind not in ("icon", "banner", "background"):
         return base / f"{key}.png"
     return base / f"{key}-{kind}.png"
+
+
+def cache_variants(appid: str, kind: str = "cover") -> list[Path]:
+    """Every stored suffix of one kind, canonical `.png` first."""
+    canonical = grid_path(appid, kind)
+    base = canonical.name[: -len(canonical.suffix)]
+    return [canonical.with_name(base + ext) for ext in _CACHE_SUFFIXES]
 
 
 def exe_icon_path(appid: str, suffix: str = ".ico") -> Path:
@@ -537,21 +558,21 @@ def manual_path(appid: str, kind: str) -> Path | None:
 
 
 def _manual_dest(appid: str, kind: str, suffix: str) -> Path:
-    """Destination for one manual slot, dropping its other suffix variants.
-
-    The other kinds are left untouched.
-    """
+    """Destination for one manual slot; its siblings drop after the write."""
     dest_dir = manual_dir(appid)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / f"{kind}{suffix}"
+    return dest_dir / f"{kind}{suffix}"
+
+
+def _drop_other_suffixes(dest: Path) -> None:
+    """Remove the other stored formats of one manual slot."""
     for other in _MANUAL_SUFFIXES:
-        old = dest_dir / f"{kind}{other}"
+        old = dest.with_suffix(other)
         if old != dest:
             try:
                 old.unlink()
             except OSError:
                 pass
-    return dest
 
 
 def store_manual(appid: str, kind: str, src: str) -> Path | None:
@@ -566,6 +587,7 @@ def store_manual(appid: str, kind: str, src: str) -> Path | None:
         import shutil
 
         shutil.copyfile(origin, dest)
+        _drop_other_suffixes(dest)
         return dest
     except Exception as e:
         log.debug("store_manual failed: %s", e)
@@ -606,7 +628,8 @@ def store_manual_bytes(appid: str, kind: str, data: bytes) -> Path | None:
         return None
     try:
         dest = _manual_dest(appid, kind, suffix)
-        dest.write_bytes(data)
+        _write_atomic(dest, data)
+        _drop_other_suffixes(dest)
         return dest
     except Exception as e:
         log.debug("store_manual_bytes failed: %s", e)
@@ -641,14 +664,18 @@ def cache_files(appid: str) -> list[Path]:
     """Every cached artifact for one game: grids, sidecar, exe icon, manual art."""
     base = xdg.app_cache_dir() / "grids"
     key = xdg.safe_stem(_cache_key(appid))
+    live = live_cache_keys()
     candidates = [base / f"{key}{ext}" for ext in _CACHE_SUFFIXES]
     candidates += [
         base / f"{key}-{kind}{ext}"
         for kind in ("icon", "banner", "background")
         for ext in _CACHE_SUFFIXES
+        if f"{key}-{kind}" not in live
     ]
     candidates.append(base / f"{key}.json")
-    candidates += [base / f"{key}-exe{ext}" for ext in (".avif", ".png", ".ico")]
+    candidates += [
+        base / f"{key}-exe{ext}" for ext in (".avif", ".png", ".ico") if f"{key}-exe" not in live
+    ]
     out: list[Path] = []
     for cand in candidates:
         try:
@@ -686,15 +713,17 @@ def cache_keys() -> set[str]:
         names = [p.name for p in (xdg.app_cache_dir() / "grids").iterdir() if p.is_file()]
     except OSError:
         names = []
+    live = live_cache_keys()
     for name in names:
         for ext in (".json", *_CACHE_SUFFIXES):
             if not name.endswith(ext):
                 continue
             stem = name[: -len(ext)]
-            for suffix in ("-icon", "-banner", "-background", "-exe"):
-                if stem.endswith(suffix):
-                    stem = stem[: -len(suffix)]
-                    break
+            if stem not in live:
+                for suffix in ("-icon", "-banner", "-background", "-exe"):
+                    if stem.endswith(suffix):
+                        stem = stem[: -len(suffix)]
+                        break
             keys.add(stem)
             break
     try:
@@ -957,6 +986,17 @@ def resolve_icon(appid: str, landscape: bool = False) -> Path | None:
 # HTTP
 
 
+def _declared_length(response) -> int | None:
+    """The response's Content-Length, when the server sent one."""
+    headers = getattr(response, "headers", None)
+    if headers is None:
+        return None
+    try:
+        return int(headers.get("Content-Length"))
+    except (TypeError, ValueError):
+        return None
+
+
 def _get(
     url: str, api_key: str = "", timeout: int = 30, limit: int = JSON_LIMIT
 ) -> tuple[bytes | None, str]:
@@ -973,6 +1013,7 @@ def _get(
         request = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read(limit + 1)
+            declared = _declared_length(response)
     except urllib.error.HTTPError as e:
         if e.code == 403:
             log.warning("artwork: %s refused the request (403)", url)
@@ -988,6 +1029,11 @@ def _get(
         # Read one byte past the cap: a huge body must not reach memory.
         log.warning("artwork: %s answered more than %s bytes", url, limit)
         return None, "too-large"
+    if declared is not None and len(body) < declared:
+        # A proxy or server that closes early returns a short body without
+        # raising; storing it would replace a good image with a cut one.
+        log.warning("artwork: %s returned %s of %s bytes", url, len(body), declared)
+        return None, "network"
     return body, ""
 
 
@@ -1157,6 +1203,23 @@ def _store(appid: str, kind: str, url: str) -> Path | None:
     return replace_image(grid_path(appid, kind), body, suffix)
 
 
+def _write_atomic(path: Path, body: bytes) -> None:
+    """Write an image through a temp file so a failed write keeps the old one."""
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp_path = Path(tmp)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(body)
+        try:
+            os.chmod(tmp, path.stat().st_mode & 0o777)
+        except OSError:
+            pass  # new file: keep mkstemp's owner-only mode
+        os.replace(tmp, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def replace_image(path: Path, body: bytes, suffix: str) -> Path | None:
     """Write an image in one stored file, dropping its other suffixes.
 
@@ -1167,7 +1230,7 @@ def replace_image(path: Path, body: bytes, suffix: str) -> Path | None:
     dest = Path(path).with_suffix(suffix)
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(body)
+        _write_atomic(dest, body)
     except Exception as e:
         log.warning("artwork: could not write %s: %s", dest, e)
         return None

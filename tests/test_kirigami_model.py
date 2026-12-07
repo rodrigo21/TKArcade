@@ -1423,6 +1423,12 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
     cover = artwork.grid_path(appid, "cover")
     cover.parent.mkdir(parents=True, exist_ok=True)
     cover.write_bytes(b"X")
+    alt = cover.with_suffix(".avif")
+    alt.write_bytes(b"X")
+    manifest = artwork.manifest_path(appid)
+    manifest.write_text("{}", encoding="utf-8")
+    exe_icon = artwork.exe_icon_path(appid, ".png")
+    exe_icon.write_bytes(b"X")
     log = xdg.game_log_file(appid)
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text("")
@@ -1436,7 +1442,13 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
     assert moved.general.appid == "local-doom-ii"
     assert moved.general.name == "Doom"
     assert artwork.grid_path("local-doom-ii", "cover").is_file()
+    assert artwork.grid_path("local-doom-ii", "cover").with_suffix(".avif").is_file()
     assert not artwork.grid_path(appid, "cover").exists()
+    assert not alt.exists()
+    assert artwork.manifest_path("local-doom-ii").is_file()
+    assert not manifest.exists()
+    assert artwork.exe_icon_path("local-doom-ii", ".png").is_file()
+    assert not exe_icon.exists()
     assert xdg.game_log_file("local-doom-ii").is_file()
 
     assert model.renameGameId("local-doom-ii", "local-doom-ii")["error"] == ("That Is the Same ID.")
@@ -6091,3 +6103,17 @@ def test_indexof_maps_through_the_source_rows(qgui_app, xdg_env):
     proxy.textQuery = ""
     proxy.sortBy("gameName", True)
     assert proxy.indexOf("local-alpha") == 2
+
+
+def test_stored_images_keeps_a_kind_named_game_cover(xdg_env):
+    """A cover whose game ID ends in `-icon` is still a cover."""
+    from tkarcade import artwork
+    from tkarcade.gui import artwork_io as artio
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom-icon"
+    C.save(cfg)
+    cover = artwork.grid_path("local-doom-icon", "cover")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"x")
+    assert (cover, "cover") in artio.stored_images()
