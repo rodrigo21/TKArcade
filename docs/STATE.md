@@ -9,14 +9,13 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty batches. The latest: the profile audit
-  fixes (local runtime and Steam Runtime in the editor, Apply reloads
-  the open game, Steam games skip the runtime group, strict profile
-  names, delete clears markers, Diff hides provenance). Before it:
-  global profiles replaced the per-game snapshots and the header moved
-  Profiles before Preferences.
-- Verified: `scripts/check.sh --qml` (901 passed) on this diff; ruff
-  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post10.dev0`.
+- Landed: one hundred and thirty-one batches. The latest: a newer
+  profile shows a downgrade warning and Save asks first; multi-game
+  Apply validates every field before saving. Before it: the profile
+  audit fixes (local runtime and Steam Runtime, Apply reload, Steam
+  runtime skip, strict names, delete markers, Diff provenance).
+- Verified: `scripts/check.sh --qml` (903 passed) on this diff; ruff
+  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post11.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
 - Next: nothing queued for the profiles work. A whole-repository audit
   is a separate session if wanted; the Default carrying

@@ -349,7 +349,7 @@ Window {
     // or the Global Defaults template, whichever the dialog is showing.
     function refreshNewerFlag() {
         if (profileMode) {
-            newerVersion = false
+            newerVersion = fields !== undefined && fields.newer === true
             return
         }
         newerVersion = gameModel.needsNewerApp(
