@@ -29,6 +29,21 @@ Breaking config changes are called out explicitly under `Changed`.
   window after the dialog closes. Several games only report the count,
   so a large import never stacks windows.
 - The Search Data **Source** menu reads Steam, IGDB, VNDB.
+- **SteamTinkerLaunch import** writes the mapped settings to the live
+  config; it no longer creates a `steamtinkerlaunch` profile.
+- Profile names keep spaces and Unicode (`My Profile.toml`), with path
+  separators rejected.
+
+### Removed
+
+- **BREAKING**: per-game profiles are gone. The profile bar, its
+  Save As/Clone menu, the `[general] active_profile` selection, the
+  import-created `lutris`/`faugus`/`steamtinkerlaunch` profiles and the
+  profile pass in exports no longer exist. An old `active_profile` is
+  ignored; games launch their live config. Existing
+  `profiles/<gameid>/` files are left on disk and can be deleted by the
+  Removed Games cleanup. Use global **Profiles…** and **Apply Profile…**
+  instead.
 
 ### Fixed
 

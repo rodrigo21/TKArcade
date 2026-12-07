@@ -2524,9 +2524,6 @@ def test_settings_tabs_regrouped(qgui_app, xdg_env):
     _settings_tab(swin, TAB_COMMANDS)
     assert shown(*hooks) == list(hooks)
     assert shown(*launch) == []
-    # Profiles are a whole-config preset, not a Details field: the bar
-    # above the tabs stays visible on every page.
-    assert shown("settingsProfiles") == ["settingsProfiles"]
     _settings_tab(swin, TAB_RUNTIME)
     assert shown(*runtime) == list(runtime)
     assert shown(*launch) == list(launch)
@@ -3363,7 +3360,7 @@ def test_remove_flow_with_profiles(qgui_app, xdg_env):
         cfg = C.GameConfig()
         cfg.general.appid = appid
         C.save(cfg)
-    profiles = C.profiles_dir("local-doom")
+    profiles = C.xdg.app_config_dir() / "profiles" / "local-doom"
     profiles.mkdir(parents=True, exist_ok=True)
     (profiles / "default.toml").write_text("[general]\n")
     xdg.games_log_dir().mkdir(parents=True, exist_ok=True)
@@ -5156,56 +5153,6 @@ def test_hamburger_validates_the_selection(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
-def test_settings_profiles_refresh_on_focus(qgui_app, xdg_env):
-    """Widgets focusInEvent: focusing re-reads profiles written elsewhere."""
-    from PySide6.QtCore import QObject
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QTest
-
-    from tkarcade import config as C
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-doom"
-    cfg.general.name = "Doom"
-    cfg.general.custom_executable = "/bin/true"
-    C.save(cfg)
-    win, engine, _proxy, warnings = _load_main(qgui_app)
-    page = win.findChild(QObject, "gamesPage")
-    page.openGameSettings("local-doom")
-    swin = _settings_window(qgui_app)
-    combo = swin.findChild(QQuickItem, "settingsProfiles")
-
-    def profiles():
-        model = combo.property("model")
-        model = model.toVariant() if hasattr(model, "toVariant") else model
-        return [row["text"] if isinstance(row, dict) else row for row in (model or [])]
-
-    assert profiles() == []
-
-    # Another writer (the CLI) saves a profile behind the dialog's back;
-    # the widgets re-read the list when the dialog got the focus again.
-    C.save_profile("local-doom", "fast", C.load("local-doom"))
-    win.requestActivate()
-    QTest.qWait(120)
-    swin.requestActivate()
-    assert _wait_for(lambda: profiles() == ["fast"], limit=300), "profiles not re-read"
-    assert combo.property("displayText") == "fast"
-
-    # An active profile that vanished on disk is cleared (widgets did).
-    swin.switchProfile("fast")
-    C.delete_profile("local-doom", "fast")
-    swin.refreshProfiles()
-    qgui_app.processEvents()
-    assert profiles() == []
-    assert swin.property("dialogProfile") == ""
-
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
 def test_columns_dialog_toggles_and_header_menu_opens(qgui_app, xdg_env):
     """Gear opens the columns dialog; header right-click opens its menu."""
     from PySide6.QtCore import QObject, QPointF, Qt
@@ -6402,7 +6349,7 @@ def test_import_stl_flow(qgui_app, xdg_env, monkeypatch):
         _click(swin, name)
 
     click("importStlConfirm")
-    assert C.profile_file("steam-99", "steamtinkerlaunch").is_file()
+    assert C.load("steam-99").general.appid == "steam-99"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -7574,7 +7521,6 @@ def test_settings_defaults_and_reset_flow(qgui_app, xdg_env):
     cfg.runtime.prefix = "/tmp/doom-prefix"
     cfg.runtime.prefix_name = "doom-prefix"
     C.save(cfg)
-    C.save_profile("local-doom", "keepme", C.load("local-doom"))
     # A customised Global Defaults template: Reset must apply *it*, never
     # the built-in factory values (widgets _on_reset).
     template = C.load_defaults()
@@ -7611,8 +7557,6 @@ def test_settings_defaults_and_reset_flow(qgui_app, xdg_env):
     assert live.general.custom_prefix == "from-template"
     assert live.general.launch_args == "--from-template"
     assert live.general.menu_timeout == 9
-    # Profiles are never touched by a reset.
-    assert C.list_profiles("local-doom") == ["keepme"]
     dlg.openDefaults()
     qgui_app.processEvents()
     dswin = _modal_window(qgui_app, ("Profiles — Default",))
@@ -7672,46 +7616,6 @@ def test_settings_newer_version_gate(qgui_app, xdg_env):
     qgui_app.processEvents()
     assert dlg.property("newerVersion") is False
     assert C.load("local-new").general.name == "Downgraded"
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_settings_profile_switch_save(qgui_app, xdg_env):
-    """Switching profiles with unsaved edits can Save them first."""
-    from PySide6.QtCore import QObject
-    from PySide6.QtQuick import QQuickItem
-
-    from tkarcade import config as C
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-doom"
-    cfg.general.name = "Doom"
-    cfg.general.custom_executable = "/bin/true"
-    cfg.general.edit_unlocked = "id,name"
-    C.save(cfg)
-    C.save_profile("local-doom", "slow", C.load("local-doom"))
-    win, engine, _proxy, warnings = _load_main(qgui_app)
-    page = win.findChild(QObject, "gamesPage")
-    page.openGameSettings("local-doom")
-    swin = _settings_window(qgui_app)
-    dlg = win.findChild(QObject, "gameSettings")
-    name = swin.findChild(QQuickItem, "settingsName")
-    name.setProperty("text", "Edited Live")
-    dlg.requestProfileSwitch(0)
-    qgui_app.processEvents()
-    assert dlg.property("confirmPurpose") == "discardSwitch"
-    confirm = _confirm_window(qgui_app)
-    save = confirm.findChild(QQuickItem, "confirmSave")
-    assert save is not None and save.property("visible") is True
-    dlg.acceptConfirmSave()
-    qgui_app.processEvents()
-    # Save kept the edit on the live file, then the switch happened.
-    assert C.load("local-edited-live").general.name == "Edited Live"
-    assert dlg.property("dialogProfile") == "slow"
-    assert name.property("text") == "Doom"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -7850,9 +7754,6 @@ def test_clone_reset_menu_flows(qgui_app, xdg_env):
     template = C.load_defaults()
     template.general.menu_timeout = 7
     C.save_defaults(template)
-    prof = C.profiles_dir("local-doom")
-    prof.mkdir(parents=True, exist_ok=True)
-    (prof / "fast.toml").write_text("[general]\n")
     win, engine, proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
     page.select("local-doom")
@@ -7865,7 +7766,6 @@ def test_clone_reset_menu_flows(qgui_app, xdg_env):
     page.acceptClone()
     qgui_app.processEvents()
     assert C.game_file("local-new").is_file()
-    assert (C.profiles_dir("local-new") / "fast.toml").is_file()
     page.openCloneDialog("local-doom")
     clone = win.findChild(QObject, "cloneDialog")
     assert clone.property("visible") is True
@@ -7887,7 +7787,6 @@ def test_clone_reset_menu_flows(qgui_app, xdg_env):
     assert reset_cfg.runtime.type == "wine"
     assert reset_cfg.runtime.prefix_name == "local-doom-prefix"
     assert reset_cfg.general.menu_timeout == 7
-    assert (C.profiles_dir("local-doom") / "fast.toml").is_file()
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -8053,73 +7952,6 @@ def test_settings_preview_poll_settles(qgui_app, xdg_env, monkeypatch):
     QTest.qWait(700)
     assert len(calls) == settled, "preview kept rebuilding an unchanged draft"
 
-    real = [w for w in warnings if "graphics scene" not in w]
-    assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_settings_profile_semantics_flow(qgui_app, xdg_env):
-    """Save targets the active profile; dirty switches prompt to discard."""
-    from PySide6.QtCore import QObject
-    from PySide6.QtQuick import QQuickItem
-
-    from tkarcade import config as C
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-doom"
-    cfg.general.name = "Doom"
-    cfg.general.custom_executable = "/bin/true"
-    cfg.runtime.type = "native"
-    C.save(cfg)
-    C.save_profile("local-doom", "fast", C.load("local-doom"))
-    slow = C.load("local-doom")
-    slow.general.name = "Slow"
-    C.save_profile("local-doom", "slow", slow)
-    win, engine, _proxy, warnings = _load_main(qgui_app)
-    page = win.findChild(QObject, "gamesPage")
-    page.openGameSettings("local-doom")
-    swin = _settings_window(qgui_app)
-    dlg = win.findChild(QObject, "gameSettings")
-    name = swin.findChild(QQuickItem, "settingsName")
-    assert dlg.property("dialogProfile") == ""
-    dlg.switchProfile("fast")
-    qgui_app.processEvents()
-    assert dlg.property("dialogProfile") == "fast"
-    assert name.property("text") == "Doom"
-    name.setProperty("text", "Unsaved")
-    dlg.requestProfileSwitch(1)
-    qgui_app.processEvents()
-    confirm = _confirm_window(qgui_app)
-    assert dlg.property("confirmPurpose") == "discardSwitch"
-    dlg.acceptConfirm()
-    qgui_app.processEvents()
-    assert name.property("text") == "Slow"
-    assert dlg.property("dialogProfile") == "slow"
-    dlg.requestProfileSwitch(0)
-    qgui_app.processEvents()
-    assert confirm.property("visible") is False
-    assert name.property("text") == "Doom"
-    box = swin.findChild(QQuickItem, "settingsProfiles")
-    box.setProperty("currentIndex", 1)
-    _click(swin, "settingsProfileMenuButton")
-    assert _wait_for(lambda: swin.property("profileMenuOpen") is True), "menu did not open"
-    entry = swin.findChild(QObject, "settingsProfileDelete")
-    assert entry is not None
-    _fire(entry)
-    qgui_app.processEvents()
-    confirm = _confirm_window(qgui_app)
-    assert confirm.property("visible") is True
-    dlg.acceptConfirm()
-    qgui_app.processEvents()
-    assert C.list_profiles("local-doom") == ["fast"]
-    assert name.property("text") == "Doom"
-    name.setProperty("text", "Fast Edit")
-    dlg.save()
-    qgui_app.processEvents()
-    assert C.load("local-doom").general.name == "Doom"
-    assert C.load_profile("local-doom", "fast").general.name == "Fast Edit"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -10491,38 +10323,6 @@ def test_settings_general_formlayout_wide(qgui_app, xdg_env):
     assert abs(name_right - form.property("width")) <= 64
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
-    win.close()
-    engine.deleteLater()
-    qgui_app.processEvents()
-
-
-def test_settings_profile_bar_toggle(qgui_app, xdg_env):
-    """The footer switch hides the profile bar and persists the choice."""
-    from PySide6.QtCore import QObject
-    from PySide6.QtQuick import QQuickItem
-
-    from tkarcade import config as C
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-doom"
-    cfg.general.name = "Doom"
-    cfg.general.custom_executable = "/bin/true"
-    C.save(cfg)
-    win, engine, _proxy, _warnings = _load_main(qgui_app)
-    page = win.findChild(QObject, "gamesPage")
-    page.openGameSettings("local-doom")
-    swin = _settings_window(qgui_app)
-    toggle = swin.findChild(QQuickItem, "settingsProfileBarToggle")
-    bar = swin.findChild(QQuickItem, "settingsProfileBar")
-    assert toggle.isVisible() is True
-    assert toggle.property("checked") is True
-    assert bar.isVisible() is True
-    _click(swin, "settingsProfileBarToggle")
-    assert bar.isVisible() is False
-    assert C.load_preferences().show_profile_bar is False
-    _click(swin, "settingsProfileBarToggle")
-    assert bar.isVisible() is True
-    assert C.load_preferences().show_profile_bar is True
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()

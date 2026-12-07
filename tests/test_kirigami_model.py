@@ -1104,7 +1104,7 @@ def test_remove_and_profiles_roundtrip(qgui_app, xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
     C.save(cfg)
-    profiles = C.profiles_dir("local-doom")
+    profiles = C.xdg.app_config_dir() / "profiles" / "local-doom"
     profiles.mkdir(parents=True, exist_ok=True)
     (profiles / "default.toml").write_text("[general]\n")
     model = GameListModel()
@@ -1151,7 +1151,7 @@ def test_leftovers_include_logs_history_and_prefix(qgui_app, xdg_env, tmp_path):
     cfg.general.name = "Doom"
     cfg.runtime.prefix = str(base)
     C.save(cfg)
-    profiles = C.profiles_dir("local-doom")
+    profiles = C.xdg.app_config_dir() / "profiles" / "local-doom"
     profiles.mkdir(parents=True)
     (profiles / "default.toml").write_text("[general]\n")
     logs = xdg.games_log_dir()
@@ -1395,7 +1395,6 @@ def test_settings_load_save_roundtrip(qgui_app, xdg_env):
     assert fields["name"] == "Doom"
     assert fields["runtime_type"] == "native"
     assert fields["is_steam"] is False
-    assert fields["profiles"] == []
     out = dict(fields)
     out["name"] = "Doom II"
     out["menu_timeout"] = 30
@@ -1412,7 +1411,7 @@ def test_settings_load_save_roundtrip(qgui_app, xdg_env):
 
 
 def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
-    """A manual ID change moves the config, profiles, art and log."""
+    """A manual ID change moves the config, art and log."""
     from tkarcade import artwork, xdg
     from tkarcade.gui.model import GameListModel
 
@@ -1421,7 +1420,6 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
     model = GameListModel()
     appid = model.addLocal("Doom", str(exe))
     assert appid == "local-doom"
-    C.save_profile(appid, "Quick", C.load(appid))
     cover = artwork.grid_path(appid, "cover")
     cover.parent.mkdir(parents=True, exist_ok=True)
     cover.write_bytes(b"X")
@@ -1437,7 +1435,6 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
     moved = C.load("local-doom-ii")
     assert moved.general.appid == "local-doom-ii"
     assert moved.general.name == "Doom"
-    assert C.list_profiles("local-doom-ii") == ["Quick"]
     assert artwork.grid_path("local-doom-ii", "cover").is_file()
     assert not artwork.grid_path(appid, "cover").exists()
     assert xdg.game_log_file("local-doom-ii").is_file()
@@ -2049,7 +2046,7 @@ def test_metadata_locks_survive_the_form_map(qgui_app, xdg_env):
     assert model.loadGame(appid)["locked"] == "description,developer"
 
 
-def test_settings_create_and_profiles(qgui_app, xdg_env):
+def test_settings_create_game(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 
     model = GameListModel()
@@ -2058,33 +2055,6 @@ def test_settings_create_and_profiles(qgui_app, xdg_env):
     )
     assert created.startswith("local-")
     assert C.load(created).general.name == "Doom"
-    assert model.saveGameProfile(created, "fast", {"custom_executable": "/bin/true"}) is True
-    assert model.loadGame(created)["profiles"] == ["fast"]
-    assert model.saveGameProfile(created, "", {}) is False
-    assert model.profileExists(created, "fast") is True
-    assert model.profileExists(created, "missing") is False
-    assert model.cloneGameProfile(created, "fast", "faster", {}) is True
-    assert model.cloneGameProfile(created, "missing", "x", {}) is False
-    assert model.cloneGameProfile(created, "fast", "fast", {}) is False
-    assert (
-        model.cloneGameProfile(created, "", "livecopy", {"custom_executable": "/bin/true"}) is True
-    )
-    assert model.profileExists(created, "livecopy") is True
-    content = model.profileContent(created, "fast")
-    assert content["custom_executable"] == "/bin/true"
-    assert model.profileContent(created, "missing") == {}
-    assert C.load(created).general.active_profile == ""
-    assert model.markActiveProfile(created, "fast") is True
-    assert C.load(created).general.active_profile == "fast"
-    out = dict(model.loadGame(created))
-    out["name"] = "Doom II"
-    out["active_profile"] = "fast"
-    assert model.saveGame(created, out) == created
-    assert C.load(created).general.name == "Doom"
-    assert C.load_profile(created, "fast").general.name == "Doom II"
-    assert model.deleteGameProfile(created, "fast") is True
-    assert C.load(created).general.active_profile == ""
-    assert model.loadGame(created)["profiles"] == ["faster", "livecopy"]
 
 
 def test_settings_env_prepost_roundtrip(qgui_app, xdg_env):
@@ -2787,9 +2757,6 @@ def test_clone_reset_games(qgui_app, xdg_env):
     template = C.load_defaults()
     template.general.menu_timeout = 7
     C.save_defaults(template)
-    prof = C.profiles_dir("local-doom")
-    prof.mkdir(parents=True, exist_ok=True)
-    (prof / "fast.toml").write_text("[general]\n")
     model = GameListModel()
     targets = model.cloneTargets("local-doom")
     assert targets == [["local-quake", "local-quake"]]
@@ -2798,7 +2765,6 @@ def test_clone_reset_games(qgui_app, xdg_env):
     assert model.cloneGameTo("local-doom", "local-quake", False) == "OVERWRITE"
     assert model.cloneGameTo("local-doom", "local-new", False) == "Cloned local-doom to local-new."
     assert C.game_file("local-new").is_file()
-    assert (C.profiles_dir("local-new") / "fast.toml").is_file()
     assert model.cloneGameTo("local-doom", "570", False) == (
         "Cloned local-doom to steam-570. Review the Runtime for the New Origin."
     )
@@ -2826,7 +2792,6 @@ def test_clone_reset_games(qgui_app, xdg_env):
     assert reset.runtime.prefix == "/tmp/doom-prefix"
     assert reset.runtime.prefix_name == "local-doom-prefix"
     assert reset.general.menu_timeout == 7
-    assert (C.profiles_dir("local-doom") / "fast.toml").is_file()
     assert model.resetGames(["steam-570"]) == "Reset 1 Game(s) to the Global Defaults Template."
     assert C.load("steam-570").general.name == ""
 
@@ -3561,8 +3526,8 @@ def test_stl_import_flow(qgui_app, xdg_env, monkeypatch):
     (stl_id / "99.conf").write_text('USE_GAMEMODE="1"\n')
     model = GameListModel()
     assert model.stlCandidates() == [["steam-99", "Doom 3"]]
-    assert "steamtinkerlaunch' Profile" in model.importStl(["steam-99"])
-    assert C.profile_file("steam-99", "steamtinkerlaunch").is_file()
+    assert "Applied the SteamTinkerLaunch Settings" in model.importStl(["steam-99"])
+    assert C.load("steam-99").general.appid == "steam-99"
     assert "Skipped" in model.importStl(["steam-100"])
     assert model.importStl([]) == "Nothing Selected."
 

@@ -9,19 +9,19 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and twenty-seven batches. The latest: **Apply
-  Profile…** copies a global profile into a game from the game window
-  and the context menu; one game gets the per-field dialog (changed
-  fields checked), several get the six group checkboxes. Before it: the
-  Profiles window and the import profile selection.
-- Verified: `scripts/check.sh --qml` (908 passed) on this diff; ruff
-  clean; catalogs 1151 finished. Venv refreshed at `1.0.0.post7.dev0`.
+- Landed: one hundred and twenty-eight batches. The latest: global
+  profiles replace the per-game snapshots (Profiles window, import
+  selection, per-field Apply Profile, spaces in names); the per-game
+  profile bar, `active_profile` launch path, import-created profiles and
+  profile exports are gone. Before it: the three global-profile UI
+  batches.
+- Verified: `scripts/check.sh --qml` (898 passed) on this diff; ruff
+  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post8.dev0`.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: batch 5 of `plans/global-profiles.md`: remove the per-game
-  profiles (profile bar, `active_profile` launch path, import-created
-  profiles, export/cleanup) and land the migration/docs. Playnite is
-  parked for 3.0, only if another operating system is supported;
-  Epic/GOG is 2.0.
+- Next: nothing queued. `docs/plans/global-profiles.md` became
+  `docs/decisions/global-profiles.md`; the Default carrying
+  Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
+  3.0, only if another operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag

@@ -58,7 +58,6 @@ Window {
     property bool depStatusVisible: false
     // The profile bar is a whole-config preset strip; a game may hide it
     // from the footer, and the choice persists like the two blocks above.
-    property bool profileBarVisible: true
     // ProtonDB is a read-only badge on Details; the cache is global and
     // keyed by the game ID, and a double-click opens the page like the
     // library tier cell. A local game links its Steam store page in
@@ -135,7 +134,6 @@ Window {
     // Outcome of a closing action, for that standalone editor only:
     // "saved" | "launch" | "cancelled". The shell ignores it (no listener).
     signal finished(string outcome)
-    property string dialogProfile: ""
     property string lastLoaded: ""
     property string pendingProfile: ""
     property string pendingName: ""
@@ -154,9 +152,6 @@ Window {
     property var wineVersionNames: []
     property var wineVersionLabels: []
     property string wineDefaultName: ""
-    // Test-facing state: tests never wrap a Controls.Menu in Python (see
-    // docs/QML-NOTES.md), so the profile menu reports itself here.
-    readonly property bool profileMenuOpen: profileMenu.visible
     // Friendly prefix-name picker (local Windows games).
     property var prefixChoices: []
     property string prefixHint: ""
@@ -226,15 +221,6 @@ Window {
     // Enter in the settings body hits Save (the window-level route lives in
     // the Python key filter, gui/model.py). Each prompt is a separate window
     // (DialogWindow.qml) and handles Enter on its own accept button.
-
-    // Widgets GameDialog::focusInEvent: another writer (the CLI, a second
-    // editor) may have added or removed profiles while this window sat in
-    // the back, and the combo would keep listing the stale set.
-    onActiveChanged: {
-        if (active) {
-            gameSettings.refreshProfiles()
-        }
-    }
 
     // Half the usable screen wide, the whole usable height tall (the
     // panel/taskbar is out), centered: seven tabs and the artwork previews
@@ -360,7 +346,7 @@ Window {
             return
         }
         newerVersion = gameModel.needsNewerApp(
-            defaultsMode ? "" : editAppid, defaultsMode ? "" : dialogProfile)
+            defaultsMode ? "" : editAppid, "")
     }
 
     // Read-only runtime row; tracks the Runtime combo so switching
@@ -1241,9 +1227,6 @@ Window {
         menuCheck.checked = !!f.show_menu
         timeoutSpin.value = f.menu_timeout || 0
         notesArea.text = f.notes || ""
-        dialogProfile = f.active_profile || ""
-        profileBox.model = profileRows(f.profiles || [])
-        profileBox.currentIndex = Math.max(0, (f.profiles || []).indexOf(dialogProfile))
         settingsError.text = ""
         ppPre.text = f.pre_command || ""
         ppPreArgs.text = f.pre_args || ""
@@ -1289,7 +1272,6 @@ Window {
         ptLogDir = editAppid !== "" ? gameModel.protonLogDir(editAppid) : ""
         previewVisible = prefs.showPreview ?? false
         depStatusVisible = prefs.showDependencyStatus ?? false
-        profileBarVisible = prefs.showProfileBar ?? true
         setEnvRows(f.env_vars || [])
         applyToolCheck(perfFeral, "gamemoderun")
         applyToolCheck(perfCachy, "game-performance")
@@ -1413,8 +1395,7 @@ Window {
             "graphics_dxvk": gfxDxvk.checked,
             "graphics_dxvk_version": gameSettings.gfxDxvkVersionValue(),
             "graphics_vkd3d": gfxVkd3dValue(),
-            "graphics_vkd3d_version": gameSettings.gfxVkd3dVersionValue(),
-            "active_profile": dialogProfile
+            "graphics_vkd3d_version": gameSettings.gfxVkd3dVersionValue()
         }
     }
 
@@ -1428,100 +1409,8 @@ Window {
         return (profileMode || !defaultsMode) && snapshot() !== lastLoaded
     }
 
-    function profileRows(names) {
-        var rows = []
-        for (var i = 0; i < names.length; i++) {
-            rows.push({"text": String(names[i]), "data": names[i]})
-        }
-        return rows
-    }
-
-    function profileNames() {
-        return (profileBox.model || []).map(function(row) { return row.text })
-    }
-
-    function profileIndex(name) {
-        return profileNames().indexOf(name)
-    }
-
-    function requestProfileSwitch(index) {
-        var name = profileBox.textAt(index) || ""
-        if (name === dialogProfile) {
-            return
-        }
-        if (isDirty()) {
-            pendingProfile = name
-            setupConfirm("discardSwitch", qsTr("Unsaved Changes"),
-                qsTr("You Have Unsaved Changes. Save Them Before Switching to Profile '%1'?").arg(name),
-                qsTr("Discard"))
-            confirmDialog.softIcon = true
-            confirmDialog.detail = qsTr("(The Saved Profile Is Kept.)")
-            confirmDialog.saveVisible = true
-            confirmDialog.open(gameSettings)
-            profileBox.currentIndex = Math.max(0, profileIndex(dialogProfile))
-            return
-        }
-        switchProfile(name)
-    }
-
-    function switchProfile(name) {
-        if (name === "") {
-            fields = gameModel.loadGame(editAppid)
-            pushToControls()
-            gameModel.markActiveProfile(editAppid, "")
-            lastLoaded = snapshot()
-            refreshNewerFlag()
-            return
-        }
-        var content = gameModel.profileContent(editAppid, name)
-        if (Object.keys(content).length === 0) {
-            settingsError.text = qsTr("Profile '%1' Could Not Be Read.").arg(name)
-            profileBox.currentIndex = Math.max(0, profileIndex(dialogProfile))
-            return
-        }
-        fields = content
-        pushToControls()
-        dialogProfile = name
-        profileBox.currentIndex = Math.max(0, profileIndex(name))
-        gameModel.markActiveProfile(editAppid, name)
-        lastLoaded = snapshot()
-        refreshNewerFlag()
-    }
-
-    function afterProfileSaved(name) {
-        var fresh = gameModel.loadGame(editAppid)
-        fields = fresh
-        dialogProfile = name
-        gameModel.markActiveProfile(editAppid, name)
-        profileBox.model = profileRows(fresh.profiles || [])
-        profileBox.currentIndex = Math.max(0, (fresh.profiles || []).indexOf(name))
-        lastLoaded = snapshot()
-        refreshNewerFlag()
-    }
-
-    // Widgets focusInEvent: re-read the profile list, drop an active
-    // profile that vanished on disk, and leave the draft alone otherwise.
-    function refreshProfiles() {
-        if (defaultsMode || editAppid === "") {
-            return
-        }
-        var names = (gameModel.loadGame(editAppid).profiles || []).slice()
-        var current = profileNames()
-        if (names.join("\n") === current.join("\n")) {
-            return
-        }
-        if (dialogProfile !== "" && names.indexOf(dialogProfile) < 0) {
-            dialogProfile = ""
-        }
-        profileBox.model = profileRows(names)
-        profileBox.currentIndex = Math.max(0, names.indexOf(dialogProfile))
-    }
-
     function acceptConfirm() {
-        if (confirmPurpose === "discardSwitch") {
-            confirmDialog.close()
-            switchProfile(pendingProfile)
-        } else if (confirmPurpose === "discardGlobal") {
+        if (confirmPurpose === "discardGlobal") {
             confirmDialog.close()
             openProfiles(pendingProfile)
         } else if (confirmPurpose === "deleteGlobal") {
@@ -1529,33 +1418,9 @@ Window {
             if (gameModel.deleteGlobalProfile(profileName)) {
                 openProfiles("Default")
             }
-        } else if (confirmPurpose === "overwriteProfile") {
-            confirmDialog.close()
-            if (!gameModel.saveGameProfile(editAppid, pendingName, collect())) {
-                promptError.text = qsTr("Could Not Save the Profile.")
-                return
-            }
-            namePrompt.close()
-            afterProfileSaved(pendingName)
-            pendingName = ""
-        } else if (confirmPurpose === "deleteProfile") {
-            confirmDialog.close()
-            var name = profileBox.textAt(profileBox.currentIndex) || ""
-            if (name !== "" && gameModel.deleteGameProfile(editAppid, name)) {
-                if (name === dialogProfile) {
-                    reload()
-                } else {
-                    var fresh = gameModel.loadGame(editAppid)
-                    fields = fresh
-                    profileBox.model = profileRows(fresh.profiles || [])
-                    profileBox.currentIndex = Math.max(0, (fresh.profiles || []).indexOf(dialogProfile))
-                    lastLoaded = snapshot()
-                }
-            }
         } else if (confirmPurpose === "resetDefaults") {
             confirmDialog.close()
             var vals = gameModel.templateGame(editAppid)
-            vals.active_profile = ""
             if (gameModel.saveGame(editAppid, vals) === "") {
                 settingsError.text = qsTr("Could Not Reset the Game.")
                 return
@@ -1571,10 +1436,6 @@ Window {
                 save()
             } else if (gate === "saveLaunch") {
                 saveAndLaunch()
-            } else if (gate === "saveSwitch") {
-                if (saveFields()) {
-                    switchProfile(pendingProfile)
-                }
             } else if (gate === "reset") {
                 resetDefaults()
             }
@@ -1597,20 +1458,6 @@ Window {
             }
         }
         confirmPurpose = ""
-    }
-
-    // Profile switch with unsaved edits: Save keeps them on the current
-    // source first (widgets _confirm_discard_changes, Save default),
-    // Discard drops them, Cancel stays.
-    function acceptConfirmSave() {
-        confirmDialog.close()
-        if (pendingProfile === "") {
-            return
-        }
-        pendingGate = "saveSwitch"
-        if (saveFields()) {
-            switchProfile(pendingProfile)
-        }
     }
 
     // Ask before downgrading a config written by a newer TKArcade
@@ -1636,10 +1483,9 @@ Window {
             askNewerOverwrite()
             return
         }
-        var detail = dialogProfile !== ""
-            ? qsTr("Unsaved Changes to Profile '%1' Will Be Discarded (the Saved Profile Is Kept).").arg(dialogProfile)
-            : (isDirty() ? qsTr("Unsaved Changes Will Be Discarded.")
-                : qsTr("This Overwrites the Saved Game Config."))
+        var detail = isDirty()
+            ? qsTr("Unsaved Changes Will Be Discarded.")
+            : qsTr("This Overwrites the Saved Game Config.")
         setupConfirm("resetDefaults", qsTr("Reset Game"),
             qsTr("Reset This Game to the Global Defaults Template Now?"),
             qsTr("Reset"))
@@ -2156,14 +2002,6 @@ Window {
         }
         depStatusVisible = on
         gameModel.savePrefs({"showDependencyStatus": on})
-    }
-
-    function setProfileBarVisible(on) {
-        if (profileBarVisible === on) {
-            return
-        }
-        profileBarVisible = on
-        gameModel.savePrefs({"showProfileBar": on})
     }
 
     function refreshProtonDB() {
@@ -3003,51 +2841,6 @@ Window {
             ], name)
             return
         }
-        var ok = false
-        if (pendingPrompt === "saveAs") {
-            if (gameModel.profileExists(editAppid, name) && pendingName !== name) {
-                pendingName = name
-                setupConfirm("overwriteProfile", qsTr("Save Profile"),
-                    qsTr("Overwrite Profile '%1'?").arg(name),
-                    qsTr("Overwrite"))
-                confirmDialog.softIcon = true
-                confirmDialog.open(gameSettings)
-                return
-            }
-            pendingName = ""
-            if (!gameModel.saveGameProfile(editAppid, name, collect())) {
-                promptError.text = qsTr("Could Not Save the Profile.")
-                return
-            }
-            namePrompt.close()
-            afterProfileSaved(name)
-            return
-        } else if (pendingPrompt === "clone") {
-            var src = profileBox.textAt(profileBox.currentIndex) || ""
-            if (src === "") {
-                promptError.text = qsTr("Select a Profile First.")
-                return
-            }
-            if (src === name) {
-                promptError.text = qsTr("Source and Target Are the Same.")
-                return
-            }
-            if (gameModel.profileExists(editAppid, name)) {
-                promptError.text = qsTr("A Profile with This Name Already Exists.")
-                return
-            }
-            ok = gameModel.cloneGameProfile(editAppid, src, name, collect())
-        }
-        if (!ok) {
-            promptError.text = qsTr("Could Not Save the Profile.")
-            return
-        }
-        namePrompt.close()
-        var fresh = gameModel.loadGame(editAppid)
-        fields = fresh
-        profileBox.model = profileRows(fresh.profiles || [])
-        profileBox.currentIndex = Math.max(0, (fresh.profiles || []).indexOf(dialogProfile))
-        lastLoaded = snapshot()
     }
 
     Connections {
@@ -3288,57 +3081,16 @@ Window {
             }
         }
         RowLayout {
-            objectName: "settingsProfileBar"
+            objectName: "settingsApplyProfileBar"
             Layout.fillWidth: true
-            visible: editAppid !== "" && gameSettings.profileBarVisible
+            visible: editAppid !== ""
             Controls.Button {
                 objectName: "settingsApplyProfile"
                 text: qsTr("Apply Profile…")
                 onClicked: gameSettings.applyProfileRequested(editAppid)
             }
-            Controls.Label {
-                text: qsTr("Profile")
-            }
-            AppComboBox {
-                id: profileBox
-                objectName: "settingsProfiles"
+            Item {
                 Layout.fillWidth: true
-                textRole: "text"
-                onActivated: (index) => gameSettings.requestProfileSwitch(index)
-            }
-            Controls.ToolButton {
-                objectName: "settingsProfileMenuButton"
-                icon.name: gameModel.iconName(["overflow-menu", "application-menu"])
-                // Same release-dismiss race as the hamburger menu.
-                onClicked: Qt.callLater(profileMenu.popup)
-                Controls.Menu {
-                    id: profileMenu
-                    objectName: "settingsProfileMenu"
-                    Controls.MenuItem {
-                        objectName: "settingsProfileSave"
-                        text: qsTr("Save As…")
-                        onTriggered: gameSettings.askProfileName("saveAs")
-                    }
-                    Controls.MenuItem {
-                        objectName: "settingsProfileClone"
-                        text: qsTr("Clone…")
-                        onTriggered: gameSettings.askProfileName("clone")
-                    }
-                    Controls.MenuItem {
-                        objectName: "settingsProfileDelete"
-                        text: qsTr("Delete")
-                        onTriggered: {
-                            var name = profileBox.textAt(profileBox.currentIndex) || ""
-                            if (name === "") {
-                                return
-                            }
-                            setupConfirm("deleteProfile", qsTr("Delete Profile"),
-                                qsTr("Delete Profile '%1'? This Cannot Be Undone.").arg(name),
-                                qsTr("Delete"))
-                            confirmDialog.open(gameSettings)
-                        }
-                    }
-                }
             }
         }
         Controls.TabBar {
@@ -5530,16 +5282,6 @@ Window {
             // Widgets QDialogButtonBox (GNOME/Breeze layout): the reset and
             // diff actions lead, the accept/cancel pair closes the row.
             Layout.fillWidth: true
-            Controls.Switch {
-                objectName: "settingsProfileBarToggle"
-                // The bar itself only exists per game; the template has no
-                // profiles, so the switch joins the Diff button's condition.
-                visible: !gameSettings.defaultsMode && gameSettings.editAppid !== ""
-                text: qsTr("Show Profile Bar")
-                checked: gameSettings.profileBarVisible
-                onToggled: gameSettings.setProfileBarVisible(checked)
-                Layout.alignment: Qt.AlignVCenter
-            }
             Controls.Button {
                 objectName: "diffButton"
                 // Widgets offered Diff vs Defaults for a game only: the
@@ -5605,10 +5347,9 @@ Window {
         id: namePrompt
         objectName: "settingsNamePrompt"
         title: pendingPrompt === "mhName" ? qsTr("New MangoHud Configuration")
-            : (pendingPrompt === "clone" ? qsTr("Clone Profile")
-                : (pendingPrompt === "renameGlobal" ? qsTr("Rename Profile")
-                    : (pendingPrompt === "newGlobal" ? qsTr("New Profile")
-                        : qsTr("Save Profile"))))
+            : (pendingPrompt === "renameGlobal" ? qsTr("Rename Profile")
+                : (pendingPrompt === "newGlobal" ? qsTr("New Profile")
+                    : qsTr("Save Profile")))
         onAccepted: gameSettings.acceptProfileName()
         Controls.TextField {
             id: promptField

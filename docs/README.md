@@ -194,6 +194,10 @@ the newer record; the bodies stay untouched.
 - `decisions/metadata-vndb-release.md` — the VNDB release list under the
   identity, the pick driving Date and Publisher, the client-side
   language filter and `[metadata] vndb_release`.
+- `decisions/global-profiles.md` — named global presets replacing the
+  per-game profiles: copy-on-apply, the six field groups, the Profiles
+  window, import selection, the per-field apply dialog, and the removed
+  per-game storage and launch path.
 - `decisions/bulk-metadata.md` — the selection-based Download Metadata
   batch: the per-game list, the source for identity-less title searches,
   the fill-empty write with stored identities, and why the sidebar stays
@@ -209,7 +213,3 @@ the newer record; the bodies stay untouched.
   through Heroic's files, the local-family launch choice, the import flow
   and four decisions the maintainer still owes; targeted at 2.0, after
   the 1.0 release.
-- `plans/global-profiles.md` — named global presets replacing the
-  per-game profiles: the copy-on-apply model, the six field groups, the
-  Profiles window, import selection, the Metadata-style apply dialog and
-  the five delivery batches.

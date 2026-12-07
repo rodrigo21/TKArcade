@@ -351,7 +351,7 @@ def test_faugus_steam_native_default_and_unknown(xdg_env, tmp_path):
     assert by_name["Unknown"].problem
 
 
-def test_candidates_and_import_create_and_profile(xdg_env, tmp_path):
+def test_candidates_and_import_create_and_skip_existing(xdg_env, tmp_path):
     existing_exe = tmp_path / "existing.exe"
     new_exe = tmp_path / "new.exe"
     existing = C.GameConfig()
@@ -385,9 +385,9 @@ def test_candidates_and_import_create_and_profile(xdg_env, tmp_path):
     assert existing_candidate.target == "local-existing"
 
     result = li.import_games("faugus", ["existing", "new"])
-    assert result.profiled == ["local-existing"]
     assert result.created == ["local-new-game"]
-    assert C.profile_file("local-existing", "faugus").is_file()
+    assert ("Existing From Faugus", "already in the library") in result.skipped
+    assert not (C.xdg.app_config_dir() / "profiles" / "local-existing").exists()
     created = C.load("local-new-game")
     assert created.general.name == "New Game"
     assert created.runtime.type == "native"
@@ -447,7 +447,7 @@ def test_import_skips_unavailable(xdg_env):
         ],
     )
     result = li.import_games("faugus", ["bad"])
-    assert result.created == [] and result.profiled == []
+    assert result.created == []
     assert result.skipped and "no TKArcade equivalent" in result.skipped[0][1]
 
 
