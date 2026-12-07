@@ -5,6 +5,19 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Changed
+
+- Import sources list **Lutris…** and **Faugus…** right after **Backup
+  File…**; the two project-specific sources follow.
+
+### Fixed
+
+- An external drive mounted through a systemd automount is no longer
+  reported as “External drive not connected”: the real NTFS/exFAT mount
+  layered over the autofs entry now counts as connected.
+- The import tooltip translates the unavailable-drive reason in the
+  pt_BR catalog.
+
 ## [1.0.0] - 2026-12-04
 
 ### Highlights

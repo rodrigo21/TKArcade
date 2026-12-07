@@ -108,6 +108,15 @@ Window {
         }
     }
 
+    // library_import builds fixed English details; the offline one carries
+    // the mount path, so translate it here before the tooltip shows it.
+    function detailText(detail) {
+        var prefix = "External drive not connected: "
+        if (detail.indexOf(prefix) === 0)
+            return qsTr("External drive not connected: %1").arg(detail.slice(prefix.length))
+        return detail
+    }
+
     Connections {
         target: gameModel
         function onBrowseFinished(picked) {
@@ -169,15 +178,6 @@ Window {
                 onClicked: importDialog.source = 0
             }
             Controls.Button {
-                objectName: "importSourceStl"
-                text: qsTr("SteamTinkerLaunch…")
-                onClicked: importDialog.openStl()
-            }
-            Controls.Button {
-                text: qsTr("TKSteamLaunch…")
-                onClicked: importDialog.source = 2
-            }
-            Controls.Button {
                 objectName: "importSourceLutris"
                 text: qsTr("Lutris…")
                 enabled: !importDialog.libraryLoading
@@ -188,6 +188,15 @@ Window {
                 text: qsTr("Faugus…")
                 enabled: !importDialog.libraryLoading
                 onClicked: importDialog.openLibrary("faugus")
+            }
+            Controls.Button {
+                objectName: "importSourceStl"
+                text: qsTr("SteamTinkerLaunch…")
+                onClicked: importDialog.openStl()
+            }
+            Controls.Button {
+                text: qsTr("TKSteamLaunch…")
+                onClicked: importDialog.source = 2
             }
         }
         StackLayout {
@@ -410,7 +419,7 @@ Window {
                                     Controls.ToolTip {
                                         visible: libraryRowHover.hovered
                                         text: libraryRow.modelData[3] === "unavailable"
-                                            ? libraryRow.modelData[2]
+                                            ? importDialog.detailText(libraryRow.modelData[2])
                                             : libraryRow.modelData[3] === "existing"
                                                 ? qsTr("Already in the Library as %1").arg(libraryRow.modelData[4])
                                                 : (libraryRow.modelData[2] !== ""

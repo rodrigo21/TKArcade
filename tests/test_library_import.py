@@ -299,6 +299,16 @@ def test_offline_autofs_marks_candidate_unavailable(xdg_env, monkeypatch):
     assert found[0].detail == "External drive not connected: /mnt/Windows/F"
 
 
+def test_offline_autofs_under_mounted_filesystem_is_online(monkeypatch):
+    """systemd keeps the autofs entry under the mounted drive; NTFS wins."""
+    for mounts in (
+        (("/", "ext4"), ("/mnt/Windows/G", "autofs"), ("/mnt/Windows/G", "ntfs")),
+        (("/", "ext4"), ("/mnt/Windows/G", "ntfs"), ("/mnt/Windows/G", "autofs")),
+    ):
+        monkeypatch.setattr(li, "_mount_table", lambda mounts=mounts: mounts)
+        assert li._offline_mount("/mnt/Windows/G/game.exe") == ""
+
+
 def test_faugus_runner_never_stats(monkeypatch):
     def boom(*args, **kwargs):
         raise AssertionError("Path.is_dir must not be called")

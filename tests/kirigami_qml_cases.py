@@ -6417,6 +6417,7 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     from pathlib import Path
 
     from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
 
     from tkarcade import config as C
 
@@ -6458,6 +6459,15 @@ def test_import_library_flow(qgui_app, xdg_env, tmp_path):
     dlg = win.findChild(QObject, "importDialog")
     dlg.openLibrary("faugus")
     swin = _modal_window(qgui_app, ("Import Configurations",))
+    source_row = swin.findChild(QQuickItem, "importSourceRow")
+    labels = [item.property("text") for item in source_row.childItems() if item.property("text")]
+    assert labels[:5] == [
+        "Backup File…",
+        "Lutris…",
+        "Faugus…",
+        "SteamTinkerLaunch…",
+        "TKSteamLaunch…",
+    ]
     assert _wait_for(lambda: dlg.property("libraryRows").toVariant())
     assert dlg.property("libraryLoading") is False
     assert list(dlg.property("libraryPicked").toVariant()) == ["native-flow"]
