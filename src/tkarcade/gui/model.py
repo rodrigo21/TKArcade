@@ -1605,6 +1605,15 @@ class GameListModel(QAbstractTableModel):
             return self.loadDefaults()
         try:
             cfg = cfgmod.load_global_profile(name)
+        except cfgmod.ConfigVersionError as e:
+            log.error("profile %s needs a newer app: %s", name, e)
+            return {
+                "newer": True,
+                "load_warning": (
+                    f"This Profile Was Written by a Newer TKArcade ({e}). "
+                    "Saving Now Will Downgrade It."
+                ),
+            }
         except Exception as e:
             log.warning("loadProfileEditor(%s) failed: %s", name, e)
             return {}
@@ -1685,7 +1694,7 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("applyProfileToGames(%s) failed: %s", name, e)
             return "Could Not Read the Profile."
-        count = 0
+        loaded = []
         for appid in [str(a) for a in appids or []]:
             try:
                 cfg = cfgmod.load(appid)
@@ -1693,13 +1702,18 @@ class GameListModel(QAbstractTableModel):
                 if steammod.is_steam_id(appid):
                     use = [key for key in use if not str(key).startswith("runtime.")]
                 cfgmod.apply_profile_fields(cfg, wanted, use, name=name)
-                cfgmod.save(cfg)
-                count += 1
             except Exception as e:
                 log.warning("applyProfileToGames(%s) failed: %s", appid, e)
                 return f"Could Not Apply the Profile to {appid}."
+            loaded.append(cfg)
+        try:
+            for cfg in loaded:
+                cfgmod.save(cfg)
+        except Exception as e:
+            log.warning("applyProfileToGames(%s) save failed: %s", name, e)
+            return "Could Not Save Every Game; Some May Be Unchanged."
         self.refresh()
-        return f"Applied Profile '{name}' to {count} Game(s)."
+        return f"Applied Profile '{name}' to {len(loaded)} Game(s)."
 
     @Slot(str, str, result=bool)
     def renameGlobalProfile(self, old: str, new: str) -> bool:

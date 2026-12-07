@@ -3701,6 +3701,54 @@ def test_profile_apply_skips_runtime_for_steam(qgui_app, xdg_env):
     assert saved.audio.sink == "hdmi"
 
 
+def test_profile_editor_flags_a_newer_profile(qgui_app, xdg_env):
+    """A profile from a newer app opens with a downgrade warning."""
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    C.save_global_profile("Future", profile)
+    path = C.global_profile_file("Future")
+    path.write_text(
+        path.read_text().replace("config_version = 1", "config_version = 99"),
+        encoding="utf-8",
+    )
+    fields = GameListModel().loadProfileEditor("Future")
+    assert fields.get("newer") is True
+    assert "Newer TKArcade" in fields.get("load_warning", "")
+
+
+def test_apply_profile_is_all_or_nothing_before_saving(qgui_app, xdg_env, monkeypatch):
+    """A failing field on one game leaves every game untouched."""
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.env.vars = {"BASE": "1"}
+        C.save(cfg)
+    profile = C.GameConfig()
+    profile.env.vars = {"PROFILE": "2"}
+    C.save_global_profile("Env", profile)
+    model = GameListModel()
+    original = C.apply_profile_fields
+    calls = {"n": 0}
+
+    def flaky(cfg, wanted, keys, name=""):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("boom")
+        return original(cfg, wanted, keys, name)
+
+    monkeypatch.setattr(C, "apply_profile_fields", flaky)
+    report = model.applyProfileToGames(["local-a", "local-b"], "Env", ["env.vars"])
+    assert "Could Not Apply" in report
+    assert C.load("local-a").env.vars == {"BASE": "1"}
+    assert C.load("local-b").env.vars == {"BASE": "1"}
+
+
 def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):
     from tkarcade.gui.model import GameListModel
 

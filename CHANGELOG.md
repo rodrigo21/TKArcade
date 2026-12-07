@@ -63,6 +63,10 @@ Breaking config changes are called out explicitly under `Changed`.
 - Profile names that would be truncated or changed on disk (over 120
   characters, trailing dot) are rejected; deleting a profile clears the
   game markers; Diff vs Defaults hides the provenance marker.
+- A profile written by a newer TKArcade opens with a visible downgrade
+  warning and Save asks before overwriting it. Applying a profile to
+  several games validates every field first, so a failure leaves them
+  all untouched before the save pass.
 
 ## [1.0.0] - 2026-12-04
 
