@@ -4981,6 +4981,9 @@ def test_header_global_defaults_button(qgui_app, xdg_env):
     button = win.findChild(QQuickItem, "defaultsButton")
     assert button is not None
     assert button.property("visible") is True
+    prefs = win.findChild(QQuickItem, "prefsButton")
+    assert prefs is not None
+    assert button.property("x") < prefs.property("x"), "Profiles sits before Preferences"
     # The menu entry moved to the button.
     assert win.findChild(QObject, "menuDefaults") is None
     center = button.mapToScene(
