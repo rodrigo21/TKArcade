@@ -77,6 +77,27 @@ def test_global_profile_reserved_names(xdg_env):
         C.save_global_profile("Default", _sample_profile())
     with pytest.raises(ValueError):
         C.save_global_profile("  ", _sample_profile())
+    with pytest.raises(ValueError):
+        C.save_global_profile("A" * 121, _sample_profile())
+    with pytest.raises(ValueError):
+        C.save_global_profile("Trailing.", _sample_profile())
+
+
+def test_global_profile_delete_clears_markers(xdg_env):
+    C.save_global_profile("Gone", _sample_profile())
+    live = C.GameConfig()
+    live.general.appid = "local-game"
+    live.general.profile = "Gone"
+    C.save(live)
+    C.delete_global_profile("Gone")
+    assert C.load("local-game").general.profile == ""
+
+
+def test_global_profile_list_skips_reserved_file(xdg_env):
+    path = C.global_profiles_dir() / "Default.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[general]\n", encoding="utf-8")
+    assert C.list_global_profiles() == []
 
 
 def test_apply_profile_groups_merge_env_and_keep_game_fields(xdg_env):
@@ -132,4 +153,4 @@ def test_global_profile_rename_updates_markers(xdg_env):
 
     C.delete_global_profile("New")
     assert C.list_global_profiles() == []
-    assert C.load("local-game").general.profile == "New"
+    assert C.load("local-game").general.profile == ""

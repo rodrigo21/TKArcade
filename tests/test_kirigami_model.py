@@ -3675,6 +3675,32 @@ def test_profile_diff_and_field_apply(qgui_app, xdg_env):
     assert saved.general.profile == "Wine"
 
 
+def test_profile_apply_skips_runtime_for_steam(qgui_app, xdg_env):
+    """A Steam game never takes a local runtime from a profile."""
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-570"
+    cfg.runtime.type = "proton"
+    C.save(cfg)
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    profile.runtime.tool = "/usr/bin/wine"
+    profile.audio.sink = "hdmi"
+    C.save_global_profile("Wine", profile)
+    model = GameListModel()
+    rows = model.profileDiff("steam-570", "Wine")
+    assert rows and all(row["group"] != "runtime" for row in rows)
+    assert model.appidsAllSteam(["steam-570"]) is True
+    assert model.appidsAllSteam(["steam-570", "local-x"]) is False
+    model.applyProfileToGames(["steam-570"], "Wine", ["runtime.type", "runtime.tool", "audio.sink"])
+    saved = C.load("steam-570")
+    assert saved.runtime.type == "proton"
+    assert saved.runtime.tool == ""
+    assert saved.audio.sink == "hdmi"
+
+
 def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):
     from tkarcade.gui.model import GameListModel
 

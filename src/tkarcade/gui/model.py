@@ -1652,10 +1652,18 @@ class GameListModel(QAbstractTableModel):
                 if not name or name.casefold() == "default"
                 else cfgmod.load_global_profile(name)
             )
-            return cfgmod.profile_field_diff(cfg, wanted)
+            rows = cfgmod.profile_field_diff(cfg, wanted)
+            if steammod.is_steam_id(appid):
+                rows = [row for row in rows if row["group"] != "runtime"]
+            return rows
         except Exception as e:
             log.warning("profileDiff(%s) failed: %s", appid, e)
             return []
+
+    @Slot(list, result=bool)
+    def appidsAllSteam(self, appids) -> bool:
+        ids = [str(a) for a in appids or []]
+        return bool(ids) and all(steammod.is_steam_id(a) for a in ids)
 
     @Slot(list, result=list)
     def profileGroupFields(self, groups) -> list:
@@ -1681,7 +1689,10 @@ class GameListModel(QAbstractTableModel):
         for appid in [str(a) for a in appids or []]:
             try:
                 cfg = cfgmod.load(appid)
-                cfgmod.apply_profile_fields(cfg, wanted, keys, name=name)
+                use = list(keys or [])
+                if steammod.is_steam_id(appid):
+                    use = [key for key in use if not str(key).startswith("runtime.")]
+                cfgmod.apply_profile_fields(cfg, wanted, use, name=name)
                 cfgmod.save(cfg)
                 count += 1
             except Exception as e:

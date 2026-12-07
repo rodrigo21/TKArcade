@@ -52,6 +52,17 @@ Breaking config changes are called out explicitly under `Changed`.
   layered over the autofs entry now counts as connected.
 - The import tooltip translates the unavailable-drive reason in the
   pt_BR catalog.
+- The Profiles editor follows a **local** runtime: Native shows the
+  **Steam Runtime** choice, and the Wine/umu tool is saved as such
+  instead of a Steam compat tool. Previously it behaved like a
+  Steam/defaults form.
+- **Apply Profile…** reloads the open game settings, so a later Save
+  cannot write the pre-apply draft over the applied profile. Steam games
+  never receive a local runtime; the runtime group is hidden and its
+  keys are skipped.
+- Profile names that would be truncated or changed on disk (over 120
+  characters, trailing dot) are rejected; deleting a profile clears the
+  game markers; Diff vs Defaults hides the provenance marker.
 
 ## [1.0.0] - 2026-12-04
 

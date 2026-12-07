@@ -1016,6 +1016,7 @@ def test_diff_hides_identity_fields(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "91"
     cfg.general.name = "My Game"
+    cfg.general.profile = "Wine"
     assert C.diff_vs_defaults(cfg) == ""
 
 

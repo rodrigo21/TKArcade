@@ -978,7 +978,9 @@ def list_global_profiles() -> list[str]:
     d = global_profiles_dir()
     if not d.exists():
         return []
-    return [p.stem for p in sorted(d.glob("*.toml")) if p.is_file()]
+    return [
+        p.stem for p in sorted(d.glob("*.toml")) if p.is_file() and p.stem.casefold() != "default"
+    ]
 
 
 def _profile_only(data: dict) -> dict:
@@ -1019,7 +1021,7 @@ def save_global_profile(name: str, cfg: GameConfig) -> Path:
         not name
         or name.casefold() == "default"
         or _PROFILE_BAD.search(name)
-        or name.strip(" .") == ""
+        or profile_stem(name) != name
     ):
         raise ValueError("profile name is reserved or invalid")
     path = global_profile_file(name)
@@ -1030,7 +1032,21 @@ def save_global_profile(name: str, cfg: GameConfig) -> Path:
 
 
 def delete_global_profile(name: str) -> None:
+    """Delete a profile and clear the game markers naming it."""
+    name = str(name or "").strip()
     global_profile_file(name).unlink(missing_ok=True)
+    for appid in list_appids():
+        try:
+            live = load(appid)
+        except Exception:
+            continue
+        if live.general.profile != name:
+            continue
+        live.general.profile = ""
+        try:
+            save(live)
+        except Exception as e:
+            log.warning("profile delete marker(%s) failed: %s", appid, e)
 
 
 def rename_global_profile(old: str, new: str) -> str:
@@ -1041,7 +1057,7 @@ def rename_global_profile(old: str, new: str) -> str:
         or not new
         or new.casefold() == "default"
         or _PROFILE_BAD.search(new)
-        or new.strip(" .") == ""
+        or profile_stem(new) != new
     ):
         return "Invalid profile name."
     src, dest = global_profile_file(old), global_profile_file(new)
@@ -1106,15 +1122,17 @@ def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict]:
 def apply_profile_fields(cfg: GameConfig, profile: GameConfig, keys, name: str = "") -> None:
     """Copy only the named fields from a profile; the environment merges."""
     wanted = {str(key).strip() for key in keys or ()}
+    applied = False
     for _group, section, attr in _PROFILE_FIELDS:
         key = f"{section}.{attr}"
         if key not in wanted:
             continue
+        applied = True
         if key == "env.vars":
             cfg.env.vars.update(copy.deepcopy(profile.env.vars))
         else:
             _field_set(cfg, section, attr, _field_get(profile, section, attr))
-    if name:
+    if applied and name:
         cfg.general.profile = str(name).strip()
 
 
@@ -1129,7 +1147,7 @@ def apply_profile(cfg: GameConfig, profile: GameConfig, groups, name: str = "") 
 
 
 def clone_game(src_appid: str, dest_appid: str) -> None:
-    """Copy a game's live config plus profiles to another AppID.
+    """Copy a game's live config to another AppID.
 
     The destination snapshot is rewritten with the destination AppID
     (a plain byte copy would keep the source id inside the file).
@@ -2288,6 +2306,7 @@ def diff_vs_defaults(cfg: GameConfig) -> str:
         general.pop("gameid", None)
         general.pop("name", None)
         general.pop("active_profile", None)
+        general.pop("profile", None)
         general.pop("installed_at", None)
         # Store identity belongs to one game and is never a default.
         section.pop("store", None)
@@ -2347,7 +2366,7 @@ def tksteamlaunch_base() -> Path:
 
 
 def import_tksteamlaunch() -> tuple[list[str], list[str]]:
-    """Copy games/profiles/defaults/preferences from TKSteamLaunch.
+    """Copy games, defaults and preferences from TKSteamLaunch.
 
     Only missing files are copied, never overwritten. Returns
     (imported, skipped) paths relative to the config dir.
@@ -2554,12 +2573,12 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
 def export_configs(
     dest: str | Path, include_artwork: bool = False, appids: list[str] | None = None
 ) -> Path:
-    """Pack games/profiles/defaults/preferences/categories/tags TOML files for migration.
+    """Pack games/defaults/preferences/categories/tags TOML files for migration.
 
     With ``include_artwork``, every selected game's cached and manual
     artwork (and its provider manifest) goes under ``cache/``. ``appids``
-    limits the game configs, profiles and art to that selection; the
-    global stores still travel so the selection can be imported.
+    limits the game configs and art to that selection; the global stores
+    still travel so the selection can be imported.
     """
     import tarfile
 
@@ -2577,7 +2596,7 @@ def export_configs(
 
 
 def _add_configs(tar, selected: set[str] | None = None) -> None:
-    """Add defaults, preferences, category/tag stores, games and profiles."""
+    """Add defaults, preferences, category/tag stores and games."""
     for path, arcname in (
         (xdg.defaults_file(), "defaults.toml"),
         (xdg.preferences_file(), "preferences.toml"),

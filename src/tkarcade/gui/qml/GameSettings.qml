@@ -126,7 +126,8 @@ Window {
     }
     // Wine/Proton only mean something for a Steam id (or the defaults
     // template): a local game has no compatdata prefix to edit.
-    readonly property bool wineAvailable: defaultsMode || ((fields.is_steam || false) && editAppid !== "")
+    readonly property bool wineAvailable: (defaultsMode && !profileMode)
+        || ((fields.is_steam || false) && editAppid !== "")
     // Local prefix applicability mirrors contextActions(): native has none.
     readonly property bool localWindowsRuntime: !wineAvailable
         && runtimeKind() !== "native" && runtimeKind() !== ""
@@ -336,6 +337,12 @@ Window {
         fields = gameModel.loadGame(editAppid)
         pushToControls()
         refreshNewerFlag()
+    }
+
+    // Apply Profile wrote the saved config: reload and mark it clean.
+    function reloadApplied() {
+        reload()
+        lastLoaded = snapshot()
     }
 
     // Widgets _refresh_newer_flag: the live file, the active profile file
@@ -2822,9 +2829,15 @@ Window {
                     promptError.text = qsTr("Could Not Save the Profile.")
                     return
                 }
-            } else if (!gameModel.renameGlobalProfile(profileName, name)) {
-                promptError.text = qsTr("Could Not Rename the Profile.")
-                return
+            } else {
+                if (isDirty() && !gameModel.saveProfileEditor(profileName, collect())) {
+                    promptError.text = qsTr("Could Not Save the Profile.")
+                    return
+                }
+                if (!gameModel.renameGlobalProfile(profileName, name)) {
+                    promptError.text = qsTr("Could Not Rename the Profile.")
+                    return
+                }
             }
             namePrompt.close()
             openProfiles(name)
@@ -4025,7 +4038,8 @@ Window {
                                     // A local Linux build can run inside a
                                     // Steam Linux Runtime; a Steam game gets
                                     // its runtime from Steam instead.
-                                    visible: !defaultsMode && !(fields.is_steam || false)
+                                    visible: (!defaultsMode || profileMode)
+                                        && !(fields.is_steam || false)
                                         && gameSettings.runtimeKind() === "native"
                                     KirigamiLayouts.FormData.label: qsTr("Steam Runtime:")
                                     AppComboBox {
