@@ -162,6 +162,7 @@ class GeneralConfig:
     menu_timeout: int = 0  # auto-launch countdown in seconds (0 = wait forever)
     custom_prefix: str = ""  # e.g. "zink-run", innermost command wrapper
     active_profile: str = ""  # last used profile (GUI selection memory)
+    profile: str = ""  # global profile last applied (provenance only)
     categories: list[str] = field(default_factory=list)  # tags, multiple per game
     launch_args: str = ""  # extra args appended to the game command
     launch_cwd: str = ""  # working-directory override ("" = exe folder for local games)
@@ -920,6 +921,169 @@ def delete_profile(appid: str, name: str) -> None:
     profile_file(appid, name).unlink(missing_ok=True)
 
 
+# --- Global profiles ----------------------------------------------------
+
+#: Settings a global profile may carry, in the order the apply dialog shows.
+PROFILE_GROUPS = ("commands", "performance", "system", "runtime", "graphics", "audio")
+
+_PROFILE_DROP_SECTIONS = ("store", "metadata", "artwork", "notes")
+_PROFILE_DROP_GENERAL = (
+    "gameid",
+    "name",
+    "custom_executable",
+    "launch_cwd",
+    "categories",
+    "active_profile",
+    "profile",
+    "installed_at",
+    "edit_unlocked",
+)
+_PROFILE_DROP_RUNTIME = (
+    "prefix",
+    "prefix_exact",
+    "prefix_name",
+    "fresh_prefix",
+    "winetricks_verbs",
+)
+
+
+def global_profiles_dir() -> Path:
+    """Directory holding the named global profiles (Default stays separate)."""
+    return xdg.app_config_dir() / "profiles"
+
+
+def global_profile_file(name: str) -> Path:
+    return global_profiles_dir() / f"{xdg.safe_stem(name)}.toml"
+
+
+def list_global_profiles() -> list[str]:
+    d = global_profiles_dir()
+    if not d.exists():
+        return []
+    return [p.stem for p in sorted(d.glob("*.toml")) if p.is_file()]
+
+
+def _profile_only(data: dict) -> dict:
+    """Trim a config mapping to what a global profile may carry.
+
+    Applied on save and on load, so a hand-edited file cannot inject an
+    identity, a prefix path or artwork into every game it is applied to.
+    """
+    for section in _PROFILE_DROP_SECTIONS:
+        data.pop(section, None)
+    general = data.get("general")
+    if isinstance(general, dict):
+        for key in _PROFILE_DROP_GENERAL:
+            general.pop(key, None)
+    runtime = data.get("runtime")
+    if isinstance(runtime, dict):
+        for key in _PROFILE_DROP_RUNTIME:
+            runtime.pop(key, None)
+    ludusavi = data.get("ludusavi")
+    if isinstance(ludusavi, dict):
+        ludusavi.pop("name_override", None)
+    return data
+
+
+def load_global_profile(name: str) -> GameConfig:
+    """Read a global profile as a GameConfig (identity always empty)."""
+    cfg = GameConfig()
+    data = _profile_only(_read_toml(global_profile_file(name)))
+    if not data:
+        return cfg
+    return _build(copy.deepcopy(data), cfg)
+
+
+def save_global_profile(name: str, cfg: GameConfig) -> Path:
+    """Write one named profile; Default is reserved for defaults.toml."""
+    name = str(name or "").strip()
+    if not name or name.casefold() == "default":
+        raise ValueError("profile name is reserved or empty")
+    path = global_profile_file(name)
+    if path.is_dir():
+        raise ValueError(f"profile path is a directory: {path}")
+    write_atomic(path, _render_toml(_profile_only(to_toml_dict(cfg))))
+    return path
+
+
+def delete_global_profile(name: str) -> None:
+    global_profile_file(name).unlink(missing_ok=True)
+
+
+def rename_global_profile(old: str, new: str) -> str:
+    """Rename a profile and the markers naming it; '' or an error message."""
+    old, new = str(old or "").strip(), str(new or "").strip()
+    if not old or not new or new.casefold() == "default":
+        return "Invalid profile name."
+    src, dest = global_profile_file(old), global_profile_file(new)
+    if not src.is_file():
+        return f"Profile '{old}' not found."
+    if dest.exists():
+        return f"Profile '{new}' already exists."
+    try:
+        src.rename(dest)
+    except OSError as e:
+        return str(e)
+    for appid in list_appids():
+        try:
+            live = load(appid)
+        except Exception:
+            continue
+        if live.general.profile != old:
+            continue
+        live.general.profile = new
+        try:
+            save(live)
+        except Exception as e:
+            log.warning("profile rename marker(%s) failed: %s", appid, e)
+    return ""
+
+
+def apply_profile(cfg: GameConfig, profile: GameConfig, groups, name: str = "") -> None:
+    """Copy the selected shareable groups from a global profile into cfg.
+
+    Runtime copies only the choice (type/tool/steam runtime); the prefix and
+    its verbs stay with the game. Commands merge the environment, so a
+    game-specific variable survives the profile.
+    """
+    selected = {str(group).strip().casefold() for group in groups or ()}
+    unknown = selected - set(PROFILE_GROUPS)
+    if unknown:
+        raise ValueError(f"unknown profile group(s): {', '.join(sorted(unknown))}")
+    if "commands" in selected:
+        cfg.general.show_menu = profile.general.show_menu
+        cfg.general.menu_timeout = profile.general.menu_timeout
+        cfg.general.custom_prefix = profile.general.custom_prefix
+        cfg.general.launch_args = profile.general.launch_args
+        cfg.env.vars.update(copy.deepcopy(profile.env.vars))
+        cfg.pre_post = copy.deepcopy(profile.pre_post)
+    if "performance" in selected:
+        cfg.gamemode = copy.deepcopy(profile.gamemode)
+        cfg.gamescope = copy.deepcopy(profile.gamescope)
+        cfg.mangohud = copy.deepcopy(profile.mangohud)
+        cfg.rtupscale = copy.deepcopy(profile.rtupscale)
+        cfg.debug = copy.deepcopy(profile.debug)
+    if "system" in selected:
+        cfg.display = copy.deepcopy(profile.display)
+        cfg.notifications = copy.deepcopy(profile.notifications)
+        cfg.session = copy.deepcopy(profile.session)
+        cfg.network = copy.deepcopy(profile.network)
+        cfg.nightlight = copy.deepcopy(profile.nightlight)
+        keep_name = cfg.ludusavi.name_override
+        cfg.ludusavi = copy.deepcopy(profile.ludusavi)
+        cfg.ludusavi.name_override = keep_name
+    if "runtime" in selected:
+        cfg.runtime.type = profile.runtime.type
+        cfg.runtime.tool = profile.runtime.tool
+        cfg.runtime.steam_runtime = profile.runtime.steam_runtime
+    if "graphics" in selected:
+        cfg.graphics = copy.deepcopy(profile.graphics)
+    if "audio" in selected:
+        cfg.audio = copy.deepcopy(profile.audio)
+    if name:
+        cfg.general.profile = str(name).strip()
+
+
 def clone_game(src_appid: str, dest_appid: str) -> None:
     """Copy a game's live config plus profiles to another AppID.
 
@@ -1061,6 +1225,7 @@ _TEMPLATE_DROP_GENERAL = (
     "launch_cwd",
     "categories",
     "active_profile",
+    "profile",
     "installed_at",
     "edit_unlocked",
 )
@@ -1203,6 +1368,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "menu_timeout",
         "custom_prefix",
         "active_profile",
+        "profile",
         "categories",
         "launch_args",
         "launch_cwd",
@@ -1487,6 +1653,7 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     cfg.general.menu_timeout = max(0, _as_int(g.get("menu_timeout", 0), 0))
     cfg.general.custom_prefix = str(g.get("custom_prefix", ""))
     cfg.general.active_profile = str(g.get("active_profile", ""))
+    cfg.general.profile = str(g.get("profile", "")).strip()
     cfg.general.categories = normalize_categories(_str_list(g.get("categories", [])))
     cfg.general.launch_args = str(g.get("launch_args", ""))
     cfg.general.launch_cwd = str(g.get("launch_cwd", ""))

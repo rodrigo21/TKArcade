@@ -56,6 +56,13 @@ Post-1.0; no behaviour change.
   `except Exception: pass` sites and add at least `log.debug` where a
   failure would otherwise be invisible.
 
+## Profiles
+
+- [ ] **Default profile with Runtime/Graphics/Audio.** Named global
+  profiles carry them, but Default stays launch behaviour only, so a new
+  game still starts Not Set. Decide whether Default inherits those groups;
+  it reverses the boundary recorded in `decisions/settings-placement.md`.
+
 ## 2.0
 
 - [ ] **Epic and GOG game sources.** The Add Game dialog picks the source
