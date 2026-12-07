@@ -1421,6 +1421,25 @@ def test_export_import_includes_preferences(xdg_env, tmp_path):
     assert (back.tray_quick_count, back.language) == (8, "pt_BR")
 
 
+def test_import_keeps_a_copy_of_the_local_global_stores(xdg_env, tmp_path):
+    from tkarcade import xdg as xdgmod
+
+    prefs = C.load_preferences()
+    prefs.language = "pt_BR"
+    C.save_preferences(prefs)
+    dest = tmp_path / "backup.tar.gz"
+    C.export_configs(dest)
+    prefs2 = C.load_preferences()
+    prefs2.language = "system"
+    C.save_preferences(prefs2)
+
+    C.import_configs(dest)
+
+    backup = xdgmod.preferences_file().with_name("preferences.toml.bak")
+    assert '"system"' in backup.read_text(encoding="utf-8")
+    assert C.load_preferences().language == "pt_BR"
+
+
 def test_new_local_id_unique_slug(xdg_env):
     assert C.new_local_id("Doom") == "local-doom"
     cfg = C.GameConfig()

@@ -47,6 +47,17 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- A cancelled Export picker no longer arms the next file Browse: the
+  export tarball (which carries the preferences and its API keys) is
+  not written from an unrelated path. The Import dialog has the same
+  guard.
+- Fetch Artwork choices that arrive after the game window closed no
+  longer reopen the prompt and store another game's artwork.
+- A release without a sha256 digest is fetched directly instead of
+  through the download mirror; a download must match the release size,
+  and an HTTPS URL that redirects to HTTP is rejected.
+- Importing an archive keeps a `<name>.bak` copy of the local
+  preferences, categories, tags and defaults before overwriting them.
 - A preferences or game config file that does not parse is copied to
   `<name>.bak` before a save replaces it with built-in defaults, so a
   typo no longer erases API keys, `prefix_base` or a game's settings.

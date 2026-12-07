@@ -2923,7 +2923,8 @@ Window {
         }
         // The name matched several provider entries: ask which one.
         function onArtworkChoices(appid, rows) {
-            if (appid !== editAppid) {
+            // A late answer must not reopen the prompt for another game.
+            if (appid !== editAppid || !gameSettings.visible) {
                 return
             }
             var items = []

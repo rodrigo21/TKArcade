@@ -187,17 +187,51 @@ def _mirror_url(url: str) -> str:
     return f"{mirror.rstrip('/')}/{url}"
 
 
+def _has_sha256(digest: object) -> bool:
+    """True when a release digest can verify the downloaded bytes."""
+    algo, _, expected = str(digest or "").partition(":")
+    return algo.lower() == "sha256" and bool(expected)
+
+
+def _mirror_allowed(release: dict, mirror: bool) -> bool:
+    """A mirror may only serve bytes that a digest can verify."""
+    return mirror and _has_sha256(release.get("digest"))
+
+
+def _download_url(release: dict, mirror: bool) -> str:
+    if not _mirror_allowed(release, mirror):
+        return release["url"]
+    return _mirror_url(release["url"])
+
+
+def _check_final_url(response) -> None:
+    """Refuse a fetch that a redirect took out of https."""
+    geturl = getattr(response, "geturl", None)
+    if not callable(geturl):
+        return
+    scheme = urllib.parse.urlsplit(str(geturl())).scheme.lower()
+    if scheme not in ("", "https"):
+        raise ArchiveError("download was redirected away from https")
+
+
+def _check_size(release: dict, written: int) -> None:
+    expected = int(release.get("size") or 0)
+    if expected and written != expected:
+        raise ArchiveError(f"downloaded {written} bytes, expected {expected}")
+
+
 def _download(release: dict, part: Path, opener, mirror: bool = True) -> str:
     """Stream the asset to `part`, returning the SHA-256 hex digest."""
     if int(release.get("size") or 0) > MAX_DOWNLOAD_BYTES:
         raise ArchiveError("archive exceeds the download size cap")
     open_url = opener or _open_url
-    url = _mirror_url(release["url"]) if mirror else release["url"]
+    url = _download_url(release, mirror)
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     hasher = hashlib.sha256()
     written = 0
     try:
         with open_url(request, timeout=_TIMEOUT) as response, open(part, "wb") as fh:
+            _check_final_url(response)
             while True:
                 chunk = response.read(1 << 20)
                 if not chunk:
@@ -213,13 +247,14 @@ def _download(release: dict, part: Path, opener, mirror: bool = True) -> str:
         raise ArchiveError(f"download failed: {e}") from e
     if not written:
         raise ArchiveError("downloaded archive is empty")
+    _check_size(release, written)
     return hasher.hexdigest()
 
 
 def _verify_digest(digest: str, actual: str) -> None:
-    algo, _, expected = str(digest or "").partition(":")
-    if algo.lower() != "sha256" or not expected:
+    if not _has_sha256(digest):
         return
+    expected = str(digest).partition(":")[2]
     if expected.lower() != actual:
         raise ArchiveError("downloaded archive does not match the release digest")
 
