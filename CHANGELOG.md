@@ -47,6 +47,15 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- A download shorter than its `Content-Length` is rejected instead of
+  replacing good artwork with a truncated image; an artwork write goes
+  through a temp file, and a manual slot drops its old format only after
+  the new file lands.
+- Renaming a game moves every cached format, the provider manifest and
+  the executable icon, not only the `.png` names.
+- A game whose ID ends in a cached kind suffix (`-icon`, `-banner`,
+  `-background`, `-exe`) keeps its cover: cleanup and re-encode no
+  longer treat another game's artwork as a kind file.
 - A cancelled Export picker no longer arms the next file Browse: the
   export tarball (which carries the preferences and its API keys) is
   not written from an unrelated path. The Import dialog has the same

@@ -1058,6 +1058,34 @@ def test_cache_keys_lists_games_with_art(xdg_env):
     assert art.cache_keys() == {"steam-620", "local-doom"}
 
 
+def test_cleanup_keeps_the_cover_of_a_game_named_like_a_kind(xdg_env):
+    """A live game ID wins over the `<key>-icon` kind suffix."""
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom-icon"
+    C.save(cfg)
+    cover = art.grid_path("local-doom-icon", "cover")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"x")
+
+    art.clear_cache("local-doom")
+
+    assert cover.is_file()
+    assert art.cache_files("local-doom") == []
+    assert art.cache_keys() == {"local-doom-icon"}
+
+
+def test_short_download_is_rejected(monkeypatch, xdg_env):
+    """A body shorter than its Content-Length is not stored."""
+
+    class _Short(_Resp):
+        headers = {"Content-Length": "100"}
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda *args, **kwargs: _Short(_img("short")))
+    assert art.fetch_image("https://cdn.test/short.png") == (None, "network")
+
+
 def _igdb_game(igdb_id: str = "1145360") -> None:
     from tkarcade import config as C
 

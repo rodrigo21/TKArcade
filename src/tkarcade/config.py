@@ -2535,7 +2535,15 @@ def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
     game_file(appid).unlink(missing_ok=True)
     _move_path(artwork.manual_dir(appid), artwork.manual_dir(new))
     for kind in artwork.ART_KINDS:
-        _move_path(artwork.grid_path(appid, kind), artwork.grid_path(new, kind))
+        for src, dest in zip(
+            artwork.cache_variants(appid, kind),
+            artwork.cache_variants(new, kind),
+            strict=True,
+        ):
+            _move_path(src, dest)
+    _move_path(artwork.manifest_path(appid), artwork.manifest_path(new))
+    for suffix in (".avif", ".webp", ".png", ".ico"):
+        _move_path(artwork.exe_icon_path(appid, suffix), artwork.exe_icon_path(new, suffix))
     _move_path(winetricks.state_path(appid), winetricks.state_path(new))
     _move_path(xdg.game_log_file(appid), xdg.game_log_file(new))
 

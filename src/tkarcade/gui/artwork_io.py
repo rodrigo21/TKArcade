@@ -229,12 +229,22 @@ def convert_exe_icon(appid: str, path: Path) -> Path | None:
     return new
 
 
-def _grid_kind(name: str) -> str:
-    """Kind of a cached file, from its name (`<key>-icon.png`)."""
+def _grid_kind(name: str, live: set[str] | None = None) -> str:
+    """Kind of a cached file, from its name (`<key>-icon.png`).
+
+    A stem that is itself a live game key is that game's cover, even when
+    it ends in a kind suffix.
+    """
     stem = Path(name).stem
+    if live is None:
+        live = artmod.live_cache_keys()
+    if stem in live:
+        return "cover"
     for kind in ("icon", "background", "banner"):
         if stem.endswith("-" + kind):
             return kind
+    if stem.endswith("-exe"):
+        return "icon"
     return "cover"
 
 
@@ -250,14 +260,13 @@ def _grid_images() -> list[tuple[Path, str]]:
         entries = list((xdg.app_cache_dir() / "grids").iterdir())
     except OSError:
         return found
+    live = artmod.live_cache_keys()
     for entry in entries:
         if not entry.is_file():
             continue
         if entry.suffix.lower() not in artmod.IMAGE_SUFFIXES:
             continue
-        stem = Path(entry.name).stem
-        kind = "icon" if stem.endswith("-exe") else _grid_kind(entry.name)
-        found.append((entry, kind))
+        found.append((entry, _grid_kind(entry.name, live)))
     return found
 
 
