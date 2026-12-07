@@ -247,9 +247,9 @@ removing the game deletes them. The Desktop box is disabled when no XDG
 desktop folder exists. The entry launches `tkarcade --game-id …` and
 uses the cached icon.
 
-**Export Selected…** exports the chosen games with profiles and optional
-artwork. Global defaults, preferences, categories and tags travel too,
-so the selection imports cleanly.
+**Export Selected…** exports the chosen games with optional artwork.
+Global defaults, preferences, categories and tags travel too, so the
+selection imports cleanly.
 
 Open actions follow origin and runtime: local games open the executable's
 folder (or `launch_cwd`), only Wine/UMU games offer a prefix, and Steam
@@ -459,25 +459,28 @@ chosen status appears as a colored disc in the list and a pill on cards.
 **Profiles…** in the header and the tray edits the **Default** template
 and the named global profiles. The selector at the top switches between
 them; **New…**, **Rename…** and **Delete** manage the named ones, and
-**Save** writes the profile on screen. Default keeps the launch-behaviour
-fields only; a named profile also stores the runtime choice, the graphics
-layers and the audio sink, while its prefix and identity stay per game.
+**Save** writes the profile on screen. Names keep spaces and Unicode.
+Default keeps the launch-behaviour fields only; a named profile also
+stores the runtime choice, the graphics layers and the audio sink, while
+its prefix and identity stay per game.
 
 **Apply Profile…** (game window and context menu) copies the chosen
 settings into a game: one game gets a per-field comparison, several use
 the group checkboxes. Only changed fields start checked; the environment
-merges, and the game's prefix and identity are never touched.
+merges, and the game's prefix and identity are never touched. The last
+applied profile is recorded as provenance, not as a live link: editing a
+profile does not change games until it is applied again.
 
-**Profiles** are named snapshots per game. Selecting one changes what
-launches; saving with a profile active writes the profile and leaves Game
-Defaults pristine. **Save As...**/**Clone...** manage profiles. The dialog
-footer switch hides the profile bar; the choice persists in
-`[ui] show_profile_bar`.
-
-**Global Defaults...** is the template copied into new games and by a
-per-game **Reset to Global Defaults** (persists immediately, after
-confirmation). It holds launch behaviour only: identity, runtime,
+**Default** is the profile used as the base when a game is created or a
+profile is applied without choosing another one. **Reset to Global
+Defaults** applies it to an existing game (persists immediately, after
+confirmation). Default holds launch behaviour only: identity, runtime,
 graphics, audio, artwork and notes stay per game.
+
+There are no per-game profiles. Imports no longer create `lutris`,
+`faugus` or `steamtinkerlaunch` snapshots; existing games stay untouched,
+and a SteamTinkerLaunch import writes its mapped settings to the live
+config.
 
 Game files always store complete snapshots; unknown keys are preserved.
 Files carry a `config_version` stamp; newer files warn instead of
@@ -489,10 +492,10 @@ silently resetting.
 SteamTinkerLaunch configs, or the predecessor project.
 
 The Lutris and Faugus pages list installed games with a checkbox: new
-games start checked, games already in the library start unchecked, are
-marked **In Library** and import as a `lutris`/`faugus` profile. Runners
-without a TKArcade equivalent are disabled with the reason. Importing a
-single new game opens its settings window; a larger import only reports
+games start checked, games already in the library start unchecked and
+stay untouched. Runners without a TKArcade equivalent are disabled with
+the reason. Importing a single new game opens its settings window; a
+larger import only reports
 how many were created. A **Profile** selector and the group checkboxes
 seed the new games before the source fields; unchecked groups are
 skipped.
@@ -501,8 +504,8 @@ An imported game keeps the other launcher's WINEPREFIX
 (`[runtime] prefix_exact`), arguments, environment, hooks,
 MangoHud/GameMode switches and categories, plus a non-Steam store
 identity (`[store] kind`/`id`) while keeping its `local-*` ID. New games
-start from Global Defaults; imported profiles start from the live config.
-The source only turns settings on and merges its environment, so a
+start from the selected profile (or Global Defaults); existing games are
+skipped. The source only turns settings on and merges its environment, so a
 default it does not know survives. Lutris Gamescope options become
 `[gamescope]` arguments; MangoHud variables (`MANGOHUD`, `MANGOHUD_DLSYM`,
 `MANGOHUD_CONFIGFILE` inside the MangoHud directory) become
@@ -568,7 +571,7 @@ GUI manager.
 ## Files and XDG
 
 - `$XDG_CONFIG_HOME/tkarcade/games/<gameid>.toml` — per-game snapshot.
-- `$XDG_CONFIG_HOME/tkarcade/profiles/<gameid>/<name>.toml` — profiles.
+- `$XDG_CONFIG_HOME/tkarcade/profiles/<name>.toml` — named global profiles.
 - `$XDG_CONFIG_HOME/tkarcade/defaults.toml` — new-game template only.
 - `$XDG_CONFIG_HOME/tkarcade/tags.toml` — global tag store shared by the
   picker and the library tag filter.

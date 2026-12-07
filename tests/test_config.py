@@ -1,6 +1,5 @@
 """Config load/save: snapshots, defaults fallback, enums, forward-compat."""
 
-import shutil
 from pathlib import Path
 
 from tkarcade import config as C
@@ -74,7 +73,6 @@ def test_save_defaults_drops_per_game_keys(xdg_env):
     cfg.general.categories = ["Retro"]
     cfg.general.custom_executable = "/tmp/game.exe"
     cfg.general.launch_cwd = "/tmp"
-    cfg.general.active_profile = "main"
     cfg.general.show_menu = True
     cfg.metadata.version = "1.0"
     cfg.store.kind = "gog"
@@ -165,7 +163,6 @@ def test_hand_edited_defaults_drops_per_game_keys(xdg_env):
         "name",
         "custom_executable",
         "launch_cwd",
-        "active_profile",
         "installed_at",
     ):
         assert getattr(template.general, name) == "", name
@@ -359,22 +356,6 @@ def test_defaults_and_diff_skip_installed_at(xdg_env):
     assert "installed_at" not in C.diff_vs_defaults(C.load("70"))
 
 
-def test_profiles_crud(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "70"
-    cfg.env.vars = {"P": "1"}
-    assert C.list_profiles("70") == []
-    C.save_profile("70", "perf", cfg)
-    C.save_profile("70", "../evil", cfg)
-    names = C.list_profiles("70")
-    assert "perf" in names and all("/" not in n for n in names)
-    loaded = C.load_profile("70", "perf")
-    assert loaded.general.appid == "70" and loaded.env.vars == {"P": "1"}
-    assert C.profiles_dir("70").is_dir()
-    C.delete_profile("70", "perf")
-    assert "perf" not in C.list_profiles("70")
-
-
 def test_export_import_roundtrip(xdg_env, tmp_path):
     cfg = C.GameConfig()
     cfg.general.appid = "21"
@@ -450,9 +431,6 @@ def test_export_selected_appids_limits_games_and_art(xdg_env, tmp_path):
         cfg.general.appid = appid
         cfg.general.name = appid
         C.save(cfg)
-        profile = C.GameConfig()
-        profile.general.appid = appid
-        C.save_profile(appid, "p", profile)
         grid = C.xdg.app_cache_dir() / "grids" / f"{appid}.png"
         grid.parent.mkdir(parents=True, exist_ok=True)
         grid.write_bytes(b"x")
@@ -463,8 +441,6 @@ def test_export_selected_appids_limits_games_and_art(xdg_env, tmp_path):
         names = set(tar.getnames())
     assert "games/local-a.toml" in names
     assert "games/local-b.toml" not in names
-    assert "profiles/local-a/p.toml" in names
-    assert "profiles/local-b/p.toml" not in names
     assert "cache/grids/local-a.png" in names
     assert "cache/grids/local-b.png" not in names
     assert "preferences.toml" in names or "defaults.toml" in names
@@ -753,7 +729,6 @@ _GAME_FIELDS = {
     "general.show_menu": True,
     "general.menu_timeout": 42,
     "general.custom_prefix": "zink-run",
-    "general.active_profile": "prof2",
     "general.categories": ["Action", "Retro"],
     "general.launch_args": "--foo --bar",
     "general.launch_cwd": "/tmp/opencode/cwd",
@@ -836,7 +811,6 @@ _PREF_FIELDS = {
     "list_art": "banner",
     "card_columns": 5,
     "show_dependency_status": False,
-    "show_profile_bar": False,
     "tray_enable": True,
     "tray_icon": "mono",
     "minimize_to_tray": True,
@@ -1042,7 +1016,6 @@ def test_diff_hides_identity_fields(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "91"
     cfg.general.name = "My Game"
-    cfg.general.active_profile = "p1"
     assert C.diff_vs_defaults(cfg) == ""
 
 
@@ -1224,59 +1197,12 @@ def test_needs_newer_app(xdg_env):
     assert C.needs_newer_app(C.game_file("122")) is True
 
 
-def test_load_effective_uses_active_profile(xdg_env):
-    live = C.GameConfig()
-    live.general.appid = "110"
-    live.pre_post.pre_command = "/live.sh"
-    live.general.active_profile = "p1"
-    C.save(live)
-    prof = C.GameConfig()
-    prof.general.appid = "110"
-    prof.pre_post.pre_command = "/prof.sh"
-    C.save_profile("110", "p1", prof)
-    assert C.load_effective("110").pre_post.pre_command == "/prof.sh"
-
-
 def test_load_effective_no_selection_uses_live(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "111"
     cfg.pre_post.pre_command = "/live.sh"
     C.save(cfg)
     assert C.load_effective("111").pre_post.pre_command == "/live.sh"
-
-
-def test_load_effective_dangling_profile_falls_back_to_live(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "112"
-    cfg.pre_post.pre_command = "/live.sh"
-    cfg.general.active_profile = "gone"
-    C.save(cfg)
-    assert C.load_effective("112").pre_post.pre_command == "/live.sh"
-
-
-def test_load_effective_unreadable_profile_falls_back_to_live(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "113"
-    cfg.pre_post.pre_command = "/live.sh"
-    cfg.general.active_profile = "bad"
-    C.save(cfg)
-    C.save_profile("113", "bad", cfg)
-    C.profile_file("113", "bad").write_text("[general\nappid = oops", encoding="utf-8")
-    assert C.load_effective("113").pre_post.pre_command == "/live.sh"
-
-
-def test_orphaned_profiles(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "140"
-    C.save(cfg)
-    C.save_profile("140", "p1", cfg)
-    ghost = C.GameConfig()
-    ghost.general.appid = "141"
-    C.save_profile("141", "p1", ghost)
-    C.save_profile("141", "p2", ghost)
-    C.game_file("141").unlink(missing_ok=True)
-    C.profiles_dir("142").mkdir(parents=True)  # empty dir: nothing to clean
-    assert C.orphaned_profiles() == [("141", 2)]
 
 
 def test_column_layout_prefs_roundtrip(xdg_env):
@@ -1363,42 +1289,6 @@ def test_load_effective_newer_falls_back(xdg_env):
         encoding="utf-8",
     )
     assert C.load_effective("193").pre_post.pre_command == ""
-    prof = C.GameConfig()
-    prof.general.appid = "194"
-    C.save(prof)
-    C.save_profile("194", "p1", prof)
-    C.profile_file("194", "p1").write_text(
-        C.profile_file("194", "p1")
-        .read_text()
-        .replace("config_version = 1", "config_version = 99"),
-        encoding="utf-8",
-    )
-    live2 = C.GameConfig()
-    live2.general.appid = "194"
-    live2.pre_post.pre_command = "/live.sh"
-    live2.general.active_profile = "p1"
-    C.save(live2)
-    assert C.load_effective("194").pre_post.pre_command == "/live.sh"
-
-
-def test_export_import_includes_profiles(xdg_env, tmp_path):
-    cfg = C.GameConfig()
-    cfg.general.appid = "200"
-    cfg.general.active_profile = "p1"
-    cfg.env.vars = {"A": "1"}
-    C.save(cfg)
-    prof = C.GameConfig()
-    prof.general.appid = "200"
-    prof.env.vars = {"P": "2"}
-    C.save_profile("200", "p1", prof)
-    dest = tmp_path / "backup.tar.gz"
-    C.export_configs(dest)
-    C.game_file("200").unlink()
-    shutil.rmtree(C.profiles_dir("200"))
-    C.import_configs(dest)
-    assert C.load("200").env.vars == {"A": "1"}
-    assert C.load("200").general.active_profile == "p1"
-    assert C.load_profile("200", "p1").env.vars == {"P": "2"}
 
 
 def test_import_rejects_nested_profiles(xdg_env, tmp_path):
@@ -1426,10 +1316,8 @@ def test_clone_game(xdg_env):
     cfg.general.appid = "201"
     cfg.env.vars = {"A": "1"}
     C.save(cfg)
-    C.save_profile("201", "p1", cfg)
     C.clone_game("201", "202")
     assert C.load("202").env.vars == {"A": "1"}
-    assert C.load_profile("202", "p1").env.vars == {"A": "1"}
     try:
         C.clone_game("201", "201")
     except ValueError:
@@ -1442,36 +1330,6 @@ def test_clone_game(xdg_env):
         pass
     else:
         raise AssertionError("missing source accepted")
-
-
-def test_clone_replaces_dest_profiles(xdg_env):
-    cfg = C.GameConfig()
-    cfg.general.appid = "206"
-    C.save(cfg)
-    C.save_profile("206", "p1", cfg)
-    stale = C.GameConfig()
-    stale.general.appid = "207"
-    C.save(stale)
-    C.save_profile("207", "stale", stale)
-    C.clone_game("206", "207")
-    assert C.list_profiles("207") == ["p1"]
-
-
-def test_export_skips_nested_profile_junk(xdg_env, tmp_path):
-    import tarfile
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "208"
-    C.save(cfg)
-    C.save_profile("208", "p1", cfg)
-    nested = C.profiles_dir("208") / "deep" / "x.toml"
-    nested.parent.mkdir(parents=True)
-    nested.write_text("[general]\n")
-    dest = tmp_path / "b.tar.gz"
-    C.export_configs(dest)
-    with tarfile.open(dest, "r:gz") as tar:
-        assert "profiles/208/deep/x.toml" not in tar.getnames()
-        assert "profiles/208/p1.toml" in tar.getnames()
 
 
 def test_appid_paths_cannot_escape(xdg_env):
@@ -1562,34 +1420,6 @@ def test_new_local_id_hash_fallback(xdg_env):
     assert C.new_local_id("   ") == f"local-{hashlib.sha1(b'').hexdigest()[:8]}"
 
 
-def _seed_legacy_game():
-    """One local game carrying every file keyed by its old AppID."""
-    from tkarcade import artwork, winetricks, xdg
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "local-bad-hero---episode-1"
-    cfg.general.name = "Bad Hero - Episode 1"
-    C.save(cfg)
-    C.save_profile(cfg.general.appid, "Default", cfg)
-    artwork.manual_dir(cfg.general.appid).mkdir(parents=True)
-    (artwork.manual_dir(cfg.general.appid) / "cover.png").write_bytes(b"png")
-    artwork.grid_path(cfg.general.appid).parent.mkdir(parents=True, exist_ok=True)
-    artwork.grid_path(cfg.general.appid).write_bytes(b"png")
-    winetricks.state_path(cfg.general.appid).parent.mkdir(parents=True, exist_ok=True)
-    winetricks.state_path(cfg.general.appid).write_text("{}")
-    xdg.game_log_file(cfg.general.appid).parent.mkdir(parents=True, exist_ok=True)
-    xdg.game_log_file(cfg.general.appid).write_text("log")
-    prefix = C.prefix_dir(
-        cfg.general.appid, "", C.load_preferences().prefix_base, "", cfg.general.name
-    )
-    (prefix / "drive_c").mkdir(parents=True)
-    xdg.log_file().parent.mkdir(parents=True, exist_ok=True)
-    xdg.log_file().write_text(
-        "2026-10-01T10:00:00 appid=local-bad-hero---episode-1 exit=0 dur=5 cmd=game\n"
-    )
-    return cfg
-
-
 def test_rename_appid_in_history(tmp_path):
     from tkarcade import history
 
@@ -1614,18 +1444,13 @@ def test_import_tksteamlaunch_copies_missing_only(xdg_env, tmp_path, monkeypatch
 
     legacy = Path(os.environ["XDG_CONFIG_HOME"]) / "tksteamlaunch"
     (legacy / "games").mkdir(parents=True)
-    (legacy / "profiles" / "213").mkdir(parents=True)
     (legacy / "games" / "213.toml").write_text('[general]\nappid = "213"\n')
-    (legacy / "profiles" / "213" / "P.toml").write_text('[general]\nappid = "213"\n')
-    (legacy / "profiles" / "deep" / "x" / "Y.toml").parent.mkdir(parents=True, exist_ok=True)
-    (legacy / "profiles" / "deep" / "x" / "Y.toml").write_text("y = 1\n")
     (legacy / "defaults.toml").write_text("[general]\n")
     imported, skipped = C.import_tksteamlaunch()
     assert skipped == []
     assert sorted(imported) == [
         "defaults.toml",
         "games/213.toml",
-        "profiles/213/P.toml",
     ]
     assert C.game_file("213").is_file()
     imported2, skipped2 = C.import_tksteamlaunch()
@@ -1639,23 +1464,6 @@ def test_import_tksteamlaunch_empty_legacy(xdg_env):
 
     with pytest.raises(ValueError):
         C.import_tksteamlaunch()
-
-
-def test_clone_game_rewrites_appid(xdg_env):
-    import tomllib
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "211"
-    cfg.general.active_profile = "p1"
-    C.save(cfg)
-    C.save_profile("211", "p1", cfg)
-    C.clone_game("211", "212")
-    dest = C.load("212")
-    assert dest.general.appid == "212"
-    assert dest.general.active_profile == "p1"  # selection survives (profiles cloned too)
-    assert C.load_profile("212", "p1").general.appid == "212"
-    with C.game_file("212").open("rb") as f:
-        assert tomllib.load(f)["general"]["gameid"] == "212"
 
 
 def test_prefs_cleaners_drop_nondecimal_digits(xdg_env):

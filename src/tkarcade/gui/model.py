@@ -1171,10 +1171,6 @@ class GameListModel(QAbstractTableModel):
     @staticmethod
     def _game_to_map(cfg, appid: str, warning: str = "") -> dict:
         """Settings form fields for a config (games, factory, defaults)."""
-        try:
-            profiles = cfgmod.list_profiles(appid) if appid else []
-        except Exception:
-            profiles = []
         g = cfg.general
         return {
             "appid": g.appid,
@@ -1202,7 +1198,6 @@ class GameListModel(QAbstractTableModel):
             "show_menu": bool(g.show_menu),
             "menu_timeout": max(0, min(600, int(g.menu_timeout or 0))),
             "custom_prefix": g.custom_prefix,
-            "active_profile": g.active_profile,
             "edit_unlocked": g.edit_unlocked,
             "categories": list(g.categories),
             "launch_args": g.launch_args,
@@ -1214,7 +1209,6 @@ class GameListModel(QAbstractTableModel):
             "art_source": cfg.artwork.artwork_appid,
             "art_provider": cfg.artwork.provider,
             "notes": cfg.notes.text,
-            "profiles": profiles,
             "is_steam": bool(steammod.is_steam_id(appid)),
             "env_vars": [{"key": k, "value": v} for k, v in cfg.env.vars.items()],
             "pre_command": cfg.pre_post.pre_command,
@@ -1324,25 +1318,17 @@ class GameListModel(QAbstractTableModel):
         return self._game_to_map(cfg, appid)
 
     @Slot(str, str, result=bool)
-    def needsNewerApp(self, appid: str, profile: str) -> bool:
+    def needsNewerApp(self, appid: str, _profile: str) -> bool:
         """True when the source behind the dialog stamps a newer version.
 
-        Widgets _refresh_newer_flag parity: `profile` empty means the live
-        file, `appid` empty means the Global Defaults template. Gates Save
-        and Reset so a downgrade is explicit.
+        `appid` empty means the Global Defaults template. Gates Save and
+        Reset so a downgrade is explicit.
         """
-        if appid:
-            path = (
-                cfgmod.profile_file(appid, profile)
-                if str(profile or "")
-                else cfgmod.game_file(appid)
-            )
-        else:
-            path = xdg.defaults_file()
+        path = cfgmod.game_file(appid) if appid else xdg.defaults_file()
         try:
             return cfgmod.needs_newer_app(path)
         except Exception as e:
-            log.warning("needsNewerApp(%s, %s) failed: %s", appid, profile, e)
+            log.warning("needsNewerApp(%s) failed: %s", appid, e)
             return False
 
     @Slot(str, result=bool)
@@ -1391,9 +1377,6 @@ class GameListModel(QAbstractTableModel):
                 # hand-picked ID stays put (Change Game ID is available).
                 follows_id = appid == cfgmod.local_id_base(old_name)
                 cfg.general.name = str(data.get("name", "")).strip()
-        active = str(data.get("active_profile", "")).strip()
-        if appid and active:
-            return self._save_profile(appid, active, data)
         is_new = not cfgmod.game_file(appid).is_file()
         old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
         self._apply_map(cfg, data)
@@ -1466,35 +1449,6 @@ class GameListModel(QAbstractTableModel):
         cfg = cfgmod.load_defaults()
         cfg.general.appid = appid
         return cfg
-
-    def _save_profile(self, appid: str, active: str, data: dict) -> str:
-        """Write the form into the active profile and mark it active."""
-        try:
-            known = cfgmod.list_profiles(appid)
-        except Exception:
-            known = []
-        if active not in known:
-            log.warning("saveGame(%s) rejected: unknown profile", appid)
-            return ""
-        try:
-            prof = cfgmod.load_profile(appid, active)
-        except Exception as e:
-            log.warning("saveGame(%s) failed: %s", appid, e)
-            return ""
-        prof.general.appid = appid
-        if not steammod.is_steam_id(appid):
-            prof.general.name = str(data.get("name", "")).strip()
-        self._apply_map(prof, data)
-        try:
-            cfgmod.save_profile(appid, active, prof)
-            live, _warning = cfgmod.load_with_warning(appid)
-            live.general.active_profile = active
-            cfgmod.save(live)
-        except Exception as e:
-            log.warning("saveGame(%s) failed: %s", appid, e)
-            return ""
-        self.refresh()
-        return appid
 
     @staticmethod
     def _pin_prefix_name(cfg) -> None:
@@ -3573,97 +3527,6 @@ class GameListModel(QAbstractTableModel):
         self.refresh()
         return f"Reset {count} Game(s) to the Global Defaults Template."
 
-    @Slot(str, str, result="QVariantMap")
-    def profileContent(self, appid: str, name: str) -> dict:
-        """A saved profile as settings fields (live file untouched)."""
-        name = str(name or "").strip()
-        try:
-            known = cfgmod.list_profiles(appid)
-        except Exception:
-            known = []
-        if not appid or not name or name not in known:
-            return {}
-        try:
-            cfg = cfgmod.load_profile(appid, name)
-            cfg.general.appid = appid
-            return self._game_to_map(cfg, appid)
-        except Exception as e:
-            log.warning("profileContent failed: %s", e)
-            return {}
-
-    @Slot(str, str, result=bool)
-    def markActiveProfile(self, appid: str, name: str) -> bool:
-        """Point the live config at a profile (its content untouched)."""
-        try:
-            cfg = cfgmod.load(appid)
-            cfg.general.active_profile = str(name or "")
-            cfgmod.save(cfg)
-        except Exception as e:
-            log.warning("markActiveProfile failed: %s", e)
-            return False
-        return True
-
-    @Slot(str, str, result=bool)
-    def profileExists(self, appid: str, name: str) -> bool:
-        """Whether a profile snapshot exists."""
-        try:
-            return str(name or "").strip() in cfgmod.list_profiles(appid)
-        except Exception:
-            return False
-
-    @Slot(str, str, "QVariantMap", result=bool)
-    def saveGameProfile(self, appid: str, name: str, values) -> bool:
-        """Snapshot dialog form state as a named profile."""
-        name = str(name or "").strip()
-        if not appid or not name:
-            return False
-        try:
-            cfg = cfgmod.load(appid)
-            self._apply_map(cfg, dict(values or {}))
-            cfgmod.save_profile(appid, name, cfg)
-        except Exception as e:
-            log.warning("saveGameProfile failed: %s", e)
-            return False
-        return True
-
-    @Slot(str, str, str, "QVariantMap", result=bool)
-    def cloneGameProfile(self, appid: str, src: str, dest: str, values) -> bool:
-        """Copy a profile snapshot (or the live dialog state) to a new name."""
-        src, dest = str(src or "").strip(), str(dest or "").strip()
-        if not appid or not dest or src == dest:
-            return False
-        try:
-            if src:
-                if src not in cfgmod.list_profiles(appid):
-                    return False
-                cfg = cfgmod.load_profile(appid, src)
-            else:
-                cfg = cfgmod.load(appid)
-                self._apply_map(cfg, dict(values or {}))
-            cfgmod.save_profile(appid, dest, cfg)
-        except Exception as e:
-            log.warning("cloneGameProfile failed: %s", e)
-            return False
-        return True
-
-    @Slot(str, str, result=bool)
-    def deleteGameProfile(self, appid: str, name: str) -> bool:
-        """Delete a profile snapshot (clears the active marker with it)."""
-        name = str(name or "").strip()
-        if not appid or not name:
-            return False
-        try:
-            cfgmod.delete_profile(appid, name)
-            cfg = cfgmod.load(appid)
-            if cfg.general.active_profile == name:
-                cfg.general.active_profile = ""
-                cfgmod.save(cfg)
-        except Exception as e:
-            log.warning("deleteGameProfile failed: %s", e)
-            return False
-        self.refresh()
-        return True
-
     @Slot(list, result=str)
     def envToText(self, rows) -> str:
         """KEY=value lines for the bulk editor."""
@@ -3907,7 +3770,7 @@ class GameListModel(QAbstractTableModel):
                 continue
             cfg, report = stimod.map_to_gameconfig(appid, raw)
             try:
-                cfgmod.save_profile(appid, stimod.PROFILE_NAME, cfg)
+                cfgmod.save(cfg)
             except Exception as e:
                 skipped.append(appid)
                 reports[appid] = [f"save failed: {e}"]
@@ -3918,9 +3781,8 @@ class GameListModel(QAbstractTableModel):
         self.refresh()
         lines = []
         if imported:
-            lines.append("Imported as the 'steamtinkerlaunch' Profile (Live Config Untouched):")
+            lines.append("Applied the SteamTinkerLaunch Settings to the Live Config:")
             lines += [f"  • {a}" for a in imported]
-            lines.append("Open the Game, Pick the Profile in the Profile Row to Try It.")
         if skipped:
             lines.append("Skipped (No STL Config Found):")
             lines += [f"  • {a}" for a in skipped]
@@ -4057,10 +3919,6 @@ class GameListModel(QAbstractTableModel):
         lines = []
         if result.created:
             lines.append(f"Imported {len(result.created)} New Game(s) from {label}.")
-        if result.profiled:
-            lines.append(
-                f"Saved {len(result.profiled)} Existing Game(s) as the '{source}' Profile."
-            )
         if result.skipped:
             lines.append(f"Skipped {len(result.skipped)} Game(s):")
             lines += [f"  • {name}: {reason}" for name, reason in result.skipped[:10]]
@@ -5711,7 +5569,11 @@ class GameListModel(QAbstractTableModel):
         """One cleanup row for an appid, or None when nothing is left."""
         appid = str(appid)
         try:
-            profiles = sum(1 for p in cfgmod.profiles_dir(appid).glob("*.toml") if p.is_file())
+            profiles = sum(
+                1
+                for p in (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)).glob("*.toml")
+                if p.is_file()
+            )
         except Exception:
             profiles = 0
         session_log = xdg.game_log_file(appid).is_file()
@@ -5737,11 +5599,11 @@ class GameListModel(QAbstractTableModel):
         return {
             "appid": appid,
             "name": names.get(appid, appid),
-            "profiles": profiles,
             "session_log": session_log,
             "proton_log": proton_log,
             "history": history,
             "artwork": artwork,
+            "profiles": profiles,
             "prefix": prefix,
         }
 
@@ -5760,7 +5622,12 @@ class GameListModel(QAbstractTableModel):
             return {}
 
     def _leftover_candidates(self, stats: dict) -> set:
-        candidates = {appid for appid, _count in cfgmod.orphaned_profiles()}
+        candidates = set()
+        legacy_profiles = xdg.app_config_dir() / "profiles"
+        try:
+            candidates.update(p.name for p in legacy_profiles.iterdir() if p.is_dir())
+        except OSError:
+            pass
         games = xdg.games_log_dir()
         if games.is_dir():
             for entry in games.iterdir():
@@ -5824,7 +5691,13 @@ class GameListModel(QAbstractTableModel):
         out = []
         for appid in [str(a) for a in appids]:
             try:
-                left = [p for p in cfgmod.profiles_dir(appid).glob("*.toml") if p.is_file()]
+                left = [
+                    p
+                    for p in (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)).glob(
+                        "*.toml"
+                    )
+                    if p.is_file()
+                ]
             except Exception:
                 left = []
             if left:
@@ -5837,7 +5710,7 @@ class GameListModel(QAbstractTableModel):
         cleaned = 0
         for appid in [str(a) for a in appids]:
             try:
-                shutil.rmtree(cfgmod.profiles_dir(appid))
+                shutil.rmtree(xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid))
                 cleaned += 1
             except Exception as e:
                 log.warning("cleanProfiles(%s) failed: %s", appid, e)
@@ -5847,7 +5720,10 @@ class GameListModel(QAbstractTableModel):
     def _clean_game_files(appid: str) -> bool:
         """Delete profiles, the per-game session log and the Proton logs."""
         touched = False
-        for target in (cfgmod.profiles_dir(appid), xdg.game_log_file(appid)):
+        for target in (
+            (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)),
+            xdg.game_log_file(appid),
+        ):
             try:
                 if target.is_dir():
                     shutil.rmtree(target)
@@ -6601,7 +6477,6 @@ class GameListModel(QAbstractTableModel):
             "listArt": str(prefs.list_art),
             "cardColumns": int(prefs.card_columns),
             "showDependencyStatus": bool(prefs.show_dependency_status),
-            "showProfileBar": bool(prefs.show_profile_bar),
             "trayEnable": bool(prefs.tray_enable),
             "trayIcon": str(prefs.tray_icon),
             "minimizeToTray": bool(prefs.minimize_to_tray),
@@ -6660,7 +6535,6 @@ class GameListModel(QAbstractTableModel):
             prefs.show_dependency_status = bool(
                 get("showDependencyStatus", prefs.show_dependency_status)
             )
-            prefs.show_profile_bar = bool(get("showProfileBar", prefs.show_profile_bar))
             prefs.tray_enable = bool(get("trayEnable", prefs.tray_enable))
             prefs.tray_icon = str(get("trayIcon", prefs.tray_icon))
             prefs.minimize_to_tray = bool(get("minimizeToTray", prefs.minimize_to_tray))

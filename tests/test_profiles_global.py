@@ -61,6 +61,17 @@ def test_global_profile_roundtrip_drops_identity_and_prefix(xdg_env):
     assert loaded.gamemode.feral_gamemode is True
 
 
+def test_global_profile_names_keep_spaces(xdg_env):
+    C.save_global_profile("My Profile", _sample_profile())
+    assert C.global_profile_file("My Profile").name == "My Profile.toml"
+    assert C.list_global_profiles() == ["My Profile"]
+    assert C.load_global_profile("My Profile").runtime.type == "wine"
+    assert C.rename_global_profile("My Profile", "My Other Profile") == ""
+    assert C.list_global_profiles() == ["My Other Profile"]
+    with pytest.raises(ValueError):
+        C.save_global_profile("../escape", _sample_profile())
+
+
 def test_global_profile_reserved_names(xdg_env):
     with pytest.raises(ValueError):
         C.save_global_profile("Default", _sample_profile())

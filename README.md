@@ -84,7 +84,7 @@ and option.
 ## Files and logs
 
 - `$XDG_CONFIG_HOME/tkarcade/games/<gameid>.toml` — per-game config.
-- `$XDG_CONFIG_HOME/tkarcade/profiles/<gameid>/<name>.toml` — profiles.
+- `$XDG_CONFIG_HOME/tkarcade/profiles/<name>.toml` — named global profiles.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
 - `$XDG_CACHE_HOME/tkarcade/` — artwork and provider caches.
 - `$XDG_DATA_HOME/tkarcade/prefixes/<name>/` — local Windows prefixes.

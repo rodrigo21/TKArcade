@@ -161,7 +161,6 @@ class GeneralConfig:
     show_menu: bool = False  # pre-launch menu (also forced by --menu flag)
     menu_timeout: int = 0  # auto-launch countdown in seconds (0 = wait forever)
     custom_prefix: str = ""  # e.g. "zink-run", innermost command wrapper
-    active_profile: str = ""  # last used profile (GUI selection memory)
     profile: str = ""  # global profile last applied (provenance only)
     categories: list[str] = field(default_factory=list)  # tags, multiple per game
     launch_args: str = ""  # extra args appended to the game command
@@ -564,7 +563,6 @@ class Preferences:
     list_art: str = "icon"  # icon|banner
     card_columns: int = 4  # 2..6
     show_dependency_status: bool = False
-    show_profile_bar: bool = True
     tray_enable: bool = False
     tray_icon: str = "normal"  # normal|mono
     minimize_to_tray: bool = False
@@ -883,44 +881,6 @@ def game_file(appid: str) -> Path:
     return xdg.games_dir() / f"{xdg.safe_stem(appid)}.toml"
 
 
-def profiles_dir(appid: str = "") -> Path:
-    """Profiles base dir, or per-game dir when appid is given."""
-    base = xdg.app_config_dir() / "profiles"
-    return base / xdg.safe_stem(appid) if appid else base
-
-
-def list_profiles(appid: str) -> list[str]:
-    d = profiles_dir(appid)
-    if not d.exists():
-        return []
-    return [p.stem for p in sorted(d.glob("*.toml"))]
-
-
-def profile_file(appid: str, name: str) -> Path:
-    return profiles_dir(appid) / f"{xdg.safe_stem(name)}.toml"
-
-
-def load_profile(appid: str, name: str) -> GameConfig:
-    """Load a profile snapshot (falls back to defaults template)."""
-    cfg = GameConfig()
-    cfg.general.appid = appid
-    return _build(_read_toml(profile_file(appid, name)), cfg)
-
-
-def save_profile(appid: str, name: str, cfg: GameConfig) -> Path:
-    """Save cfg as a named profile snapshot (selection memory stripped)."""
-    path = profile_file(appid, name)
-    data = to_toml_dict(cfg)
-    data.setdefault("general", {})["gameid"] = appid
-    data["general"]["active_profile"] = ""
-    write_atomic(path, _render_toml(data))
-    return path
-
-
-def delete_profile(appid: str, name: str) -> None:
-    profile_file(appid, name).unlink(missing_ok=True)
-
-
 # --- Global profiles ----------------------------------------------------
 
 #: Settings a global profile may carry, in the order the apply dialog shows.
@@ -1001,7 +961,17 @@ def global_profiles_dir() -> Path:
 
 
 def global_profile_file(name: str) -> Path:
-    return global_profiles_dir() / f"{xdg.safe_stem(name)}.toml"
+    return global_profiles_dir() / f"{profile_stem(name)}.toml"
+
+
+_PROFILE_BAD = re.compile(r"[/\\\x00-\x1f]")
+
+
+def profile_stem(name: str) -> str:
+    """Filesystem stem that keeps spaces and Unicode, unlike safe_stem."""
+    text = _PROFILE_BAD.sub("_", str(name or "").strip())
+    text = text.strip(" .")
+    return text[:120].strip(" .") or "unknown"
 
 
 def list_global_profiles() -> list[str]:
@@ -1045,8 +1015,13 @@ def load_global_profile(name: str) -> GameConfig:
 def save_global_profile(name: str, cfg: GameConfig) -> Path:
     """Write one named profile; Default is reserved for defaults.toml."""
     name = str(name or "").strip()
-    if not name or name.casefold() == "default":
-        raise ValueError("profile name is reserved or empty")
+    if (
+        not name
+        or name.casefold() == "default"
+        or _PROFILE_BAD.search(name)
+        or name.strip(" .") == ""
+    ):
+        raise ValueError("profile name is reserved or invalid")
     path = global_profile_file(name)
     if path.is_dir():
         raise ValueError(f"profile path is a directory: {path}")
@@ -1061,7 +1036,13 @@ def delete_global_profile(name: str) -> None:
 def rename_global_profile(old: str, new: str) -> str:
     """Rename a profile and the markers naming it; '' or an error message."""
     old, new = str(old or "").strip(), str(new or "").strip()
-    if not old or not new or new.casefold() == "default":
+    if (
+        not old
+        or not new
+        or new.casefold() == "default"
+        or _PROFILE_BAD.search(new)
+        or new.strip(" .") == ""
+    ):
         return "Invalid profile name."
     src, dest = global_profile_file(old), global_profile_file(new)
     if not src.is_file():
@@ -1167,30 +1148,6 @@ def clone_game(src_appid: str, dest_appid: str) -> None:
     cfg = load(dest)  # reads the copy; invalid TOML loads as fresh built-ins
     cfg.general.appid = dest_appid
     save(cfg)
-    profiles = profiles_dir(src)
-    if profiles.is_dir():
-        dest_profiles = profiles_dir(dest)
-        shutil.rmtree(dest_profiles, ignore_errors=True)
-        shutil.copytree(profiles, dest_profiles)
-        for name in list_profiles(dest):
-            prof = load_profile(dest, name)
-            save_profile(dest, name, prof)
-
-
-def orphaned_profiles() -> list[tuple[str, int]]:
-    """Leftover profiles whose game has no live config: [(appid, count)]."""
-    base = profiles_dir()
-    if not base.is_dir():
-        return []
-    live = set(list_appids())
-    out = []
-    for d in sorted(base.iterdir()):
-        if not d.is_dir():
-            continue
-        count = sum(1 for p in d.glob("*.toml") if p.is_file())
-        if count and d.name not in live:
-            out.append((d.name, count))
-    return out
 
 
 def _read_toml(path: Path) -> dict:
@@ -1715,7 +1672,6 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     cfg.general.show_menu = _as_bool(g.get("show_menu", False), False)
     cfg.general.menu_timeout = max(0, _as_int(g.get("menu_timeout", 0), 0))
     cfg.general.custom_prefix = str(g.get("custom_prefix", ""))
-    cfg.general.active_profile = str(g.get("active_profile", ""))
     cfg.general.profile = str(g.get("profile", "")).strip()
     cfg.general.categories = normalize_categories(_str_list(g.get("categories", [])))
     cfg.general.launch_args = str(g.get("launch_args", ""))
@@ -1848,7 +1804,6 @@ def load_preferences() -> Preferences:
     except (TypeError, ValueError):
         out.card_columns = 4
     out.show_dependency_status = _as_bool(ui.get("show_dependency_status", False), False)
-    out.show_profile_bar = _as_bool(ui.get("show_profile_bar", True), True)
     out.tray_enable = _as_bool(ui.get("tray_enable", False), False)
     out.tray_icon = str(ui.get("tray_icon", "normal") or "normal")
     if out.tray_icon not in ("normal", "mono"):
@@ -2139,7 +2094,6 @@ def save_preferences(prefs: Preferences) -> Path:
             "list_art": prefs.list_art if prefs.list_art in ("icon", "banner") else "icon",
             "card_columns": max(2, min(6, int(prefs.card_columns))),
             "show_dependency_status": bool(prefs.show_dependency_status),
-            "show_profile_bar": bool(prefs.show_profile_bar),
             "tray_enable": bool(prefs.tray_enable),
             "tray_icon": prefs.tray_icon if prefs.tray_icon in ("normal", "mono") else "normal",
             "minimize_to_tray": bool(prefs.minimize_to_tray),
@@ -2203,39 +2157,14 @@ def load(appid: str) -> GameConfig:
 
 
 def load_effective(appid: str) -> GameConfig:
-    """Load the config that should launch: the active profile when set.
-
-    Returns the selected profile's content when live's active_profile
-    names an existing, parseable profile; otherwise the live config (with
-    a warning logged for dangling/unreadable selections). A dangling
-    selection must never resolve to template defaults: the check requires
-    the profile file to exist and parse.
-    """
+    """Load the config that should launch (per-game profiles are gone)."""
     try:
-        cfg = load(appid)
+        return load(appid)
     except ConfigVersionError as e:
         log.error("game config needs a newer app (%s); launching built-in defaults", e)
         cfg = GameConfig()
         cfg.general.appid = appid
         return cfg
-    name = cfg.general.active_profile
-    if not name:
-        return cfg
-    path = profile_file(appid, name)
-    if not path.exists():
-        log.warning("profile %r for %s is gone; launching live config", name, appid)
-        return cfg
-    if toml_error(path) is not None:
-        log.warning("profile %r for %s is unreadable; launching live config", name, appid)
-        return cfg
-    try:
-        prof = load_profile(appid, name)
-    except ConfigVersionError as e:
-        log.error("profile %r for %s needs a newer app (%s); launching live", name, appid, e)
-        return cfg
-    prof.general.appid = appid
-    log.info("launching with profile %r for %s", name, appid)
-    return prof
 
 
 def _load_ludusavi(raw: dict, extra: dict) -> LudusaviConfig:
@@ -2433,13 +2362,6 @@ def import_tksteamlaunch() -> tuple[list[str], list[str]]:
     games = src / "games"
     if games.is_dir():
         wanted += [p for p in sorted(games.glob("*.toml")) if p.is_file()]
-    profiles = src / "profiles"
-    if profiles.is_dir():
-        wanted += [
-            p
-            for p in sorted(profiles.rglob("*.toml"))
-            if p.is_file() and len(p.relative_to(profiles).parts) == 2
-        ]
     if not wanted:
         raise ValueError("no TKSteamLaunch configs found")
     imported, skipped = [], []
@@ -2526,17 +2448,6 @@ def new_local_id(name: str) -> str:
     return cand
 
 
-def _move_path(src: Path, dest: Path) -> None:
-    """Rename src to dest when src exists and dest does not."""
-    try:
-        if not src.exists() or dest.exists():
-            return
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        src.rename(dest)
-    except OSError as e:
-        log.warning("migrate: cannot move %s -> %s (%s)", src, dest, e)
-
-
 def _pin_prefix(appid: str, new: str, cfg: GameConfig) -> None:
     """Keep a game's prefix when its local AppID changes.
 
@@ -2562,6 +2473,17 @@ def _pin_prefix(appid: str, new: str, cfg: GameConfig) -> None:
         log.warning("migrate: cannot move prefix %s -> %s (%s)", old_path, new_path, e)
 
 
+def _move_path(src: Path, dest: Path) -> None:
+    """Rename src to dest when src exists and dest does not."""
+    try:
+        if not src.exists() or dest.exists():
+            return
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dest)
+    except OSError as e:
+        log.warning("migrate: cannot move %s -> %s (%s)", src, dest, e)
+
+
 def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
     """Move every file keyed by an old game ID to the new one."""
     from . import artwork, winetricks
@@ -2572,18 +2494,6 @@ def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
     cfg.general.appid = new
     save(cfg)
     game_file(appid).unlink(missing_ok=True)
-    _move_path(profiles_dir(appid), profiles_dir(new))
-    # save_profile stamps the directory's AppID, so rewrite the moved
-    # snapshots under the new one (load_profile heals the runtime only).
-    for profile in profiles_dir(new).glob("*.toml"):
-        try:
-            if str(_section(_read_toml(profile), "general").get("gameid", "")) == new:
-                continue
-            prof = load_profile(new, profile.stem)
-            prof.general.appid = new
-            save_profile(new, profile.stem, prof)
-        except Exception as e:
-            log.warning("migrate: profile %s not rewritten (%s)", profile, e)
     _move_path(artwork.manual_dir(appid), artwork.manual_dir(new))
     for kind in artwork.ART_KINDS:
         _move_path(artwork.grid_path(appid, kind), artwork.grid_path(new, kind))
@@ -2623,7 +2533,7 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
         return "Use a local-<slug> ID (Lowercase Words and Dashes)."
     if new == old:
         return "That Is the Same ID."
-    if game_file(new).exists() or profiles_dir(new).exists():
+    if game_file(new).exists():
         return "That ID Is Already Taken."
     record = running.read(old)
     if record and running.is_alive(record):
@@ -2681,16 +2591,6 @@ def _add_configs(tar, selected: set[str] | None = None) -> None:
         for path in sorted(games.glob("*.toml")):
             if selected is None or path.stem in selected:
                 tar.add(path, arcname=f"games/{path.name}")
-    profiles = profiles_dir()
-    if profiles.is_dir():
-        for path in sorted(profiles.rglob("*.toml")):
-            rel = path.relative_to(profiles)
-            if (
-                len(rel.parts) == 2
-                and path.is_file()
-                and (selected is None or rel.parts[0] in selected)
-            ):
-                tar.add(path, arcname=f"profiles/{rel.as_posix()}")
 
 
 def _add_artwork(tar, selected: set[str] | None = None) -> None:
@@ -2755,20 +2655,10 @@ def import_configs(src: str | Path) -> list[str]:
                     member.name = cached
                     cache_members.append(member)
                 continue
-            if (
-                name in ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml")
-                or (
-                    name.startswith("games/")
-                    and name.endswith(".toml")
-                    and "/" not in name[len("games/") :]
-                )
-                or (
-                    name.startswith("profiles/")
-                    and name.endswith(".toml")
-                    and len(Path(name).parts) == 3
-                    and ".." not in Path(name).parts
-                    and "." not in Path(name).parts
-                )
+            if name in ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml") or (
+                name.startswith("games/")
+                and name.endswith(".toml")
+                and "/" not in name[len("games/") :]
             ):
                 members.append(member)
         if not members:

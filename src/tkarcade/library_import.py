@@ -951,7 +951,6 @@ def candidates(source: str) -> tuple[list[Candidate], str]:
 @dataclass
 class ImportResult:
     created: list[str] = field(default_factory=list)
-    profiled: list[str] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     notes: dict[str, list[str]] = field(default_factory=dict)
 
@@ -983,20 +982,12 @@ def import_games(
         game = candidate.game
         try:
             if candidate.target:
-                cfg, notes = to_gameconfig(
-                    game,
-                    candidate.target,
-                    base=cfgmod.load(candidate.target),
-                    steam=candidate.target.startswith("steam-"),
-                    set_name=False,
-                )
-                cfgmod.save_profile(candidate.target, source, cfg)
-                result.profiled.append(candidate.target)
-            else:
-                appid = cfgmod.new_local_id(game.name)
-                cfg, notes = to_gameconfig(game, appid, base=copy.deepcopy(base))
-                cfgmod.save(cfg)
-                result.created.append(appid)
+                result.skipped.append((game.name, "already in the library"))
+                continue
+            appid = cfgmod.new_local_id(game.name)
+            cfg, notes = to_gameconfig(game, appid, base=copy.deepcopy(base))
+            cfgmod.save(cfg)
+            result.created.append(appid)
         except Exception as e:
             result.skipped.append((game.name, f"save failed: {e}"))
             continue

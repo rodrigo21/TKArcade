@@ -705,41 +705,14 @@ def test_fresh_prefix_disarm_keeps_the_live_config(xdg_env, monkeypatch, tmp_pat
     live = C.load("steam-77")
     live.general.name = "Live"
     live.ludusavi.name_override = "Live"
-    C.save(live)
-    prof = C.load("steam-77")
-    prof.general.name = "Profile"
-    prof.ludusavi.name_override = "Profile"
-    prof.runtime.fresh_prefix = True
-    C.save_profile("steam-77", "alt", prof)
-    live = C.load("steam-77")
-    live.general.active_profile = "alt"
+    live.runtime.fresh_prefix = True
     C.save(live)
     assert _run(_env(xdg_env), "--game-id", "steam-77", "/bin/echo", "hi").returncode == 0
     assert not pfx.exists()
     reloaded = C.load("steam-77")
     assert reloaded.general.name == "Live"
-    assert reloaded.general.active_profile == "alt"
     assert reloaded.ludusavi.name_override == "Live"
-    profile = C.load_profile("steam-77", "alt")
-    assert profile.general.name == "Profile"
-    assert profile.runtime.fresh_prefix is False
-
-
-def test_validate_dangling_profile(xdg_env):
-    from tkarcade import config as C
-    from tkarcade import launcher as L
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "33"
-    cfg.general.active_profile = "gone"
-    cfg.runtime.type = "native"
-    C.save(cfg)
-    issues = L.validate_game("33")
-    assert any("gone" in i and "live config" in i for i in issues)
-    C.save_profile("33", "ok", cfg)
-    cfg.general.active_profile = "ok"
-    C.save(cfg)
-    assert L.validate_game("33") == []
+    assert reloaded.runtime.fresh_prefix is False
 
 
 def test_validate_bad_display_mode(xdg_env):
@@ -787,22 +760,6 @@ def test_launcher_gui_dispatch(xdg_env, monkeypatch):
     monkeypatch.delenv("DISPLAY")
     assert L.main(["--gui"]) == 15  # no display
     assert L.main(["--cli"]) == 10  # never GUI: classic no-AppID error
-
-
-def test_validate_checks_effective_profile_content(xdg_env):
-    from tkarcade import config as C
-    from tkarcade import launcher as L
-
-    cfg = C.GameConfig()
-    cfg.general.appid = "36"
-    cfg.general.active_profile = "p1"
-    C.save(cfg)
-    prof = C.GameConfig()
-    prof.general.appid = "36"
-    prof.pre_post.pre_command = "/definitely/not/here.sh"
-    C.save_profile("36", "p1", prof)
-    issues = L.validate_game("36")
-    assert any("not/here" in i for i in issues)
 
 
 def test_menu_skip_plant_consume_expire(xdg_env, tmp_path):

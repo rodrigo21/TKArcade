@@ -684,21 +684,6 @@ def _config_prefix_issues(appid: str) -> list[tuple[str, str]]:
     return []
 
 
-def _profile_issues(appid: str, cfg: cfgmod.GameConfig) -> list[tuple[str, str]]:
-    """Selected-profile problems: missing file or unreadable TOML."""
-    sel = cfg.general.active_profile
-    if not sel:
-        return []
-    prof_path = cfgmod.profile_file(appid, sel)
-    if not prof_path.exists():
-        return [("warning", f"{appid}: selected profile {sel!r} is missing; live config applies")]
-    if cfgmod.toml_error(prof_path) is not None:
-        return [
-            ("warning", f"{appid}: selected profile {sel!r} is unreadable; live config applies")
-        ]
-    return []
-
-
 def _missing_exe(appid: str, label: str, command: str) -> str | None:
     """The "not found" issue for a hook/prefix command, or None when it resolves."""
     parts = split_args(command)
@@ -855,9 +840,8 @@ def validate_issues(appid: str) -> list[tuple[str, str]]:
     prefix = _config_prefix_issues(appid)
     if prefix:
         return prefix
-    cfg = cfgmod.load(appid)
     eff = cfgmod.load_effective(appid)  # what would actually launch
-    issues = _profile_issues(appid, cfg)
+    issues = []
     install_issue = _install_issue(appid)
     if install_issue:
         issues.append(("error", install_issue))
@@ -1400,11 +1384,7 @@ def _maybe_run_menus(
 
 
 def _disarm_fresh_prefix(appid: str, prefix: str) -> None:
-    """Wipe this game's prefix once, then disarm the one-shot toggle.
-
-    The flag may come from the active profile: clear it there instead of
-    saving the effective snapshot over the live config.
-    """
+    """Wipe this game's prefix once, then disarm the one-shot toggle."""
     wiped_ok, fresh_warnings = protonmod.prepare_fresh_prefix(appid, prefix)
     for w in fresh_warnings:
         log.warning("fresh_prefix: %s", w)
@@ -1415,15 +1395,8 @@ def _disarm_fresh_prefix(appid: str, prefix: str) -> None:
     protonmod.clear_winetricks_state(appid)
     try:
         live = cfgmod.load(appid)
-        name = live.general.active_profile
-        profile = cfgmod.profile_file(appid, name) if name else None
-        if profile is not None and profile.exists() and cfgmod.toml_error(profile) is None:
-            prof = cfgmod.load_profile(appid, name)
-            prof.runtime.fresh_prefix = False
-            cfgmod.save_profile(appid, name, prof)
-        else:
-            live.runtime.fresh_prefix = False
-            cfgmod.save(live)
+        live.runtime.fresh_prefix = False
+        cfgmod.save(live)
         log.info("fresh_prefix disarmed after wipe")
     except Exception as e:
         log.warning("could not disarm fresh_prefix: %s", e)
