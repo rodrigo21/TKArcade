@@ -144,10 +144,13 @@ Window {
     Connections {
         target: gameModel
         function onBrowseFinished(picked) {
-            if (picked === "" || importDialog.pickPurpose === "") {
+            if (importDialog.pickPurpose === "") {
                 return
             }
             importDialog.pickPurpose = ""
+            if (picked === "") {
+                return
+            }
             importDialog.tarballPath = picked
         }
         function onLibraryCandidatesReady(source, data) {

@@ -556,7 +556,9 @@ DXVK or vkd3d-proton:
   local archive file (`.tar.gz`, `.tar.zst`, `.zip`).
 - The download mirror (`[ui] download_mirror`) prefixes GitHub asset URLs
   with an `https://` host, ghproxy style; empty downloads direct, and a
-  pasted archive URL is not rewritten.
+  pasted archive URL is not rewritten. A release without a `sha256`
+  digest downloads direct, an asset must match the release size, and a
+  redirect away from `https://` is refused.
 - Sources are official, DXVK-Sarek or the discontinued DXVK-GPLAsync for
   DXVK, or a custom `owner/repo`.
 - Installed builds keep the three newest managed versions per layer; the

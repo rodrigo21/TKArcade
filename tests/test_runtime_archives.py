@@ -542,7 +542,7 @@ def test_download_uses_the_configured_mirror(xdg_env):
                 "name": "dxvk-2.7.0.tar.gz",
                 "url": original,
                 "size": len(data),
-                "digest": "",
+                "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
                 "tag": "v2.7.0",
             },
             opener,
@@ -550,6 +550,67 @@ def test_download_uses_the_configured_mirror(xdg_env):
         == ""
     )
     assert (_installed("dxvk", "dxvk-2.7.0") / "x64" / "d3d11.dll").is_file()
+
+
+def test_mirror_is_skipped_when_the_release_has_no_digest(xdg_env):
+    """A mirror cannot replace bytes that have nothing to check them against."""
+    from tkarcade import config as C
+
+    prefs = C.load_preferences()
+    prefs.download_mirror = "https://mirror.test/"
+    C.save_preferences(prefs)
+    data = _tar_bytes("dxvk-2.7.0", {"x64/d3d11.dll": b"dll"})
+    original = "https://github.com/doitsujin/dxvk/releases/download/v2.7.0/dxvk-2.7.0.tar.gz"
+    opener, calls = _opener({original: data})
+    assert (
+        A.download_release(
+            "dxvk",
+            {
+                "name": "dxvk-2.7.0.tar.gz",
+                "url": original,
+                "size": len(data),
+                "digest": "",
+                "tag": "v2.7.0",
+            },
+            opener,
+        )
+        == ""
+    )
+    assert calls == [original]
+
+
+def test_download_rejects_a_size_mismatch(xdg_env):
+    data = _tar_bytes("dxvk-2.7.0", {"x64/d3d11.dll": b"dll"})
+    original = "https://github.com/doitsujin/dxvk/releases/download/v2.7.0/dxvk-2.7.0.tar.gz"
+    opener, _calls = _opener({original: data})
+    message = A.download_release(
+        "dxvk",
+        {
+            "name": "dxvk-2.7.0.tar.gz",
+            "url": original,
+            "size": len(data) + 1,
+            "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+            "tag": "v2.7.0",
+        },
+        opener,
+    )
+    assert "expected" in message
+    assert not (xdg.runtimes_dir() / "dxvk" / "dxvk-2.7.0").exists()
+
+
+def test_install_from_url_rejects_an_https_downgrade(xdg_env):
+    data = _tar_bytes("dxvk-2.7.0", {"x64/d3d11.dll": b"dll"})
+
+    class _Response(io.BytesIO):
+        def geturl(self):
+            return "http://example.test/dxvk-2.7.0.tar.gz"
+
+    def opener(request, timeout=None):
+        return _Response(data)
+
+    message = A.install_from_url("dxvk", "https://example.test/dxvk-2.7.0.tar.gz", opener)
+    assert "redirected away from https" in message
+    assert not (xdg.runtimes_dir() / "dxvk" / "dxvk-2.7.0").exists()
 
 
 def test_plain_http_mirror_is_ignored(xdg_env):

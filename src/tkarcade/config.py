@@ -2666,6 +2666,28 @@ def _cache_member_name(name: str) -> str:
     return ""
 
 
+#: Global stores an export always carries; an import keeps a local copy.
+_IMPORT_GLOBAL_FILES = ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml")
+
+
+def _import_config_member(member) -> bool:
+    """Whether a tar member is one of the config files an import restores."""
+    name = member.name
+    if name in _IMPORT_GLOBAL_FILES:
+        return True
+    return name.startswith("games/") and name.endswith(".toml") and "/" not in name[len("games/") :]
+
+
+def _keep_global_stores(members, base: Path) -> None:
+    """Back up the local global stores an import is about to replace."""
+    for member in members:
+        if not member.isfile() or member.name not in _IMPORT_GLOBAL_FILES:
+            continue
+        target = base / member.name
+        if target.exists():
+            shutil.copyfile(target, target.with_name(target.name + ".bak"))
+
+
 def import_configs(src: str | Path) -> list[str]:
     """Restore an export tarball. Only known TOML files accepted.
 
@@ -2694,14 +2716,11 @@ def import_configs(src: str | Path) -> list[str]:
                     member.name = cached
                     cache_members.append(member)
                 continue
-            if name in ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml") or (
-                name.startswith("games/")
-                and name.endswith(".toml")
-                and "/" not in name[len("games/") :]
-            ):
+            if _import_config_member(member):
                 members.append(member)
         if not members:
             raise ValueError("archive contains no TKArcade configs")
+        _keep_global_stores(members, base)
         tar.extractall(path=base, members=members, filter="data")
         if cache_members:
             cache_root = xdg.app_cache_dir()

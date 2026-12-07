@@ -11827,3 +11827,26 @@ def test_prefs_proton_manager(qgui_app, xdg_env, fake_bin, monkeypatch):
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()
+
+
+def test_export_pick_cancel_clears_the_purpose(qgui_app, xdg_env):
+    """A cancelled Export picker must not export the next Browse path."""
+    from PySide6.QtCore import QObject
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    model = engine.rootContext().contextProperty("gameModel")
+    page = win.findChild(QObject, "gamesPage")
+    exported = []
+    model.exportTarball = lambda path, include_artwork=False: (
+        exported.append(path) or "Exported to " + path
+    )
+    page.setProperty("browsePurpose", "exportSave")
+    model.browseFinished.emit("")  # the save picker was cancelled
+    model.browseFinished.emit("/games/doom/doom.exe")  # a later Browse
+    qgui_app.processEvents()
+    assert exported == []
+    assert page.property("browsePurpose") == ""
+    assert [w for w in warnings if "graphics scene" not in w] == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()

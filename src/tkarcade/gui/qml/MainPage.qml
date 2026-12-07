@@ -971,7 +971,12 @@ Kirigami.Page {
     Connections {
         target: gameModel
         function onBrowseFinished(picked) {
-            if (picked === "" || gamesPage.browsePurpose === "") {
+            if (gamesPage.browsePurpose === "") {
+                return
+            }
+            if (picked === "") {
+                // A cancelled picker must not arm the next Browse call.
+                gamesPage.browsePurpose = ""
                 return
             }
             if (gamesPage.browsePurpose === "exportSave") {
