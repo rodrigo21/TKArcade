@@ -9,18 +9,20 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty-one batches. The latest: a newer
-  profile shows a downgrade warning and Save asks first; multi-game
-  Apply validates every field before saving. Before it: the profile
-  audit fixes (local runtime and Steam Runtime, Apply reload, Steam
-  runtime skip, strict names, delete markers, Diff provenance).
-- Verified: `scripts/check.sh --qml` (903 passed) on this diff; ruff
-  clean; catalogs 1141 finished. Venv refreshed at `1.0.0.post11.dev0`.
-  Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: nothing queued for the profiles work. A whole-repository audit
-  is a separate session if wanted; the Default carrying
-  Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
-  3.0, only if another operating system is supported; Epic/GOG is 2.0.
+- Landed: one hundred and thirty-two batches. The latest: the data-safety
+  batch (a broken config or preferences file is kept as `<name>.bak`
+  before a save, non-UTF-8 configs warn, the SteamTinkerLaunch import
+  keeps the game's fields, a rename pins the prefix folder the old name
+  used). Before it: the profiles work (newer-profile warning, multi-game
+  Apply validation) and its audit fixes.
+- Verified: `scripts/check.sh --qml` (908 passed) on this diff; ruff
+  clean; catalogs 1141 finished. Venv refreshed after the commit and
+  after the merge. Hosted CI covers lint plus the non-GUI suite on 3.12
+  and 3.14.
+- Next: the audit batches 2–6 (security, artwork, metadata, GUI threads,
+  QML) in new sessions. The Default carrying Runtime/Graphics/Audio
+  stays a `TODO.md` item. Playnite is parked for 3.0, only if another
+  operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag

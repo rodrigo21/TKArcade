@@ -1182,6 +1182,40 @@ def test_preferences_unreadable_falls_back_to_defaults(xdg_env, monkeypatch):
     assert prefs.show_preview is False
 
 
+def test_save_keeps_a_copy_of_an_unparseable_config(xdg_env):
+    path = C.game_file("130")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("not toml [[[", encoding="utf-8")
+    cfg = C.load("130")  # defaults, as the GUI would show
+    C.save(cfg)
+    backup = path.with_name(path.name + ".bak")
+    assert backup.read_text(encoding="utf-8") == "not toml [[["
+    assert C.toml_error(path) is None
+
+
+def test_preferences_save_keeps_a_copy_of_an_unparseable_file(xdg_env):
+    from tkarcade import xdg as xdgmod
+
+    path = xdgmod.preferences_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[ui\nshow_preview = false\n", encoding="utf-8")
+    C.save_preferences(C.load_preferences())
+    backup = path.with_name(path.name + ".bak")
+    assert backup.read_text(encoding="utf-8") == "[ui\nshow_preview = false\n"
+    assert C.toml_error(path) is None
+
+
+def test_non_utf8_config_warns_instead_of_raising(xdg_env):
+    path = C.game_file("131")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'[general]\nname = "caf\xe9"\n')
+    assert C.toml_error(path)
+    cfg, warning = C.load_with_warning("131")
+    assert cfg.general.appid == "131"
+    assert warning
+    assert C.load("131").general.appid == "131"  # must not raise
+
+
 def test_needs_newer_app(xdg_env):
     assert C.needs_newer_app(C.game_file("120")) is False  # missing
     C.game_file("120").parent.mkdir(parents=True, exist_ok=True)

@@ -246,9 +246,15 @@ def _note_ignored(get, report: list[str]) -> None:
         report.append(f"{ignored} STL-only setting(s) have no equivalent")
 
 
-def map_to_gameconfig(appid: str, stl: dict[str, str]) -> tuple[cfgmod.GameConfig, list[str]]:
-    """Map STL vars onto a GameConfig. Returns (config, report notes)."""
-    cfg = cfgmod.GameConfig()
+def map_to_gameconfig(
+    appid: str, stl: dict[str, str], base: cfgmod.GameConfig | None = None
+) -> tuple[cfgmod.GameConfig, list[str]]:
+    """Map STL vars onto a GameConfig. Returns (config, report notes).
+
+    ``base`` is the live game config: a field the STL file does not set
+    keeps its value, so an import never erases identity, tags or artwork.
+    """
+    cfg = base if base is not None else cfgmod.GameConfig()
     cfg.general.appid = appid
     report: list[str] = []
 
@@ -263,7 +269,9 @@ def map_to_gameconfig(appid: str, stl: dict[str, str]) -> tuple[cfgmod.GameConfi
     _audit_hook_paths(cfg, report)
     _note_ignored(get, report)
 
-    cfg.notes.text = (
-        f"Imported from SteamTinkerLaunch config for AppID {steammod.steam_appid(appid) or appid}."
-    )
+    if not cfg.notes.text.strip():
+        cfg.notes.text = (
+            f"Imported from SteamTinkerLaunch config for AppID "
+            f"{steammod.steam_appid(appid) or appid}."
+        )
     return cfg, report

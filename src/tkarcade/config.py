@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 import tomllib
 import unicodedata
@@ -1174,7 +1175,7 @@ def _read_toml(path: Path) -> dict:
     try:
         with path.open("rb") as f:
             data = tomllib.load(f)
-    except tomllib.TOMLDecodeError as e:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         log.warning("ignoring invalid TOML %s: %s", path, e)
         return {}
     except OSError as e:
@@ -1196,9 +1197,26 @@ def toml_error(path: Path) -> str | None:
             tomllib.load(f)
     except OSError as e:
         return f"unreadable: {e}"
-    except tomllib.TOMLDecodeError as e:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         return str(e)
     return None
+
+
+def _keep_unparseable(path: Path) -> None:
+    """Copy a config that does not parse before a write replaces it.
+
+    The caller loaded built-in defaults from that file, so writing over it
+    would turn one typo into silent data loss. The copy keeps the user's
+    values for a manual restore; a failed copy refuses the write.
+    """
+    if toml_error(path) is None:
+        return
+    backup = path.with_name(path.name + ".bak")
+    try:
+        shutil.copyfile(path, backup)
+    except OSError as e:
+        raise OSError(f"refusing to overwrite unparseable {path}: {e}") from e
+    log.warning("kept unparseable %s as %s", path, backup.name)
 
 
 def load_with_warning(appid: str) -> tuple[GameConfig, str | None]:
@@ -2156,6 +2174,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "drawer_width": clamp_drawer_width(prefs.drawer_width),
         }
     }
+    _keep_unparseable(path)
     write_atomic(path, _render_toml(data))
     return path
 
@@ -2290,6 +2309,7 @@ def save(cfg: GameConfig) -> Path:
         # Birth time before the atomic replace swaps the inode away.
         now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
         general["installed_at"] = installed_stamp(path) or now
+    _keep_unparseable(path)
     write_atomic(path, _render_toml(data))
     return path
 

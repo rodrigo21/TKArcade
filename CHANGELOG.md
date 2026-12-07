@@ -47,6 +47,17 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- A preferences or game config file that does not parse is copied to
+  `<name>.bak` before a save replaces it with built-in defaults, so a
+  typo no longer erases API keys, `prefix_base` or a game's settings.
+- A config with a non-UTF-8 byte opens with a warning instead of a
+  blank settings form, and the game launches from the built-in defaults
+  instead of a traceback.
+- The SteamTinkerLaunch import keeps the game's existing name, tags,
+  metadata and artwork; it only overwrites the fields the STL file sets.
+- Renaming an unpinned local game pins the WINEPREFIX folder its old
+  name resolved to, so the rename no longer points the launch at an
+  empty prefix.
 - An external drive mounted through a systemd automount is no longer
   reported as “External drive not connected”: the real NTFS/exFAT mount
   layered over the autofs entry now counts as connected.
