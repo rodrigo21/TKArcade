@@ -1201,7 +1201,15 @@ def test_leftover_prefix_option_deletes_owned_prefix(qgui_app, xdg_env, tmp_path
     rows = model.leftoverData(["local-quake"])
     assert len(rows) == 1
     assert rows[0]["prefix"] == str(prefix.resolve())
-    assert model.cleanLeftovers(["local-quake"], True) == 1
+    done = []
+    model.leftoversCleaned.connect(done.append)
+    assert model.cleanLeftovers(["local-quake"], True) == -1
+    for _ in range(200):
+        if done:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert done == [1]
     assert not prefix.exists()
 
 
@@ -2233,7 +2241,15 @@ def test_library_schema_slots(qgui_app, xdg_env, tmp_path):
     assert local_prefix.endswith("/prefixes/Doom")
     assert model.ensurePrefix("local-doom") == ""
     assert os.path.isdir(local_prefix)
-    assert model.clearCustomPrefix("local-doom") == f"Cleared {local_prefix}."
+    cleared = []
+    model.prefixCleared.connect(lambda appid, message: cleared.append((appid, message)))
+    assert model.clearCustomPrefix("local-doom") == ""
+    for _ in range(200):
+        if cleared:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert cleared == [("local-doom", f"Cleared {local_prefix}.")]
     assert not os.path.exists(local_prefix)
 
 
@@ -3225,7 +3241,15 @@ def test_ensure_and_clear_the_local_prefix(qgui_app, xdg_env, tmp_path):
     assert model.clearCustomPrefix("local-a").startswith("Shared Prefix")
     assert (base / "Doom").is_dir()
     (C.game_file("local-b")).unlink()
-    assert model.clearCustomPrefix("local-a") == f"Cleared {base / 'Doom'}."
+    cleared = []
+    model.prefixCleared.connect(lambda appid, message: cleared.append((appid, message)))
+    assert model.clearCustomPrefix("local-a") == ""
+    for _ in range(200):
+        if cleared:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert cleared == [("local-a", f"Cleared {base / 'Doom'}.")]
     assert not (base / "Doom").exists()
     assert base.is_dir()
 
@@ -3266,7 +3290,15 @@ def test_clear_prefix_deletes_a_real_wine_prefix(qgui_app, xdg_env, tmp_path):
     cfg.runtime.prefix_name = "Doom"
     C.save(cfg)
     model = GameListModel()
-    assert model.clearCustomPrefix("local-doom") == f"Cleared {prefix}."
+    cleared = []
+    model.prefixCleared.connect(lambda appid, message: cleared.append((appid, message)))
+    assert model.clearCustomPrefix("local-doom") == ""
+    for _ in range(200):
+        if cleared:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert cleared == [("local-doom", f"Cleared {prefix}.")]
     assert not prefix.exists()
 
 

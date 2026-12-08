@@ -4456,6 +4456,10 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Sobras Limpas para %1 Jogo(s).</translation>
     </message>
     <message>
+        <source>Cleaning Up the Prefixes…</source>
+        <translation>Limpando os Prefixos…</translation>
+    </message>
+    <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3226"/>
         <source>Clean Selected</source>
         <translation>Limpar Selecionados</translation>
