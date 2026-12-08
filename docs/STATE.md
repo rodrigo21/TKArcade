@@ -19,12 +19,13 @@ commit; run `/handoff` only when stopping mid-task.
   answered `--version` and `--dry-run`. Ruff clean; catalogs 1141
   finished. Venv at `1.1.0`. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: publish the v1.1.0 draft after the maintainer builds
-  `tkarcade`/`tkarcade-git` (the `-git` build updates its `pkgver`, to be
-  committed after); upload the package asset, then the stable install.
-  The Default carrying Runtime/Graphics/Audio stays a `TODO.md` item.
-  Playnite is parked for 3.0, only if another operating system is
-  supported; Epic/GOG is 2.0.
+- Next: v1.1.0 is published with the package and AppImage assets. The
+  only follow-up is a `tkarcade-git` rebuild (the local package is still
+  the r895 1.0 build; its `pkgver` bump is committed when that build
+  runs) and the stable install at the maintainer's call. The Default
+  carrying Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is
+  parked for 3.0, only if another operating system is supported; Epic/GOG
+  is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
