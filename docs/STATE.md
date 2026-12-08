@@ -7,9 +7,8 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`, clean; the batch is committed and awaits the push.
-  The release-time `-git` PKGBUILD is committed; no maintainer churn is
-  left in the tree.
+- Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
+  committed; no maintainer churn is left in the tree.
 - Landed: one hundred and forty-six batches. The latest: the import name
   suffixes (a free-form `[version]` and every trailing `(...)` state tag)
   and the import list showing the source's full title. Before it: the
