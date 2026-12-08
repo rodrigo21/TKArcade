@@ -136,6 +136,23 @@ Kirigami.Card {
         }
     ]
 
+    // Test-facing: the rendered Play action button. A Python childItems()
+    // walk aborts on dead pooled delegates (docs/QML-NOTES.md); this walk
+    // stays inside QML.
+    function playButton() {
+        function widest(items, best) {
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i]
+                if (item.text === qsTr("Play") && item.width > 20
+                        && (best === null || item.width > best.width))
+                    best = item
+                best = widest(item.children || [], best)
+            }
+            return best
+        }
+        return widest(children, null)
+    }
+
     Rectangle {
         anchors.fill: parent
         color: "transparent"
