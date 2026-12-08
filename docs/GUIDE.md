@@ -192,14 +192,17 @@ The main window filters by name/ID, origin (All Games/Steam/Local) or a
 category in the sidebar. Categories show their icon and game count and
 stay at `(0)` until deleted. **Edit Categories** (the gear row) edits a
 category's icon and games, renames it across every game, or deletes it.
+**Set Categories** (the selection menu) adds the checked names to every
+selected game, removes the unchecked ones, and leaves a partially
+checked name as each game has it.
 
 The tag filter sits beside the search: every selected tag must match by
 default, and a switch changes it to any selected tag. The selection and
 the switch survive a restart. Counts beside each tag follow the search,
 origin, issues, category and tag selection, previewing what the next
 check would leave; a name that leaves the store is dropped. The selection
-menu sets tags on several games at once; clearing every tag from games
-that have one asks for confirmation.
+menu sets tags on several games at once with the same checked/unchecked
+rule.
 
 The issues-only filter shows only games that fail validation.
 

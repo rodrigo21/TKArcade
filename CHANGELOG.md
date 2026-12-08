@@ -16,6 +16,13 @@ Breaking config changes are called out explicitly under `Changed`.
 - The Lutris/Faugus import list shows each source entry's exact title,
   version and state tags included; the created game still stores the
   plain name with the split fields.
+- Bulk **Set Categories** and **Set Tags** no longer copy the
+  selection's whole union onto every selected game. A checked name is
+  added to every selected game, an unchecked one removed, and a
+  partially checked name (only some of the games carry it) is left as
+  each game has it, matching Lutris; typing a name counts as checked.
+  The tags clear confirmation is gone because clearing is now a per-row
+  choice.
 
 ### Changed
 

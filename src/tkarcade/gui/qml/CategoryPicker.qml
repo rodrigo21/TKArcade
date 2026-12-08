@@ -8,8 +8,10 @@ import org.kde.kirigami as Kirigami
 // the library's Set Categories action, the GameSettings category picker
 // and the game's tag picker.
 // Rows are {name, state}: 2 checked, 1 partially (some selected games
-// carry it), 0 unchecked. On OK the names with state > 0 plus the typed
-// ones go to `picked`; the caller decides where they land.
+// carry it), 0 unchecked. On OK the rows go to `picked` with their final
+// state; the caller decides what each state means (the bulk pickers add
+// the checked names, drop the unchecked ones and leave the partial rows
+// alone).
 // Typing in the new-name field offers the matching unchecked rows (the
 // tag autocomplete); a comma keeps the manual multi-name path.
 DialogWindow {
@@ -188,20 +190,12 @@ DialogWindow {
     }
 
     onAccepted: {
-        var names = []
-        for (var i = 0; i < picker.catRows.length; i++) {
-            if (picker.catRows[i].state > 0) {
-                names.push(picker.catRows[i].name)
-            }
+        // The typed names become checked rows first, so a name that matches
+        // an existing row keeps its spelling instead of duplicating it.
+        if (newField.text.trim() !== "") {
+            picker.addTyped()
         }
-        var extra = picker.newCategories.split(",")
-        for (var j = 0; j < extra.length; j++) {
-            var name = extra[j].trim()
-            if (name !== "") {
-                names.push(name)
-            }
-        }
-        picker.picked(names)
+        picker.picked(picker.catRows.slice())
         picker.close()
     }
 

@@ -334,6 +334,45 @@ def _played_cells(st) -> tuple[str, int, str, str, int]:
     return format_duration(st.total_dur), st.total_dur, tip, last[:16], last_secs
 
 
+def _assignment_rows(rows) -> tuple[dict[str, str], set[str]]:
+    """Split picker rows into labels to add and keys to drop.
+
+    A checked row (state 2) reaches every selected game, an unchecked row
+    (state 0) leaves every one, and a partial row (state 1) leaves each
+    game as it is, as Lutris does with its inconsistent boxes.
+    """
+    add: dict[str, str] = {}
+    drop: set[str] = set()
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        label = str(row.get("name", "")).strip()
+        if not label:
+            continue
+        try:
+            state = int(row.get("state", 0))
+        except (TypeError, ValueError):
+            continue
+        if state >= 2:
+            add.setdefault(label.lower(), label)
+        elif state == 0:
+            drop.add(label.lower())
+    drop -= add.keys()
+    return add, drop
+
+
+def _assign_onto(values, add: dict[str, str], drop: set[str], normalize):
+    """(current, wanted) after the drop and add passes, both normalized."""
+    current = normalize(values)
+    wanted = [value for value in current if value.lower() not in drop]
+    seen = {value.lower() for value in wanted}
+    for key, label in add.items():
+        if key not in seen:
+            wanted.append(label)
+            seen.add(key)
+    return current, normalize(wanted)
+
+
 class _QuitFilter(QObject):
     """Ctrl+Q to quit for watched windows (never raises).
 
@@ -2110,44 +2149,52 @@ class GameListModel(QAbstractTableModel):
         self._tags = labels
         self._tag_counts = counts
 
-    @Slot(list, str, result=str)
-    def setCategories(self, appids, text: str) -> str:
-        """Bulk-set category tags from comma text. Returns a status message."""
+    @Slot(list, list, result=str)
+    def applyCategories(self, appids, rows) -> str:
+        """Patch every given game's category list from the picker rows."""
         ids = [str(a) for a in appids or []]
         if not ids:
             return "Select Games First."
-        cats = cfgmod.normalize_categories(str(text or "").split(","))
+        add, drop = _assignment_rows(rows)
         count = 0
         for appid in ids:
             try:
                 cfg = cfgmod.load(appid)
-                cfg.general.categories = cats
+                current, wanted = _assign_onto(
+                    cfg.general.categories, add, drop, cfgmod.normalize_categories
+                )
+                if wanted == current:
+                    continue
+                cfg.general.categories = wanted
                 cfgmod.save(cfg)
                 count += 1
             except Exception as e:
-                log.warning("setCategories(%s) failed: %s", appid, e)
-        self._register_categories(cats)
+                log.warning("applyCategories(%s) failed: %s", appid, e)
+        self._register_categories(list(add.values()))
         self.refresh()
-        return f"Set {len(cats)} Categor(ies) on {count} Game(s)."
+        return f"Updated {count} Game(s)."
 
     @Slot(list, list, result=str)
-    def setTags(self, appids, names) -> str:
-        """Bulk-replace the tag list of every given game."""
+    def applyTags(self, appids, rows) -> str:
+        """Patch every given game's tag list from the picker rows."""
         ids = [str(a) for a in appids or []]
         if not ids:
             return "Select Games First."
-        tags = cfgmod.normalize_tags(list(names or []))
+        add, drop = _assignment_rows(rows)
         count = 0
         for appid in ids:
             try:
                 cfg = cfgmod.load(appid)
-                cfg.metadata.tags = list(tags)
+                current, wanted = _assign_onto(cfg.metadata.tags, add, drop, cfgmod.normalize_tags)
+                if wanted == current:
+                    continue
+                cfg.metadata.tags = wanted
                 cfgmod.save(cfg)
                 count += 1
             except Exception as e:
-                log.warning("setTags(%s) failed: %s", appid, e)
+                log.warning("applyTags(%s) failed: %s", appid, e)
         self.refresh()
-        return f"Set {len(tags)} Tag(s) on {count} Game(s)."
+        return f"Updated {count} Game(s)."
 
     @Slot(list, result="QVariantMap")
     def tagPresence(self, appids) -> dict:

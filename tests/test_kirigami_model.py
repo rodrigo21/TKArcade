@@ -799,7 +799,7 @@ def test_tag_filter_counts_follow_the_selection(qgui_app, xdg_env):
 
 
 def test_bulk_tags_set_and_presence(qgui_app, xdg_env):
-    """Bulk Set replaces the list and reports how many games carry a tag."""
+    """Bulk apply patches the list and reports how many games carry a tag."""
     from tkarcade.gui.model import GameListModel
 
     for appid, tags in (
@@ -820,16 +820,30 @@ def test_bulk_tags_set_and_presence(qgui_app, xdg_env):
         "Indie": 1,
         "RPG": 0,
     }
-    assert source.setTags(["local-a", "local-b"], ["Co-op", "New"]) == (
-        "Set 2 Tag(s) on 2 Game(s)."
+    assert (
+        source.applyTags(
+            ["local-a", "local-b"],
+            [{"name": "Co-op", "state": 2}, {"name": "New", "state": 2}],
+        )
+        == "Updated 2 Game(s)."
     )
-    assert C.load("local-a").metadata.tags == ["Co-op", "New"]
+    assert C.load("local-a").metadata.tags == ["Co-op", "Indie", "New"]
     assert C.load("local-b").metadata.tags == ["Co-op", "New"]
     assert C.load("local-c").metadata.tags == ["RPG"]
     assert "New" in source.allTags()
 
-    assert source.setTags([], ["New"]) == "Select Games First."
-    assert source.setTags(["local-a", "local-b"], []) == "Set 0 Tag(s) on 2 Game(s)."
+    assert source.applyTags([], []) == "Select Games First."
+    assert (
+        source.applyTags(
+            ["local-a", "local-b"],
+            [
+                {"name": "Co-op", "state": 0},
+                {"name": "New", "state": 0},
+                {"name": "Indie", "state": 0},
+            ],
+        )
+        == "Updated 2 Game(s)."
+    )
     assert C.load("local-a").metadata.tags == []
     assert C.load("local-b").metadata.tags == []
     assert C.load("local-c").metadata.tags == ["RPG"]
@@ -2330,19 +2344,25 @@ def test_library_schema_slots(qgui_app, xdg_env, tmp_path):
     C.save(cfg)
     model = GameListModel()
     assert model.allCategories() == []
-    assert model.setCategories([], "Action") == "Select Games First."
-    assert model.setCategories(["local-doom"], "Action, Retro ,") == (
-        "Set 2 Categor(ies) on 1 Game(s)."
-    )
+    assert model.applyCategories([], []) == "Select Games First."
+    assert model.applyCategories(
+        ["local-doom"],
+        [{"name": "Action", "state": 2}, {"name": "Retro", "state": 2}],
+    ) == ("Updated 1 Game(s).")
     assert C.load("local-doom").general.categories == ["Action", "Retro"]
     assert model.allCategories() == ["Action", "Retro"]
     assert model.categoryPresence(["local-doom"]) == {"Action": 1, "Retro": 1}
     assert model.categoryPresence([]) == {"Action": 0, "Retro": 0}
     assert model.categoryCounts() == {"Action": 1, "Retro": 1}
-    assert model.setCategories(["local-doom"], "Action, action , ACTION") == (
-        "Set 1 Categor(ies) on 1 Game(s)."
-    )
+    assert model.applyCategories(
+        ["local-doom"],
+        [{"name": "Action", "state": 2}, {"name": "Retro", "state": 0}],
+    ) == ("Updated 1 Game(s).")
     assert C.load("local-doom").general.categories == ["Action"]
+    # Accepting a row that already matches writes nothing.
+    assert model.applyCategories(["local-doom"], [{"name": "Action", "state": 2}]) == (
+        "Updated 0 Game(s)."
+    )
     # Categories outlive their tags: Retro stays on record without games.
     assert model.allCategories() == ["Action", "Retro"]
     assert model.categoryCounts() == {"Action": 1, "Retro": 0}
@@ -2419,6 +2439,61 @@ def test_category_editor_slots(qgui_app, xdg_env):
     assert C.load_categories()[0].name == "Action"
     assert model.allCategories() == ["Action"]
     assert model.deleteCategory("") == "Pick a Category First."
+
+
+def test_bulk_assignment_patches_each_game(qgui_app, xdg_env):
+    """Checked rows add, unchecked remove, partial rows stay per game."""
+    from tkarcade.gui.model import GameListModel
+
+    for appid, cats, tags in (
+        ("local-doom", ["Action", "Retro"], ["Co-op", "Indie"]),
+        ("local-quake", ["Retro"], ["Co-op"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.general.categories = cats
+        cfg.metadata.tags = tags
+        C.save(cfg)
+    model = GameListModel()
+    ids = ["local-doom", "local-quake"]
+
+    # The untouched rows (Action partial, Retro checked) write nothing:
+    # the partial category must not spread from Doom to Quake.
+    rows = [{"name": "Action", "state": 1}, {"name": "Retro", "state": 2}]
+    assert model.applyCategories(ids, rows) == "Updated 0 Game(s)."
+    assert C.load("local-doom").general.categories == ["Action", "Retro"]
+    assert C.load("local-quake").general.categories == ["Retro"]
+
+    # Checking the partial row adds it to the game missing it.
+    rows = [{"name": "Action", "state": 2}, {"name": "Retro", "state": 2}]
+    assert model.applyCategories(ids, rows) == "Updated 1 Game(s)."
+    assert C.load("local-doom").general.categories == ["Action", "Retro"]
+    assert C.load("local-quake").general.categories == ["Retro", "Action"]
+
+    # Unchecking a checked row drops it from every selected game.
+    rows = [{"name": "Action", "state": 0}, {"name": "Retro", "state": 2}]
+    assert model.applyCategories(ids, rows) == "Updated 2 Game(s)."
+    assert C.load("local-doom").general.categories == ["Retro"]
+    assert C.load("local-quake").general.categories == ["Retro"]
+
+    # Same row contract for tags.
+    rows = [{"name": "Co-op", "state": 2}, {"name": "Indie", "state": 1}]
+    assert model.applyTags(ids, rows) == "Updated 0 Game(s)."
+    assert C.load("local-doom").metadata.tags == ["Co-op", "Indie"]
+    assert C.load("local-quake").metadata.tags == ["Co-op"]
+
+    rows = [{"name": "Co-op", "state": 2}, {"name": "Indie", "state": 2}]
+    assert model.applyTags(ids, rows) == "Updated 1 Game(s)."
+    assert C.load("local-doom").metadata.tags == ["Co-op", "Indie"]
+    assert C.load("local-quake").metadata.tags == ["Co-op", "Indie"]
+
+    rows = [{"name": "Co-op", "state": 0}, {"name": "Indie", "state": 2}]
+    assert model.applyTags(ids, rows) == "Updated 2 Game(s)."
+    assert C.load("local-doom").metadata.tags == ["Indie"]
+    assert C.load("local-quake").metadata.tags == ["Indie"]
+    assert model.applyTags([], []) == "Select Games First."
 
 
 def test_category_rename_merge_and_delete_count(qgui_app, xdg_env):
