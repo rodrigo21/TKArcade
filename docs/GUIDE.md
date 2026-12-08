@@ -219,7 +219,7 @@ The default table shows Release Date, Origin, Platform, Played, Last
 Played and Installed after the game name; Runtime, Wine, ProtonDB, Game
 ID, Install Dir and Tags start hidden. Drag headers to reorder,
 right-click to show/hide columns, or use **Configure Columns**. Tags
-lists the game's tags in stored order, comma-separated, and sorts by
+lists the game's tags alphabetically, comma-separated, and sorts by
 that text. Release Date uses the manual `[metadata] date` first, else the
 Steam store date (cached 30 days). Installed uses
 `[general] installed_at`, or the config file's birth time for older
@@ -296,7 +296,9 @@ game gets a store search beside it), one banner artwork preview and the
 Notes box.
 
 Developer, publisher, genre, series, age ratings, region, status,
-description and Notes stay manual. Every metadata row has a lock that
+description and Notes stay manual. Tags and Genre are title-cased,
+deduped case-insensitively and sorted alphabetically; Genre stores its
+values joined with `; `. Every metadata row has a lock that
 keeps it out of downloads; the button beside the game title locks or
 unlocks them all. Age ratings show CERO/ClassInd/ESRB/PEGI first and the
 other boards behind a divider.
@@ -343,7 +345,8 @@ IGDB genres, franchise, themes and keywords; VNDB non-spoiler tags rated
 the category store.
 
 Details shows the tags next to Series in a button that opens a checkable
-picker: the game's tags first, then the global `tags.toml` store, with
+picker: the game's tags first, alphabetically, then the global
+`tags.toml` store, with
 new names typeable and matching store names offered. A tag can carry a
 color from a fixed palette (the manager's dot); its dot shows in the
 manager, filter and picker. The picker grows to the longest tag, two

@@ -40,6 +40,31 @@ def test_tags_store_roundtrip(xdg_env):
     assert C.load_tags() == []
 
 
+def test_tags_and_genre_are_canonical(xdg_env):
+    assert C.normalize_tags([" RPG ", "rpg", "female protagonist", "co-op", "Co-op", ""]) == [
+        "Co-op",
+        "Female Protagonist",
+        "RPG",
+    ]
+    assert C.normalize_genre("action, Adventure, ACTION") == "Action; Adventure"
+    assert C.normalize_genre("Action; adventure; ACTION") == "Action; Adventure"
+    assert C.normalize_genre("") == ""
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-canonical"
+    cfg.metadata.tags = ["RPG", "rpg", "co-op", "Co-op"]
+    cfg.metadata.genre = "action, Adventure"
+    C.save(cfg)
+    back = C.load("local-canonical")
+    assert back.metadata.tags == ["Co-op", "RPG"]
+    assert back.metadata.genre == "Action; Adventure"
+
+
+def test_tag_colors_follow_the_canonical_name(xdg_env):
+    C.save_tags(["RPG"], {"rpg": "#DA4453"})
+    assert C.load_tag_colors() == {"RPG": "#da4453"}
+
+
 def test_save_is_full_snapshot(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "8"
@@ -739,13 +764,14 @@ _GAME_FIELDS = {
     "metadata.description": "A synopsis.",
     "metadata.developer": "id Software",
     "metadata.publisher": "Bethesda",
-    "metadata.genre": "Action, Shooter",
+    "metadata.genre": "Action; Shooter",
     "metadata.series": "Doom",
     "metadata.age_ratings": ["PEGI 12", "ESRB T"],
     "metadata.region": "world",
     "metadata.status": "completed",
     "metadata.locked": "description,developer",
     "metadata.steam_appid": "620",
+    "metadata.tags": ["Co-op", "RPG"],
     "env.vars": {"A": "1", "B": "two words"},
     "pre_post.pre_command": "prescript",
     "pre_post.pre_args": ["a", "b"],

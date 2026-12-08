@@ -62,7 +62,7 @@ def _apply_metadata(cfg, data: dict) -> None:
     md.description = str(data.get("description", "")).strip()
     md.developer = str(data.get("developer", "")).strip()
     md.publisher = str(data.get("publisher", "")).strip()
-    md.genre = str(data.get("genre", "")).strip()
+    md.genre = cfgmod.normalize_genre(data.get("genre", ""))
     md.series = str(data.get("series", "")).strip()
     raw_ratings = data.get("age_ratings", [])
     if isinstance(raw_ratings, str):
@@ -92,7 +92,7 @@ def _apply_metadata(cfg, data: dict) -> None:
         raw_tags = data.get("tags", [])
         if isinstance(raw_tags, str):
             raw_tags = raw_tags.split(",")
-        md.tags = cfgmod.normalize_categories(raw_tags)
+        md.tags = cfgmod.normalize_tags(raw_tags)
 
 
 def _split_display_suffixes(data: dict) -> None:
@@ -119,6 +119,8 @@ def _fill_metadata(cfg, data: dict) -> bool:
     changed = False
     for name in ("description", "developer", "publisher", "genre", "series"):
         value = str(data.get(name, "") or "").strip()
+        if name == "genre":
+            value = cfgmod.normalize_genre(value)
         if value and name not in locked and not getattr(md, name):
             setattr(md, name, value)
             changed = True
@@ -136,7 +138,7 @@ def _fill_metadata(cfg, data: dict) -> bool:
         md.age_ratings = list(dict.fromkeys(known))
         changed = True
     raw_tags = data.get("tags")
-    tags = cfgmod.normalize_categories(raw_tags if isinstance(raw_tags, list) else [])
+    tags = cfgmod.normalize_tags(raw_tags if isinstance(raw_tags, list) else [])
     if tags and "tags" not in locked and not md.tags:
         md.tags = tags
         changed = True
@@ -1913,7 +1915,7 @@ class GameListModel(QAbstractTableModel):
         No refresh: the tag manager reloads its rows itself, and no other
         window can hold the store open while the modal manager runs.
         """
-        names = cfgmod.normalize_categories([name])
+        names = cfgmod.normalize_tags([name])
         if not names:
             return "Pick a Tag First."
         key = names[0].lower()
@@ -1941,7 +1943,7 @@ class GameListModel(QAbstractTableModel):
                 if not any(str(tag).strip().lower() == key for tag in tags):
                     continue
                 replaced = [target if str(tag).strip().lower() == key else tag for tag in tags]
-                cfg.metadata.tags = cfgmod.normalize_categories(replaced)
+                cfg.metadata.tags = cfgmod.normalize_tags(replaced)
                 cfgmod.save(cfg)
                 changed += 1
             except Exception as e:
@@ -1957,8 +1959,8 @@ class GameListModel(QAbstractTableModel):
         carrying it is rewritten, and a game carrying both names ends up
         with the target once.
         """
-        names = cfgmod.normalize_categories([oldName])
-        targets = cfgmod.normalize_categories([newName])
+        names = cfgmod.normalize_tags([oldName])
+        targets = cfgmod.normalize_tags([newName])
         if not names:
             return "Pick a Tag First."
         if not targets:
@@ -1996,7 +1998,7 @@ class GameListModel(QAbstractTableModel):
         Removing the store entry alone is not enough: the next refresh
         registers it again from the game configs.
         """
-        names = cfgmod.normalize_categories([name])
+        names = cfgmod.normalize_tags([name])
         if not names:
             return "Pick a Tag First."
         key = names[0].lower()
@@ -2014,7 +2016,7 @@ class GameListModel(QAbstractTableModel):
                 tags = list(cfg.metadata.tags)
                 kept = [tag for tag in tags if str(tag).strip().lower() != key]
                 if len(kept) != len(tags):
-                    cfg.metadata.tags = cfgmod.normalize_categories(kept)
+                    cfg.metadata.tags = cfgmod.normalize_tags(kept)
                     cfgmod.save(cfg)
                     changed += 1
             except Exception as e:
@@ -2076,7 +2078,7 @@ class GameListModel(QAbstractTableModel):
 
     def _register_tags(self, names) -> None:
         """Keep the given names in the store so they outlive their games."""
-        wanted = cfgmod.normalize_categories(names)
+        wanted = cfgmod.normalize_tags(names)
         if not wanted:
             return
         entries = cfgmod.load_tags()
@@ -2094,7 +2096,7 @@ class GameListModel(QAbstractTableModel):
         """
         found = [tag for tags in per_game for tag in tags]
         self._register_tags(found)
-        labels = sorted(cfgmod.normalize_categories(cfgmod.load_tags() + found), key=str.lower)
+        labels = cfgmod.normalize_tags(cfgmod.load_tags() + found)
         canonical = {label.lower(): label for label in labels}
         counts = dict.fromkeys(labels, 0)
         for tags in per_game:
@@ -2134,7 +2136,7 @@ class GameListModel(QAbstractTableModel):
         ids = [str(a) for a in appids or []]
         if not ids:
             return "Select Games First."
-        tags = cfgmod.normalize_categories(list(names or []))
+        tags = cfgmod.normalize_tags(list(names or []))
         count = 0
         for appid in ids:
             try:
@@ -6990,7 +6992,7 @@ class GameFilterModel(QSortFilterProxyModel):
         self._issues = False
         self._tags: list[str] = []
         prefs = cfgmod.load_preferences()
-        self._tags = cfgmod.normalize_categories(prefs.tag_filter)
+        self._tags = cfgmod.normalize_tags(prefs.tag_filter)
         self._tag_match_any = bool(prefs.tag_match_any)
         self._order, self._hidden = self._load_columns()
         self._widths = self._load_widths()
@@ -7335,7 +7337,7 @@ class GameFilterModel(QSortFilterProxyModel):
     def _set_tags(self, keys) -> None:
         if isinstance(keys, str):
             keys = [keys]
-        tags = cfgmod.normalize_categories(list(keys or []))
+        tags = cfgmod.normalize_tags(list(keys or []))
         if tags != self._tags:
             self._tags = tags
             self.invalidate()

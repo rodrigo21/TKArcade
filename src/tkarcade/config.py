@@ -773,10 +773,13 @@ def _to_toml_value(obj) -> dict:
 def to_toml_dict(cfg: GameConfig) -> dict:
     general = _to_toml_value(cfg.general)
     general["gameid"] = general.pop("appid", "")
+    metadata = _to_toml_value(cfg.metadata)
+    metadata["genre"] = normalize_genre(metadata.get("genre", ""))
+    metadata["tags"] = normalize_tags(metadata.get("tags", []))
     data = {
         "general": {"config_version": CONFIG_VERSION, **general},
         "store": _to_toml_value(cfg.store),
-        "metadata": _to_toml_value(cfg.metadata),
+        "metadata": metadata,
         "env": {"vars": dict(cfg.env.vars)},
         "pre_post": _to_toml_value(cfg.pre_post),
         "gamemode": _to_toml_value(cfg.gamemode),
@@ -1599,6 +1602,46 @@ def normalize_categories(values: object) -> list[str]:
     return out
 
 
+#: First letter of each whitespace-separated word, after its punctuation.
+_TAG_WORD = re.compile(r"(^|\s)([^\w\s]*)(\w)")
+
+
+def _capitalize_tag(text: str) -> str:
+    """Uppercase the first letter of each word, leaving the rest intact."""
+    return _TAG_WORD.sub(
+        lambda match: match.group(1) + match.group(2) + match.group(3).upper(), text
+    )
+
+
+def normalize_tag_name(value: object) -> str:
+    """One tag: trimmed, single-spaced and title-cased without touching acronyms."""
+    text = " ".join(str(value or "").split())
+    return _capitalize_tag(text)
+
+
+def normalize_tags(values: object) -> list[str]:
+    """Canonical tag list: title case, deduped case-insensitively, sorted."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values if isinstance(values, (list, tuple)) else []:
+        tag = normalize_tag_name(value)
+        key = tag.lower()
+        if tag and key not in seen:
+            seen.add(key)
+            out.append(tag)
+    out.sort(key=str.lower)
+    return out
+
+
+def normalize_genre(value: object) -> str:
+    """Canonical `; `-joined genre string, accepting older comma-only data."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parts = text.split(";") if ";" in text else text.split(",")
+    return "; ".join(normalize_tags(parts))
+
+
 @dataclass
 class Category:
     """A category entity: free-form name plus the sidebar icon."""
@@ -1655,7 +1698,7 @@ def load_tags() -> list[str]:
     data = _read_toml(tags_file())
     table = data.get("tags", {}) if isinstance(data, dict) else {}
     names = table.get("names", []) if isinstance(table, dict) else []
-    return normalize_categories(_str_list(names))
+    return normalize_tags(_str_list(names))
 
 
 def normalize_color(value: object) -> str:
@@ -1680,8 +1723,9 @@ def load_tag_colors() -> dict[str, str]:
     out: dict[str, str] = {}
     for name, value in colors.items():
         color = normalize_color(value)
-        if color and str(name).strip():
-            out[str(name).strip()] = color
+        names = normalize_tags([name])
+        if color and names:
+            out[names[0]] = color
     return out
 
 
@@ -1691,7 +1735,7 @@ def save_tags(names: list[str], colors: dict[str, str] | None = None) -> Path:
     `colors` defaults to the colors already on record, so every existing
     caller keeps them; entries for names no longer stored are dropped.
     """
-    entries = sorted(normalize_categories(names), key=str.lower)
+    entries = normalize_tags(names)
     known = colors if colors is not None else load_tag_colors()
     by_key = {str(name).strip().lower(): color for name, color in (known or {}).items()}
     palette: dict[str, str] = {}
@@ -1747,7 +1791,7 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     cfg.metadata.description = str(md.get("description", "")).strip()
     cfg.metadata.developer = str(md.get("developer", "")).strip()
     cfg.metadata.publisher = str(md.get("publisher", "")).strip()
-    cfg.metadata.genre = str(md.get("genre", "")).strip()
+    cfg.metadata.genre = normalize_genre(md.get("genre", ""))
     cfg.metadata.series = str(md.get("series", "")).strip()
     raw_ratings = md.get("age_ratings", [])
     if isinstance(raw_ratings, str):
@@ -1771,7 +1815,7 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
         normalize_vndb_release(md.get("vndb_release", "")) if cfg.metadata.vndb_id else ""
     )
     cfg.metadata.igdb_id = normalize_igdb_id(md.get("igdb_id", ""))
-    cfg.metadata.tags = normalize_categories(md.get("tags", []))
+    cfg.metadata.tags = normalize_tags(md.get("tags", []))
     raw_vars = _section(data, "env").get("vars", {})
     cfg.env.vars = (
         {str(k): str(v) for k, v in raw_vars.items()} if isinstance(raw_vars, dict) else {}
@@ -1881,7 +1925,7 @@ def load_preferences() -> Preferences:
     out.hide_explicit_artwork = _as_bool(ui.get("hide_explicit_artwork", False), False)
     out.column_order = _clean_int_list(str(ui.get("column_order", "") or ""))
     out.hidden_columns = _clean_int_list(str(ui.get("hidden_columns", "") or ""))
-    out.tag_filter = normalize_categories(ui.get("tag_filter", []))
+    out.tag_filter = normalize_tags(ui.get("tag_filter", []))
     out.tag_match_any = _as_bool(ui.get("tag_match_any", False), False)
     out.sort_role = str(ui.get("sort_role", "gameName") or "gameName")
     out.sort_descending = _as_bool(ui.get("sort_descending", False), False)

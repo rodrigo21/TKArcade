@@ -8473,7 +8473,7 @@ def test_metadata_preview_tags_merge_with_existing(qgui_app, xdg_env):
     dlg = win.findChild(QObject, "gameSettings")
     dlg.save()
     qgui_app.processEvents()
-    assert C.load("local-doom").metadata.tags == ["RPG", "Action"]
+    assert C.load("local-doom").metadata.tags == ["Action", "RPG"]
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

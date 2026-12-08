@@ -17,6 +17,13 @@ Breaking config changes are called out explicitly under `Changed`.
   version and state tags included; the created game still stores the
   plain name with the split fields.
 
+### Changed
+
+- Tags and Genre are title-cased, deduped case-insensitively and sorted
+  alphabetically. A name that differs from another only by case merges
+  into one, and provider downloads and cached metadata use the same
+  form.
+
 ## [1.1.0] - 2026-12-07
 
 ### Highlights

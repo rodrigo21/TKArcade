@@ -169,6 +169,9 @@ the newer record; the bodies stay untouched.
   across every game, merge into an existing name, delete with a
   game-count confirmation, prune unused names and the content-fitted
   window.
+- `decisions/tag-genre-normalization.md` — tags and Genre in canonical
+  title case, case-insensitive dedupe, alphabetical order and the
+  `; `-joined Genre form.
 - `decisions/tag-autocomplete.md` — the new-name field's suggestions:
   the picker rows, the checked names left out, the six-row cap, the
   comma rule and the Enter/Escape precedence.

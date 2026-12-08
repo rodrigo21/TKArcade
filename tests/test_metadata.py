@@ -108,6 +108,19 @@ def test_search_is_gated_and_survives_failure(monkeypatch):
     assert md.search("vndb", "Muv-Luv") == []
 
 
+def test_cached_payload_tags_and_genre_are_canonical(xdg_env):
+    _write_cache(
+        "steam",
+        "steam-620",
+        {"tags": ["RPG", "rpg", "co-op"], "genre": "action, adventure"},
+        target="620",
+    )
+    data, fresh = md.cached("steam", "steam-620")
+    assert fresh is True
+    assert data["tags"] == ["Co-op", "RPG"]
+    assert data["genre"] == "Action; Adventure"
+
+
 def test_vndb_cache_follows_the_picked_id(monkeypatch, xdg_env):
     calls = _stub(
         monkeypatch,
