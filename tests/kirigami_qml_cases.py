@@ -10518,6 +10518,69 @@ def test_settings_tabs_formlayout_never_stack(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_category_picker_resets_between_games(qgui_app, xdg_env):
+    """A checked row from one game never survives into the next dialog."""
+    from PySide6.QtCore import QMetaObject, QObject, Qt
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, cats in (("local-doom", ["Action"]), ("local-quake", ["Retro"])):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.general.categories = cats
+        C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+
+    page.openGameSettings("local-doom")
+    _settings_window(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    assert QMetaObject.invokeMethod(dlg, "openCatsPicker") is True
+    qgui_app.processEvents()
+    QTest.qWait(150)
+    picker = win.findChild(QObject, "settingsCatsPicker")
+    action = next(
+        item
+        for item in _visual_items(picker.property("contentItem"))
+        if item.objectName() == "categoryPick_Action"
+    )
+    assert action.property("checkState") == Qt.Checked
+    _click_item(action)
+    _click_item(action)
+    assert action.property("checkState") == Qt.Checked
+    _click(picker, "dialogOk")
+    dlg.save()
+    qgui_app.processEvents()
+
+    page.openGameSettings("local-quake")
+    _settings_window(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    assert QMetaObject.invokeMethod(dlg, "openCatsPicker") is True
+    qgui_app.processEvents()
+    QTest.qWait(150)
+    picker = win.findChild(QObject, "settingsCatsPicker")
+    action = next(
+        item
+        for item in _visual_items(picker.property("contentItem"))
+        if item.objectName() == "categoryPick_Action"
+    )
+    retro = next(
+        item
+        for item in _visual_items(picker.property("contentItem"))
+        if item.objectName() == "categoryPick_Retro"
+    )
+    assert action.property("checkState") == Qt.Unchecked
+    assert retro.property("checkState") == Qt.Checked
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_settings_library_fields_flow(qgui_app, xdg_env):
     """Library fields round-trip: categories, args/cwd, fps, prefix, art source."""
     from PySide6.QtCore import QMetaObject, QObject

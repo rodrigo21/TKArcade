@@ -21,6 +21,7 @@ DialogWindow {
     bodyFillHeight: true
 
     property var catRows: []
+    signal rowsReset()
     property alias newCategories: newField.text
     property string hint: ""
     property string newPlaceholder: qsTr("New Categories (Comma Separated)")
@@ -115,7 +116,10 @@ DialogWindow {
         suggestionPopup.close()
     }
 
-    onCatRowsChanged: picker.updateSuggestions()
+    onCatRowsChanged: {
+        picker.updateSuggestions()
+        picker.rowsReset()
+    }
 
     FontMetrics {
         id: nameMetrics
@@ -297,6 +301,7 @@ DialogWindow {
                             }
                         }
                         Controls.CheckBox {
+                            id: categoryCheck
                             objectName: picker.rowPrefix + rowDelegate.modelData.name
                             visible: !picker.searchable
                                 || picker.nameMatches(rowDelegate.modelData.name)
@@ -306,6 +311,18 @@ DialogWindow {
                             checkState: rowDelegate.modelData.state === 2 ? Qt.Checked
                                 : (rowDelegate.modelData.state === 1
                                     ? Qt.PartiallyChecked : Qt.Unchecked)
+                            // A user toggle breaks the checkState binding; the
+                            // picker re-assigns catRows per game and this
+                            // restores every row for the new game.
+                            Connections {
+                                target: picker
+                                function onRowsReset() {
+                                    categoryCheck.checkState =
+                                        rowDelegate.modelData.state === 2 ? Qt.Checked
+                                        : (rowDelegate.modelData.state === 1
+                                            ? Qt.PartiallyChecked : Qt.Unchecked)
+                                }
+                            }
                             // modelData is a copy of the row: writing it left the
                             // array untouched and unchecking never removed the
                             // category. Write through the owner array instead.

@@ -12,6 +12,14 @@ Breaking config changes are called out explicitly under `Changed`.
   executables, Java archives and HTML games map to the existing launch
   paths; the itch app stays optional and there is no download or update.
 
+### Fixed
+- An itch.io Game ID follows the game title, not the install folder
+  name, so a one-word folder no longer truncates a longer title. IDs
+  generated from the folder by the first build migrate on startup.
+- The Add Categories picker no longer keeps a previous game's checks
+  when it is reused for another game in the same session. The category
+  editor and the tag picker share the same reset.
+
 ### Changed
 - Managed Windows prefixes now live under
   `<prefix_base>/<origin>/<name>`: local games use `local/`, and itch.io

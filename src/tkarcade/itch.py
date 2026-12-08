@@ -219,7 +219,12 @@ def _game(row: sqlite3.Row) -> ItchGame | None:
         rel, flavor = _receipt_candidate(_receipt_files(base), base)
     source_name = title
     name, version, tag = cfgmod.split_name_suffixes(source_name)
-    slug = cfgmod.local_slug(folder) or cfgmod.local_slug(name) or store_id
+    slug = (
+        cfgmod.local_slug(name)
+        or cfgmod.local_slug(folder)
+        or cfgmod.local_slug(source_name)
+        or store_id
+    )
     game = ItchGame(
         store_id=store_id,
         slug=slug,
@@ -250,6 +255,42 @@ def _game(row: sqlite3.Row) -> ItchGame | None:
     if note:
         game.notes.append(note)
     return game
+
+
+def migrate_old_ids() -> list[tuple[str, str]]:
+    """Rename IDs generated from the install folder to the title slug.
+
+    Only an ID that still equals ``itch-<install folder slug>`` moves;
+    a hand-picked ID or one that already follows the title stays.
+    Returns the (old, new) pairs actually renamed.
+    """
+    from . import steam as steammod
+
+    moved: list[tuple[str, str]] = []
+    for appid in cfgmod.list_appids():
+        if not steammod.is_itch_id(appid):
+            continue
+        try:
+            cfg = cfgmod.load(appid)
+        except Exception:
+            continue
+        if cfg.store.kind != "itch" or not cfg.store.path:
+            continue
+        folder = Path(cfg.store.path).name
+        folder_slug = cfgmod.local_slug(folder)
+        if not folder_slug or appid != f"itch-{folder_slug}":
+            continue
+        body = cfgmod.local_slug(cfg.general.name) or cfgmod.local_name_hash(cfg.general.name)
+        wanted = f"itch-{body}"
+        if wanted == appid or cfgmod.game_file(wanted).exists():
+            continue
+        error = cfgmod.rename_game_id(appid, wanted, cfg)
+        if error:
+            log.warning("itch id migration(%s -> %s) failed: %s", appid, wanted, error)
+            continue
+        moved.append((appid, wanted))
+        log.info("itch id migrated: %s -> %s", appid, wanted)
+    return moved
 
 
 def list_games() -> tuple[list[ItchGame], str]:

@@ -114,3 +114,12 @@ directories, so the picker sees both during the transition.
   browser; see `TODO.md` for the follow-up.
 - The itch database schema is internal. A missing table or column
   degrades to a readable Add Game hint, never a crash.
+
+## Later corrections
+
+- 2026-12-08: the slug for a new ID comes from the game title, not the
+  install folder name; the first build used the folder and made
+  `itch-rhinestone` from a longer title. Existing IDs that still match
+  the old folder formula migrate on the next GUI start, moving the
+  config, artwork, logs and managed prefix through `rename_game_id`.
+  Change Game ID now accepts `itch-<slug>` too.

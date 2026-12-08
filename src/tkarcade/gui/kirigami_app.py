@@ -374,6 +374,11 @@ def main(argv: list[str] | None = None) -> int:
         log.info("another instance is already running; asked it to show itself")
         return 0
     _debug_geometry()
+    from .. import itch as itchmod
+
+    migrated = itchmod.migrate_old_ids()
+    if migrated:
+        log.info("migrated itch.io IDs: %s", migrated)
     engine, model, _game_filter = build_engine("main.qml")
     if not engine.rootObjects():
         print("tkarcade: could not load the Kirigami interface", file=sys.stderr)

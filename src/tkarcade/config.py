@@ -2706,18 +2706,23 @@ def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
 _CLEAN_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
+def clean_game_id(appid: str, prefix: str) -> bool:
+    """True when the body after `prefix` has the canonical slug shape."""
+    return _CLEAN_ID.fullmatch(str(appid or "").removeprefix(prefix)) is not None
+
+
 def clean_local_id(appid: str) -> bool:
-    """True when an ID already has the canonical slug shape.
+    """True when an ID already has the canonical ``local-`` slug shape.
 
     Only IDs the older slug rules left dirty (`local-bad-hero---episode-1`,
     `local-hero_s-...`, `local-______`) are migrated; a hand-picked ID
     such as a clone target stays exactly as chosen.
     """
-    return _CLEAN_ID.fullmatch(str(appid or "").removeprefix("local-")) is not None
+    return clean_game_id(appid, "local-")
 
 
 def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
-    """Rename a local game's ID, moving everything keyed by it.
+    """Rename a local or itch.io game's ID, moving everything keyed by it.
 
     Returns "" on success, or an error message. ``cfg`` lets a caller pass
     the already-mapped config (the automatic rename on a name change);
@@ -2725,13 +2730,17 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
     never renamed here.
     """
     from . import history, running
+    from . import steam as steammod
 
     old = str(old or "").strip()
     new = str(new or "").strip()
     if not old or old.isdigit() or old.startswith("steam-"):
-        return "Only Local Games Can Change Their ID."
-    if not new.startswith("local-") or not clean_local_id(new):
-        return "Use a local-<slug> ID (Lowercase Words and Dashes)."
+        return "Only Local and itch.io Games Can Change Their ID."
+    prefix = "itch-" if steammod.is_itch_id(old) else "local-"
+    if not new.startswith(prefix) or not clean_game_id(new, prefix):
+        label = "itch" if prefix == "itch-" else "local"
+        article = "an" if label == "itch" else "a"
+        return f"Use {article} {label}-<slug> ID (Lowercase Words and Dashes)."
     if new == old:
         return "That Is the Same ID."
     if game_file(new).exists():

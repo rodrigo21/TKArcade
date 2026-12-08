@@ -615,8 +615,8 @@ Game IDs are origin-prefixed: `steam-<appid>`, `local-<slug>` and
 equals the name's slug: editing the name moves the ID and everything
 keyed by it. An itch.io ID is fixed at Add Game and never follows a name
 edit. The context menu's **Change Game ID…** renames local games only; a
-Steam ID is derived from the AppID and an itch.io ID from the store
-slug. Steam shortcuts keep working because they map to the config by
+Steam ID is derived from the AppID and an itch.io ID from the title
+slug at Add Game. Steam shortcuts keep working because they map to the config by
 executable. Game ID and Game Name start locked; click the padlock to
 edit, and a locked ID ignores name edits. The state is stored in
 `[general] edit_unlocked`.

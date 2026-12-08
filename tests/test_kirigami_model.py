@@ -1601,7 +1601,7 @@ def test_rename_local_game_id_moves_everything(qgui_app, xdg_env, tmp_path):
 
     assert model.renameGameId("local-doom-ii", "local-doom-ii")["error"] == ("That Is the Same ID.")
     assert model.renameGameId("steam-1", "local-x")["error"] == (
-        "Only Local Games Can Change Their ID."
+        "Only Local and itch.io Games Can Change Their ID."
     )
     assert model.renameGameId("local-doom-ii", "doom")["error"] == (
         "Use a local-<slug> ID (Lowercase Words and Dashes)."

@@ -3,6 +3,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+from tkarcade import config as cfgmod
 from tkarcade import itch as I
 
 
@@ -106,6 +107,33 @@ def test_native_script_maps(xdg_env):
     assert game.custom_executable == "/games/fjords/fjords/run.sh"
     assert game.working_dir == "/games/fjords/fjords"
     assert game.problem == ""
+
+
+def test_slug_comes_from_the_title_not_the_folder(xdg_env):
+    home = Path(xdg_env["home"])
+    row = _cave(22, title="Rhinestone Gentlemen's Club", folder="rhinestone")
+    _write_db(home, [row])
+
+    games, _hint = I.list_games()
+    assert games[0].slug == "rhinestone-gentlemens-club"
+
+
+def test_migrates_ids_built_from_the_folder(xdg_env):
+    Path(xdg_env["home"])
+    cfg = cfgmod.GameConfig()
+    cfg.general.appid = "itch-rhinestone"
+    cfg.general.name = "Rhinestone Gentlemen's Club"
+    cfg.store.kind = "itch"
+    cfg.store.id = "4435659"
+    cfg.store.path = "/games/rhinestone"
+    cfg.store.target = "Rhinestone/Rhinestone.sh"
+    cfgmod.save(cfg)
+
+    assert I.migrate_old_ids() == [("itch-rhinestone", "itch-rhinestone-gentlemens-club")]
+    new = cfgmod.load("itch-rhinestone-gentlemens-club")
+    assert new.general.name == "Rhinestone Gentlemen's Club"
+    assert new.store.kind == "itch"
+    assert not cfgmod.game_file("itch-rhinestone").exists()
 
 
 def test_windows_exe_uses_managed_wine(xdg_env, monkeypatch):

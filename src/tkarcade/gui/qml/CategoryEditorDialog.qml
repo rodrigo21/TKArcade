@@ -16,6 +16,7 @@ DialogWindow {
     property string iconName: "folder"
     property bool iconDirty: false
     property var rows: []
+    signal rowsReset()
 
     function reload() {
         rows = gameModel.categoryGameRows(categoryName)
@@ -23,6 +24,8 @@ DialogWindow {
         iconName = icons[categoryName] || "folder"
         iconDirty = false
     }
+
+    onRowsChanged: rowsReset()
 
     function checkedIds() {
         var ids = []
@@ -82,12 +85,22 @@ DialogWindow {
                 Repeater {
                     model: editor.rows
                     delegate: Controls.CheckBox {
+                        id: gameCheck
                         required property var modelData
                         required property int index
                         objectName: "categoryGame_" + modelData.appid
                         Layout.fillWidth: true
                         text: modelData.name
                         checkState: modelData.state === 2 ? Qt.Checked : Qt.Unchecked
+                        // A user toggle breaks the binding; restore the new
+                        // category's rows when the dialog is reused.
+                        Connections {
+                            target: editor
+                            function onRowsReset() {
+                                gameCheck.checkState =
+                                    gameCheck.modelData.state === 2 ? Qt.Checked : Qt.Unchecked
+                            }
+                        }
                         // modelData is a copy of the row: write through the
                         // owner array or the check never reaches checkedIds().
                         onToggled: editor.rows[index].state = checked ? 2 : 0
