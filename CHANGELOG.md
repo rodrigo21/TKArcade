@@ -47,6 +47,14 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- VNDB requests are paced at 3.1 s, so a release fetch (two calls) and a
+  bulk run stay under the provider's 200-requests-per-5-minutes limit.
+- Apply Metadata reads the payload the preview already cached instead of
+  fetching it again on the GUI thread.
+- A runtime archive still being copied into the cache waits for the next
+  scan instead of being quarantined as broken.
+- Steam's Proton builds, Steam Linux Runtimes and Steamworks entries are
+  no longer listed as installed games.
 - A config or preferences write is flushed and fsynced before the
   rename, and a zero-byte file is reported as unreadable instead of
   loading defaults over it.

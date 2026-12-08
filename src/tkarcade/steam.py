@@ -182,6 +182,23 @@ def _parse_acf_name(path: Path) -> tuple[str, str]:
     return appid, name
 
 
+#: Install dirs that belong to Steam's own runtimes, not to a game.
+_TOOL_INSTALLDIRS = (
+    "proton",
+    "steamlinuxruntime",
+    "steam linux runtime",
+    "legacysteamruntime",
+    "legacy steam runtime",
+    "steamworks",
+)
+
+
+def _is_steam_tool(installdir: str) -> bool:
+    """True for a Proton build, a Steam Linux Runtime or Steamworks."""
+    low = str(installdir or "").strip().lower()
+    return any(low.startswith(prefix) for prefix in _TOOL_INSTALLDIRS)
+
+
 _GAMES_CACHE: dict[tuple[str, str], list[tuple[str, str]]] = {}
 _LIBRARY_PATHS_CACHE: dict[tuple[str, str], list[Path]] = {}
 _LAUNCH_OPTIONS_CACHE: dict[tuple[str, int, int], tuple[str, str]] = {}
@@ -305,7 +322,9 @@ def list_games() -> list[tuple[str, str]]:
     for lib in library_paths():
         try:
             for acf in lib.glob("appmanifest_*.acf"):
-                appid, name = _parse_acf_name(acf)
+                appid, name, installdir = _parse_acf(acf)
+                if appid and _is_steam_tool(installdir):
+                    continue
                 if not appid:
                     # derive from filename
                     stem = acf.stem.replace("appmanifest_", "")

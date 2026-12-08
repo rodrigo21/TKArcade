@@ -9,20 +9,19 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty-nine batches. The latest: audit lot A
-  (config writes fsynced, zero-byte file reported, symlinked import
-  ignored, CLI import once, dead profile slots gone). Before it: the QML
-  driver flake fix and the six audit batches. The audit's main findings
-  are closed; #11 was dropped because the network probe is already
-  cached.
-- Verified: `scripts/check.sh --qml` (922 passed, no batch aborted) on
-  the combined tree; ruff clean; catalogs 1141 finished. Venv refreshed
-  after each commit and the merge. Hosted CI covers lint plus the non-GUI
+- Landed: one hundred and forty batches. The latest: audit lot B (VNDB
+  paced at 3.1 s, Apply reads the preview cache, a copied archive waits,
+  Steam tools are not games). Before it: lot A, the QML driver flake fix
+  and the six audit batches. The audit's main findings are closed; #11
+  was dropped because the network probe is already cached.
+- Verified: `scripts/check.sh --qml` (924 passed, no batch aborted) on
+  this diff; ruff clean; catalogs 1141 finished. Venv refreshed after the
+  commit and after the merge. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: audit lot B (metadata/network), then the two remaining batches
-  (system/backends, GUI/QML). The Default carrying Runtime/Graphics/Audio
-  stays a `TODO.md` item. Playnite is parked for 3.0, only if another
-  operating system is supported; Epic/GOG is 2.0.
+- Next: the two remaining audit batches (system/backends, GUI/QML). The
+  Default carrying Runtime/Graphics/Audio stays a `TODO.md` item.
+  Playnite is parked for 3.0, only if another operating system is
+  supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
