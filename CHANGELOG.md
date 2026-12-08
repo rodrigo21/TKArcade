@@ -47,6 +47,15 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- A ludusavi-wrapped game stopped with Terminate reports exit 143 instead
+  of the wrapper's 0 (TERM/INT/HUP traps write the signal code).
+- A hook command or custom executable stored with `~` resolves to the
+  home directory at launch and at validation.
+- With no `[display] output`, the mode change goes to the primary output
+  (`primary` on xrandr, `priority 1` on Plasma).
+- A Steam game's prefix comes from the library that holds its
+  appmanifest, not a compatdata left behind by an earlier install.
+- A `run_in_shell` hook is no longer reported as a missing binary.
 - VNDB requests are paced at 3.1 s, so a release fetch (two calls) and a
   bulk run stay under the provider's 200-requests-per-5-minutes limit.
 - Apply Metadata reads the payload the preview already cached instead of

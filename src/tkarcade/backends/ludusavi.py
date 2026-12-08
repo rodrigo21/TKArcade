@@ -20,7 +20,12 @@ from . import is_flatpak_path, which
 # Fixed `sh -c` script used to recover the wrapped game's exit code
 # (`wrap` itself returns 0 even when the game crashes). $0 carries the
 # rc-file path, $@ the game command. List-based, no quoting needed.
-_SH_EXIT_SENTINEL = '"$@"; echo $? > "$0"'
+_SH_EXIT_SENTINEL = (
+    "trap 'echo 143 > \"$0\"; exit 143' TERM; "
+    "trap 'echo 130 > \"$0\"; exit 130' INT; "
+    "trap 'echo 129 > \"$0\"; exit 129' HUP; "
+    '"$@"; echo $? > "$0"'
+)
 
 
 def find() -> tuple[str | None, str | None]:

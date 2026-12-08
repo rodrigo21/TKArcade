@@ -4468,6 +4468,10 @@ class GameListModel(QAbstractTableModel):
                 continue
             first = parts[0]
             name = key.replace("_", "-")
+            if key in ("pre_hook", "post_hook") and cfg.pre_post.run_in_shell:
+                # The shell resolves builtins, variables and chains.
+                rows.append({"key": key, "kind": "ok", "msg": "hook-ok", "args": [name, command]})
+                continue
             expanded = os.path.expanduser(first)
             if os.path.exists(expanded) or shutil.which(first):
                 rows.append({"key": key, "kind": "ok", "msg": "hook-ok", "args": [name, first]})

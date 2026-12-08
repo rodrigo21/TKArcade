@@ -241,11 +241,21 @@ def install_dir(appid: str) -> Path | None:
 
 
 def prefix_dir(appid: str) -> Path | None:
-    """Proton prefix folder (steamapps/compatdata/<appid>), if ever created."""
+    """Proton prefix folder (steamapps/compatdata/<appid>), if ever created.
+
+    The library that holds the installed game wins over a stale
+    compatdata left behind by an earlier install.
+    """
     appid = _safe_appid(appid)
     if not appid:
         return None
-    for lib in library_paths():
+    libs = library_paths()
+    for lib in libs:
+        if (lib / f"appmanifest_{appid}.acf").is_file():
+            cand = lib / "compatdata" / appid
+            if cand.is_dir():
+                return cand
+    for lib in libs:
         cand = lib / "compatdata" / appid
         if cand.is_dir():
             return cand

@@ -75,6 +75,18 @@ def test_libraryfolders_unparseable_returns_empty(xdg_env, tmp_path, monkeypatch
     assert S._parse_libraryfolders_vdf(lf) == []
 
 
+def test_prefix_dir_prefers_the_install_library(xdg_env, tmp_path, monkeypatch):
+    from tkarcade import steam as S
+
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    for lib in (first, second):
+        (lib / "compatdata" / "10").mkdir(parents=True)
+    (second / "appmanifest_10.acf").write_text('"AppState"\n{\n"appid" "10"\n}\n')
+    monkeypatch.setattr(S, "library_paths", lambda: [first, second])
+    assert S.prefix_dir("10") == second / "compatdata" / "10"
+
+
 def test_libraryfolders_legacy_layout(xdg_env, tmp_path):
     from tkarcade import steam as S
 

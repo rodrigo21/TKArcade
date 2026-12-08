@@ -16,7 +16,7 @@ def build_cmd(command: str, args: list[str], run_in_shell: bool) -> list[str] | 
     if run_in_shell:
         extra = " ".join(shlex.quote(a) for a in (args or []))
         return f"{command} {extra}".strip()
-    return [command, *(args or [])]
+    return [os.path.expanduser(command), *(args or [])]
 
 
 def run_hook(

@@ -389,6 +389,37 @@ def test_sleep_interrupted_restores_plasma(tmp_path, monkeypatch):
     assert s._prev is None
 
 
+def test_primary_output_is_picked_first(monkeypatch):
+    from types import SimpleNamespace
+
+    from tkarcade.backends import display as D
+
+    xrandr = SimpleNamespace(
+        returncode=0,
+        stdout=(
+            "DP-1 connected 1920x1080+0+0\n   1920x1080 60.00*\n"
+            "eDP-1 connected primary 2560x1440+0+0\n   2560x1440 60.00*\n"
+        ),
+        stderr="",
+    )
+    kscreen = SimpleNamespace(
+        returncode=0,
+        stdout=(
+            "Output: 1 DP-1 uuid\n\tenabled\n\tconnected\n\tModes: 1:1920x1080@60.00*\n"
+            "Output: 2 eDP-1 uuid\n\tenabled\n\tconnected\n\tpriority 1\n"
+            "\tModes: 1:2560x1440@60.00*\n"
+        ),
+        stderr="",
+    )
+
+    def fake_run(cmd, **kwargs):
+        return xrandr if cmd[0] == "xrandr" else kscreen
+
+    monkeypatch.setattr(D.subprocess, "run", fake_run)
+    assert list(D.current_x11())[0] == "eDP-1"
+    assert list(D.current_plasma())[0] == "eDP-1"
+
+
 def test_xrandr_keeps_every_rate_on_one_line(tmp_path, monkeypatch):
     from tkarcade.backends import display as D
 
