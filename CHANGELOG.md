@@ -3,7 +3,16 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.3.0] - 2026-12-08
+
+### Highlights
+- **Add Game** gains an **itch.io Game** source backed by the optional
+  itch.io app database, with native, Windows, Java and HTML launch
+  mappings.
+- itch.io games use `itch-<slug>` IDs derived from the title, and
+  managed prefixes move to `<prefix_base>/<origin>/<name>`.
+- The category picker and editor reset their checks between games, and
+  the Play action repairs an itch.io launch target moved by an update.
 
 ### Added
 - **Add Game** gains an **itch.io Game** source. It lists games installed
