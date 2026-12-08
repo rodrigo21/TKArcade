@@ -21,8 +21,11 @@ Notes and limits:
   `protontricks`, `xdg-open`) stay on the host by design, same as the
   native packages.
 * Running an AppImage needs FUSE (`dev/fuse`). Without it, extract and
-  run directly: `./TKArcade.AppImage --appimage-extract` then
-  `./squashfs-root/AppRun --version`.
+  run with the AppDir exported:
+  `./TKArcade.AppImage --appimage-extract` then
+  `APPDIR="$PWD/squashfs-root" ./squashfs-root/AppRun --version`.
+  The generated `AppRun` reads `APPDIR`; without it, it falls back to
+  the host `/usr/bin/python` and cannot find the bundled launcher.
 * The bundle carries our `.desktop` file (needed by appimagetool
   validation) alongside `.DirIcon`; both come from the repo.
 * System theme plugins (Breeze, qt6ct) cannot load against the bundled
