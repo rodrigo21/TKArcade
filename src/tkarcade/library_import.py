@@ -60,6 +60,9 @@ class LibraryGame:
     source: str
     source_id: str
     name: str
+    #: Exact title as the source shows it, suffixes included; the import
+    #: list displays it while the config keeps the split fields.
+    source_name: str = ""
     #: Trailing ``[version]`` and ``(state tag)`` split off the source name
     #: at read time, so matching, the new ID and the config all see the
     #: plain name.
@@ -463,11 +466,13 @@ def _lutris_game(
     if service == "steam" or runner == "steam":
         steam_appid = steam_appid or _digits(row.get("service_id")) or _digits(row.get("steamid"))
 
-    name, version, tag = cfgmod.split_name_suffixes(str(row.get("name") or "").strip() or "Unnamed")
+    source_name = str(row.get("name") or "").strip() or "Unnamed"
+    name, version, tag = cfgmod.split_name_suffixes(source_name)
     out = LibraryGame(
         source="lutris",
         source_id=str(row.get("slug") or configpath or row.get("id") or ""),
         name=name,
+        source_name=source_name,
         version=version,
         tag=tag,
         exe=_path(game.get("exe") or row.get("executable"), directory, False),
@@ -714,14 +719,14 @@ def _faugus_game(
     installs: list[runtimes.ProtonInstall],
     mounts: tuple[tuple[str, str], ...],
 ) -> LibraryGame:
-    title, version, tag = cfgmod.split_name_suffixes(
-        str(entry.get("title") or "").strip() or "Unnamed"
-    )
+    source_name = str(entry.get("title") or "").strip() or "Unnamed"
+    title, version, tag = cfgmod.split_name_suffixes(source_name)
     runtime, tool, steam_runtime, steam_appid, problem = _faugus_runtime(entry, config, installs)
     game = LibraryGame(
         source="faugus",
         source_id=str(entry.get("gameid") or title),
         name=title,
+        source_name=source_name,
         version=version,
         tag=tag,
         exe=_path(entry.get("path")),

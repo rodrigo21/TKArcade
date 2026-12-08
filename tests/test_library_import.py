@@ -463,7 +463,7 @@ def test_lutris_version_gamescope_and_mangohud_env(xdg_env, monkeypatch):
         [
             {
                 "id": 1,
-                "name": "Game [v1.2] (Completed)",
+                "name": "Game [v1.2.0 Beta] (FVA)",
                 "slug": "game",
                 "runner": "wine",
                 "installed": 1,
@@ -515,8 +515,9 @@ def test_lutris_version_gamescope_and_mangohud_env(xdg_env, monkeypatch):
     games, _hint = li.list_games("lutris")
     game = next(g for g in games if g.source_id == "game")
     assert game.name == "Game"
-    assert game.version == "v1.2"
-    assert game.tag == "Completed"
+    assert game.source_name == "Game [v1.2.0 Beta] (FVA)"
+    assert game.version == "v1.2.0 Beta"
+    assert game.tag == "FVA"
     assert game.mangohud is True
     assert game.mangohud_args == "--dlsym"
     assert game.mangohud_config == "No_Display.conf"
@@ -526,8 +527,8 @@ def test_lutris_version_gamescope_and_mangohud_env(xdg_env, monkeypatch):
         "-b -w 1280 -h 720 -W 1920 -H 1080 -r 60 -S fit --force-grab-cursor --hdr-enabled"
     )
     cfg, _notes = li.to_gameconfig(game, "local-game")
-    assert cfg.metadata.version == "v1.2"
-    assert cfg.metadata.tag == "Completed"
+    assert cfg.metadata.version == "v1.2.0 Beta"
+    assert cfg.metadata.tag == "FVA"
     assert cfg.mangohud.enable is True
     assert cfg.mangohud.args == "--dlsym"
     assert cfg.mangohud.config_file == "No_Display.conf"
@@ -641,5 +642,6 @@ def test_faugus_title_version_splits(xdg_env):
     )
     games, _hint = li.list_games("faugus")
     assert games[0].name == "Some Game"
+    assert games[0].source_name == "Some Game [v0.9] (Completed)"
     assert games[0].version == "v0.9"
     assert games[0].tag == "Completed"

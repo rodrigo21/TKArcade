@@ -5,6 +5,18 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Fixed
+
+- An imported name reads the display suffixes back whole: everything
+  inside the trailing `[version]` becomes the version, whatever its shape
+  (`Come Home [v1.05 Premium]`), and every parenthesized label after it
+  becomes the state tag (`(Abandoned) (FVA)` stores `Abandoned, FVA`). A
+  name without a version bracket still lifts only a known state label, so
+  `(1993)` and `(SDL2)` stay in the title.
+- The Lutris/Faugus import list shows each source entry's exact title,
+  version and state tags included; the created game still stores the
+  plain name with the split fields.
+
 ## [1.1.0] - 2026-12-07
 
 ### Highlights

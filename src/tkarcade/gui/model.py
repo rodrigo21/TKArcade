@@ -3862,7 +3862,7 @@ class GameListModel(QAbstractTableModel):
         rows = [
             [
                 candidate.game.source_id,
-                candidate.game.name,
+                candidate.game.source_name or candidate.game.name,
                 candidate.detail,
                 candidate.state,
                 candidate.target,

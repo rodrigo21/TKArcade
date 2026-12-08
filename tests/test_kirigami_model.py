@@ -3750,7 +3750,12 @@ def test_library_candidates_and_import_report(qgui_app, xdg_env, monkeypatch):
     from tkarcade import library_import as libmod
     from tkarcade.gui.model import GameListModel
 
-    game = libmod.LibraryGame(source="faugus", source_id="new", name="New Game")
+    game = libmod.LibraryGame(
+        source="faugus",
+        source_id="new",
+        name="New Game",
+        source_name="New Game [v1] (Completed)",
+    )
     monkeypatch.setattr(
         libmod,
         "candidates",
@@ -3758,7 +3763,10 @@ def test_library_candidates_and_import_report(qgui_app, xdg_env, monkeypatch):
     )
     model = GameListModel()
     data = model.libraryCandidates("faugus")
-    assert data == {"rows": [["new", "New Game", "/games/new.exe", "new", ""]], "hint": ""}
+    assert data == {
+        "rows": [["new", "New Game [v1] (Completed)", "/games/new.exe", "new", ""]],
+        "hint": "",
+    }
 
     monkeypatch.setattr(
         libmod,
