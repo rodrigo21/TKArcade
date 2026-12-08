@@ -8985,7 +8985,7 @@ def test_tag_autocomplete_suggests_store_names(qgui_app, xdg_env):
     assert picker.property("newCategories") == ""
     assert picker.property("suggestionsOpen") is False
     rows = picker.property("catRows").toVariant()
-    assert {"name": "Completed", "state": 2} in rows
+    assert {"name": "Completed", "state": 2, "color": ""} in rows
 
     _click(picker, "dialogOk")
     qgui_app.processEvents()
@@ -10514,8 +10514,8 @@ def test_category_picker_add_button(qgui_app, xdg_env):
     assert picker.property("visible") is True
     assert picker.property("newCategories") == ""
     assert picker.property("catRows").toVariant() == [
-        {"name": "Action", "state": 2},
-        {"name": "Retro", "state": 2},
+        {"name": "Action", "state": 2, "color": ""},
+        {"name": "Retro", "state": 2, "color": ""},
     ]
     _click(picker, "dialogOk")
     qgui_app.processEvents()

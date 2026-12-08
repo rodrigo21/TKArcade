@@ -98,7 +98,11 @@ DialogWindow {
         var rows = picker.catRows.slice()
         for (var i = 0; i < rows.length; i++) {
             if (String(rows[i].name).toLowerCase() === name) {
-                rows[i] = {"name": rows[i].name, "state": 2}
+                rows[i] = {
+                    "name": rows[i].name,
+                    "state": 2,
+                    "color": rows[i].color || ""
+                }
                 break
             }
         }
@@ -218,11 +222,15 @@ DialogWindow {
                     break
                 }
             }
-            // A match keeps the casing the category already uses.
+            // A match keeps the casing and the color the store already uses.
             if (found >= 0) {
-                rows[found] = {"name": rows[found].name, "state": 2}
+                rows[found] = {
+                    "name": rows[found].name,
+                    "state": 2,
+                    "color": rows[found].color || ""
+                }
             } else {
-                rows.push({"name": name, "state": 2})
+                rows.push({"name": name, "state": 2, "color": ""})
             }
         }
         picker.catRows = rows

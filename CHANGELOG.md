@@ -47,6 +47,20 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- Picking artwork for one kind no longer clears another kind's Clear
+  mark.
+- A `.webp` executable icon is included in the cached artwork set (the
+  export and the removed-game cleanup).
+- The prefix field reuses the per-refresh index instead of loading every
+  game config per keystroke.
+- A second metadata batch cancels the first cleanly, with no stale rows
+  or early "finished" state.
+- Switching the import source while a library read is running no longer
+  leaves the page empty.
+- Renaming a game whose ID stays pinned rewrites its shortcut label.
+- The tag picker keeps the stored color when a suggestion is accepted.
+- The artwork preview poll reads cached paths instead of four configs
+  every 200 ms.
 - A ludusavi-wrapped game stopped with Terminate reports exit 143 instead
   of the wrapper's 0 (TERM/INT/HUP traps write the signal code).
 - A hook command or custom executable stored with `~` resolves to the

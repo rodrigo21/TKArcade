@@ -9,17 +9,17 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and forty-one batches. The latest: audit lot C
-  (ludusavi records 143, `~` paths expand, the primary display wins, the
-  prefix follows the manifest, shell hooks are not probed). Before it:
-  lot B, lot A, the QML driver flake fix and the six audit batches. The
-  audit's main findings are closed; #11 was dropped because the network
-  probe is already cached.
-- Verified: `scripts/check.sh --qml` (931 passed, no batch aborted) on
+- Landed: one hundred and forty-two batches. The latest: audit lot D
+  (Clear per kind, `.webp` exe icons, prefix index, metadata generation,
+  per-source import busy, fixed-ID shortcut label, tag color, preview
+  poll). Before it: lot C, lot B, lot A, the QML driver flake fix and the
+  six audit batches. The whole audit is closed; #11 was dropped because
+  the network probe is already cached.
+- Verified: `scripts/check.sh --qml` (937 passed, no batch aborted) on
   this diff; ruff clean; catalogs 1141 finished. Venv refreshed after the
   commit and after the merge. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: the last audit batch (GUI/QML). The Default carrying
+- Next: nothing queued from the audit. The Default carrying
   Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
   3.0, only if another operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

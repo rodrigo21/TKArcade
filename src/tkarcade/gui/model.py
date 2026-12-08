@@ -529,6 +529,10 @@ class GameListModel(QAbstractTableModel):
         self._row_by_id: dict[str, int] = {}
         # Validation results with the signatures they were computed from.
         self._issues_cache: dict[str, tuple[tuple, list[tuple[str, str]]]] = {}
+        # Names and prefix owners are rebuilt on refresh, then read from
+        # the field editor on every keystroke.
+        self._names_cache: dict[str, str] | None = None
+        self._prefix_users_cache: tuple[str, dict[str, list[str]]] | None = None
         # Sidebar categories, filled once per refresh.
         self._categories: list[str] = []
         self._category_counts: dict[str, int] = {}
@@ -563,11 +567,12 @@ class GameListModel(QAbstractTableModel):
         self._archive_busy: set[str] = set()
         self._archive_sync_running = False
         self._reencode_busy = False
-        # One foreign-library read or import at a time (worker thread).
-        self._library_busy = False
+        # One foreign-library read or import per source (worker thread).
+        self._library_busy: set[str] = set()
         # A batch metadata resolution stops between games when this is set;
         # the worker never writes, so Apply can run while it finishes.
         self._batch_cancel = False
+        self._batch_gen = 0
         self._batch_rows: dict[int, dict] = {}
         # Resolve the image writers before any worker queries them.
         artio.preload()
@@ -716,11 +721,13 @@ class GameListModel(QAbstractTableModel):
         data["gameRunning"] = self.isRunning(str(self._rows[row][0]))
         return data
 
-    @staticmethod
-    def _all_names() -> dict[str, str]:
+    def _all_names(self) -> dict[str, str]:
         """Display names of every game: Steam library first, locals merged."""
+        if self._names_cache is not None:
+            return self._names_cache
         names = {a: n for a, n in steammod.list_games()}
         names.update(steammod.local_names())
+        self._names_cache = names
         return names
 
     @Slot()
@@ -731,6 +738,8 @@ class GameListModel(QAbstractTableModel):
         # Captured before parsing: a line appended mid-read changes the
         # signature again and the next poll refreshes.
         self._log_sig = self._log_signature()
+        self._names_cache = None
+        self._prefix_users_cache = None
         self._steam_detected = len(steammod.list_games())
         names = self._all_names()
         try:
@@ -1385,8 +1394,12 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("saveGame(%s) failed: %s", appid, e)
             return ""
-        if auto_id and follows_id and cfg.general.name.strip() != old_name.strip():
+        name_changed = cfg.general.name.strip() != old_name.strip()
+        if auto_id and follows_id and name_changed:
             appid = self._follow_name_id(appid, cfg, old_name)
+        elif name_changed:
+            # A fixed ID keeps its shortcut path; rewrite the label.
+            self._refresh_shortcut_names(appid)
         self.refresh()
         self._fetch_on_save(appid, is_new or cfg.metadata.steam_appid != old_link)
         return appid
@@ -2378,7 +2391,7 @@ class GameListModel(QAbstractTableModel):
                         cfg = cfgmod.load(appid)
                         setattr(cfg.artwork, kind, os.fspath(dest))
                         cfgmod.save(cfg)
-                        artmod.unmark_cleared(appid)
+                        artmod.unmark_cleared(appid, (kind,))
         except Exception as e:
             log.warning("storeArtwork(%s) failed: %s", appid, e)
             token = token or "file"
@@ -2426,7 +2439,7 @@ class GameListModel(QAbstractTableModel):
                         cfg = cfgmod.load(appid)
                         setattr(cfg.artwork, kind, os.fspath(dest))
                         cfgmod.save(cfg)
-                        artmod.unmark_cleared(appid)
+                        artmod.unmark_cleared(appid, (kind,))
         except Exception as e:
             log.warning("storeArtworkUrl(%s) failed: %s", appid, e)
             token = "network"
@@ -3861,11 +3874,12 @@ class GameListModel(QAbstractTableModel):
     @Slot(str)
     def startLibraryCandidates(self, source: str) -> None:
         """Read one foreign library on a worker; result via the signal."""
-        if self._library_busy:
+        source = str(source or "")
+        if source in self._library_busy:
             return
-        self._library_busy = True
+        self._library_busy.add(source)
         threading.Thread(
-            target=self._library_candidates_worker, args=(str(source),), daemon=True
+            target=self._library_candidates_worker, args=(source,), daemon=True
         ).start()
 
     def _library_candidates_worker(self, source: str) -> None:
@@ -3874,7 +3888,8 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:  # a worker bug must not leave the dialog spinning
             log.warning("libraryCandidates(%s) worker failed: %s", source, e)
             data = {"rows": [], "hint": f"Could not read the library: {e}"}
-        self._library_busy = False
+        finally:
+            self._library_busy.discard(source)
         self.libraryCandidatesReady.emit(source, data)
 
     @Slot(str, list, result=str)
@@ -3899,20 +3914,23 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, list, str, list)
     def startLibraryImportProfile(self, source, keys, profile, groups) -> None:
         """Import with a profile on a worker; finished via the signal."""
-        if self._library_busy:
+        source = str(source or "")
+        if source in self._library_busy:
             return
-        self._library_busy = True
+        self._library_busy.add(source)
         threading.Thread(
             target=self._library_import_worker,
-            args=(str(source), list(keys or []), str(profile or ""), list(groups or [])),
+            args=(source, list(keys or []), str(profile or ""), list(groups or [])),
             daemon=True,
         ).start()
 
     def _library_import_worker(
         self, source: str, keys: list[str], profile: str = "", groups=()
     ) -> None:
-        report, created = self._library_import_report(source, keys, profile, groups)
-        self._library_busy = False
+        try:
+            report, created = self._library_import_report(source, keys, profile, groups)
+        finally:
+            self._library_busy.discard(source)
         self.libraryImportFinished.emit(report, created)
 
     @staticmethod
@@ -4302,6 +4320,14 @@ class GameListModel(QAbstractTableModel):
                 self.removeShortcut(old, False, True)
             else:
                 log.warning("shortcut rename (%s): %s", old, message)
+
+    def _refresh_shortcut_names(self, appid: str) -> None:
+        """Rewrite existing shortcuts after a name edit kept the ID."""
+        state = self.shortcutState(appid)
+        if state["menu"]:
+            self.createShortcut(appid, True, False)
+        if state["desktop"]:
+            self.createShortcut(appid, False, True)
 
     def _remove_all_shortcuts(self, appid: str) -> None:
         """Best-effort cleanup when a game leaves the library."""
@@ -4970,6 +4996,15 @@ class GameListModel(QAbstractTableModel):
             usage.setdefault(os.fspath(target.container), []).append(appid)
         return usage
 
+    def _prefix_users_cached(self, prefs: cfgmod.Preferences) -> dict[str, list[str]]:
+        """`_prefix_users` for the per-keystroke prefix hint, cached."""
+        key = os.fspath(prefs.prefix_base)
+        if self._prefix_users_cache is not None and self._prefix_users_cache[0] == key:
+            return self._prefix_users_cache[1]
+        usage = self._prefix_users(prefs)
+        self._prefix_users_cache = (key, usage)
+        return usage
+
     @Slot(str, str, str, str, bool, result="QVariantMap")
     def prefixNameState(
         self, appid: str, name: str, path: str = "", game_name: str = "", exact: bool = False
@@ -4991,7 +5026,7 @@ class GameListModel(QAbstractTableModel):
             target = Path(path.strip()).expanduser()
         else:
             target = cfgmod.prefix_dir(appid, path.strip(), prefs.prefix_base, name, game_name)
-        usage = self._prefix_users(prefs)
+        usage = self._prefix_users_cached(prefs)
         others = []
         if target is not None:
             others = [a for a in usage.get(os.fspath(target), []) if a != appid]
@@ -6233,19 +6268,26 @@ class GameListModel(QAbstractTableModel):
             self.metadataBatchFinished.emit(len(ids))
             return
         self._batch_cancel = False
+        self._batch_gen += 1
+        generation = self._batch_gen
         self._batch_rows = {}
         threading.Thread(
-            target=self._metadata_batch_worker, args=(ids, provider), daemon=True
+            target=self._metadata_batch_worker,
+            args=(ids, provider, generation),
+            daemon=True,
         ).start()
 
-    def _metadata_batch_worker(self, ids: list[str], source: str) -> None:
+    def _metadata_batch_worker(self, ids: list[str], source: str, generation: int) -> None:
         for index, appid in enumerate(ids):
-            if self._batch_cancel:
+            if self._batch_cancel or generation != self._batch_gen:
                 break
             row = self._metadata_batch_row(appid, source)
+            if generation != self._batch_gen:
+                break
             self._batch_rows[index] = row
             self.metadataBatchRow.emit(index)
-        self.metadataBatchFinished.emit(len(ids))
+        if generation == self._batch_gen:
+            self.metadataBatchFinished.emit(len(ids))
 
     @Slot(int, result="QVariantMap")
     def batchMetadataRow(self, index: int) -> dict:

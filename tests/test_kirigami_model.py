@@ -259,6 +259,120 @@ def test_shortcuts_follow_rename_and_removal(qgui_app, xdg_env):
     assert not new_menu.exists() and not new_desk.exists()
 
 
+def test_shortcut_name_follows_a_fixed_id_rename(qgui_app, xdg_env):
+    """A hand-picked ID keeps its .desktop path but gets the new label."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-kept"
+    cfg.general.name = "Old Name"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    model = GameListModel()
+    assert model.createShortcut("local-kept", True, False).startswith("Shortcut Created:")
+    menu = xdg.data_home() / "applications" / "tkarcade-local-kept.desktop"
+    assert "Name=Old Name" in menu.read_text(encoding="utf-8")
+
+    assert (
+        model.saveGame(
+            "local-kept",
+            {
+                "name": "New Name",
+                "custom_executable": "/bin/true",
+                "runtime_type": "native",
+            },
+        )
+        == "local-kept"
+    )
+    text = menu.read_text(encoding="utf-8")
+    assert "Name=New Name" in text
+    assert "--game-id local-kept" in text
+
+
+def test_store_artwork_keeps_other_cleared_kinds(qgui_app, xdg_env, tmp_path):
+    from tkarcade import artwork
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    C.save(cfg)
+    artwork.clear_kind("local-doom", "banner")
+    src = tmp_path / "cover.png"
+    src.write_bytes(_png_payload(8, 8))
+    model = GameListModel()
+    done = []
+    model.artworkStored.connect(lambda *args: done.append(args))
+    assert model.storeArtwork("local-doom", "cover", str(src)) == ""
+    for _ in range(200):
+        if done:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert done
+    assert artwork.is_kind_cleared("local-doom", "banner") is True
+
+
+def test_prefix_name_state_reuses_the_index(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        C.save(cfg)
+    model = GameListModel()
+    calls = []
+    real = C.load
+    monkeypatch.setattr(C, "load", lambda appid: calls.append(appid) or real(appid))
+    model.prefixNameState("local-a", "A", "", "A", False)
+    first = len(calls)
+    assert first > 0
+    model.prefixNameState("local-a", "Ab", "", "Ab", False)
+    assert len(calls) == first
+
+
+def test_stale_metadata_batch_rows_are_dropped(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    model._batch_gen = 2
+    rows: list[int] = []
+    finished: list[int] = []
+    model.metadataBatchRow.connect(rows.append)
+    model.metadataBatchFinished.connect(finished.append)
+    monkeypatch.setattr(model, "_metadata_batch_row", lambda appid, source: {"id": appid})
+    model._metadata_batch_worker(["local-a"], "vndb", 1)
+    assert rows == [] and finished == []
+    model._metadata_batch_worker(["local-a"], "vndb", 2)
+    assert rows == [0] and finished == [1]
+
+
+def test_library_candidates_busy_is_per_source(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    seen = []
+    monkeypatch.setattr(
+        model,
+        "_library_candidates_data",
+        lambda source: seen.append(source) or {"rows": [], "hint": ""},
+    )
+    ready = []
+    model.libraryCandidatesReady.connect(lambda source, data: ready.append(source))
+    model._library_busy = {"lutris"}
+    model.startLibraryCandidates("faugus")
+    for _ in range(100):
+        if ready:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert seen == ["faugus"]
+    assert ready == ["faugus"]
+    assert "faugus" not in model._library_busy
+
+
 def test_model_lists_steam_and_local_sorted(qgui_app, xdg_env):
     steam = C.GameConfig()
     steam.general.appid = "steam-213"
@@ -1943,14 +2057,14 @@ def test_metadata_batch_worker_reports_rows_and_stops(qgui_app, xdg_env, monkeyp
         lambda index: rows.append((index, model.batchMetadataRow(index)["id"]))
     )
     model.metadataBatchFinished.connect(finished.append)
-    model._metadata_batch_worker(["steam-620", "steam-70"], "vndb")
+    model._metadata_batch_worker(["steam-620", "steam-70"], "vndb", model._batch_gen)
     assert rows == [(0, "steam-620"), (1, "steam-70")]
     assert finished == [2]
 
     rows.clear()
     finished.clear()
     model._batch_cancel = True
-    model._metadata_batch_worker(["steam-620", "steam-70"], "vndb")
+    model._metadata_batch_worker(["steam-620", "steam-70"], "vndb", model._batch_gen)
     assert rows == []
     assert finished == [2]
 

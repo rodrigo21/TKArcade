@@ -184,6 +184,10 @@ Window {
     // and would otherwise replace "Artwork Downloaded" with the disk
     // state of the moment before the download.
     property string artResult: ""
+    property string artIconPath: ""
+    property string artCoverPath: ""
+    property string artBannerPath: ""
+    property string artBackgroundPath: ""
     // The art the views actually use for each kind, as a file:// URL, and
     // the token naming where it came from. Refreshed with the status line
     // below them (open, pick, fetch, clear).
@@ -1342,12 +1346,13 @@ Window {
             "vndb_id": vndbIdField.text,
             "vndb_release": vndbIdField.text.trim() !== "" ? releaseDraft : "",
             "igdb_id": igdbIdField.text,
-            // The slots have no path field any more: read what the store
-            // holds, or a Save would clear a file picked earlier.
-            "art_icon": gameModel.artworkPath(editAppid, "icon"),
-            "art_cover": gameModel.artworkPath(editAppid, "cover"),
-            "art_banner": gameModel.artworkPath(editAppid, "banner"),
-            "art_background": gameModel.artworkPath(editAppid, "background"),
+            // The slots have no path field any more: use what the store
+            // held at the last status refresh, so the preview poll never
+            // reloads four configs per tick.
+            "art_icon": artIconPath,
+            "art_cover": artCoverPath,
+            "art_banner": artBannerPath,
+            "art_background": artBackgroundPath,
             "art_source": artSourceField.text,
             "art_provider": String(artProviderCombo.currentValue || ""),
             "notes": notesArea.text,
@@ -1772,6 +1777,10 @@ Window {
     // status and provider) in one model pass: the dialog asks after every
     // field edit, and each slot used to reload the config on its own.
     function refreshArtStatus() {
+        artIconPath = editAppid === "" ? "" : gameModel.artworkPath(editAppid, "icon")
+        artCoverPath = editAppid === "" ? "" : gameModel.artworkPath(editAppid, "cover")
+        artBannerPath = editAppid === "" ? "" : gameModel.artworkPath(editAppid, "banner")
+        artBackgroundPath = editAppid === "" ? "" : gameModel.artworkPath(editAppid, "background")
         var panel = editAppid === "" ? ({}) : gameModel.artworkPanel(editAppid, artSourceField.text)
         artPreviewIcon = panel.iconPreview || ""
         artPreviewCover = panel.coverPreview || ""
