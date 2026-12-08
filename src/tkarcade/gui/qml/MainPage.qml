@@ -1738,15 +1738,24 @@ Kirigami.Page {
                 placeholderText: qsTr("Filter Tags")
             }
             ListView {
+                id: tagFilterList
                 objectName: "tagFilterList"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(contentHeight, tagFilterPopup.listMaximumHeight)
                 Layout.minimumHeight: 0
                 clip: true
                 model: tagFilterPopup.visibleRows
+                Controls.ScrollBar.vertical: Controls.ScrollBar {
+                    id: tagFilterBar
+                    objectName: "tagFilterScroll"
+                    policy: Controls.ScrollBar.AsNeeded
+                }
                 delegate: RowLayout {
                     required property var modelData
-                    width: ListView.view ? ListView.view.width : 100
+                    width: ListView.view
+                        ? ListView.view.width - (tagFilterList.visibleArea.heightRatio < 1
+                            ? tagFilterBar.width : 0)
+                        : 100
                     spacing: Kirigami.Units.smallSpacing
                     Item {
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 0.6

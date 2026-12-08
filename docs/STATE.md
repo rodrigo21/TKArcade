@@ -7,17 +7,18 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `bulk-assignment` off `main`, verified; the squash-merge is
+- Branch: `list-scrollbars` off `main`, verified; the squash-merge is
   the next gate. `main` is clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is in the tree.
-- Landed: one hundred and forty-eight batches. The latest: per-row bulk
-  assignment for categories and tags (checked adds to every selected
-  game, unchecked removes, a partial row leaves each game as it is; the
-  tags clear confirmation is gone). Before it: canonical tags and Genre
-  (title case, case-insensitive dedupe, alphabetical order). Before it:
-  the import name suffixes and the v1.1.0 release. The whole audit is
-  closed. #11 was dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (941 passed) on the bulk-assignment
+- Landed: one hundred and forty-nine batches. The latest: vertical
+  scroll bars for every list that scrolls (the Tags popup, Session
+  History, batch Download Metadata, the prefix and winetricks pickers,
+  the Apply Profile fields), all AsNeeded; History reserves the strip so
+  its header stays aligned. Before it: per-row bulk assignment for
+  categories and tags. Before it: canonical tags and Genre, the import
+  name suffixes and the v1.1.0 release. The whole audit is closed. #11
+  was dropped because the network probe is already cached.
+- Verified: `scripts/check.sh --qml` (941 passed) on the scrollbars
   diff. Ruff clean. Venv refreshed after the previous commit. Hosted CI
   covers lint plus the non-GUI suite on 3.12 and 3.14.
 - Next: land the batch (squash-merge, refresh the venv, push), then the

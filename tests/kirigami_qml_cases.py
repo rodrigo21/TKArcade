@@ -3660,6 +3660,7 @@ def test_history_view_clears_row(qgui_app, xdg_env):
     """History viewer lists aggregates; per-row Clear drops one game."""
     from PySide6.QtCore import QObject
     from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
 
     win, engine, _proxy, warnings = _load_main(qgui_app)
     view = win.findChild(QObject, "historyView")
@@ -3741,6 +3742,28 @@ def test_history_view_clears_row(qgui_app, xdg_env):
     assert installed_cell.property("text") == "2026-01-01 09:00"
     clear = delegate.findChild(QQuickItem, "historyClear")
     assert clear.property("flat") is False
+    # A long history reserves the bar's strip instead of floating over the
+    # Clear button.
+    QTest.qWait(150)
+    rows_bar = win.findChild(QQuickItem, "historyRowsScroll")
+    assert rows_bar is not None
+    assert rows_bar.property("visible") is False
+    view.setProperty(
+        "rows",
+        [
+            {
+                "appid": f"local-{i}",
+                "name": f"Game {i:02d}",
+                "last": "yesterday",
+                "installed": "2026-01-01 09:00",
+                "total": "1h",
+            }
+            for i in range(40)
+        ],
+    )
+    QTest.qWait(120)
+    assert rows_bar.property("visible") is True
+    assert rows_bar.property("width") > 0
     hist = _modal_window(qgui_app, ("Session History",))
     _click(hist, "historyClearAll")
     confirm = _confirm_window(qgui_app, "historyClearAllDialog")
@@ -7138,6 +7161,8 @@ def test_settings_local_runtime_flow(qgui_app, xdg_env, monkeypatch):
     picker = _confirm_window(qgui_app, "settingsPrefixPicker")
     rows = picker.findChild(QQuickItem, "settingsPrefixPickerRows")
     assert rows.property("count") == 1
+    prefix_bar = picker.findChild(QQuickItem, "settingsPrefixPickerScroll")
+    assert prefix_bar is not None
     QMetaObject.invokeMethod(picker, "close")
     QTest.qWait(50)
     # Clear… confirms in its own window, the path in a block of its own so a
@@ -7360,6 +7385,8 @@ def test_settings_winetricks_verbs_ui(qgui_app, xdg_env, fake_bin):
             break
         QTest.qWait(25)
     assert rows.property("count") == 2
+    verb_bar = picker.findChild(QQuickItem, "settingsVerbScroll")
+    assert verb_bar is not None
     picker.findChild(QQuickItem, "settingsVerbFilter").setProperty("text", "dotnet")
     QTest.qWait(50)
     assert rows.property("count") == 1
@@ -7474,6 +7501,10 @@ def test_apply_profile_dialog_writes_checked_fields(qgui_app, xdg_env):
     awin.setProperty("profileName", "Wine")
     awin.load()
     QTest.qWait(200)
+    fields = awin.findChild(QQuickItem, "profileApplyFields")
+    apply_bar = awin.findChild(QQuickItem, "profileApplyScroll")
+    assert apply_bar is not None
+    assert fields.property("contentHeight") > 0
     checked = awin.property("checkedKeys").toVariant()
     assert checked.get("runtime.tool") is True
     assert checked.get("graphics.dxvk") is True
@@ -9370,6 +9401,8 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
     assert dialog.property("resolved") == 0
     list_ = dialog.findChild(QQuickItem, "bulkMetadataList")
     assert list_.property("count") == 2
+    list_bar = dialog.findChild(QQuickItem, "bulkMetadataScroll")
+    assert list_bar is not None
     assert dialog.findChild(QQuickItem, "dialogOk").property("enabled") is False
 
     _click(dialog, "bulkMetadataFind")
@@ -9574,6 +9607,10 @@ def test_tag_dialogs_grow_tall_but_capped(qgui_app, xdg_env):
     rows_view = win.findChild(QQuickItem, "tagFilterList")
     assert rows_view.property("height") <= popup.property("listMaximumHeight") + 1
     assert rows_view.property("contentHeight") > rows_view.property("height")
+    list_bar = win.findChild(QQuickItem, "tagFilterScroll")
+    assert list_bar is not None
+    assert list_bar.property("size") < 1
+    assert list_bar.property("width") > 0
     # The popup itself stays near half the screen: the list cap plus the
     # chrome around it (about nine grid units with the search field).
     assert popup.property("height") <= popup.property("listMaximumHeight") + 18 * 9
