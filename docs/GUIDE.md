@@ -514,10 +514,14 @@ default it does not know survives. Lutris Gamescope options become
 `[mangohud]` options instead of `[env]` entries; a variable with no
 equivalent stays.
 
-A trailing `[version]` and a parenthesized state label (`(Completed)`,
-`(On Hold)`…) move into `[metadata] version` and `[metadata] tag`,
-including a version before the label (`Game [v17] (Completed)`); ordinary
-parentheses such as `(1993)` stay in the name.
+Everything inside a trailing `[version]` moves into `[metadata] version`,
+whatever its shape (`Game [v1.05 Premium]`), and the parenthesized labels
+after it become `[metadata] tag`, all of them (`Game [v17] (Completed)
+(FVA)` stores `Completed, FVA`). Without a version bracket, a known state
+label (`(Completed)`, `(On Hold)`…) still moves; ordinary parentheses
+such as `(1993)` stay in the name. The import list shows each entry's
+exact source title, so a game is picked by its full
+`Name [version] (TAG)`.
 
 Nothing is written to the other launcher's files, and the import
 downloads no artwork or metadata. Paths are compared as text, never

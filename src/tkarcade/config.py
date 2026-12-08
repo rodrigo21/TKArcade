@@ -656,8 +656,7 @@ class GameConfig:
         return self.general.appid
 
 
-_VERSION_SHAPE = r"(?:[vV]\d[\w.\-]*|\d[\w.\-]*)"
-_TRAILING_VERSION = re.compile(rf"^(?P<name>.+?)\s*\[(?P<version>{_VERSION_SHAPE})\]\s*$")
+_TRAILING_VERSION = re.compile(r"^(?P<name>.+?)\s*\[(?P<version>[^\[\]]+)\]\s*$")
 _VERSION_TOKEN = re.compile(r"\[(?P<version>v\d[\w.\-]*)\]", re.IGNORECASE)
 _TRAILING_TAG = re.compile(r"^(?P<name>.+?)\s*\((?P<tag>[^()]+)\)\s*$")
 _METADATA_DATE = re.compile(r"^(?P<y>\d{4})(?:-(?P<m>\d{2})(?:-(?P<d>\d{2}))?)?$")
@@ -685,26 +684,38 @@ def split_name_suffixes(name: str) -> tuple[str, str, str]:
     """Split the display suffixes off a game name: (name, version, tag).
 
     The display adds ``Name [version] (TAG)`` (`game_display_name`), so
-    the save and import rules read that shape back: a trailing
-    parenthesized state label becomes the tag, then a trailing
-    ``[version]`` or a ``v<number>`` token anywhere becomes the version.
-    ``V.I.R.T.U.E.S. [v17] (Completed)`` becomes ``("V.I.R.T.U.E.S.",
-    "v17", "Completed")``. Ordinary parentheses (``DOOM (1993)``) and
-    other brackets (``[ENG]``, ``[Repack]``) stay in the name; a name that
-    is nothing but a suffix stays untouched.
+    the save and import rules read that shape back. Every trailing
+    parenthesized label becomes a state tag (``", "``-joined when there
+    are several), and the version is whatever sits inside the bracket
+    right before them: ``V.I.R.T.U.E.S. [v17] (Completed)`` becomes
+    ``("V.I.R.T.U.E.S.", "v17", "Completed")`` and ``Game [v1.05 Premium]
+    (Completed) (FVA)`` becomes ``("Game", "v1.05 Premium", "Completed,
+    FVA")``. Without a version bracket only a known state label counts,
+    so ordinary parentheses (``DOOM (1993)``) stay in the name; a name
+    that is nothing but a bracket stays untouched.
     """
     text = str(name or "").strip()
-    tag = ""
-    match = _TRAILING_TAG.match(text)
-    if match is not None and _is_state_tag(match["tag"]):
-        text = match["name"].strip()
-        tag = match["tag"].strip()
+    labels: list[str] = []
+    head = text
+    while True:
+        match = _TRAILING_TAG.match(head)
+        if match is None:
+            break
+        labels.insert(0, match["tag"].strip())
+        head = match["name"].strip()
     version = ""
-    match = _TRAILING_VERSION.match(text)
-    if match is not None:
+    match = _TRAILING_VERSION.match(head)
+    if match is not None and match["name"].strip():
         text = match["name"].strip()
         version = match["version"].strip()
+        tag = ", ".join(labels)
     else:
+        tag = ""
+        if labels and _is_state_tag(labels[-1]):
+            tag = labels[-1]
+            match = _TRAILING_TAG.match(text)
+            if match is not None:
+                text = match["name"].strip()
         found = list(_VERSION_TOKEN.finditer(text))
         if found:
             last = found[-1]
