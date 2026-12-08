@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from . import config as cfgmod
 from . import igdb, storemeta, vndb, xdg
 
 if TYPE_CHECKING:
@@ -42,6 +43,15 @@ CACHE_TTL = 30 * 24 * 3600
 #: the month-first store form used to drop) is fetched instead of showing
 #: a fresh cache that cannot answer for it.
 CACHE_VERSION = 3
+
+
+def normalize_fields(data: dict) -> dict:
+    """Canonical tags and genre on a provider payload (in place)."""
+    if "tags" in data:
+        data["tags"] = cfgmod.normalize_tags(data.get("tags", []))
+    if "genre" in data:
+        data["genre"] = cfgmod.normalize_genre(data.get("genre", ""))
+    return data
 
 
 @dataclass(frozen=True)
@@ -151,7 +161,7 @@ def cached(
     except (TypeError, ValueError):
         return None, False
     fresh = isinstance(data, dict) and age < CACHE_TTL
-    return (data if isinstance(data, dict) else None), fresh
+    return (normalize_fields(data) if isinstance(data, dict) else None), fresh
 
 
 def _gate(provider: str) -> None:
@@ -199,6 +209,7 @@ def download(provider: str, game_id: str, target: str = "", release: str = "") -
     fetched = entry.fetch(game_id, wanted, release=wanted_release)
     if fetched is None or not _filled(fetched):
         return data or None
+    fetched = normalize_fields(fetched)
     path = cache_path(provider, game_id)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

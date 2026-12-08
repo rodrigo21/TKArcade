@@ -749,7 +749,7 @@ def test_tags_store_and_filter(qgui_app, xdg_env):
     # The mode and the selection persist with the preferences.
     again = GameFilterModel()
     again.setSourceModel(source)
-    assert again.tagKeys == ["RPG", "Completed"]
+    assert again.tagKeys == ["Completed", "RPG"]
     assert again.tagMatchAny is True
 
     # A name that leaves the store is dropped from the selection.
@@ -853,8 +853,8 @@ def test_tag_manager_rename_merge_delete_and_prune(qgui_app, xdg_env):
 
     source = GameListModel()
     assert source.renameTag("Co-op", "Multiplayer") == ("Renamed Co-op to Multiplayer (2 Game(s)).")
-    assert C.load("local-a").metadata.tags == ["Multiplayer", "Indie"]
-    assert C.load("local-b").metadata.tags == ["Multiplayer", "Completed"]
+    assert C.load("local-a").metadata.tags == ["Indie", "Multiplayer"]
+    assert C.load("local-b").metadata.tags == ["Completed", "Multiplayer"]
     assert "Multiplayer" in C.load_tags()
 
     # A target already on record keeps its casing and merges the names;
@@ -2521,11 +2521,11 @@ def test_tags_column_display_and_sort(qgui_app, xdg_env):
         proxy.data(proxy.index(row, 1)): proxy.data(proxy.index(row, section))
         for row in range(proxy.rowCount())
     }
-    assert shown == {"Alpha": "RPG, Action", "Beta": "Puzzle"}
+    assert shown == {"Alpha": "Action, RPG", "Beta": "Puzzle"}
     proxy.sortBy("gameTags", False)
     assert [proxy.data(proxy.index(row, 1)) for row in range(proxy.rowCount())] == [
-        "Beta",
         "Alpha",
+        "Beta",
     ]
 
 
@@ -3724,7 +3724,7 @@ def test_stl_import_flow(qgui_app, xdg_env, monkeypatch):
     cfg = C.GameConfig()
     cfg.general.appid = "steam-99"
     cfg.general.name = "Doom 3"
-    cfg.metadata.tags = ["classic"]
+    cfg.metadata.tags = ["Classic"]
     C.save(cfg)
     stl_id = Path(os.environ["XDG_CONFIG_HOME"]) / "steamtinkerlaunch" / "gamecfgs" / "id"
     stl_id.mkdir(parents=True)
@@ -3735,7 +3735,7 @@ def test_stl_import_flow(qgui_app, xdg_env, monkeypatch):
     imported = C.load("steam-99")
     assert imported.general.appid == "steam-99"
     assert imported.general.name == "Doom 3"
-    assert imported.metadata.tags == ["classic"]
+    assert imported.metadata.tags == ["Classic"]
     assert "Skipped" in model.importStl(["steam-100"])
     assert model.importStl([]) == "Nothing Selected."
 
