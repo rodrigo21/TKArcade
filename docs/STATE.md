@@ -41,8 +41,11 @@ commit; run `/handoff` only when stopping mid-task.
   are active: new strings need a pt_BR entry and `tests/test_i18n.py`
   must stay green.
 - Local: the maintainer installed `tkarcade` 1.0.0 from the stable
-  package; the release AppImage is
-  `packaging/appimage/dist/TKArcade-1.0.0.AppImage`.
+  package; v1.1.0 is tagged and its AppImage is
+  `packaging/appimage/dist/TKArcade-1.1.0.AppImage` (the 1.0.0 local
+  bundle was replaced; its asset stays on GitHub). The v1.1.0 GitHub
+  release is a draft with the AppImage; the package asset waits on the
+  maintainer's build.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
