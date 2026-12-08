@@ -571,7 +571,7 @@ class GameListModel(QAbstractTableModel):
         self._batch_rows: dict[int, dict] = {}
         # Resolve the image writers before any worker queries them.
         artio.preload()
-        self.backgroundDone.connect(self.refresh)
+        self.backgroundDone.connect(self.refresh, Qt.ConnectionType.QueuedConnection)
         self._running_timer = QTimer(self)
         self._running_timer.setInterval(self.RUNNING_POLL_MS)
         self._running_timer.timeout.connect(self._refresh_running)
@@ -2382,10 +2382,7 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("storeArtwork(%s) failed: %s", appid, e)
             token = token or "file"
-        try:
-            self.refresh()
-        except Exception:
-            pass
+        self.backgroundDone.emit()
         self.artworkStored.emit(str(appid), kind, token)
 
     @Slot(str, str, str, result=str)
@@ -2433,10 +2430,7 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("storeArtworkUrl(%s) failed: %s", appid, e)
             token = "network"
-        try:
-            self.refresh()
-        except Exception:
-            pass
+        self.backgroundDone.emit()
         self.artworkStored.emit(str(appid), kind, token)
 
     @Slot()
@@ -2464,10 +2458,7 @@ class GameListModel(QAbstractTableModel):
             summary = "Could Not Re-encode the Artwork."
         finally:
             self._reencode_busy = False
-        try:
-            self.refresh()
-        except Exception:
-            pass
+        self.backgroundDone.emit()
         self.artworkReencoded.emit(summary)
 
     def _reencode_downloads(self, art) -> None:

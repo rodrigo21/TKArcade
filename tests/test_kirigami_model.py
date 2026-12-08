@@ -6165,3 +6165,31 @@ def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, 
     )
     assert calls == ["r1234"]
     assert "Filled 1" in message
+
+
+def test_background_done_refreshes_on_the_gui_thread(qgui_app, xdg_env):
+    """A worker's backgroundDone lands in the model's own thread."""
+    import threading
+
+    from tkarcade.gui.model import GameListModel
+
+    class Probe(GameListModel):
+        def __init__(self):
+            self.threads = []
+            super().__init__()
+
+        def refresh(self):
+            self.threads.append(threading.get_ident())
+            super().refresh()
+
+    model = Probe()
+    model.threads.clear()
+    worker = threading.Thread(target=model.backgroundDone.emit)
+    worker.start()
+    worker.join()
+    for _ in range(100):
+        if model.threads:
+            break
+        qgui_app.processEvents()
+        time.sleep(0.01)
+    assert model.threads == [threading.get_ident()]

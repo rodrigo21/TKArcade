@@ -47,6 +47,11 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- The artwork store and re-encode workers hand the library refresh back
+  to the GUI thread instead of resetting the model from a worker.
+- Opening game settings no longer queries `pactl` on the GUI thread; the
+  sink list loads when the System tab opens, and the stored sink is kept
+  until then.
 - Bulk Download Metadata passes a game's stored VNDB release, so its
   date and publisher come from the picked release instead of the visual
   novel's earliest one.
