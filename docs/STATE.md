@@ -9,18 +9,22 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and forty-three batches. The latest: the package
-  floors (icoextract 0.3.1, zstandard 0.26, pytest 9, ruff 0.17). Before
-  it: audit lot D and the audit's main batches; the whole audit is
-  closed. #11 was dropped because the network probe is already cached.
+- Landed: one hundred and forty-five batches. The latest: the v1.1.0
+  release (deps floors, changelog Highlights, signed tag, stable
+  PKGBUILD, AppImage). Before it: audit lot D and the audit's main
+  batches; the whole audit is closed. #11 was dropped because the network
+  probe is already cached.
 - Verified: `scripts/check.sh --qml` (937 passed, no batch aborted) on
-  this diff with icoextract 0.3.1; ruff clean; catalogs 1141 finished.
-  Venv refreshed after the commit. Hosted CI covers lint plus the
-  non-GUI suite on 3.12 and 3.14.
-- Next: release v1.1.0 (changelog, signed tag, stable PKGBUILD, AppImage
-  and GitHub release). The Default carrying Runtime/Graphics/Audio stays
-  a `TODO.md` item. Playnite is parked for 3.0, only if another operating
-  system is supported; Epic/GOG is 2.0.
+  the deps diff; the release-prep fast suite passed; the AppImage 1.1.0
+  answered `--version` and `--dry-run`. Ruff clean; catalogs 1141
+  finished. Venv at `1.1.0`. Hosted CI covers lint plus the non-GUI
+  suite on 3.12 and 3.14.
+- Next: publish the v1.1.0 draft after the maintainer builds
+  `tkarcade`/`tkarcade-git` (the `-git` build updates its `pkgver`, to be
+  committed after); upload the package asset, then the stable install.
+  The Default carrying Runtime/Graphics/Audio stays a `TODO.md` item.
+  Playnite is parked for 3.0, only if another operating system is
+  supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
