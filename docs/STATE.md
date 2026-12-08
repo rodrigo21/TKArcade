@@ -9,19 +9,20 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty-seven batches. The latest: the final
-  audit batch (prefix, shader and leftover deletes run in workers, the
-  header follows `filteredCount`, a new game resets the env-row focus).
-  Before it: the thread, metadata, artwork, security, data-safety and
-  profiles batches. The audit's main findings are closed; #11 was
-  dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (919 passed) on this diff; ruff
-  clean; catalogs 1141 finished. Venv refreshed after the commit and
-  after the merge. Hosted CI covers lint plus the non-GUI suite on 3.12
-  and 3.14.
-- Next: the audit's 21 smaller appendix findings are the next theme if
-  wanted. The Default carrying Runtime/Graphics/Audio stays a `TODO.md`
-  item. Playnite is parked for 3.0, only if another operating system is
+- Landed: one hundred and thirty-eight batches. The latest: the QML
+  driver flake (the Play button is found by a QML helper, not a Python
+  `childItems()` walk, and the bulk-metadata case waits for `busy`).
+  Before it: the final audit batch and the six audit batches before it.
+  The audit's main findings are closed; #11 was dropped because the
+  network probe is already cached.
+- Verified: `scripts/check.sh --qml` (919 passed, no batch aborted) on
+  this diff; ruff clean; catalogs 1141 finished. Venv refreshed after the
+  commit and after the merge. Hosted CI covers lint plus the non-GUI
+  suite on 3.12 and 3.14.
+- Next: land audit lot A (already committed on `fix/audit-a`); then the
+  three remaining batches (metadata/network, system/backends, GUI/QML).
+  The Default carrying Runtime/Graphics/Audio stays a `TODO.md` item.
+  Playnite is parked for 3.0, only if another operating system is
   supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`

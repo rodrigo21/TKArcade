@@ -1417,27 +1417,8 @@ def _settle_cards(qgui_app, card, limit=40):
 
 
 def _card_play_button(card):
-    """The card's Play action button (Kirigami renders Actions itself)."""
-    import shiboken6
-
-    best = None
-    stack = list(card.childItems())
-    while stack:
-        item = stack.pop()
-        try:
-            if (
-                item.property("text") == "Play"
-                and shiboken6.isValid(item)
-                and (best is None or item.property("width") > best.property("width"))
-            ):
-                best = item
-        except Exception:
-            pass
-        try:
-            stack.extend(item.childItems())
-        except Exception:
-            pass
-    return best
+    """The card's rendered Play button, found by QML (no Python child walk)."""
+    return card.playButton()
 
 
 def test_card_columns_follow_the_setting(qgui_app, xdg_env):
@@ -1738,6 +1719,7 @@ def test_card_mouse_gestures(qgui_app, xdg_env):
     assert page.property("gameMenuOpen") is True
     QTest.keyClick(win, Qt.Key.Key_Escape)
     qgui_app.processEvents()
+    assert page.property("gameMenuOpen") is False
 
     # Middle-click opens the settings (widgets eventFilter parity).
     settings = win.findChild(QObject, "gameSettings")
@@ -9380,7 +9362,7 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
     import time
 
     deadline = time.time() + 5
-    while time.time() < deadline and dialog.property("resolved") < 2:
+    while time.time() < deadline and (dialog.property("resolved") < 2 or dialog.property("busy")):
         QTest.qWait(100)
     assert dialog.property("resolved") == 2
     assert dialog.property("checkedCount") == 2
