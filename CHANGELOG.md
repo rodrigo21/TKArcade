@@ -5,6 +5,21 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
+### Highlights
+- Tags and Genre are canonical everywhere: title case, case-insensitive
+  dedupe and alphabetical order, shared by the manual editors, bulk
+  edits and provider downloads.
+- Bulk **Set Categories** and **Set Tags** patch per checkbox: a checked
+  name is added to every selected game, an unchecked one removed, and a
+  partially checked name is left as each game has it, matching Lutris.
+- Every list that scrolls shows a vertical scroll bar when its content
+  overflows, from the Tags popup to Session History and the Apply
+  Profile fields.
+- An imported name keeps its whole title: the trailing `[version]` and
+  every state tag after it become their own fields.
+
 ### Fixed
 
 - An imported name reads the display suffixes back whole: everything
