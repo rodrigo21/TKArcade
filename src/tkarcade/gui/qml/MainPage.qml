@@ -217,7 +217,6 @@ Kirigami.Page {
         return libraryBackdrop && primarySelected !== ""
             ? gameModel.artworkPreview(primarySelected, "background", "") : ""
     }
-    property var bulkTagClearIds: []
     property string anchorId: ""
     // Set by a user-cleared selection: background refreshes must not
     // re-select the first row behind the user's back.
@@ -3582,8 +3581,8 @@ Kirigami.Page {
         id: bulkCatsDialog
         objectName: "bulkCatsDialog"
         title: qsTr("Set Categories")
-        onPicked: function(names) {
-            gamesPage.notify(gameModel.setCategories(gamesPage.selectedIds, names.join(",")))
+        onPicked: function(rows) {
+            gamesPage.notify(gameModel.applyCategories(gamesPage.selectedIds, rows))
         }
     }
 
@@ -3597,37 +3596,8 @@ Kirigami.Page {
         filterObjectName: "bulkTagFilter"
         rowPrefix: "bulkTagPick_"
         addObjectName: "bulkTagAdd"
-        onPicked: function(names) {
-            if (names.length === 0) {
-                var counts = gameModel.tagPresence(gamesPage.selectedIds)
-                var used = false
-                for (var key in counts) {
-                    if (counts[key] > 0) {
-                        used = true
-                        break
-                    }
-                }
-                if (used) {
-                    gamesPage.bulkTagClearIds = gamesPage.selectedIds
-                    bulkTagClearConfirm.open(Controls.ApplicationWindow.window)
-                    return
-                }
-            }
-            gamesPage.notify(gameModel.setTags(gamesPage.selectedIds, names))
-        }
-    }
-
-    ConfirmDialog {
-        id: bulkTagClearConfirm
-        objectName: "bulkTagClearConfirm"
-        title: qsTr("Remove Tags")
-        question: qsTr("Remove Every Tag from %1 Game(s)?").arg(
-            gamesPage.bulkTagClearIds.length)
-        acceptText: qsTr("Remove")
-        onAccepted: {
-            gamesPage.notify(gameModel.setTags(gamesPage.bulkTagClearIds, []))
-            gamesPage.bulkTagClearIds = []
-            bulkTagClearConfirm.close()
+        onPicked: function(rows) {
+            gamesPage.notify(gameModel.applyTags(gamesPage.selectedIds, rows))
         }
     }
 

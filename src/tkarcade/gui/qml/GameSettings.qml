@@ -668,6 +668,18 @@ Window {
         catsPicker.open(gameSettings)
     }
 
+    // The single-game pickers only use checks (2) and empties (0); the
+    // partial state belongs to the bulk dialogs.
+    function checkedNames(rows) {
+        var names = []
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].state > 0) {
+                names.push(rows[i].name)
+            }
+        }
+        return names
+    }
+
     // Only whole tags that fit: a cut tag reads worse than a "+N" count,
     // and the picker shows the complete list. The button's icon and
     // padding take roughly two grid units.
@@ -5734,8 +5746,8 @@ Window {
         id: catsPicker
         objectName: "settingsCatsPicker"
         title: qsTr("Add Categories")
-        onPicked: function(names) {
-            catsField.text = names.join(", ")
+        onPicked: function(rows) {
+            catsField.text = gameSettings.checkedNames(rows).join(", ")
         }
     }
 
@@ -5766,7 +5778,8 @@ Window {
         manageText: qsTr("Manage Tags…")
         manageObjectName: "tagManage"
         onManageRequested: tagsManager.open(gameSettings)
-        onPicked: function(names) {
+        onPicked: function(rows) {
+            var names = gameSettings.checkedNames(rows)
             gameSettings.onlineTagList = names
             gameSettings.onlineTags = names.join(", ")
         }

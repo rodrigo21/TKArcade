@@ -83,7 +83,11 @@ the newer record; the bodies stay untouched.
   executable as the last icon fallback, extracted with `icoextract`.
 - `decisions/categories.md` — the persistent category store, the sidebar
   Categories section with icons and counts, the per-category editor, the
-  checkable assignment dialog and category normalization.
+  checkable assignment dialog and category normalization (assignment
+  superseded 2026-12-08; see `decisions/bulk-assignment.md`).
+- `decisions/bulk-assignment.md` — the bulk Set Categories and Set Tags
+  per-row contract: checked adds to every selected game, unchecked
+  removes, a partial row leaves each game alone.
 - `decisions/category-rename.md` — the manager's Rename and Delete:
   the rename-everywhere rewrite, the merge rule and icon, and the
   editor losing its delete row.

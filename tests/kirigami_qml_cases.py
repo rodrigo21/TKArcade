@@ -9260,8 +9260,8 @@ def test_tag_filter_popup_searches(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
-def test_bulk_set_tags_and_clear_guard(qgui_app, xdg_env):
-    """Set Tags replaces the selection's lists; clearing all asks first."""
+def test_bulk_set_tags_patches_each_game(qgui_app, xdg_env):
+    """Set Tags checks add, unchecks remove, partial rows stay per game."""
     from PySide6.QtCore import QObject
     from PySide6.QtTest import QTest
 
@@ -9290,12 +9290,31 @@ def test_bulk_set_tags_and_clear_guard(qgui_app, xdg_env):
         {"name": "Indie", "state": 1, "color": ""},
         {"name": "RPG", "state": 0, "color": ""},
     ]
+    # OK with the rows untouched keeps each game's list: the partial Indie
+    # must not spread from local-a to local-b.
+    _click(picker, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-a").metadata.tags == ["Co-op", "Indie"]
+    assert C.load("local-b").metadata.tags == ["Co-op"]
+    assert C.load("local-c").metadata.tags == ["RPG"]
+
+    # Checking the partial row adds it to the game missing it.
+    page.setProperty("selectedIds", ["local-a", "local-b"])
+    page.openBulkTags()
+    QTest.qWait(120)
+    boxes = {
+        item.objectName(): item
+        for item in _visual_items(picker.property("contentItem"))
+        if item.objectName().startswith("bulkTagPick_")
+    }
+    _click_item(boxes["bulkTagPick_Indie"])
     _click(picker, "dialogOk")
     QTest.qWait(120)
     assert C.load("local-a").metadata.tags == ["Co-op", "Indie"]
     assert C.load("local-b").metadata.tags == ["Co-op", "Indie"]
     assert C.load("local-c").metadata.tags == ["RPG"]
 
+    # Unchecking a checked row removes it from both selected games.
     page.setProperty("selectedIds", ["local-a", "local-b"])
     page.openBulkTags()
     QTest.qWait(120)
@@ -9305,14 +9324,10 @@ def test_bulk_set_tags_and_clear_guard(qgui_app, xdg_env):
         if item.objectName().startswith("bulkTagPick_")
     }
     _click_item(boxes["bulkTagPick_Co-op"])
-    _click_item(boxes["bulkTagPick_Indie"])
     _click(picker, "dialogOk")
     QTest.qWait(120)
-    confirm = _confirm_window(qgui_app, "bulkTagClearConfirm")
-    _click(confirm, "confirmOk")
-    QTest.qWait(120)
-    assert C.load("local-a").metadata.tags == []
-    assert C.load("local-b").metadata.tags == []
+    assert C.load("local-a").metadata.tags == ["Indie"]
+    assert C.load("local-b").metadata.tags == ["Indie"]
     assert C.load("local-c").metadata.tags == ["RPG"]
 
     real = [w for w in warnings if "graphics scene" not in w]
@@ -10851,6 +10866,80 @@ def test_library_category_filter_bulk(qgui_app, xdg_env):
     _flush_deletes()
     assert win.findChild(QObject, "categoryAction_Action").property("text") == ("Action (0)")
     assert section.property("visible") is True
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_bulk_set_categories_patches_each_game(qgui_app, xdg_env):
+    """Set Categories checks add, unchecks remove, partial rows stay."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, cats in (
+        ("local-doom", ["Action", "Retro"]),
+        ("local-quake", ["Retro"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.general.categories = cats
+        C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-doom")
+    page.toggleSelect("local-quake")
+    page.openBulkCats()
+    QTest.qWait(120)
+    dlg = win.findChild(QObject, "bulkCatsDialog")
+    assert dlg.property("catRows").toVariant() == [
+        {"name": "Action", "state": 1},
+        {"name": "Retro", "state": 2},
+    ]
+    # OK with the rows untouched keeps each game's list: the partial Action
+    # must not spread from Doom to Quake.
+    _click(dlg, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-doom").general.categories == ["Action", "Retro"]
+    assert C.load("local-quake").general.categories == ["Retro"]
+
+    # Checking the partial row adds it to the game missing it.
+    page.select("local-doom")
+    page.toggleSelect("local-quake")
+    page.openBulkCats()
+    QTest.qWait(120)
+    box = next(
+        item
+        for item in _visual_items(dlg.property("contentItem"))
+        if item.objectName() == "categoryPick_Action"
+    )
+    _click_item(box)
+    _click(dlg, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-doom").general.categories == ["Action", "Retro"]
+    assert C.load("local-quake").general.categories == ["Retro", "Action"]
+
+    # Unchecking a checked row removes it from both selected games.
+    page.select("local-doom")
+    page.toggleSelect("local-quake")
+    page.openBulkCats()
+    QTest.qWait(120)
+    box = next(
+        item
+        for item in _visual_items(dlg.property("contentItem"))
+        if item.objectName() == "categoryPick_Action"
+    )
+    _click_item(box)
+    _click(dlg, "dialogOk")
+    QTest.qWait(120)
+    assert C.load("local-doom").general.categories == ["Retro"]
+    assert C.load("local-quake").general.categories == ["Retro"]
+
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
