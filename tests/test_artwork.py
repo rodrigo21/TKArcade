@@ -1058,6 +1058,13 @@ def test_cache_keys_lists_games_with_art(xdg_env):
     assert art.cache_keys() == {"steam-620", "local-doom"}
 
 
+def test_cache_files_include_a_webp_exe_icon(xdg_env):
+    icon = art.exe_icon_path("local-doom", ".webp")
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    icon.write_bytes(b"x")
+    assert icon in art.cache_files("local-doom")
+
+
 def test_cleanup_keeps_the_cover_of_a_game_named_like_a_kind(xdg_env):
     """A live game ID wins over the `<key>-icon` kind suffix."""
     from tkarcade import config as C

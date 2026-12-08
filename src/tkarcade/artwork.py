@@ -674,7 +674,9 @@ def cache_files(appid: str) -> list[Path]:
     ]
     candidates.append(base / f"{key}.json")
     candidates += [
-        base / f"{key}-exe{ext}" for ext in (".avif", ".png", ".ico") if f"{key}-exe" not in live
+        base / f"{key}-exe{ext}"
+        for ext in (".avif", ".webp", ".png", ".ico")
+        if f"{key}-exe" not in live
     ]
     out: list[Path] = []
     for cand in candidates:
