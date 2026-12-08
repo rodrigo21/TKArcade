@@ -78,7 +78,9 @@ PROVIDERS: dict[str, Provider] = {
         search=vndb.search,
         releases=vndb.releases,
         resolve_release=vndb.resolve_release,
-        min_interval=1.0,
+        # VNDB allows 200 requests per 5 minutes; one release fetch issues
+        # two, so a 3.1 s slot keeps the pair under the limit.
+        min_interval=3.1,
     ),
     "igdb": Provider(
         label="IGDB",

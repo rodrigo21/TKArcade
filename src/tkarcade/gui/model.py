@@ -6304,7 +6304,11 @@ class GameListModel(QAbstractTableModel):
                     if provider == "vndb" and not entry.get("searched")
                     else ""
                 )
-                data = metamod.download(provider, appid, target, release=release)
+                # The preview already fetched and cached this payload; read
+                # it instead of hitting the provider on the GUI thread.
+                data, _fresh = metamod.cached(provider, appid, target, release)
+                if data is None:
+                    data = metamod.download(provider, appid, target, release=release)
                 changed = _fill_metadata(cfg, data) if data else False
                 if entry.get("searched") and self._write_metadata_target(cfg, provider, target):
                     changed = True

@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import stat
 import sys
 import tarfile
@@ -262,6 +263,8 @@ def test_sync_extracts_cache_and_keeps_user_files(xdg_env, tmp_path):
     archive = cache / "dxvk-2.7.1.tar.gz"
     archive.write_bytes(_tar_bytes("dxvk-2.7.1", {"x64/d3d11.dll": b"dll"}))
     (xdg.runtimes_dir() / ".staging-stale").mkdir(parents=True)
+    assert A.sync_archives() == []  # fresh file: a copy may still be running
+    os.utime(archive, (0, 0))
     assert A.sync_archives() == ["dxvk-2.7.1"]
     assert archive.is_file()
     assert A.sync_archives() == []
@@ -271,8 +274,12 @@ def test_sync_extracts_cache_and_keeps_user_files(xdg_env, tmp_path):
 def test_sync_reports_failures_through_progress(xdg_env):
     cache = xdg.archives_cache_dir()
     cache.mkdir(parents=True)
-    (cache / "broken.zip").write_bytes(b"not a zip")
-    (cache / "broken.tar.gz").write_bytes(b"not a tar")
+    broken_zip = cache / "broken.zip"
+    broken_tar = cache / "broken.tar.gz"
+    broken_zip.write_bytes(b"not a zip")
+    broken_tar.write_bytes(b"not a tar")
+    os.utime(broken_zip, (0, 0))
+    os.utime(broken_tar, (0, 0))
     messages: list[str] = []
     assert A.sync_archives(messages.append) == []
     assert len(messages) == 2

@@ -19,6 +19,7 @@ import shutil
 import stat
 import tarfile
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -34,6 +35,8 @@ LAYERS = {
 MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024
 MAX_MEMBERS = 20_000
+#: A cache archive younger than this may still be a cp/rsync in flight.
+COPY_QUIET_SECONDS = 60
 _TIMEOUT = 20
 _USER_AGENT = "TKArcade"
 
@@ -628,6 +631,14 @@ def supported(name: str) -> bool:
     return True
 
 
+def _still_copying(archive: Path, now: float) -> bool:
+    """True for a cache file young enough to be a copy in progress."""
+    try:
+        return now - archive.stat().st_mtime < COPY_QUIET_SECONDS
+    except OSError:
+        return True
+
+
 def sync_archives(progress=None) -> list[str]:
     """Extract supported archives in the cache; returns newly installed names.
 
@@ -654,8 +665,13 @@ def sync_archives(progress=None) -> list[str]:
         }
 
     before = installed()
+    now = time.time()
     for archive in entries:
         if archive.name.endswith(".part") or not supported(archive.name):
+            continue
+        if _still_copying(archive, now):
+            # A plain cp/rsync still writing: give it time instead of
+            # quarantining a half-written archive.
             continue
         try:
             extract_archive(archive)

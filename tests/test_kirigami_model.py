@@ -295,6 +295,23 @@ def test_reload_drops_the_steam_games_cache(qgui_app, xdg_env, monkeypatch, tmp_
     qgui_app.processEvents()
 
 
+def test_steam_tools_are_not_games(qgui_app, xdg_env, monkeypatch, tmp_path):
+    from tkarcade import steam
+
+    root = tmp_path / "steamapps"
+    root.mkdir()
+    (root / "appmanifest_10.acf").write_text(
+        '"AppState"\n{\n"appid" "10"\n"name" "Doom"\n"installdir" "DOOM"\n}\n'
+    )
+    (root / "appmanifest_20.acf").write_text(
+        '"AppState"\n{\n"appid" "20"\n"name" "Steam Linux Runtime 3.0"\n'
+        '"installdir" "SteamLinuxRuntime_sniper"\n}\n'
+    )
+    monkeypatch.setenv("STEAM_ROOT", str(tmp_path))
+    steam.clear_games_cache()
+    assert steam.list_games() == [("steam-10", "Doom")]
+
+
 def test_suggest_game_name_from_executable(qgui_app, xdg_env, tmp_path):
     """A picked executable yields a clean name, folders for wrappers."""
     from tkarcade.gui.model import suggest_game_name
@@ -6192,6 +6209,27 @@ def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, 
     )
     assert calls == ["r1234"]
     assert "Filled 1" in message
+
+
+def test_apply_metadata_batch_uses_the_preview_cache(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui import model as M
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-vn"
+    cfg.metadata.vndb_id = "v2002"
+    C.save(cfg)
+    calls = []
+    monkeypatch.setattr(
+        M.metamod,
+        "cached",
+        lambda provider, appid, target="", release="": ({"description": "Cached"}, True),
+    )
+    monkeypatch.setattr(M.metamod, "download", lambda *args, **kwargs: calls.append(args) or None)
+    message = M.GameListModel().applyMetadataBatch(
+        [{"id": "local-vn", "provider": "vndb", "target": "v2002", "searched": False}]
+    )
+    assert "Filled 1" in message
+    assert calls == []
 
 
 def test_background_done_refreshes_on_the_gui_thread(qgui_app, xdg_env):
