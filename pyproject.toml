@@ -49,16 +49,16 @@ dependencies = [
   "PyYAML>=6",
   # Icons embedded in a local game's .exe: pure Python, MIT. Imported
   # lazily (artwork only), so a build without it simply shows no icon.
-  "icoextract>=0.3",
+  "icoextract>=0.3.1",
   # The stdlib compression.zstd module arrived in 3.14; older
   # interpreters use this fallback for vkd3d-proton archives.
-  "zstandard; python_version < '3.14'",
+  "zstandard>=0.26; python_version < '3.14'",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8",
-  "ruff>=0.9",
+  "pytest>=9",
+  "ruff>=0.17",
 ]
 
 [project.urls]
