@@ -2682,6 +2682,17 @@ def test_settings_dependency_status(qgui_app, xdg_env, monkeypatch):
     assert entry["args"] == ["zink-run", "/usr/bin/zink-run"]
 
 
+def test_dep_path_entries_skips_a_shell_hook(xdg_env):
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.pre_post.run_in_shell = True
+    cfg.pre_post.pre_command = "cd /tmp && ./fix.sh"
+    rows = GameListModel._dep_path_entries(cfg)
+    assert [(row["key"], row["kind"]) for row in rows] == [("pre_hook", "ok")]
+
+
 def test_settings_dependency_steam_options_cached(qgui_app, xdg_env, monkeypatch):
     from tkarcade import steam as S
     from tkarcade.gui.model import GameListModel

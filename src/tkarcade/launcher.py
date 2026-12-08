@@ -187,12 +187,12 @@ def local_run_cwd(appid: str, cfg: cfgmod.GameConfig) -> str | None:
     """
     if steammod.is_steam_id(appid):
         return None
-    override = (cfg.general.launch_cwd or "").strip()
+    override = os.path.expanduser((cfg.general.launch_cwd or "").strip())
     if override:
         if Path(override).is_dir():
             return override
         log.warning("launch_cwd is not a directory, ignoring: %r", override)
-    exe = (cfg.general.custom_executable or "").strip()
+    exe = os.path.expanduser((cfg.general.custom_executable or "").strip())
     if exe and Path(exe).is_file():
         return str(Path(exe).parent) or None
     return None
@@ -304,7 +304,7 @@ def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> dict:
 
 def _local_argv(cfg: cfgmod.GameConfig, game_cmd: list[str]) -> list[str]:
     """Local Windows argv: [runtime, exe, %command% args, launch args]."""
-    custom = cfg.general.custom_executable.strip()
+    custom = os.path.expanduser(cfg.general.custom_executable.strip())
     exe = custom or (game_cmd[0] if game_cmd else "")
     if not exe:
         raise GameExecutableMissingError("no executable configured for this game")
@@ -354,7 +354,7 @@ def _game_argv(
 ) -> tuple[list[str], list[str]]:
     """Game argv: custom executable swapped in, plus configured launch args."""
     warnings: list[str] = []
-    custom = cfg.general.custom_executable.strip()
+    custom = os.path.expanduser(cfg.general.custom_executable.strip())
     if environment == "native":
         cmd = swap_native_executable(list(game_cmd), custom)
         cmd = _wrap_steam_runtime(cmd, steam_runtime)
@@ -684,8 +684,11 @@ def _config_prefix_issues(appid: str) -> list[tuple[str, str]]:
     return []
 
 
-def _missing_exe(appid: str, label: str, command: str) -> str | None:
+def _missing_exe(appid: str, label: str, command: str, run_in_shell: bool = False) -> str | None:
     """The "not found" issue for a hook/prefix command, or None when it resolves."""
+    if run_in_shell:
+        # The shell resolves builtins, variables and chained commands.
+        return None
     parts = split_args(command)
     if not parts:
         return None
@@ -762,15 +765,15 @@ def _exe_issues(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]:
     """Hook, custom prefix and custom executable binaries that are missing."""
     issues = []
     # A failed pre hook aborts (exit 12); the post hook only notifies.
-    for label, command, severity in (
-        ("pre_command", eff.pre_post.pre_command, "error"),
-        ("post_command", eff.pre_post.post_command, "warning"),
-        ("custom_prefix", eff.general.custom_prefix, "error"),
+    for label, command, severity, shell in (
+        ("pre_command", eff.pre_post.pre_command, "error", eff.pre_post.run_in_shell),
+        ("post_command", eff.pre_post.post_command, "warning", eff.pre_post.run_in_shell),
+        ("custom_prefix", eff.general.custom_prefix, "error", False),
     ):
-        issue = _missing_exe(appid, label, command)
+        issue = _missing_exe(appid, label, command, shell)
         if issue:
             issues.append((severity, issue))
-    custom = eff.general.custom_executable.strip()
+    custom = os.path.expanduser(eff.general.custom_executable.strip())
     if custom and not shutil.which(custom) and not Path(custom).is_file():
         issues.append(("error", f"{appid}: custom_executable not found: {custom}"))
     return issues
@@ -785,7 +788,7 @@ def missing_install(appid: str) -> bool:
         eff = cfgmod.load_effective(appid)
     except Exception:
         return False
-    custom = eff.general.custom_executable.strip()
+    custom = os.path.expanduser(eff.general.custom_executable.strip())
     return bool(custom) and not shutil.which(custom) and not Path(custom).is_file()
 
 

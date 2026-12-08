@@ -74,6 +74,13 @@ def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
+def _primary_first(outputs: dict, primary: str | None) -> dict:
+    """Put the primary output first so an unset choice picks it."""
+    if primary not in outputs:
+        return outputs
+    return {primary: outputs[primary], **{k: v for k, v in outputs.items() if k != primary}}
+
+
 def current_plasma() -> dict[str, list[_Mode]]:
     """Connected outputs with modes: {name: [_Mode]}.
 
@@ -96,6 +103,8 @@ def current_plasma() -> dict[str, list[_Mode]]:
             continue
         if line.strip() in ("enabled", "connected"):
             current["flags"].add(line.strip())
+        if line.strip() == "priority 1":
+            current["primary"] = True
         for mode in re.finditer(r"(\d+):(\d+)x(\d+)@([\d.]+)([*+]?)", line):
             current["modes"].append(
                 _Mode(
@@ -106,11 +115,13 @@ def current_plasma() -> dict[str, list[_Mode]]:
                     mode.group(5) == "*",
                 )
             )
-    return {
+    result = {
         b["name"]: b["modes"]
         for b in blocks
         if {"enabled", "connected"} <= b["flags"] and b["modes"]
     }
+    primary = next((b["name"] for b in blocks if b.get("primary")), None)
+    return _primary_first(result, primary)
 
 
 def current_x11() -> dict[str, list[_Mode]]:
@@ -119,13 +130,16 @@ def current_x11() -> dict[str, list[_Mode]]:
     if r.returncode != 0:
         raise RuntimeError(f"xrandr --query failed: {(r.stderr or '').strip()[:200]}")
     out: dict[str, list[tuple[int, int, float, bool]]] = {}
+    primary: str | None = None
     name: str | None = None
     for line in r.stdout.splitlines():
-        m = re.match(r"^(\S+)\s+(connected|disconnected)\b", line)
+        m = re.match(r"^(\S+)\s+(connected|disconnected)\b(.*)$", line)
         if m:
             name = m.group(1) if m.group(2) == "connected" else None
             if name is not None:
                 out.setdefault(name, [])
+                if "primary" in m.group(3).split():
+                    primary = name
             continue
         if name is None:
             continue
@@ -136,7 +150,8 @@ def current_x11() -> dict[str, list[_Mode]]:
             # (e.g. "2560x1440 164.96*+ 60.00"): keep them all.
             for rate in re.finditer(r"([\d.]+)([*+]?)", m2.group(3)):
                 out[name].append(_Mode(None, w, h, float(rate.group(1)), "*" in rate.group(2)))
-    return {k: v for k, v in out.items() if v}
+    result = {k: v for k, v in out.items() if v}
+    return _primary_first(result, primary)
 
 
 def _match_mode(modes: list[_Mode], want: tuple[int, int, float | None]) -> bool:

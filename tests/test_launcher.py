@@ -1257,6 +1257,25 @@ def test_unknown_shortcut_keeps_steam_id(xdg_env, monkeypatch, tmp_path):
     assert calls == ["steam-3000000002"]
 
 
+def test_missing_exe_skips_a_shell_hook():
+    from tkarcade import launcher as L
+
+    assert L._missing_exe("local-x", "pre_command", "cd /tmp && ./fix.sh") is not None
+    assert L._missing_exe("local-x", "pre_command", "cd /tmp && ./fix.sh", True) is None
+
+
+def test_custom_executable_expands_tilde(xdg_env, tmp_path, monkeypatch):
+    from tkarcade import config as C
+    from tkarcade import launcher as L
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "game").write_text("")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-x"
+    cfg.general.custom_executable = "~/game"
+    assert L.local_run_cwd("local-x", cfg) == str(tmp_path)
+
+
 def test_cli_import_runs_the_extraction_once(tmp_path, monkeypatch, capsys):
     from tkarcade import config as C
     from tkarcade import launcher as L

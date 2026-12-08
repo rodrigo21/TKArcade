@@ -184,6 +184,33 @@ def test_ludusavi_wrap_sentinel(fake_bin, tmp_path):
     assert cmd[-2] == rc and cmd[-1] == "/bin/false"
 
 
+def test_ludusavi_sentinel_writes_a_signal_code(tmp_path):
+    """A group SIGTERM is recorded as 143, not the wrapper's 0."""
+    import signal
+    import subprocess
+    import time
+
+    rc = tmp_path / "game.rc"
+    proc = subprocess.Popen(
+        ["sh", "-c", lu._SH_EXIT_SENTINEL, str(rc), "sleep", "30"],
+        start_new_session=True,
+    )
+    time.sleep(0.2)
+    os.killpg(proc.pid, signal.SIGTERM)
+    proc.wait(timeout=5)
+    for _ in range(100):
+        if rc.is_file() and rc.read_text().strip():
+            break
+        time.sleep(0.02)
+    assert rc.read_text().strip() == "143"
+
+
+def test_hook_command_expands_tilde(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert pp.build_cmd("~/bin/fix.sh", [], False) == [str(tmp_path / "bin" / "fix.sh")]
+    assert pp.build_cmd("~/bin/fix.sh", [], True) == "~/bin/fix.sh"
+
+
 def test_ludusavi_local_game_wraps_by_name(xdg_env, fake_bin):
     fake_bin("wine")
     fake_bin("ludusavi")
