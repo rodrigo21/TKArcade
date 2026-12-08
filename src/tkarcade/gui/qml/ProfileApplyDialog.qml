@@ -264,9 +264,15 @@ DialogWindow {
         clip: true
         contentWidth: width
         contentHeight: applyRows.implicitHeight
+        Controls.ScrollBar.vertical: Controls.ScrollBar {
+            id: applyVBar
+            objectName: "profileApplyScroll"
+            policy: Controls.ScrollBar.AsNeeded
+        }
         ColumnLayout {
             id: applyRows
-            width: applyFlick.width
+            width: applyFlick.width - (applyFlick.visibleArea.heightRatio < 1
+                ? applyVBar.width : 0)
             spacing: 0
             Repeater {
                 model: ["commands", "performance", "system", "runtime", "graphics", "audio"]

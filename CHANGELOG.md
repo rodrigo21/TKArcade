@@ -23,6 +23,12 @@ Breaking config changes are called out explicitly under `Changed`.
   each game has it, matching Lutris; typing a name counts as checked.
   The tags clear confirmation is gone because clearing is now a per-row
   choice.
+- Every list that scrolls now shows a vertical scroll bar when its
+  content overflows: the top bar's Tags popup, Session History, the batch
+  Download Metadata window, the existing-prefix and winetricks-verb
+  pickers, and the Apply Profile field list. Session History reserves the
+  bar's strip instead of floating it over the Clear button, so its header
+  stays aligned.
 
 ### Changed
 

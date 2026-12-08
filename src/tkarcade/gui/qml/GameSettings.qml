@@ -5653,9 +5653,17 @@ Window {
             Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 14)
             clip: true
             model: gameSettings.prefixChoices
+            Controls.ScrollBar.vertical: Controls.ScrollBar {
+                id: prefixChoiceBar
+                objectName: "settingsPrefixPickerScroll"
+                policy: Controls.ScrollBar.AsNeeded
+            }
             delegate: Controls.ItemDelegate {
                 required property var modelData
-                width: ListView.view ? ListView.view.width : 100
+                width: ListView.view
+                    ? ListView.view.width - (prefixChoiceRows.visibleArea.heightRatio < 1
+                        ? prefixChoiceBar.width : 0)
+                    : 100
                 text: (modelData.games || []).length > 0
                     ? qsTr("%1 — %2").arg(modelData.name).arg(modelData.games.join(", "))
                     : modelData.name
@@ -5704,9 +5712,17 @@ Window {
             Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 14)
             clip: true
             model: gameSettings.verbFiltered
+            Controls.ScrollBar.vertical: Controls.ScrollBar {
+                id: verbRowsBar
+                objectName: "settingsVerbScroll"
+                policy: Controls.ScrollBar.AsNeeded
+            }
             delegate: Controls.ItemDelegate {
                 required property var modelData
-                width: ListView.view ? ListView.view.width : 100
+                width: ListView.view
+                    ? ListView.view.width - (verbRows.visibleArea.heightRatio < 1
+                        ? verbRowsBar.width : 0)
+                    : 100
                 text: (modelData.description || "") === ""
                     ? modelData.verb
                     : qsTr("%1 — %2").arg(modelData.verb).arg(modelData.description)

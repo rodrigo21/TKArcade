@@ -231,6 +231,11 @@ DialogWindow {
         Layout.minimumHeight: 0
         clip: true
         spacing: Kirigami.Units.smallSpacing
+        Controls.ScrollBar.vertical: Controls.ScrollBar {
+            id: bulkMetadataBar
+            objectName: "bulkMetadataScroll"
+            policy: Controls.ScrollBar.AsNeeded
+        }
         model: ListModel {
             id: rowModel
         }
@@ -244,7 +249,8 @@ DialogWindow {
             required property string provider
             required property string matchName
             required property string fieldText
-            width: list.width
+            width: list.width - (list.visibleArea.heightRatio < 1
+                ? bulkMetadataBar.width : 0)
             spacing: 0
             Controls.CheckBox {
                 Layout.fillWidth: true

@@ -86,6 +86,9 @@ Window {
             }
             RowLayout {
                 anchors.fill: parent
+                // The bar sits beside the list, so the header gives up the
+                // same strip and the columns keep lining up.
+                anchors.rightMargin: historyVBar.visible ? historyVBar.width : 0
                 spacing: Kirigami.Units.smallSpacing
                 Controls.Label {
                     id: gameHeader
@@ -229,61 +232,93 @@ Window {
                 opacity: 0.18
             }
         }
-        ListView {
-            objectName: "historyRows"
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            model: historyView.rows
-            delegate: RowLayout {
-                required property var modelData
-                width: ListView.view ? ListView.view.width : 100
-                spacing: Kirigami.Units.smallSpacing
-                Controls.Label {
-                    objectName: "historyName"
-                    Layout.fillWidth: true
-                    text: modelData.name
-                    elide: Text.ElideRight
+            spacing: 0
+            ListView {
+                id: historyRows
+                objectName: "historyRows"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: historyView.rows
+                delegate: RowLayout {
+                    required property var modelData
+                    width: ListView.view ? ListView.view.width : 100
+                    spacing: Kirigami.Units.smallSpacing
+                    Controls.Label {
+                        objectName: "historyName"
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        elide: Text.ElideRight
+                    }
+                    Controls.Label {
+                        Layout.preferredWidth: historyView.colLast
+                        objectName: "historyLast"
+                        text: modelData.last
+                        opacity: 0.7
+                        elide: Text.ElideRight
+                    }
+                    Controls.Label {
+                        Layout.preferredWidth: historyView.colInstalled
+                        objectName: "historyInstalled"
+                        text: modelData.installed ?? ""
+                        elide: Text.ElideRight
+                    }
+                    Controls.Label {
+                        objectName: "historyRuns"
+                        Layout.preferredWidth: historyView.colRuns
+                        text: modelData.runs ?? ""
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    Controls.Label {
+                        Layout.preferredWidth: historyView.colTotal
+                        objectName: "historyTotal"
+                        text: modelData.total ?? ""
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    Controls.Label {
+                        objectName: "historyFails"
+                        Layout.preferredWidth: historyView.colFails
+                        text: modelData.fails ?? ""
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    Controls.ToolButton {
+                        objectName: "historyClear"
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                        text: qsTr("Clear")
+                        flat: false
+                        onClicked: {
+                            gameModel.clearHistory(modelData.appid)
+                            historyView.rows = gameModel.historySummary()
+                        }
+                    }
                 }
-                Controls.Label {
-                    Layout.preferredWidth: historyView.colLast
-                    objectName: "historyLast"
-                    text: modelData.last
-                    opacity: 0.7
-                    elide: Text.ElideRight
+            }
+            Controls.ScrollBar {
+                id: historyVBar
+                objectName: "historyRowsScroll"
+                orientation: Qt.Vertical
+                // AsNeeded fades the bar through its content opacity, so
+                // the strip itself follows the ratio: a fitting list gives
+                // it no width at all.
+                readonly property bool needed: historyRows.visibleArea.heightRatio < 1
+                visible: needed
+                Layout.fillHeight: true
+                Layout.preferredWidth: needed ? implicitWidth : 0
+                policy: Controls.ScrollBar.AsNeeded
+                size: historyRows.visibleArea.heightRatio
+                Binding {
+                    target: historyVBar
+                    property: "position"
+                    value: historyRows.visibleArea.yPosition
+                    when: !historyVBar.pressed
                 }
-                Controls.Label {
-                    Layout.preferredWidth: historyView.colInstalled
-                    objectName: "historyInstalled"
-                    text: modelData.installed ?? ""
-                    elide: Text.ElideRight
-                }
-                Controls.Label {
-                    objectName: "historyRuns"
-                    Layout.preferredWidth: historyView.colRuns
-                    text: modelData.runs ?? ""
-                    horizontalAlignment: Text.AlignRight
-                }
-                Controls.Label {
-                    Layout.preferredWidth: historyView.colTotal
-                    objectName: "historyTotal"
-                    text: modelData.total ?? ""
-                    horizontalAlignment: Text.AlignRight
-                }
-                Controls.Label {
-                    objectName: "historyFails"
-                    Layout.preferredWidth: historyView.colFails
-                    text: modelData.fails ?? ""
-                    horizontalAlignment: Text.AlignRight
-                }
-                Controls.ToolButton {
-                    objectName: "historyClear"
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                    text: qsTr("Clear")
-                    flat: false
-                    onClicked: {
-                        gameModel.clearHistory(modelData.appid)
-                        historyView.rows = gameModel.historySummary()
+                onPositionChanged: {
+                    if (historyVBar.pressed) {
+                        historyRows.contentY = position
+                            * Math.max(0, historyRows.contentHeight - historyRows.height)
                     }
                 }
             }
