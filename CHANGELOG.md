@@ -47,6 +47,12 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- Deleting a prefix, clearing a shader cache and removing leftover
+  prefixes run in a worker; the dialog reports the result when it lands.
+- The library header follows the filtered count, so it appears with the
+  first game and disappears when the library empties.
+- Opening another game's settings resets the environment-row focus, so
+  Remove cannot delete a row that was never selected.
 - The artwork store and re-encode workers hand the library refresh back
   to the GUI thread instead of resetting the model from a worker.
 - Opening game settings no longer queries `pactl` on the GUI thread; the

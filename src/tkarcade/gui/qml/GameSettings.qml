@@ -1519,6 +1519,7 @@ Window {
     }
 
     function setEnvRows(rows) {
+        envForm.currentRow = -1
         envModel.clear()
         for (var i = 0; i < rows.length; i++) {
             envModel.append({"key": rows[i].key || "", "value": rows[i].value || ""})
@@ -2951,6 +2952,18 @@ Window {
             }
             if (items.length > 0) {
                 gameSettings.askChoice("artGame", items, String(items[0].provider || "sgdb"))
+            }
+        }
+        // The prefix delete finished in a worker: show a failure, else
+        // re-read the prefix hint.
+        function onPrefixCleared(appid, message) {
+            if (appid !== editAppid) {
+                return
+            }
+            if (message !== "" && message.indexOf("Cleared") !== 0) {
+                settingsError.text = message
+            } else {
+                refreshPrefixHint()
             }
         }
         // The Steam launch-options probe finished in the background: the

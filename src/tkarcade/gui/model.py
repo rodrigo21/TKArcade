@@ -2694,9 +2694,11 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=str)
     def clearCustomPrefix(self, appid: str) -> str:
-        """Delete the game's prefix dir (guarded). '' on success, else why."""
-        import shutil as _shutil
+        """Delete the game's prefix dir (guarded).
 
+        The guards run here; the tree goes in a worker and the result
+        arrives as ``prefixCleared``.
+        """
         try:
             cfg = cfgmod.load(appid)
         except Exception as e:
@@ -2713,11 +2715,20 @@ class GameListModel(QAbstractTableModel):
                 return f"Not a Directory: {target}."
         except Exception as e:
             return f"Could Not Inspect {target}: {e}"
+        threading.Thread(
+            target=self._clear_prefix_worker, args=(appid, str(target)), daemon=True
+        ).start()
+        return ""
+
+    def _clear_prefix_worker(self, appid: str, target: str) -> None:
+        """Delete one guarded prefix off the GUI thread and report back."""
         try:
-            _shutil.rmtree(target)
+            shutil.rmtree(target)
         except Exception as e:
-            return f"Could Not Delete {target}: {e}"
-        return f"Cleared {target}."
+            self.prefixCleared.emit(appid, f"Could Not Delete {target}: {e}")
+            return
+        self.backgroundDone.emit()
+        self.prefixCleared.emit(appid, f"Cleared {target}.")
 
     def _prefix_to_clear(self, appid: str, cfg) -> tuple[Path | None, str]:
         """The dir Clear deletes: Steam's custom one, or the local prefix.
@@ -5431,20 +5442,31 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=str)
     def clearShaderCache(self, appid: str) -> str:
-        """Delete precompiled shaders (Steam rebuilds); status message."""
+        """Delete precompiled shaders (Steam rebuilds) in a worker.
+
+        The size and the final message arrive as ``shaderCacheCleared``.
+        """
         try:
             target = steammod.shader_dir(appid)
         except Exception:
             return ""
         if target is None:
             return ""
+        threading.Thread(
+            target=self._clear_shader_worker, args=(appid, str(target)), daemon=True
+        ).start()
+        return ""
+
+    def _clear_shader_worker(self, appid: str, target: str) -> None:
+        """Delete one shader cache off the GUI thread and report back."""
         try:
             size = steammod.format_size(steammod.dir_size(target))
             shutil.rmtree(target)
         except Exception as e:
-            return f"{appid}: {e}"
+            self.shaderCacheCleared.emit(appid, f"{appid}: {e}")
+            return
         self._shader_sizes.pop(appid, None)
-        return f"Cleared {size} of Shader Cache."
+        self.shaderCacheCleared.emit(appid, f"Cleared {size} of Shader Cache.")
 
     @Slot(str, result=list)
     def validateGame(self, appid: str) -> list:
@@ -5792,40 +5814,64 @@ class GameListModel(QAbstractTableModel):
             log.warning("cleanLeftovers(%s) history: %s", appid, e)
         return touched
 
-    def _clean_owned_prefix(self, appid: str, live_prefixes: set[str]) -> bool:
-        """Delete the removed game's prefix when no live game shares it."""
+    def _owned_prefix_target(self, appid: str, live_prefixes: set[str]) -> str:
+        """The removed game's prefix when it can be deleted, else ''."""
         prefix = self._removed_prefixes.pop(appid, "")
         if not prefix:
             found = self._resolved_prefix(appid)
             prefix = str(found) if found is not None else ""
         if not prefix or prefix in live_prefixes:
-            return False
+            return ""
         if not self._deletable_prefix(Path(prefix)):
             log.warning("cleanup: refusing to delete %s: not a Wine prefix", prefix)
-            return False
-        try:
-            shutil.rmtree(prefix)
-        except Exception as e:
-            log.warning("cleanLeftovers(%s) prefix: %s", appid, e)
-            return False
-        return True
+            return ""
+        return prefix
 
     @Slot(list, bool, result=int)
     def cleanLeftovers(self, appids: list, delete_prefixes: bool = False) -> int:
-        """Delete profiles, per-game logs, history and (optionally) the prefix."""
+        """Delete profiles, logs, history and (optionally) the prefix.
+
+        Prefixes go in a worker; when one is queued the call returns -1
+        and ``leftoversCleaned`` reports the final game count.
+        """
         live_prefixes = self._live_prefixes()
-        cleaned = 0
+        touched: set[str] = set()
+        prefixes: list[tuple[str, str]] = []
         for appid in [str(a) for a in appids]:
-            touched = self._clean_game_leftovers(appid)
-            if delete_prefixes and self._clean_owned_prefix(appid, live_prefixes):
-                touched = True
-            if touched:
-                cleaned += 1
+            if self._clean_game_leftovers(appid):
+                touched.add(appid)
+            if delete_prefixes:
+                prefix = self._owned_prefix_target(appid, live_prefixes)
+                if prefix:
+                    prefixes.append((appid, prefix))
         self._removed_prefixes.clear()
         self._removed_names.clear()
         self.refresh()
-        return cleaned
+        if not prefixes:
+            return len(touched)
+        threading.Thread(
+            target=self._clean_prefixes_worker, args=(touched, prefixes), daemon=True
+        ).start()
+        return -1
 
+    def _clean_prefixes_worker(self, touched: set[str], prefixes: list[tuple[str, str]]) -> None:
+        """Delete queued prefixes off the GUI thread and report the count."""
+        for appid, prefix in prefixes:
+            try:
+                shutil.rmtree(prefix)
+            except Exception as e:
+                log.warning("cleanLeftovers(%s) prefix: %s", appid, e)
+                continue
+            touched.add(appid)
+        self.backgroundDone.emit()
+        self.leftoversCleaned.emit(len(touched))
+
+    #: (appid, final message) after a guarded prefix delete.
+    prefixCleared = Signal(str, str)
+    #: (appid, final message) after a shader-cache delete.
+    shaderCacheCleared = Signal(str, str)
+    #: (games) after a cleanup whose prefix deletes ran off-thread.
+    leftoversCleaned = Signal(int)
     backgroundDone = Signal()
     #: (appid, status, provider) after Fetch Artwork: status is "ok",
     #: "choose" (a title search needs a pick), "no-key", "no-igdb-key",

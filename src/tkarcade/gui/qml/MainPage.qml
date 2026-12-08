@@ -991,6 +991,13 @@ Kirigami.Page {
             }
             gamesPage.browsePurpose = ""
         }
+        // Both deletes run in a worker; report when they land.
+        function onShaderCacheCleared(appid, message) {
+            gamesPage.notify(message)
+        }
+        function onLeftoversCleaned(count) {
+            gamesPage.notify(qsTr("Cleaned Leftovers for %1 Game(s).").arg(count))
+        }
         // The shader-cache size is walked off the GUI thread; fill the
         // open context menu in when it lands.
         function onShaderSizeReady(appid, size) {
@@ -2195,7 +2202,7 @@ Kirigami.Page {
             id: tableHeader
             objectName: "tableHeader"
             // Widgets parity: no table header over the empty state.
-            visible: gameFilter.rowCount() > 0
+            visible: gameFilter.filteredCount > 0
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 2
             clip: true
@@ -3327,8 +3334,12 @@ Kirigami.Page {
         onAccepted: {
             var n = gameModel.cleanLeftovers(
                 cleanupDialog.picked, cleanupDialog.deletePrefixes)
-            gamesPage.notify(
-                qsTr("Cleaned Leftovers for %1 Game(s).").arg(n))
+            if (n >= 0) {
+                gamesPage.notify(
+                    qsTr("Cleaned Leftovers for %1 Game(s).").arg(n))
+            } else {
+                gamesPage.notify(qsTr("Cleaning Up the Prefixes…"))
+            }
             cleanupDialog.close()
         }
     }
@@ -3341,7 +3352,10 @@ Kirigami.Page {
             gamesPage.menuShaderSize).arg(gamesPage.menuGid)
         acceptText: qsTr("Delete")
         onAccepted: {
-            gamesPage.notify(gameModel.clearShaderCache(gamesPage.menuGid))
+            var msg = gameModel.clearShaderCache(gamesPage.menuGid)
+            if (msg !== "") {
+                gamesPage.notify(msg)
+            }
             shaderDialog.close()
         }
     }

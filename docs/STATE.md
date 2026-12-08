@@ -9,19 +9,20 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`, pushed, clean. The release-time `-git` PKGBUILD is
   committed; no maintainer churn is left in the tree.
-- Landed: one hundred and thirty-six batches. The latest: the thread
-  batch (artwork workers hand the refresh to the GUI thread, game
-  settings loads the sink list only on the System tab). Before it: the
-  metadata, artwork, security, data-safety and profiles batches.
+- Landed: one hundred and thirty-seven batches. The latest: the final
+  audit batch (prefix, shader and leftover deletes run in workers, the
+  header follows `filteredCount`, a new game resets the env-row focus).
+  Before it: the thread, metadata, artwork, security, data-safety and
+  profiles batches. The audit's main findings are closed; #11 was
+  dropped because the network probe is already cached.
 - Verified: `scripts/check.sh --qml` (919 passed) on this diff; ruff
   clean; catalogs 1141 finished. Venv refreshed after the commit and
   after the merge. Hosted CI covers lint plus the non-GUI suite on 3.12
   and 3.14.
-- Next: the remaining audit findings (11 validation on the GUI thread,
-  12 rmtree on the GUI thread, 18–19 QML) in new sessions. The Default
-  carrying Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is
-  parked for 3.0, only if another operating system is supported;
-  Epic/GOG is 2.0.
+- Next: the audit's 21 smaller appendix findings are the next theme if
+  wanted. The Default carrying Runtime/Graphics/Audio stays a `TODO.md`
+  item. Playnite is parked for 3.0, only if another operating system is
+  supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
