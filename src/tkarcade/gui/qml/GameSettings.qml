@@ -145,6 +145,7 @@ Window {
     property bool newerVersion: false
     property string pendingGate: ""
     property string pendingBrowse: ""
+    property bool audioSinksLoaded: false
     property var wineToolsData: []
     property var fields: ({})
     // Local Windows runtime (wine/umu) choices and graphics-layer status.
@@ -1270,7 +1271,8 @@ Window {
         nlProv.currentIndex = {"auto": 0, "plasma": 1, "gnome": 2, "off": 3}[f.nl_provider] ?? 0
         logField.text = editAppid !== "" ? gameModel.gameLogFile(editAppid) : ""
         ptFresh.checked = !!f.fresh_prefix
-        refreshAudioSinks(f.audio_sink || "")
+        setAudioSinkValue(f.audio_sink || "")
+        audioSinksLoaded = false
         refreshWineTools(f.runtime_tool || "")
         rtVerbs.text = f.winetricks_verbs || ""
         refreshInstalledVerbs()
@@ -1655,6 +1657,18 @@ Window {
     function wineToolData() {
         var item = wineToolBox.model[wineToolBox.currentIndex]
         return item !== undefined ? item.data : ""
+    }
+
+    // The stored sink without asking pactl: opening the dialog must not
+    // block on a stuck audio server. The System tab replaces it with the
+    // real descriptions once.
+    function setAudioSinkValue(select) {
+        var items = [{"text": qsTr("(System Default)"), "data": ""}]
+        if (select !== "") {
+            items.push({"text": qsTr("%1 (Unavailable)").arg(select), "data": select})
+        }
+        auSinkBox.model = items
+        auSinkBox.currentIndex = select === "" ? 0 : 1
     }
 
     function refreshAudioSinks(select) {
@@ -3111,7 +3125,13 @@ Window {
             id: tabBar
             objectName: "settingsTabs"
             Layout.fillWidth: true
-            onCurrentIndexChanged: gameSettings.refreshPreview()
+            onCurrentIndexChanged: {
+                gameSettings.refreshPreview()
+                if (currentItem === sysTab && !gameSettings.audioSinksLoaded) {
+                    gameSettings.audioSinksLoaded = true
+                    gameSettings.refreshAudioSinks(gameSettings.audioSinkData())
+                }
+            }
             Controls.TabButton {
                 text: qsTr("Details")
             }
@@ -3129,6 +3149,7 @@ Window {
                 text: qsTr("Display")
             }
             Controls.TabButton {
+                id: sysTab
                 text: qsTr("System")
             }
         }

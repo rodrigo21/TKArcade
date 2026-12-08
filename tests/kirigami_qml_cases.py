@@ -11051,7 +11051,10 @@ def test_settings_audio_sink_flow(qgui_app, xdg_env, monkeypatch):
     from tkarcade import config as C
     from tkarcade.backends import audio as aubackend
 
-    monkeypatch.setattr(aubackend, "list_sinks", lambda: [("alsa_usb", "USB Headset")])
+    probes = []
+    monkeypatch.setattr(
+        aubackend, "list_sinks", lambda: probes.append(1) or [("alsa_usb", "USB Headset")]
+    )
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
     cfg.general.name = "Doom"
@@ -11063,8 +11066,10 @@ def test_settings_audio_sink_flow(qgui_app, xdg_env, monkeypatch):
     page.openGameSettings("local-doom")
     swin = _settings_window(qgui_app)
     dlg = win.findChild(QObject, "gameSettings")
+    assert probes == []  # opening the dialog must not probe pactl
     swin.findChild(QQuickItem, "settingsTabs").setProperty("currentIndex", TAB_SYSTEM)
     qgui_app.processEvents()
+    assert probes == [1]
     box = swin.findChild(QQuickItem, "auSink")
     assert box is not None
     entries = box.property("model")
