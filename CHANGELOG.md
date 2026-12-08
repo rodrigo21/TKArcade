@@ -5,6 +5,24 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
+### Highlights
+- Global **Profiles…** and **Apply Profile…** replace per-game profiles.
+  **BREAKING**: the profile bar, `[general] active_profile` and the
+  import-created profiles are gone; games launch their live config.
+- A repository-wide audit: a broken config is kept as `.bak` before a
+  save, writes are fsynced, downloads check digest and size and refuse a
+  downgrade to http, artwork writes are atomic and follow a game rename,
+  and metadata keeps the picked VNDB release and drops a rejected IGDB
+  token.
+- Long work moved off the GUI thread: the validation cache warms in a
+  worker, prefix, shader-cache and leftover deletes run in workers, and
+  game settings no longer probes `pactl` on open.
+- Steam's Proton builds, Linux Runtimes and Steamworks entries are no
+  longer listed as games; the display mode targets the primary output;
+  ludusavi reports 143 on a stop; the QML driver flake is fixed.
+
 ### Added
 
 - The header and tray entries are now **Profiles…**. The window lists
