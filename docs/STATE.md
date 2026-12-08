@@ -22,10 +22,9 @@ commit; run `/handoff` only when stopping mid-task.
 - Next: v1.1.0 is published with the package and AppImage assets. The
   only follow-up is a `tkarcade-git` rebuild (the local package is still
   the r895 1.0 build; its `pkgver` bump is committed when that build
-  runs) and the stable install at the maintainer's call. The Default
-  carrying Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is
-  parked for 3.0, only if another operating system is supported; Epic/GOG
-  is 2.0.
+  runs). The Default carrying Runtime/Graphics/Audio stays a `TODO.md`
+  item. Playnite is parked for 3.0, only if another operating system is
+  supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag
@@ -41,12 +40,12 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds belong to the maintainer. Translations
   are active: new strings need a pt_BR entry and `tests/test_i18n.py`
   must stay green.
-- Local: the maintainer installed `tkarcade` 1.0.0 from the stable
-  package; v1.1.0 is tagged and its AppImage is
+- Local: the stable package `tkarcade` 1.1.0 is installed (it replaced
+  1.0.0; no `tkarcade-git` package). The v1.1.0 AppImage is
   `packaging/appimage/dist/TKArcade-1.1.0.AppImage` (the 1.0.0 local
   bundle was replaced; its asset stays on GitHub). The v1.1.0 GitHub
-  release is a draft with the AppImage; the package asset waits on the
-  maintainer's build.
+  release is public with the package
+  (`tkarcade-1.1.0-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
