@@ -10,15 +10,18 @@ commit; run `/handoff` only when stopping mid-task.
 - Branch: `main`, released and pushed; the tree is clean.
 - Released: `v1.2.0` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.2.0.AppImage`.
-- Landed: one hundred and forty-nine batches. The latest: vertical
-  scroll bars for every list that scrolls (the Tags popup, Session
+- Landed: one hundred and fifty batches. The latest: the release TODO
+  is current (the 1.0 gate gone, the preset audit and the real-display
+  checks open as owed). Before it: vertical scroll bars for every list
+  that scrolls (the Tags popup, Session
   History, batch Download Metadata, the prefix and winetricks pickers,
   the Apply Profile fields), all AsNeeded; History reserves the strip so
   its header stays aligned. Before it: per-row bulk assignment for
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (941 passed) on the scrollbars
+- Verified: `pytest tests/test_docs.py` (6 passed) on the TODO
+  correction; `scripts/check.sh --qml` (941 passed) on the scrollbars
   diff; both `makepkg` `check()` runs passed the same suite. Ruff clean.
   Venv refreshed after the release commits. Hosted CI covers lint plus
   the non-GUI suite on 3.12 and 3.14.

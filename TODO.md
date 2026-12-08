@@ -8,37 +8,38 @@ and git, standing decisions in `docs/POLICIES.md`, and hard-won
 QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 `docs/README.md`. The order:
 
-1. The 1.0 gate on the maintainer's release call: visual pass and
-   release pass.
+1. The release pass and the real-display checks when the maintainer
+   opens a release.
 2. Epic and GOG as origins in 2.0: the 1.0 gate removed the rename
    machinery a new ID prefix would need, so a store game records its
    store in a `[store]` field and keeps a `local` ID.
 3. Playnite in 3.0, only if the project supports another operating
    system: its library import, its plugin metadata and its tag mapping.
 
-## Before 1.0
+## Releases
 
-Release, only when the maintainer opens the subject:
+Next release, only when the maintainer opens the subject:
 
 - [ ] Release pass: group the `Unreleased` entries, update the `-git`
   PKGBUILD, `diff -r` against TKSteamLaunch, check package versions,
   confirm `icoextract` and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
-- [ ] **Real-display checks.** All items in
-  `docs/runbooks/real-display-checks.md` passed on 2026-12-02; re-run
-  the pass before a release and only when the window, display or theme
-  changes.
+- [ ] **Real-display checks.** The last full pass was 2026-12-02; it
+  was not repeated for v1.0.0, v1.1.0 or v1.2.0. Run every item in
+  `docs/runbooks/real-display-checks.md` before the next release, and
+  only when the window, display or theme changes.
 
 ## Recurring
 
-- Re-audit the environment presets against vendor docs on every
-  release tag (Mesa/NVIDIA semantics drift; verify `vblank_mode` /
+- [ ] **Re-audit the environment presets.** Against vendor docs on
+  every release tag (Mesa/NVIDIA semantics drift; verify `vblank_mode` /
   `__GL_SYNC_TO_VBLANK` values). Last: 2026-12-04 — the vsync pair
   stands against Mesa's current driconf registry (`vblank_mode`, 0 =
   never) and the 615.71.09 NVIDIA README; both are OpenGL/GLX-only, so
   Vulkan needs its own present mode and the presets carry that in their
-  `note`.
+  `note`. v1.1.0 and v1.2.0 landed after that audit; re-run it and
+  record the date here.
 
 ## Refactors
 
