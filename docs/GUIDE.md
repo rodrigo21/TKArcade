@@ -71,10 +71,17 @@ The first row is always `wine` from `PATH`; nothing is copied.
 
 ### Prefixes
 
-Local prefixes live under `$XDG_DATA_HOME/tkarcade/prefixes/<name>` by
-default. Preferences moves the **base**; a per-game `[runtime] prefix`
-overrides the base. Both are only the base: the actual WINEPREFIX of a
-local game is a subfolder.
+Local prefixes live under
+`$XDG_DATA_HOME/tkarcade/prefixes/<origin>/<name>` by default: local
+games under `local/`, itch.io games under `itch/`. Preferences moves the
+**base**; a per-game `[runtime] prefix` overrides the base. Both are only
+the base: the actual WINEPREFIX of a managed game is a subfolder of the
+origin directory.
+
+A prefix from the older layout (`<base>/<name>`) moves to the origin
+directory on first use when no game is running and no imported exact
+prefix owns it. A failed move keeps the old path in use; nothing is
+deleted.
 
 The subfolder is `[runtime] prefix_name` when set (the GUI pins it from
 the game name on save, so renaming never moves the prefix), else the
@@ -496,6 +503,12 @@ silently resetting.
 
 ## Imports
 
+**Add Game → itch.io Game** lists the games installed by the itch.io app
+and opens the settings with the executable, runtime and `[store]`
+identity already filled. It reads the app's database read-only and never
+downloads, installs or updates a game; an unconfigured game gets an
+`itch-<slug>` ID and a managed prefix under `<prefix_base>/itch/`.
+
 **Import…** reads an export tarball, a Lutris or Faugus library,
 SteamTinkerLaunch configs, or the predecessor project.
 
@@ -592,18 +605,21 @@ GUI manager.
 - `$XDG_CONFIG_HOME/tkarcade/categories.toml` — categories and icons.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
 - `$XDG_CACHE_HOME/tkarcade/` — artwork, provider and ProtonDB caches.
-- `$XDG_DATA_HOME/tkarcade/prefixes/<name>/` — local Windows prefixes.
+- `$XDG_DATA_HOME/tkarcade/prefixes/<origin>/<name>/` — managed Windows
+  prefixes (`local/` today).
 - `$XDG_DATA_HOME/tkarcade/runtimes/<layer>/` — managed DXVK/vkd3d builds.
 - `$XDG_DATA_HOME/umu/` — Steam Linux Runtimes downloaded by umu.
 
-Game IDs are origin-prefixed: `steam-<appid>` and `local-<slug>`. A local
-game's ID follows its name while the ID still equals the name's slug:
-editing the name moves the ID and everything keyed by it. The context
-menu's **Change Game ID…** renames it by hand (local games only; a Steam
-ID is derived from the AppID), and Steam shortcuts keep working because
-they map to the config by executable. Game ID and Game Name start locked;
-click the padlock to edit, and a locked ID ignores name edits. The state
-is stored in `[general] edit_unlocked`.
+Game IDs are origin-prefixed: `steam-<appid>`, `local-<slug>` and
+`itch-<slug>`. A local game's ID follows its name while the ID still
+equals the name's slug: editing the name moves the ID and everything
+keyed by it. An itch.io ID is fixed at Add Game and never follows a name
+edit. The context menu's **Change Game ID…** renames local games only; a
+Steam ID is derived from the AppID and an itch.io ID from the store
+slug. Steam shortcuts keep working because they map to the config by
+executable. Game ID and Game Name start locked; click the padlock to
+edit, and a locked ID ignores name edits. The state is stored in
+`[general] edit_unlocked`.
 
 Export/import the configs with `tkarcade --export FILE` / `--import FILE`
 or the GUI buttons; the GUI export can also include the stored artwork.

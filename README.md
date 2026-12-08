@@ -49,6 +49,15 @@ The AppID resolves automatically from the Steam environment. Logs go to
 `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` (full) plus a one-line
 entry per run in `launcher.log`.
 
+## itch.io games
+
+**Add → itch.io Game** lists the games installed by the itch.io app and
+opens the settings filled in. The app's database is read-only; TKArcade
+does not download, install or update itch.io games. Native, Windows,
+Java and HTML entries map to the existing launch paths; HTML opens the
+local file in the browser and may need the itch app for games that rely
+on its embedded web runtime.
+
 ## Local games
 
 **Add → Local** keeps the game's own origin. `[runtime] type` is
@@ -87,13 +96,14 @@ and option.
 - `$XDG_CONFIG_HOME/tkarcade/profiles/<name>.toml` — named global profiles.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
 - `$XDG_CACHE_HOME/tkarcade/` — artwork and provider caches.
-- `$XDG_DATA_HOME/tkarcade/prefixes/<name>/` — local Windows prefixes.
+- `$XDG_DATA_HOME/tkarcade/prefixes/<origin>/<name>/` — managed
+  Windows prefixes (`local/` today).
 
-Game IDs are origin-prefixed (`steam-<appid>`, `local-<slug>`). Export
-and import with `tkarcade --export FILE` / `--import FILE` or the GUI
-buttons; the GUI export can also include the stored artwork. Upgrading
-from a pre-1.0 build? Run `--migrate-ids` with the old build first; 1.0
-reads canonical IDs only.
+Game IDs are origin-prefixed (`steam-<appid>`, `local-<slug>`,
+`itch-<slug>`). Export and import with `tkarcade --export FILE` /
+`--import FILE` or the GUI buttons; the GUI export can also include the
+stored artwork. Upgrading from a pre-1.0 build? Run `--migrate-ids` with
+the old build first; 1.0 reads canonical IDs only.
 
 The full config and XDG reference is in the
 [user guide](docs/GUIDE.md#config-files-xdg).

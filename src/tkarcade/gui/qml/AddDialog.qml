@@ -30,15 +30,18 @@ Window {
         for (var i = 0; i < steamRows.length; i++) {
             widest = Math.max(widest, addMetrics.advanceWidth(steamRows[i].text))
         }
+        for (var j = 0; j < itchRows.length; j++) {
+            widest = Math.max(widest, addMetrics.advanceWidth(itchRows[j].text))
+        }
         // Radio indicator, padding and the scroll bar.
         return widest + Kirigami.Units.gridUnit * 3
     }
     minimumWidth: Kirigami.Units.gridUnit * 20
     minimumHeight: Kirigami.Units.gridUnit * 8
-    width: sourceBox.currentIndex === 0
-        ? Math.min(screenCap,
+    width: sourceBox.currentIndex === 2
+        ? Kirigami.Units.gridUnit * 26
+        : Math.min(screenCap,
                    Math.max(minimumWidth, contentWidth() + body.anchors.margins * 2))
-        : Kirigami.Units.gridUnit * 26
     // The body margins are 12px per side; the old largeSpacing * 2 (8px
     // per side) left the body 8px short and squeezed the Steam list.
     height: Math.max(minimumHeight, body.implicitHeight + body.anchors.margins * 2)
@@ -48,6 +51,8 @@ Window {
     property var page: null
     property var steamRows: []
     property int steamIndex: 0
+    property var itchRows: []
+    property int itchIndex: 0
     // Values behind runtimeTypeBox, in the same order as its labels.
     readonly property var runtimes: ["native", "umu", "wine"]
 
@@ -57,6 +62,7 @@ Window {
         sourceBox.currentIndex = 0
         runtimeTypeBox.currentIndex = 0
         loadSteam()
+        loadItch()
         visible = true
     }
 
@@ -73,6 +79,28 @@ Window {
         }
         steamRows = fresh
         steamIndex = 0
+    }
+
+    function loadItch() {
+        var rows = gameModel.itchCandidates()
+        var fresh = []
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i]
+            var label = row.title
+            if (row.problem !== "")
+                label = label + " — " + row.problem
+            fresh.push({"text": label, "data": row.id, "enabled": row.enabled})
+        }
+        itchRows = fresh
+        itchIndex = 0
+    }
+
+    function firstEnabled(rows) {
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].enabled !== false)
+                return i
+        }
+        return -1
     }
 
     function accept() {
@@ -93,9 +121,32 @@ Window {
             }
             return
         }
+        if (sourceBox.currentIndex === 1) {
+            var at = firstEnabled(itchRows)
+            if (at < 0) {
+                if (page !== null) {
+                    var hint = gameModel.itchHint()
+                    page.notify(hint !== ""
+                        ? hint
+                        : qsTr("No Installed itch.io Game Can Be Added."))
+                }
+                addGameDialog.close()
+                return
+            }
+            var picked = itchIndex >= 0 && itchIndex < itchRows.length
+                ? itchRows[itchIndex] : null
+            if (picked === null || picked.enabled === false)
+                picked = itchRows[at]
+            var storeId = picked !== null ? picked.data : ""
+            addGameDialog.close()
+            if (storeId !== "" && page !== null) {
+                page.openItchGameSettings(storeId)
+            }
+            return
+        }
         addGameDialog.close()
         if (page !== null) {
-            page.openNewGameSettings(selectedRuntime())
+            page.openNewGameSettings(selectedRuntime(), null)
         }
     }
 
@@ -119,16 +170,16 @@ Window {
             id: sourceBox
             objectName: "addSource"
             Layout.fillWidth: true
-            model: [qsTr("Steam Game"), qsTr("Local Game")]
+            model: [qsTr("Steam Game"), qsTr("itch.io Game"), qsTr("Local Game")]
         }
         Controls.Label {
             text: qsTr("Runtime")
-            visible: sourceBox.currentIndex === 1
+            visible: sourceBox.currentIndex === 2
         }
         AppComboBox {
             id: runtimeTypeBox
             objectName: "addRuntime"
-            visible: sourceBox.currentIndex === 1
+            visible: sourceBox.currentIndex === 2
             Layout.fillWidth: true
             // Same three choices as Settings, in the same order.
             model: [
@@ -164,6 +215,40 @@ Window {
                             onToggled: {
                                 if (checked) {
                                     addGameDialog.steamIndex = index
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Item {
+            id: itchArea
+            objectName: "addItchGame"
+            visible: sourceBox.currentIndex === 1
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            implicitHeight: Math.min(addGameDialog.steamListCap, itchColumn.implicitHeight)
+            Controls.ScrollView {
+                anchors.fill: parent
+                clip: true
+                ColumnLayout {
+                    id: itchColumn
+                    objectName: "addItchColumn"
+                    width: Math.max(parent.width, implicitWidth)
+                    spacing: Kirigami.Units.smallSpacing
+                    Repeater {
+                        objectName: "addItchRepeater"
+                        model: addGameDialog.itchRows
+                        Controls.RadioButton {
+                            required property var modelData
+                            required property int index
+                            text: modelData.text
+                            enabled: modelData.enabled !== false
+                            checked: addGameDialog.itchIndex === index
+                            onToggled: {
+                                if (checked) {
+                                    addGameDialog.itchIndex = index
                                 }
                             }
                         }

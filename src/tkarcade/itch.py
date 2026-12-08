@@ -1,0 +1,279 @@
+"""Read the itch.io app's installed games (GUI/helper-only, read-only).
+
+The itch app owns downloads and updates. This module only reads its
+SQLite database and the install receipts: it never writes to either, and
+the launcher never imports it.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import os
+import shlex
+import shutil
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import config as cfgmod
+from . import runtimes
+
+log = logging.getLogger("tkarcade.itch")
+
+SOURCE = "itch"
+#: The database is small; a locked app should fail fast, not freeze the UI.
+TIMEOUT = 0.8
+_HTML_NAMES = ("index.html", "index.htm")
+
+
+@dataclass
+class ItchGame:
+    """One installed itch.io cave, resolved to a launch mapping."""
+
+    store_id: str
+    slug: str
+    source_name: str
+    name: str
+    version: str = ""
+    tag: str = ""
+    url: str = ""
+    install_path: str = ""
+    target: str = ""  # relative to install_path
+    target_path: str = ""
+    runtime: str = ""  # native|wine|umu
+    custom_executable: str = ""
+    launch_args: str = ""
+    working_dir: str = ""
+    kind: str = ""  # native|windows|java|html
+    problem: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+def database_paths() -> list[Path]:
+    """Native and Flatpak itch app database locations, in order."""
+    home = Path.home()
+    return [
+        home / ".config" / "itch" / "db" / "butler.db",
+        home / ".var" / "app" / "io.itch.itch" / "config" / "itch" / "db" / "butler.db",
+    ]
+
+
+def find_database() -> Path | None:
+    """The first existing itch app database (None when the app is absent)."""
+    for path in database_paths():
+        try:
+            if path.is_file():
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def _read_rows(path: Path) -> list[sqlite3.Row]:
+    uri = path.as_uri() + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True, timeout=TIMEOUT)
+    con.row_factory = sqlite3.Row
+    try:
+        return list(
+            con.execute(
+                """
+                select c.game_id, g.title, g.url, g.classification,
+                       c.install_folder_name, c.verdict,
+                       il.path as install_root
+                from caves c
+                left join games g on g.id = c.game_id
+                left join install_locations il on il.id = c.install_location_id
+                """
+            )
+        )
+    finally:
+        con.close()
+
+
+def _json(value: object) -> dict:
+    try:
+        data = json.loads(str(value or ""))
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _base_path(verdict: dict, root: str, folder: str) -> str:
+    base = str(verdict.get("basePath") or "").strip()
+    if base:
+        return base
+    if root and folder:
+        return os.path.join(root, folder)
+    return ""
+
+
+def _first_candidate(verdict: dict) -> tuple[str, str]:
+    """(relative path, flavor) from the itch app's resolved candidates."""
+    for candidate in verdict.get("candidates") or []:
+        if not isinstance(candidate, dict):
+            continue
+        path = str(candidate.get("path") or "").strip()
+        if path:
+            return path, str(candidate.get("flavor") or "").strip().lower()
+    return "", ""
+
+
+def _receipt_files(base: str) -> list[str]:
+    """Installed files from ``.itch/receipt.json.gz`` (never raises)."""
+    if not base:
+        return []
+    path = os.path.join(base, ".itch", "receipt.json.gz")
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            receipt = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    files = receipt.get("files") if isinstance(receipt, dict) else []
+    return [str(rel) for rel in files or [] if str(rel).strip()]
+
+
+def _depth(path: str) -> int:
+    return path.replace("\\", "/").count("/")
+
+
+def _receipt_candidate(files: list[str], base: str) -> tuple[str, str]:
+    """Best launch file in a receipt, by depth and known extension."""
+    wanted = (
+        (".sh", "script"),
+        (".appimage", "executable"),
+        (".jar", "jar"),
+        (".exe", "windows"),
+        (".html", "html"),
+        (".htm", "html"),
+    )
+    for suffix, flavor in wanted:
+        hits = [rel for rel in files if rel.lower().endswith(suffix)]
+        if not hits:
+            continue
+        hits.sort(key=lambda rel: (_depth(rel), rel.casefold()))
+        if suffix in (".html", ".htm"):
+            named = [rel for rel in hits if os.path.basename(rel).lower() in _HTML_NAMES]
+            if named:
+                hits = named
+        return hits[0], flavor
+    return "", ""
+
+
+def _kind(flavor: str, rel: str) -> str:
+    suffix = os.path.splitext(rel.lower())[1]
+    if flavor == "html" or suffix in (".html", ".htm"):
+        return "html"
+    if flavor == "jar" or suffix == ".jar":
+        return "java"
+    if suffix == ".exe":
+        return "windows"
+    if flavor in ("script", "executable", "") or suffix in (".sh", ".appimage"):
+        return "native"
+    return "native"
+
+
+def _launch(kind: str, target: str) -> tuple[str, str, str, str, str]:
+    """(runtime, executable, args, problem, note) for a launch target."""
+    if kind == "windows":
+        if runtimes.wine_path():
+            return "wine", target, "", "", ""
+        if shutil.which("umu-run"):
+            return "umu", target, "", "", ""
+        return "wine", target, "", "Wine or UMU is not installed.", ""
+    if kind == "java":
+        java = shutil.which("java")
+        if not java:
+            return "native", "", "", "Java is not installed.", ""
+        return "native", java, shlex.join(["-jar", target]), "", "Runs with Java."
+    if kind == "html":
+        opener = shutil.which("xdg-open")
+        if opener:
+            args = shlex.quote(target)
+        else:
+            opener = shutil.which("gio")
+            args = shlex.join(["open", target]) if opener else ""
+        if not opener:
+            return "native", "", "", "No browser opener is available.", ""
+        return (
+            "native",
+            opener,
+            args,
+            "",
+            "HTML game: opens in the browser; some games need the itch app.",
+        )
+    return "native", target, "", "", ""
+
+
+def _game(row: sqlite3.Row) -> ItchGame | None:
+    store_id = str(row["game_id"] or "").strip()
+    title = str(row["title"] or "").strip()
+    if not store_id or not title:
+        return None
+    folder = str(row["install_folder_name"] or "").strip()
+    verdict = _json(row["verdict"])
+    base = _base_path(verdict, str(row["install_root"] or ""), folder)
+    rel, flavor = _first_candidate(verdict)
+    if not rel:
+        rel, flavor = _receipt_candidate(_receipt_files(base), base)
+    source_name = title
+    name, version, tag = cfgmod.split_name_suffixes(source_name)
+    slug = cfgmod.local_slug(folder) or cfgmod.local_slug(name) or store_id
+    game = ItchGame(
+        store_id=store_id,
+        slug=slug,
+        source_name=source_name,
+        name=name or title,
+        version=version,
+        tag=tag,
+        url=str(row["url"] or "").strip(),
+        install_path=base,
+        target=rel,
+    )
+    if not base:
+        game.problem = "The install folder is unknown."
+        return game
+    if not rel:
+        game.problem = "No launch target was found."
+        return game
+    target = os.path.normpath(os.path.join(base, rel))
+    game.target_path = target
+    game.working_dir = os.path.dirname(target)
+    kind = _kind(flavor, rel)
+    game.kind = kind
+    runtime, executable, args, problem, note = _launch(kind, target)
+    game.runtime = runtime
+    game.custom_executable = executable
+    game.launch_args = args
+    game.problem = problem
+    if note:
+        game.notes.append(note)
+    return game
+
+
+def list_games() -> tuple[list[ItchGame], str]:
+    """Installed itch.io games, deduped by game ID, plus a reader hint."""
+    path = find_database()
+    if path is None:
+        return [], "The itch.io app database was not found."
+    try:
+        rows = _read_rows(path)
+    except sqlite3.Error as e:
+        log.warning("itch database read failed: %s", e)
+        return [], "Could not read the itch.io database; close the app and try again."
+    except OSError as e:
+        log.warning("itch database open failed: %s", e)
+        return [], "Could not open the itch.io database."
+    games: list[ItchGame] = []
+    seen: set[str] = set()
+    for row in rows:
+        game = _game(row)
+        if game is None or game.store_id in seen:
+            continue
+        seen.add(game.store_id)
+        games.append(game)
+    games.sort(key=lambda item: item.source_name.casefold())
+    if not games:
+        return [], "No installed itch.io games were found."
+    return games, ""

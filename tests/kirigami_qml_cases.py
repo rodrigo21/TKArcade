@@ -5954,7 +5954,7 @@ def test_settings_add_creates_game(qgui_app, xdg_env):
 
     click("titleAdd", win)
     add = _modal_window(qgui_app, ("Add Game",))
-    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
     type_box = add.findChild(QQuickItem, "addRuntime")
     assert type_box is not None
     # Local games open Settings with the native type preselected.
@@ -5982,6 +5982,53 @@ def test_settings_add_creates_game(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_add_itch_source_prefills_settings(qgui_app, xdg_env, monkeypatch):
+    """The itch.io source lists a cave and seeds the settings form."""
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+    from tkarcade import itch as I
+
+    game = I.ItchGame(
+        store_id="77",
+        slug="test-game",
+        source_name="Test Game",
+        name="Test Game",
+        install_path="/games/test",
+        target="run.sh",
+        target_path="/games/test/run.sh",
+        runtime="native",
+        custom_executable="/bin/true",
+        working_dir="/games/test",
+        kind="native",
+    )
+    monkeypatch.setattr(I, "list_games", lambda: ([game], ""))
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    _click(win, "titleAdd")
+    add = _modal_window(qgui_app, ("Add Game",))
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    column = add.findChild(QQuickItem, "addItchRepeater")
+    assert column.property("count") == 1
+    _click(add, "addConfirm")
+    swin = _settings_window(qgui_app)
+    assert swin.findChild(QQuickItem, "settingsName").property("text") == "Test Game"
+    assert swin.findChild(QQuickItem, "settingsExe").property("text") == "/bin/true"
+    assert swin.findChild(QQuickItem, "settingsRuntimeType").property("currentIndex") == 0
+    _click(swin, "settingsSave")
+    assert proxy.rowCount() == 1
+    appid = proxy.idAt(0)
+    assert appid.startswith("itch-test-game")
+    cfg = C.load(appid)
+    assert cfg.store.kind == "itch"
+    assert cfg.store.id == "77"
+    assert cfg.store.path == "/games/test"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_add_local_environment_preselects_settings(qgui_app, xdg_env):
     """The Add dialog's Game Type combo lands preselected in Settings."""
     from PySide6.QtQuick import QQuickItem
@@ -5996,7 +6043,7 @@ def test_add_local_environment_preselects_settings(qgui_app, xdg_env):
     click("titleAdd", win)
     add = _modal_window(qgui_app, ("Add Game",))
     assert add.findChild(QQuickItem, "addRuntime").property("visible") is False
-    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
     type_box = add.findChild(QQuickItem, "addRuntime")
     assert type_box.property("visible") is True
     assert type_box.property("model") == ["Native", "UMU", "Wine"]
@@ -6031,7 +6078,7 @@ def test_settings_exe_hint_switches_to_wine(qgui_app, xdg_env, tmp_path):
 
     click("titleAdd", win)
     add = _modal_window(qgui_app, ("Add Game",))
-    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
     click("addConfirm", add)
     swin = _settings_window(qgui_app)
     _settings_tab(swin, TAB_LAUNCH)
@@ -6102,7 +6149,7 @@ def test_save_derives_the_name_from_the_executable(qgui_app, xdg_env, tmp_path):
     exe.write_text("#!/bin/sh\n")
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
-    page.openNewGameSettings("native")
+    page.openNewGameSettings("native", None)
     swin = _settings_window(qgui_app)
     swin.findChild(QQuickItem, "settingsExe").setProperty("text", str(exe))
     dlg = win.findChild(QObject, "gameSettings")
@@ -6129,7 +6176,7 @@ def test_add_dialog_enter_confirms(qgui_app, xdg_env):
     win, engine, _proxy, warnings = _load_main(qgui_app)
     _click(win, "titleAdd")
     add = _modal_window(qgui_app, ("Add Game",))
-    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
     _settle_focus(add)
     QTest.keyClick(add, Qt.Key.Key_Return)
     swin = _settings_window(qgui_app)
@@ -7141,15 +7188,15 @@ def test_settings_local_runtime_flow(qgui_app, xdg_env, monkeypatch):
     prefix_field.setProperty("text", str(custom_base))
     assert QMetaObject.invokeMethod(dlg, "refreshPrefixHint") is True
     QTest.qWait(50)
-    assert (custom_base / "FriendlyDoom").as_posix() in name_hint.property("text")
+    assert (custom_base / "local" / "FriendlyDoom").as_posix() in name_hint.property("text")
     # The buttons follow the prefix on disk, not the field text: a typed
     # base whose folder does not exist yet offers Create but nothing to
     # open or delete (the hint says it is created at launch).
-    assert (custom_base / "FriendlyDoom").exists() is False
+    assert (custom_base / "local" / "FriendlyDoom").exists() is False
     assert swin.findChild(QQuickItem, "winePrefixOpen").property("visible") is False
     assert swin.findChild(QQuickItem, "winePrefixClear").property("visible") is False
     assert swin.findChild(QQuickItem, "winePrefixCreate").property("visible") is True
-    prefix_field.setProperty("text", str(prefix.parent))
+    prefix_field.setProperty("text", str(prefix.parent.parent))
     assert QMetaObject.invokeMethod(dlg, "refreshPrefixHint") is True
     QTest.qWait(50)
     assert prefix.as_posix() in name_hint.property("text")
@@ -7181,7 +7228,7 @@ def test_settings_local_runtime_flow(qgui_app, xdg_env, monkeypatch):
     cfg = C.load("local-doom")
     assert cfg.runtime.type == "wine"
     assert cfg.runtime.tool == "/opt/wine/bin/wine"
-    assert cfg.runtime.prefix == str(prefix.parent)
+    assert cfg.runtime.prefix == str(prefix.parent.parent)
     assert cfg.runtime.prefix_name == "Friendly Doom"
     assert cfg.graphics.dxvk is True
     assert cfg.graphics.dxvk_version == "v10.0"
@@ -7201,7 +7248,7 @@ def test_settings_local_runtime_flow(qgui_app, xdg_env, monkeypatch):
     cfg = C.load("local-doom")
     assert cfg.runtime.type == "umu"
     assert cfg.runtime.tool == str(proton_dir.resolve())
-    assert cfg.runtime.prefix == str(prefix.parent)
+    assert cfg.runtime.prefix == str(prefix.parent.parent)
 
     # Opening again restores the umu choice and the installed layer;
     # scrolling to the end reaches the remove button.
@@ -7348,7 +7395,7 @@ def test_settings_winetricks_verbs_ui(qgui_app, xdg_env, fake_bin):
     (prefix / "drive_c").mkdir(parents=True)
     (prefix / "winetricks.log").write_text("corefonts\n", encoding="utf-8")
     cfg = C.load("local-doom")
-    cfg.runtime.prefix = str(prefix.parent)
+    cfg.runtime.prefix = str(prefix.parent.parent)
     cfg.runtime.tool = str(wine)
     C.save(cfg)
 
@@ -7745,7 +7792,7 @@ def test_add_source_steam_and_local_flows(qgui_app, xdg_env, monkeypatch):
 
     # Local keeps the fixed width and the runtime combo; its flow opens
     # empty settings with that runtime preselected.
-    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 1)
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
     QTest.qWait(50)
     assert abs(add.property("width") - 26 * grid) <= 1
     assert add.findChild(QQuickItem, "addRuntime").isVisible()
@@ -8864,7 +8911,7 @@ def test_tags_picker_clears_and_unsaved_download_status(qgui_app, xdg_env):
     C.save(cfg)
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
-    page.openNewGameSettings("native")
+    page.openNewGameSettings("native", None)
     swin = _settings_window(qgui_app)
     # An unsaved game has no cache key: the button is disabled, not silent.
     assert swin.findChild(QQuickItem, "settingsMetadataFetch").property("enabled") is False
@@ -10815,10 +10862,16 @@ def test_library_category_filter_bulk(qgui_app, xdg_env):
     assert origins.property("text") == "Origins"
     assert {
         name: win.findChild(QObject, name).property("text")
-        for name in ("drawerSourceAll", "drawerSourceSteam", "drawerSourceLocal")
+        for name in (
+            "drawerSourceAll",
+            "drawerSourceSteam",
+            "drawerSourceItch",
+            "drawerSourceLocal",
+        )
     } == {
         "drawerSourceAll": "All Games (2)",
         "drawerSourceSteam": "Steam (0)",
+        "drawerSourceItch": "itch.io (0)",
         "drawerSourceLocal": "Local (2)",
     }
     section = win.findChild(QObject, "drawerCategories")

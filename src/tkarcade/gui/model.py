@@ -652,7 +652,10 @@ class GameListModel(QAbstractTableModel):
         return sum(1 for row in self._rows if steammod.is_steam_id(row[0]))
 
     def _count_local(self) -> int:
-        return sum(1 for row in self._rows if not steammod.is_steam_id(row[0]))
+        return sum(1 for row in self._rows if steammod.origin(row[0]) == "local")
+
+    def _count_itch(self) -> int:
+        return sum(1 for row in self._rows if steammod.origin(row[0]) == "itch")
 
     def _count_steam_detected(self) -> int:
         return self._steam_detected
@@ -660,6 +663,7 @@ class GameListModel(QAbstractTableModel):
     totalCount = Property(int, _count_total, notify=refreshed)
     steamCount = Property(int, _count_steam, notify=refreshed)
     localCount = Property(int, _count_local, notify=refreshed)
+    itchCount = Property(int, _count_itch, notify=refreshed)
     steamDetectedCount = Property(int, _count_steam_detected, notify=refreshed)
 
     def _has_tags(self) -> bool:
@@ -960,7 +964,7 @@ class GameListModel(QAbstractTableModel):
         return (
             appid,
             label,
-            origin.title(),
+            steammod.origin_label(origin),
             played,
             tier.title(),
             bg,
@@ -1168,6 +1172,15 @@ class GameListModel(QAbstractTableModel):
             daemon=True,
         ).start()
 
+    @Slot(str)
+    def browseExecutableAt(self, start_dir: str) -> None:
+        """Game Executable picker starting in a store's install folder."""
+        threading.Thread(
+            target=self._pick_worker,
+            args=("Game Executable", "Select", False, "", start_dir or ""),
+            daemon=True,
+        ).start()
+
     @Slot(str, str)
     def pickDir(self, title: str, accept_label: str) -> None:
         """Generic folder picker off the GUI thread; result via browseFinished."""
@@ -1205,14 +1218,16 @@ class GameListModel(QAbstractTableModel):
             daemon=True,
         ).start()
 
-    def _pick_worker(self, title: str, accept_label: str, save: bool, filename: str) -> None:
+    def _pick_worker(
+        self, title: str, accept_label: str, save: bool, filename: str, start_dir: str = ""
+    ) -> None:
         from ..backends import portal as portalmod
 
         try:
             if save:
                 path = portalmod.pick_save_file(title, accept_label, filename)
             else:
-                path = portalmod.pick_file(title, accept_label)
+                path = portalmod.pick_file(title, accept_label, start_dir=start_dir)
         except Exception as e:  # never kill the thread pool on a picker bug
             log.warning("pick worker failed: %s", e)
             path = ""
@@ -1260,6 +1275,15 @@ class GameListModel(QAbstractTableModel):
             "art_provider": cfg.artwork.provider,
             "notes": cfg.notes.text,
             "is_steam": bool(steammod.is_steam_id(appid)),
+            "new_id": (
+                str(appid)
+                if appid and steammod.is_itch_id(appid) and not cfgmod.game_file(appid).exists()
+                else ""
+            ),
+            "store_kind": cfg.store.kind,
+            "store_id": cfg.store.id,
+            "store_path": cfg.store.path,
+            "store_target": cfg.store.target,
             "env_vars": [{"key": k, "value": v} for k, v in cfg.env.vars.items()],
             "pre_command": cfg.pre_post.pre_command,
             "pre_args": shlex.join(cfg.pre_post.pre_args),
@@ -1478,7 +1502,12 @@ class GameListModel(QAbstractTableModel):
             return None
         name = str(data.get("name", "")).strip()
         cfg = cfgmod.load_defaults()
-        cfg.general.appid = cfgmod.new_local_id(name)
+        new_id = str(data.get("new_id", "")).strip()
+        if new_id and steammod.is_itch_id(new_id):
+            appid = new_id if not cfgmod.game_file(new_id).exists() else cfgmod.new_itch_id(name)
+        else:
+            appid = cfgmod.new_local_id(name)
+        cfg.general.appid = appid
         cfg.general.name = name
         return cfg
 
@@ -1524,6 +1553,18 @@ class GameListModel(QAbstractTableModel):
             cfg.runtime.prefix_name = stem
 
     @staticmethod
+    def _apply_store(cfg, data: dict) -> None:
+        """Store identity and repair paths from the settings map."""
+        if "store_kind" in data:
+            cfg.store.kind = str(data.get("store_kind", "")).strip().casefold()
+        if "store_id" in data:
+            cfg.store.id = str(data.get("store_id", "")).strip()
+        if "store_path" in data:
+            cfg.store.path = str(data.get("store_path", "")).strip()
+        if "store_target" in data:
+            cfg.store.target = str(data.get("store_target", "")).strip()
+
+    @staticmethod
     def _apply_map(cfg, data: dict, previous_name: str = "") -> None:
         """Write settings form fields into a config (no save, no refresh)."""
         cfg.general.custom_executable = str(data.get("custom_executable", "")).strip()
@@ -1560,6 +1601,7 @@ class GameListModel(QAbstractTableModel):
         cfg.general.categories = cfgmod.normalize_categories(cats)
         cfg.general.launch_args = str(data.get("launch_args", "")).strip()
         cfg.general.launch_cwd = str(data.get("launch_cwd", "")).strip()
+        GameListModel._apply_store(cfg, data)
         _apply_metadata(cfg, data)
         cfg.artwork.icon = str(data.get("art_icon", "")).strip()
         cfg.artwork.cover = str(data.get("art_cover", "")).strip()
@@ -5128,13 +5170,8 @@ class GameListModel(QAbstractTableModel):
         if appid:
             try:
                 cfg = cfgmod.load(appid)
-                prefix = cfgmod.prefix_dir(
-                    appid,
-                    cfg.runtime.prefix,
-                    prefs.prefix_base,
-                    cfg.runtime.prefix_name,
-                    cfg.general.name,
-                )
+                target = cfgmod.prefix_target(appid, cfg, prefs)
+                prefix = target.wineprefix if target is not None else None
             except Exception:
                 prefix = None
         available = {}
@@ -5168,13 +5205,10 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             return f"Could Not Read the Config: {e}"
         prefs = cfgmod.load_preferences()
-        prefix = cfgmod.prefix_dir(
-            appid,
-            cfg.runtime.prefix,
-            prefs.prefix_base,
-            cfg.runtime.prefix_name,
-            cfg.general.name,
-        )
+        target = cfgmod.prefix_target(appid, cfg, prefs)
+        prefix = target.wineprefix if target is not None else None
+        if prefix is None:
+            return "No Prefix for This Game."
         removed, warnings = graphicsmod.uninstall(prefix)
         log.info("graphics: removed %d file(s) from %s", removed, prefix)
         self.refresh()
@@ -6440,6 +6474,92 @@ class GameListModel(QAbstractTableModel):
             log.warning("artwork name fetch(%s) failed: %s", appid, e)
 
     @Slot(result=list)
+    def itchCandidates(self) -> list:
+        """Installed itch.io games not configured yet, for Add Game."""
+        from .. import itch as itchmod
+
+        try:
+            games, _hint = itchmod.list_games()
+            configured = self._itch_configured()
+        except Exception as e:
+            log.warning("itchCandidates failed: %s", e)
+            return []
+        rows = []
+        for game in games:
+            if game.store_id in configured:
+                continue
+            rows.append(
+                {
+                    "id": game.store_id,
+                    "title": game.source_name,
+                    "kind": game.kind,
+                    "problem": game.problem,
+                    "enabled": not game.problem,
+                }
+            )
+        return rows
+
+    @Slot(result=str)
+    def itchHint(self) -> str:
+        """Why the itch.io candidate list is empty ('' for a usable list)."""
+        from .. import itch as itchmod
+
+        try:
+            games, hint = itchmod.list_games()
+        except Exception as e:
+            log.warning("itchHint failed: %s", e)
+            return "Could not read the itch.io library."
+        if games:
+            return ""
+        return hint
+
+    def _itch_configured(self) -> set[str]:
+        """Store IDs already present in a config, whatever the ID origin."""
+        found: set[str] = set()
+        for appid in cfgmod.list_appids():
+            try:
+                cfg = cfgmod.load(appid)
+            except Exception:
+                continue
+            if cfg.store.kind == "itch" and cfg.store.id:
+                found.add(cfg.store.id)
+        return found
+
+    @Slot(str, result="QVariantMap")
+    def itchDraft(self, store_id: str) -> dict:
+        """Prefilled settings fields for one installed itch.io game."""
+        from .. import itch as itchmod
+
+        store_id = str(store_id or "").strip()
+        games, _hint = itchmod.list_games()
+        game = next((item for item in games if item.store_id == store_id), None)
+        if game is None or game.problem:
+            return {}
+        cfg = cfgmod.load_defaults()
+        appid = cfgmod.new_itch_id(game.slug)
+        cfg.general.appid = appid
+        cfg.general.name = game.name or game.source_name
+        cfg.metadata.version = game.version
+        cfg.metadata.tag = game.tag
+        cfg.general.custom_executable = game.custom_executable
+        cfg.general.launch_args = game.launch_args
+        cfg.general.launch_cwd = game.working_dir
+        cfg.runtime.type = game.runtime or "native"
+        cfg.store.kind = "itch"
+        cfg.store.id = game.store_id
+        cfg.store.path = game.install_path
+        cfg.store.target = game.target
+        notes = ["Added from itch.io."] + list(game.notes)
+        cfg.notes.text = " ".join(notes)
+        fields = self._game_to_map(cfg, appid)
+        fields["new_id"] = appid
+        fields["store_kind"] = "itch"
+        fields["store_id"] = game.store_id
+        fields["store_path"] = game.install_path
+        fields["store_target"] = game.target
+        return fields
+
+    @Slot(result=list)
     def scanCandidates(self) -> list:
         """Unconfigured Steam games as [appid, name] pairs."""
         try:
@@ -6939,10 +7059,49 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("saveDrawerWidth failed: %s", e)
 
+    def _repair_itch_target(self, appid: str, cfg) -> str:
+        """Refresh a missing itch.io launch target from the app database.
+
+        Only runs when the stored target is gone; a target that still
+        exists is never overwritten. Returns an error message, '' when the
+        existing target is usable or the repair succeeded.
+        """
+        if cfg.store.kind != "itch" or not cfg.store.id:
+            return ""
+        path = cfg.store.path
+        target = cfg.store.target
+        if path and target and os.path.isfile(os.path.join(path, target)):
+            return ""
+        from .. import itch as itchmod
+
+        try:
+            games, hint = itchmod.list_games()
+        except Exception as e:
+            log.warning("itch repair(%s) failed: %s", appid, e)
+            return "Could not read the itch.io library."
+        game = next((item for item in games if item.store_id == cfg.store.id), None)
+        if game is None or game.problem:
+            return "The itch.io Game Files Changed. Choose the New Executable in Game Settings."
+        if not os.path.isfile(game.target_path):
+            return "The itch.io Game Files Changed. Choose the New Executable in Game Settings."
+        cfg.general.custom_executable = game.custom_executable
+        cfg.general.launch_args = game.launch_args
+        cfg.general.launch_cwd = game.working_dir
+        if game.runtime:
+            cfg.runtime.type = game.runtime
+        cfg.store.path = game.install_path
+        cfg.store.target = game.target
+        try:
+            cfgmod.save(cfg)
+        except Exception as e:
+            log.warning("itch repair(%s) save failed: %s", appid, e)
+            return "Could Not Save the Updated itch.io Launch Target."
+        return ""
+
     @Slot(str, result=bool)
     def play(self, appid: str) -> bool:
         """Play routing: Steam ids via the client, local ids direct."""
-        kind = "steam" if steammod.is_steam_id(appid) else "local"
+        kind = steammod.origin(appid)
         try:
             if kind == "steam":
                 numeric = steammod.steam_appid(appid)
@@ -6959,6 +7118,15 @@ class GameListModel(QAbstractTableModel):
                     launchermod.consume_menu_skip(appid)
                     self.launchReported.emit(False, kind, self._display_name(appid), "")
                 return ok
+            if kind == "itch":
+                try:
+                    cfg = cfgmod.load(appid)
+                    error = self._repair_itch_target(appid, cfg)
+                except Exception:
+                    error = ""
+                if error:
+                    self.launchReported.emit(False, kind, self._display_name(appid), error)
+                    return False
             launchermod.launch_local_detached(appid)
             # Steam handoffs report nothing: the client owns the launch.
             self.launchReported.emit(True, kind, self._display_name(appid), "")

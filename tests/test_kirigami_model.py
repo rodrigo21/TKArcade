@@ -2384,7 +2384,7 @@ def test_library_schema_slots(qgui_app, xdg_env, tmp_path):
         "Version Selection Needs a Steam Game."
     )
     local_prefix = model.prefixDir("local-doom")
-    assert local_prefix.endswith("/prefixes/Doom")
+    assert local_prefix.endswith("/prefixes/local/Doom")
     assert model.ensurePrefix("local-doom") == ""
     assert os.path.isdir(local_prefix)
     cleared = []
@@ -2397,6 +2397,142 @@ def test_library_schema_slots(qgui_app, xdg_env, tmp_path):
         time.sleep(0.01)
     assert cleared == [("local-doom", f"Cleared {local_prefix}.")]
     assert not os.path.exists(local_prefix)
+
+
+def test_source_counts_separate_itch(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name in (("local-doom", "Doom"), ("itch-fjords", "FJORDS")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    model = GameListModel()
+    assert (model.steamCount, model.itchCount, model.localCount) == (0, 1, 1)
+    row = model.rowForId("itch-fjords")
+    assert model.data(model.index(row, 0), GameListModel.OriginRole) == "itch.io"
+
+
+def test_itch_add_draft_and_candidates(qgui_app, xdg_env, monkeypatch):
+    from tkarcade import itch as itchmod
+    from tkarcade.gui.model import GameListModel
+
+    game = itchmod.ItchGame(
+        store_id="42",
+        slug="test-game",
+        source_name="Test Game [v1.0]",
+        name="Test Game",
+        version="v1.0",
+        install_path="/games/test",
+        target="Test/run.sh",
+        target_path="/games/test/Test/run.sh",
+        runtime="native",
+        custom_executable="/bin/true",
+        working_dir="/games/test/Test",
+        kind="native",
+    )
+    monkeypatch.setattr(itchmod, "list_games", lambda: ([game], ""))
+    model = GameListModel()
+    rows = model.itchCandidates()
+    assert [(row["id"], row["enabled"]) for row in rows] == [("42", True)]
+
+    draft = model.itchDraft("42")
+    assert draft["appid"].startswith("itch-test-game")
+    assert draft["runtime_type"] == "native"
+    assert draft["store_kind"] == "itch"
+    assert draft["store_id"] == "42"
+    assert draft["store_path"] == "/games/test"
+    assert draft["store_target"] == "Test/run.sh"
+
+    appid = model.saveGame("", draft)
+    assert appid.startswith("itch-test-game")
+    cfg = C.load(appid)
+    assert cfg.store.kind == "itch"
+    assert cfg.store.id == "42"
+    assert cfg.general.custom_executable == "/bin/true"
+    assert model.itchCandidates() == []
+
+
+def test_play_repairs_missing_itch_target(qgui_app, xdg_env, tmp_path, monkeypatch):
+    from tkarcade import itch as I
+    from tkarcade.gui import model as M
+
+    new_target = tmp_path / "new" / "run.sh"
+    new_target.parent.mkdir(parents=True)
+    new_target.write_text("")
+    game = I.ItchGame(
+        store_id="99",
+        slug="test",
+        source_name="Test",
+        name="Test",
+        install_path=str(new_target.parent),
+        target="run.sh",
+        target_path=str(new_target),
+        runtime="native",
+        custom_executable=str(new_target),
+        working_dir=str(new_target.parent),
+        kind="native",
+    )
+    monkeypatch.setattr(I, "list_games", lambda: ([game], ""))
+    spawned = []
+    monkeypatch.setattr(M.launchermod, "launch_local_detached", spawned.append)
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "itch-test"
+    cfg.general.name = "Test"
+    cfg.general.custom_executable = str(tmp_path / "old" / "run.sh")
+    cfg.runtime.type = "native"
+    cfg.store.kind = "itch"
+    cfg.store.id = "99"
+    cfg.store.path = str(tmp_path / "old")
+    cfg.store.target = "run.sh"
+    C.save(cfg)
+
+    model = M.GameListModel()
+    reports = []
+    model.launchReported.connect(lambda *args: reports.append(args))
+    assert model.play("itch-test") is True
+    assert spawned == ["itch-test"]
+    assert reports == [(True, "itch", "Test", "")]
+    cfg = C.load("itch-test")
+    assert cfg.general.custom_executable == str(new_target)
+    assert cfg.store.path == str(new_target.parent)
+    assert cfg.store.target == "run.sh"
+
+
+def test_play_refuses_when_itch_target_is_gone(qgui_app, xdg_env, tmp_path, monkeypatch):
+    from tkarcade import itch as I
+    from tkarcade.gui import model as M
+
+    game = I.ItchGame(
+        store_id="100",
+        slug="test",
+        source_name="Test",
+        name="Test",
+        install_path="",
+        target="",
+        target_path="",
+        problem="No launch target was found.",
+    )
+    monkeypatch.setattr(I, "list_games", lambda: ([game], ""))
+    spawned = []
+    monkeypatch.setattr(M.launchermod, "launch_local_detached", spawned.append)
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "itch-gone"
+    cfg.general.name = "Gone"
+    cfg.store.kind = "itch"
+    cfg.store.id = "100"
+    C.save(cfg)
+
+    model = M.GameListModel()
+    reports = []
+    model.launchReported.connect(lambda *args: reports.append(args))
+    assert model.play("itch-gone") is False
+    assert spawned == []
+    assert "Game Files Changed" in reports[0][3]
 
 
 def test_category_editor_slots(qgui_app, xdg_env):
@@ -3155,8 +3291,8 @@ def test_prefix_name_state_and_choices(qgui_app, xdg_env, tmp_path):
     prefs.prefix_base = str(tmp_path / "prefixes")
     C.save_preferences(prefs)
     base = tmp_path / "prefixes"
-    (base / "Doom" / "drive_c").mkdir(parents=True)
-    (base / "Doom" / "system.reg").write_text("")
+    (base / "local" / "Doom" / "drive_c").mkdir(parents=True)
+    (base / "local" / "Doom" / "system.reg").write_text("")
     (base / "NotAPrefix").mkdir()
 
     for appid, name in (("local-a", "Doom"), ("local-b", "Doom")):
@@ -3174,7 +3310,7 @@ def test_prefix_name_state_and_choices(qgui_app, xdg_env, tmp_path):
     assert C.load("local-a").runtime.prefix_name == "Doom Eternal"
 
     state = model.prefixNameState("local-a", "Doom")
-    assert state["target"] == str(base / "Doom")
+    assert state["target"] == str(base / "local" / "Doom")
     assert state["sanitized"] == "Doom"
     assert state["renamed"] is False
     assert state["exists"] is True
@@ -3189,16 +3325,16 @@ def test_prefix_name_state_and_choices(qgui_app, xdg_env, tmp_path):
     # A typed dir is the base: the prefix is always a subfolder of it.
     custom = tmp_path / "elsewhere" / "base"
     state = model.prefixNameState("local-a", "Doom", str(custom))
-    assert state["target"] == str(custom / "Doom")
+    assert state["target"] == str(custom / "local" / "Doom")
     assert state["exists"] is False
     # With no explicit name the game name derives the folder.
     derived = model.prefixNameState("local-a", "", "", "TK's good-game_1")
-    assert derived["target"] == str(base / "TKsGoodGame1")
+    assert derived["target"] == str(base / "local" / "TKsGoodGame1")
     assert derived["renamed"] is False
 
     choices = model.prefixChoices("local-a")
     assert [c["name"] for c in choices] == ["Doom"]
-    assert choices[0]["path"] == str(base / "Doom")
+    assert choices[0]["path"] == str(base / "local" / "Doom")
 
     # A per-game base wins over the Preferences base for the picker.
     other_base = tmp_path / "other"
@@ -3253,7 +3389,7 @@ def test_resolved_prefix_keeps_local_compatdata_dirs(qgui_app, xdg_env, tmp_path
     local.general.appid = "local-doom"
     local.runtime.type = "wine"
     C.save(local)
-    prefix = tmp_path / "compatdata" / "custom" / "local-doom"
+    prefix = tmp_path / "compatdata" / "custom" / "local" / "local-doom"
     prefix.mkdir(parents=True)
 
     steam_dir = tmp_path / "steam" / "compatdata" / "77"
@@ -3292,7 +3428,7 @@ def test_prefix_users_skip_steam_default(qgui_app, xdg_env, tmp_path, monkeypatc
     users = model._prefix_users(C.load_preferences())
     assert users[str(custom)] == ["steam-78"]
     assert str(compatdata) not in users
-    assert users[str(base / "local-doom")] == ["local-doom"]
+    assert users[str(base / "local" / "local-doom")] == ["local-doom"]
 
 
 def test_launch_runtime_label_names_the_runtime(qgui_app, xdg_env, tmp_path, monkeypatch):
@@ -3416,7 +3552,7 @@ def test_save_game_pins_the_prefix_folder(qgui_app, xdg_env, tmp_path):
     cfg = C.load(appid)
     assert cfg.runtime.prefix_name == "TKsGoodGame1"
     pinned = C.prefix_dir(appid, cfg.runtime.prefix, prefs.prefix_base, cfg.runtime.prefix_name)
-    assert pinned == tmp_path / "prefixes" / "TKsGoodGame1"
+    assert pinned == tmp_path / "prefixes" / "local" / "TKsGoodGame1"
 
     # Renaming the game keeps both the stored name and the path; the ID
     # follows the name because it still matches the old slug.
@@ -3448,10 +3584,10 @@ def test_ensure_and_clear_the_local_prefix(qgui_app, xdg_env, tmp_path):
         C.save(cfg)
     model = GameListModel()
     assert model.ensurePrefix("local-a") == ""
-    assert (base / "Doom").is_dir()
+    assert (base / "local" / "Doom").is_dir()
     # The base itself is never the target, and a shared prefix is refused.
     assert model.clearCustomPrefix("local-a").startswith("Shared Prefix")
-    assert (base / "Doom").is_dir()
+    assert (base / "local" / "Doom").is_dir()
     (C.game_file("local-b")).unlink()
     cleared = []
     model.prefixCleared.connect(lambda appid, message: cleared.append((appid, message)))
@@ -3461,8 +3597,8 @@ def test_ensure_and_clear_the_local_prefix(qgui_app, xdg_env, tmp_path):
             break
         qgui_app.processEvents()
         time.sleep(0.01)
-    assert cleared == [("local-a", f"Cleared {base / 'Doom'}.")]
-    assert not (base / "Doom").exists()
+    assert cleared == [("local-a", f"Cleared {base / 'local' / 'Doom'}.")]
+    assert not (base / "local" / "Doom").exists()
     assert base.is_dir()
 
 
@@ -3472,7 +3608,7 @@ def test_clear_prefix_refuses_a_non_prefix_directory(qgui_app, xdg_env, tmp_path
     prefs = C.load_preferences()
     prefs.prefix_base = str(tmp_path / "prefixes")
     C.save_preferences(prefs)
-    prefix = tmp_path / "prefixes" / "Doom"
+    prefix = tmp_path / "prefixes" / "local" / "Doom"
     prefix.mkdir(parents=True)
     (prefix / "save.dat").write_text("saves", encoding="utf-8")
     cfg = C.GameConfig()
@@ -3492,7 +3628,7 @@ def test_clear_prefix_deletes_a_real_wine_prefix(qgui_app, xdg_env, tmp_path):
     prefs = C.load_preferences()
     prefs.prefix_base = str(tmp_path / "prefixes")
     C.save_preferences(prefs)
-    prefix = tmp_path / "prefixes" / "Doom"
+    prefix = tmp_path / "prefixes" / "local" / "Doom"
     (prefix / "drive_c").mkdir(parents=True)
     (prefix / "system.reg").write_text("", encoding="utf-8")
     cfg = C.GameConfig()
@@ -3518,7 +3654,7 @@ def test_cleanup_keeps_a_non_prefix_directory(qgui_app, xdg_env, tmp_path):
     from tkarcade.gui.model import GameListModel
 
     base = tmp_path / "pfx"
-    prefix = base / "Doom"
+    prefix = base / "local" / "Doom"
     prefix.mkdir(parents=True)
     (prefix / "save.dat").write_text("saves", encoding="utf-8")
     cfg = C.GameConfig()
@@ -3622,7 +3758,7 @@ def test_context_actions_follow_origin_and_runtime(qgui_app, xdg_env, tmp_path, 
     umu.runtime.type = "umu"
     umu.runtime.prefix_name = "UmuGame"
     C.save(umu)
-    (tmp_path / "prefixes" / "UmuGame").mkdir(parents=True)
+    (tmp_path / "prefixes" / "local" / "UmuGame").mkdir(parents=True)
 
     model = GameListModel()
 
@@ -3667,12 +3803,12 @@ def test_context_actions_follow_origin_and_runtime(qgui_app, xdg_env, tmp_path, 
     wine_actions = model.contextActions("local-wine")
     assert wine_actions["prefix"] == ""  # WINEPREFIX not created yet
     assert wine_actions["prefix_applicable"] is True
-    wine_prefix = tmp_path / "prefixes" / "WineGame"
+    wine_prefix = tmp_path / "prefixes" / "local" / "WineGame"
     wine_prefix.mkdir(parents=True)
     assert model.contextActions("local-wine")["prefix"] == os.fspath(wine_prefix)
 
     umu_actions = model.contextActions("local-umu")
-    assert umu_actions["prefix"] == os.fspath(tmp_path / "prefixes" / "UmuGame")
+    assert umu_actions["prefix"] == os.fspath(tmp_path / "prefixes" / "local" / "UmuGame")
     assert umu_actions["prefix_applicable"] is True
     assert umu_actions["install"] == ""  # no executable configured
 

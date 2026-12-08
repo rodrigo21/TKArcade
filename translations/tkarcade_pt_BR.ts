@@ -27,6 +27,11 @@
         <translation>Todo Jogo Steam Já Está Configurado.</translation>
     </message>
     <message>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="130"/>
+        <source>No Installed itch.io Game Can Be Added.</source>
+        <translation>Nenhum Jogo itch.io Instalado Pode Ser Adicionado.</translation>
+    </message>
+    <message>
         <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="116"/>
         <source>What Kind of Game Is This?</source>
         <translation>Que Tipo de Jogo É Este?</translation>
@@ -35,6 +40,11 @@
         <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="122"/>
         <source>Steam Game</source>
         <translation>Jogo Steam</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="122"/>
+        <source>itch.io Game</source>
+        <translation>Jogo itch.io</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="122"/>
@@ -5950,7 +5960,12 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Steam (%1)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/main.qml" line="312"/>
+        <location filename="../src/tkarcade/gui/qml/main.qml" line="311"/>
+        <source>itch.io (%1)</source>
+        <translation>itch.io (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/main.qml" line="318"/>
         <source>Local (%1)</source>
         <translation>Local (%1)</translation>
     </message>

@@ -260,15 +260,16 @@ Window {
         Qt.callLater(fitToScreen)
     }
 
-    function openNew(runtimeType) {
+    function openNew(runtimeType, draft) {
         editAppid = ""
         defaultsMode = false
         // A new Local game starts from the Global Defaults template, like
         // every game without its own file does at launch.
-        fields = gameModel.loadDefaults()
+        fields = (draft && draft.appid) ? draft : gameModel.loadDefaults()
         // The Add dialog preselects the local runtime; empty leaves the
         // native default that pushToControls already applies.
-        fields.runtime_type = runtimeType || ""
+        if (runtimeType)
+            fields.runtime_type = runtimeType
         pushToControls()
         errorText = ""
         tabBar.currentIndex = 0
@@ -1354,6 +1355,11 @@ Window {
             "edit_unlocked": unlockedFields.join(","),
             // An unlocked ID lets a name edit move it; a locked one wins.
             "_auto_id": !gameSettings.editLocked("id"),
+            "new_id": fields.new_id || "",
+            "store_kind": fields.store_kind || "",
+            "store_id": fields.store_id || "",
+            "store_path": fields.store_path || "",
+            "store_target": fields.store_target || "",
             "steam_appid": steamAppIdField.text,
             "vndb_id": vndbIdField.text,
             "vndb_release": vndbIdField.text.trim() !== "" ? releaseDraft : "",
@@ -3802,7 +3808,7 @@ Window {
                                     Controls.Button {
                                         objectName: "settingsBrowse"
                                         text: qsTr("Browse…")
-                                        onClicked: gameModel.browseExecutable()
+                                        onClicked: gameModel.browseExecutableAt(fields.store_path || "")
                                     }
                                     Connections {
                                         target: gameModel

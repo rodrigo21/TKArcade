@@ -1418,13 +1418,10 @@ def _winetricks_step(
     if environment not in ("wine", "umu") or not cfg.runtime.winetricks_verbs or dry_run:
         return []
     prefs = cfgmod.load_preferences()
-    prefix = cfgmod.prefix_dir(
-        appid,
-        cfg.runtime.prefix,
-        prefs.prefix_base,
-        cfg.runtime.prefix_name,
-        cfg.general.name,
-    )
+    target = cfgmod.prefix_target(appid, cfg, prefs)
+    if target is None:
+        return []
+    prefix = target.wineprefix
     wine = runtimes.wine_binary(cfg.runtime.tool or prefs.wine_default, prefs.wine_versions)
     proton = runtimes.find_proton(cfg.runtime.tool)
     return wtmod.run_local(appid, prefix, environment, wine, proton, cfg.runtime.winetricks_verbs)

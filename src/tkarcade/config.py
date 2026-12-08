@@ -614,14 +614,17 @@ class Preferences:
 
 @dataclass
 class StoreConfig:
-    """A non-Steam store identity (imported from another launcher).
+    """A store identity (itch.io now; future Epic/GOG).
 
-    The game keeps its ``local-*`` ID: the store ID is metadata for a
-    re-import and for the future origin work, never a second identity.
+    ``kind`` and ``id`` identify the store entry. ``path`` and ``target``
+    locate the installed launch target for repair and Browse; both stay
+    empty for a game that only records a store link.
     """
 
     kind: str = ""  # gog|epic|amazon|humble|itch|... ("" = no store)
     id: str = ""  # the store's own game ID
+    path: str = ""  # install root (absolute, machine-local)
+    target: str = ""  # launch target relative to path
 
 
 @dataclass
@@ -1362,24 +1365,98 @@ def prefix_stem(appid: str, name: str = "", game_name: str = "") -> str:
     return xdg.safe_stem(appid)
 
 
+def _prefix_root(per_game: str, base: str) -> Path:
+    """Base directory for a managed prefix: per-game, preference, XDG."""
+    if per_game.strip():
+        return Path(per_game.strip()).expanduser()
+    if base.strip():
+        return Path(base.strip()).expanduser()
+    return xdg.default_prefix_base()
+
+
+def prefix_origin_dir(appid: str) -> str:
+    """Origin subdirectory for a managed prefix (``local``/``itch``)."""
+    from . import steam as steammod
+
+    return "itch" if steammod.origin(appid) == "itch" else "local"
+
+
 def prefix_dir(
     appid: str, per_game: str = "", base: str = "", name: str = "", game_name: str = ""
 ) -> Path:
-    """WINEPREFIX of a local game: always a subfolder of its base.
+    """WINEPREFIX of a managed game: ``<base>/<origin>/<stem>``.
 
     ``per_game`` (else ``base``, else the built-in XDG data location) is
-    the base; the prefix itself is ``<base>/<prefix_stem>``. ``name`` is
-    the explicit ``[runtime] prefix_name`` override and wins over the
-    game name, which wins over the AppID. Stems keep a crafted name from
-    escaping the base.
+    the base; the prefix itself is ``<base>/<origin>/<prefix_stem>``.
+    ``name`` is the explicit ``[runtime] prefix_name`` override and wins
+    over the game name, which wins over the AppID. Stems keep a crafted
+    name from escaping the base.
     """
-    if per_game.strip():
-        root = Path(per_game.strip()).expanduser()
-    elif base.strip():
-        root = Path(base.strip()).expanduser()
-    else:
-        root = xdg.default_prefix_base()
+    root = _prefix_root(per_game, base)
+    return root / prefix_origin_dir(appid) / prefix_stem(appid, name, game_name)
+
+
+def legacy_prefix_dir(
+    appid: str, per_game: str = "", base: str = "", name: str = "", game_name: str = ""
+) -> Path:
+    """Pre-origin layout: ``<base>/<stem>``; migration and fallback only."""
+    root = _prefix_root(per_game, base)
     return root / prefix_stem(appid, name, game_name)
+
+
+def _exact_prefix_paths() -> set[str]:
+    """WINEPREFIX paths owned by another launcher (never migrated)."""
+    paths: set[str] = set()
+    for appid in list_appids():
+        try:
+            cfg = load(appid)
+        except Exception:
+            continue
+        if cfg.runtime.prefix_exact and cfg.runtime.prefix.strip():
+            paths.add(os.fspath(Path(cfg.runtime.prefix.strip()).expanduser()))
+    return paths
+
+
+def _managed_prefix_container(appid: str, cfg: GameConfig, prefs: Preferences) -> tuple[Path, bool]:
+    """Resolved container and whether TKArcade may delete it.
+
+    Migrates the old ``<base>/<stem>`` layout on first resolution when it
+    is safe: no game is running and no exact prefix owns the directory.
+    A failed move keeps the old path in use; nothing is deleted.
+    """
+    new = prefix_dir(
+        appid,
+        cfg.runtime.prefix,
+        prefs.prefix_base,
+        cfg.runtime.prefix_name,
+        cfg.general.name,
+    )
+    old = legacy_prefix_dir(
+        appid,
+        cfg.runtime.prefix,
+        prefs.prefix_base,
+        cfg.runtime.prefix_name,
+        cfg.general.name,
+    )
+    if old == new or new.exists() or not old.is_dir():
+        return new, True
+    try:
+        from . import running
+
+        if running.list_running():
+            return old, True
+    except Exception:
+        return old, True
+    if os.fspath(old) in _exact_prefix_paths():
+        return old, False
+    try:
+        new.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(new)
+        log.info("prefix: migrated %s -> %s", old, new)
+        return new, True
+    except OSError as e:
+        log.warning("prefix: cannot migrate %s -> %s (%s)", old, new, e)
+        return old, True
 
 
 @dataclass(frozen=True)
@@ -1400,8 +1477,9 @@ def prefix_target(
     ``cfg`` is the caller's view: the GUI's live config or the launcher's
     profile-merged one. None falls back to the local default location, as
     a config already removed by the cleanup scan still needs its path.
-    A local game with ``prefix_exact`` uses its stored path verbatim and
-    the target is unmanaged, because another launcher owns it.
+    A local or itch game with ``prefix_exact`` uses its stored path
+    verbatim and the target is unmanaged, because another launcher owns
+    it. A managed prefix migrates from the old root layout on first use.
     """
     from . import steam as steammod
 
@@ -1419,20 +1497,14 @@ def prefix_target(
         prefs = load_preferences()
     if cfg is None:
         container = prefix_dir(appid, "", prefs.prefix_base, "")
-    elif cfg.runtime.prefix_exact and cfg.runtime.prefix.strip():
+        return PrefixTarget(container, container, True)
+    if cfg.runtime.prefix_exact and cfg.runtime.prefix.strip():
         # The other launcher owns this WINEPREFIX: use it verbatim and let
         # cleanup/migration leave it alone.
         container = Path(cfg.runtime.prefix.strip()).expanduser()
         return PrefixTarget(container, container, False)
-    else:
-        container = prefix_dir(
-            appid,
-            cfg.runtime.prefix,
-            prefs.prefix_base,
-            cfg.runtime.prefix_name,
-            cfg.general.name,
-        )
-    return PrefixTarget(container, container, True)
+    container, managed = _managed_prefix_container(appid, cfg, prefs)
+    return PrefixTarget(container, container, managed)
 
 
 # Single source of truth for known sections/keys (load, save, extra).
@@ -1499,7 +1571,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "tool",
         "steam_runtime",
     },
-    "store": {"kind", "id"},
+    "store": {"kind", "id", "path", "target"},
     "graphics": {"dxvk", "dxvk_version", "vkd3d", "vkd3d_version"},
     "audio": {"sink"},
     "rtupscale": {"enable", "args"},
@@ -1784,6 +1856,8 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     st = _section(data, "store")
     cfg.store.kind = str(st.get("kind", "")).strip().casefold()
     cfg.store.id = str(st.get("id", "")).strip()
+    cfg.store.path = str(st.get("path", "")).strip()
+    cfg.store.target = str(st.get("target", "")).strip()
     md = _section(data, "metadata")
     cfg.metadata.version = str(md.get("version", "")).strip()
     cfg.metadata.date = str(md.get("date", "")).strip()
@@ -2545,7 +2619,17 @@ def local_id_base(name: str) -> str:
 
 def new_local_id(name: str) -> str:
     """Fresh `local-<slug>` ID for a manually added game (unique, safe)."""
-    base = local_id_base(name)
+    return _new_unique_id(local_id_base(name))
+
+
+def new_itch_id(slug: str) -> str:
+    """Fresh `itch-<slug>` ID for an itch.io game (unique, safe)."""
+    body = local_slug(slug) or local_name_hash(slug)
+    return _new_unique_id(f"itch-{body}")
+
+
+def _new_unique_id(base: str) -> str:
+    """`base`, or its first free numeric suffix."""
     taken = set(list_appids())
     cand, i = base, 2
     while cand in taken or game_file(cand).exists():
@@ -2557,17 +2641,20 @@ def new_local_id(name: str) -> str:
 def _pin_prefix(appid: str, new: str, cfg: GameConfig) -> None:
     """Keep a game's prefix when its local AppID changes.
 
-    The prefix path is ``<base>/<stem>`` and the stem rarely depends on
-    the AppID (the game name wins); when it does, the directory moves to
-    the new path instead of leaving the saves behind.
+    The prefix path is ``<base>/<origin>/<stem>`` and the stem rarely
+    depends on the AppID (the game name wins); when it does, the directory
+    moves to the new path instead of leaving the saves behind.
     """
     if cfg.runtime.prefix_exact:
         return  # another launcher owns this WINEPREFIX
-    base = load_preferences().prefix_base
-    old_path = prefix_dir(
-        appid, cfg.runtime.prefix, base, cfg.runtime.prefix_name, cfg.general.name
+    prefs = load_preferences()
+    target = prefix_target(appid, cfg, prefs)
+    if target is None or not target.managed:
+        return
+    old_path = target.container
+    new_path = prefix_dir(
+        new, cfg.runtime.prefix, prefs.prefix_base, cfg.runtime.prefix_name, cfg.general.name
     )
-    new_path = prefix_dir(new, cfg.runtime.prefix, base, cfg.runtime.prefix_name, cfg.general.name)
     if old_path == new_path:
         return
     if not (old_path / "drive_c").is_dir() or new_path.exists():

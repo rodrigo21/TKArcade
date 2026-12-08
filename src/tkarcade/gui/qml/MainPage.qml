@@ -3181,10 +3181,16 @@ Kirigami.Page {
         gameSettings.openFor(appid)
     }
 
-    function openNewGameSettings(runtimeType) {
+    function openNewGameSettings(runtimeType, draft) {
         gameSettings.page = gamesPage
         gameSettings.transientParent = Controls.ApplicationWindow.window
-        gameSettings.openNew(runtimeType)
+        gameSettings.openNew(runtimeType, draft)
+    }
+
+    function openItchGameSettings(storeId) {
+        gameSettings.page = gamesPage
+        gameSettings.transientParent = Controls.ApplicationWindow.window
+        gameSettings.openNew("", gameModel.itchDraft(storeId))
     }
 
     // The Global Defaults editor (same window in defaults mode), reachable

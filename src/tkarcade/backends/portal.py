@@ -8,6 +8,7 @@ cancel) yields "" so callers fall back to typed paths.
 from __future__ import annotations
 
 import logging
+import os
 import random
 import time
 from urllib.parse import unquote, urlparse
@@ -37,10 +38,14 @@ def pick_file(
     title: str = "Pick a file",
     accept_label: str = "Open",
     timeout: float = 600.0,
+    start_dir: str = "",
     _open=None,
 ) -> str:
     """Show the desktop-native file dialog. Returns a path, or ''."""
-    return _run_pick("OpenFile", title, accept_label, {}, timeout, _open)
+    options = {}
+    if start_dir:
+        options["current_folder"] = ("ay", os.fsencode(start_dir))
+    return _run_pick("OpenFile", title, accept_label, options, timeout, _open)
 
 
 def pick_dir(

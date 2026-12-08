@@ -10,9 +10,9 @@ QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 
 1. The release pass and the real-display checks when the maintainer
    opens a release.
-2. Epic and GOG as origins in 2.0: the 1.0 gate removed the rename
-   machinery a new ID prefix would need, so a store game records its
-   store in a `[store]` field and keeps a `local` ID.
+2. Epic and GOG as origins in 2.0: each store origin gets its own ID
+   prefix (`epic-`, `gog-`) and records `[store] kind/id`; itch lands
+   that origin foundation first.
 3. Playnite in 3.0, only if the project supports another operating
    system: its library import, its plugin metadata and its tag mapping.
 
@@ -64,13 +64,30 @@ Post-1.0; no behaviour change.
   game still starts Not Set. Decide whether Default inherits those groups;
   it reverses the boundary recorded in `decisions/settings-placement.md`.
 
+## itch.io
+
+- [ ] **HTML with a real runtime.** The browser opens the local
+  `index.html`, but games that need HTTP or `SharedArrayBuffer` break.
+  Decide between an ephemeral local server and QtWebEngine, the Lutris
+  path, which adds Chromium to the package.
+- [ ] **Global web browser preference.** The browser stays in each game's
+  executable field. A `[ui] web_browser` would avoid editing game by
+  game.
+- [ ] **Web and Java runtime kinds.** HTML and JAR games launch as
+  Native; add dedicated runtimes only if the label or fields confuse in
+  use.
+- [ ] **`.itch.toml` launch actions.** Read multiple actions from the
+  optional manifest and offer a picker; no installed game uses it yet.
+- [ ] **itch collections as categories.** Map the database
+  `collections` into `[general] categories` when a game is added.
+
 ## 2.0
 
 - [ ] **Epic and GOG game sources.** The Add Game dialog picks the source
-  (Steam, Local); a second store needs its own scan, a per-source import
-  flow for a whole library and a decision record. The removed Scan dialog
-  is the shape a per-source batch import can come back in.
-  Design: `docs/plans/epic-gog-sources.md`.
+  (Steam, itch.io, Local); a new store needs its own scan and a decision
+  record. A store game gets an `epic-`/`gog-` ID and `[store]` metadata,
+  following the itch origin foundation. A batch import is optional and
+  needs its own decision. Design: `docs/plans/epic-gog-sources.md`.
 - [ ] **IGDB without a per-user key.** Every user registers a Twitch
   application and pastes `[ui] igdb_client_id` / `igdb_client_secret`,
   and the Twitch console requires an OAuth redirect URL the app never

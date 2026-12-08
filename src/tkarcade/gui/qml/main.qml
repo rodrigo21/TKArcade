@@ -308,6 +308,13 @@ Kirigami.ApplicationWindow {
                     onTriggered: gameFilter.sourceKey = "steam"
                 }
                 Kirigami.Action {
+                    objectName: "drawerSourceItch"
+                    text: qsTr("itch.io (%1)").arg(gameModel.itchCount)
+                    icon.name: gameModel.iconName(["itch", "applications-games"])
+                    checked: gameFilter.sourceKey === "itch"
+                    onTriggered: gameFilter.sourceKey = "itch"
+                }
+                Kirigami.Action {
                     objectName: "drawerSourceLocal"
                     text: qsTr("Local (%1)").arg(gameModel.localCount)
                     icon.name: gameModel.iconName(["computer", "utilities-terminal"])

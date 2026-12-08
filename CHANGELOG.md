@@ -5,6 +5,20 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+- **Add Game** gains an **itch.io Game** source. It lists games installed
+  by the itch.io app, creates an `itch-<slug>` game and pre-fills the
+  executable, runtime and `[store]` identity. Native scripts, Windows
+  executables, Java archives and HTML games map to the existing launch
+  paths; the itch app stays optional and there is no download or update.
+
+### Changed
+- Managed Windows prefixes now live under
+  `<prefix_base>/<origin>/<name>`: local games use `local/`, and itch.io
+  games will use `itch/`. An existing prefix in the old root layout moves
+  on first use when no game is running and no imported exact prefix owns
+  it; a failed move keeps the old path in use.
+
 ## [1.2.0] - 2026-12-08
 
 ### Highlights

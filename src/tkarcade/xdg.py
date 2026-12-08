@@ -100,8 +100,16 @@ def is_wine_prefix(path: Path) -> bool:
     return (path / "drive_c").is_dir() and (path / "system.reg").is_file()
 
 
+#: Managed prefix origin folders; each holds one Wine prefix per game.
+_PREFIX_ORIGINS = ("local", "itch", "epic", "gog")
+
+
 def iter_prefixes(base: str = "") -> list[Path]:
-    """Existing Wine prefixes under the base, sorted by name (never raises)."""
+    """Existing Wine prefixes under the base, sorted by name (never raises).
+
+    Lists the legacy root layout and one level of origin directories
+    (``local/``, ``itch/``) so the picker sees both during migration.
+    """
     root = Path(base.strip()).expanduser() if base.strip() else default_prefix_base()
     try:
         entries = list(root.iterdir())
@@ -110,8 +118,14 @@ def iter_prefixes(base: str = "") -> list[Path]:
     found: list[Path] = []
     for entry in entries:
         try:
-            if entry.is_dir() and is_wine_prefix(entry):
+            if not entry.is_dir():
+                continue
+            if is_wine_prefix(entry):
                 found.append(entry)
+            elif entry.name in _PREFIX_ORIGINS:
+                found.extend(
+                    child for child in entry.iterdir() if child.is_dir() and is_wine_prefix(child)
+                )
         except OSError:
             continue
     return sorted(found, key=lambda p: p.name.lower())

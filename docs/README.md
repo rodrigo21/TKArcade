@@ -52,8 +52,9 @@ the newer record; the bodies stay untouched.
   `[runtime]` key.
 - `decisions/settings-reorg.md` — the seven-tab game dialog and the
   merged runtime config.
-- `decisions/prefix-name.md` — local prefix base and `<base>/<folder>`
-  resolution.
+- `decisions/prefix-name.md` — local prefix base and the original
+  `<base>/<folder>` layout (origin subdirectories landed with
+  `decisions/itch-source.md`).
 - `decisions/library-import.md` — Lutris/Faugus readers, exact external
   prefixes, `[store]` identity, profiles for existing games and the
   checkable import page.
@@ -213,6 +214,10 @@ the newer record; the bodies stay untouched.
   `[version]` split, Global Defaults (or the live config) as the base,
   the Lutris Gamescope mapping and the MangoHud env vars that become
   native options.
+- `decisions/itch-source.md` — itch.io as a game origin: the optional
+  read-only app database, the `itch-<slug>` ID, Add Game discovery, the
+  per-origin prefix layout with its migration, the native/wine/java/html
+  launch mapping and the Play repair.
 
 ## Plans
 

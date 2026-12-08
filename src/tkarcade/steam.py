@@ -8,6 +8,7 @@ from pathlib import Path
 
 _ICON_HASH_RE = re.compile(r"^[0-9a-f]{40}\.jpg$")
 _STEAM_PREFIX = "steam-"
+_ITCH_PREFIX = "itch-"
 
 
 def _steam_body(value: object) -> str:
@@ -19,13 +20,37 @@ def _steam_body(value: object) -> str:
 
 
 def origin(appid: str) -> str:
-    """Game origin from the ID prefix: ``steam`` or ``local``.
+    """Game origin from the ID prefix: ``steam``, ``local`` or ``itch``.
 
     Bare digits are the legacy Steam form; new IDs are always
-    ``steam-<appid>`` or ``local-<slug>``. The prefix is matched
-    case-insensitively, so a hand-typed ``STEAM-570`` stays a Steam game.
+    ``steam-<appid>``, ``local-<slug>`` or ``itch-<slug>``. The prefix is
+    matched case-insensitively, so a hand-typed ``STEAM-570`` stays a
+    Steam game.
     """
-    return "steam" if _steam_body(appid) else "local"
+    if _steam_body(appid):
+        return "steam"
+    return "itch" if is_itch_id(appid) else "local"
+
+
+def is_itch_id(appid: str) -> bool:
+    """True for an itch.io-origin ID."""
+    return str(appid or "").strip().lower().startswith(_ITCH_PREFIX)
+
+
+def is_local_family(appid: str) -> bool:
+    """True for origins that run native/Wine/UMU; never Steam Proton."""
+    return origin(appid) in ("local", "itch")
+
+
+_ORIGIN_LABELS = {"steam": "Steam", "local": "Local", "itch": "itch.io"}
+
+
+def origin_label(value: str) -> str:
+    """Human label for an origin key or a game ID."""
+    key = str(value or "").strip().lower()
+    if key not in _ORIGIN_LABELS:
+        key = origin(value)
+    return _ORIGIN_LABELS.get(key, key.title())
 
 
 def steam_appid(appid: str) -> str:
@@ -52,7 +77,7 @@ def canonical_new_id(raw: str) -> str:
     value = str(raw or "").strip()
     if value.isdigit() or value.lower().startswith(_STEAM_PREFIX):
         return canonical_id(value)
-    if value.startswith("local-"):
+    if value.startswith("local-") or is_itch_id(value):
         return value
     return f"local-{cfgmod.local_slug(value) or cfgmod.local_name_hash(value)}"
 

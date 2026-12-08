@@ -900,37 +900,45 @@ def test_prefix_dir_resolution(xdg_env, monkeypatch):
     from tkarcade import xdg as xdgmod
 
     monkeypatch.setenv("XDG_DATA_HOME", "/tmp/opencode/data")
-    assert C.prefix_dir("local-doom") == Path("/tmp/opencode/data/tkarcade/prefixes/local-doom")
-    assert C.prefix_dir("../evil") == Path("/tmp/opencode/data/tkarcade/prefixes/evil")
+    assert C.prefix_dir("local-doom") == Path(
+        "/tmp/opencode/data/tkarcade/prefixes/local/local-doom"
+    )
+    assert C.prefix_dir("itch-fjords") == Path(
+        "/tmp/opencode/data/tkarcade/prefixes/itch/itch-fjords"
+    )
+    assert C.prefix_dir("../evil") == Path("/tmp/opencode/data/tkarcade/prefixes/local/evil")
     assert C.prefix_dir("local-doom", base="/tmp/opencode/base") == Path(
-        "/tmp/opencode/base/local-doom"
+        "/tmp/opencode/base/local/local-doom"
     )
     # The per-game dir is the base: the prefix is always a subfolder.
     assert C.prefix_dir("local-doom", per_game="/tmp/opencode/custom") == Path(
-        "/tmp/opencode/custom/local-doom"
+        "/tmp/opencode/custom/local/local-doom"
     )
     assert C.prefix_dir("local-doom", base="/tmp/opencode/base", name="Doom Eternal") == Path(
-        "/tmp/opencode/base/DoomEternal"
+        "/tmp/opencode/base/local/DoomEternal"
     )
     # The explicit name wins over the game name, which wins over the AppID.
     assert C.prefix_dir(
         "local-doom", per_game="/tmp/opencode/custom", name="Friendly Doom"
-    ) == Path("/tmp/opencode/custom/FriendlyDoom")
+    ) == Path("/tmp/opencode/custom/local/FriendlyDoom")
     assert C.prefix_dir("local-doom", game_name="TK's good-game_1") == Path(
-        "/tmp/opencode/data/tkarcade/prefixes/TKsGoodGame1"
+        "/tmp/opencode/data/tkarcade/prefixes/local/TKsGoodGame1"
     )
     assert C.prefix_dir("local-doom", name="Doom Eternal", game_name="Other") == Path(
-        "/tmp/opencode/data/tkarcade/prefixes/DoomEternal"
+        "/tmp/opencode/data/tkarcade/prefixes/local/DoomEternal"
     )
     assert C.prefix_dir("local-doom", game_name="!!!") == Path(
-        "/tmp/opencode/data/tkarcade/prefixes/local-doom"
+        "/tmp/opencode/data/tkarcade/prefixes/local/local-doom"
     )
     # Blank or dot-only names fall back to the safe AppID.
     assert C.prefix_dir("local-doom", name="   ") == Path(
-        "/tmp/opencode/data/tkarcade/prefixes/local-doom"
+        "/tmp/opencode/data/tkarcade/prefixes/local/local-doom"
     )
     assert C.prefix_dir("local-doom", name="../") == Path(
-        "/tmp/opencode/data/tkarcade/prefixes/local-doom"
+        "/tmp/opencode/data/tkarcade/prefixes/local/local-doom"
+    )
+    assert C.legacy_prefix_dir("local-doom", name="Doom") == Path(
+        "/tmp/opencode/data/tkarcade/prefixes/Doom"
     )
     assert xdgmod.default_prefix_base() == Path("/tmp/opencode/data/tkarcade/prefixes")
 
@@ -955,8 +963,15 @@ def test_prefix_target_resolution(xdg_env, monkeypatch, tmp_path):
     local.general.appid = "local-doom"
     local.general.name = "Doom"
     local.runtime.prefix = str(tmp_path / "base")
-    prefix = tmp_path / "base" / "Doom"
+    prefix = tmp_path / "base" / "local" / "Doom"
     assert C.prefix_target("local-doom", local) == C.PrefixTarget(prefix, prefix, True)
+
+    itch = C.GameConfig()
+    itch.general.appid = "itch-fjords"
+    itch.general.name = "FJORDS"
+    itch.runtime.prefix = str(tmp_path / "base")
+    itch_prefix = tmp_path / "base" / "itch" / "FJORDS"
+    assert C.prefix_target("itch-fjords", itch) == C.PrefixTarget(itch_prefix, itch_prefix, True)
 
     # An imported prefix is the WINEPREFIX itself and stays unmanaged.
     external = tmp_path / "lutris" / "doom-prefix"
@@ -966,8 +981,51 @@ def test_prefix_target_resolution(xdg_env, monkeypatch, tmp_path):
 
     prefs = C.load_preferences()
     prefs.prefix_base = str(tmp_path / "prefs")
-    fallback = tmp_path / "prefs" / "local-gone"
+    fallback = tmp_path / "prefs" / "local" / "local-gone"
     assert C.prefix_target("local-gone", None, prefs) == C.PrefixTarget(fallback, fallback, True)
+
+
+def test_prefix_target_migrates_legacy_layout(xdg_env, tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    old = base / "Doom"
+    (old / "drive_c").mkdir(parents=True)
+    (old / "system.reg").write_text("")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.runtime.type = "wine"
+    cfg.runtime.prefix = str(base)
+
+    target = C.prefix_target("local-doom", cfg)
+    new = base / "local" / "Doom"
+    assert target == C.PrefixTarget(new, new, True)
+    assert new.is_dir()
+    assert not old.exists()
+
+
+def test_prefix_target_migration_keeps_an_exact_prefix(xdg_env, tmp_path):
+    base = tmp_path / "base"
+    old = base / "Doom"
+    (old / "drive_c").mkdir(parents=True)
+    (old / "system.reg").write_text("")
+
+    exact = C.GameConfig()
+    exact.general.appid = "local-imported"
+    exact.general.name = "Imported"
+    exact.runtime.prefix = str(old)
+    exact.runtime.prefix_exact = True
+    C.save(exact)
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.runtime.type = "wine"
+    cfg.runtime.prefix = str(base)
+
+    target = C.prefix_target("local-doom", cfg)
+    assert target == C.PrefixTarget(old, old, False)
+    assert old.is_dir()
+    assert not (base / "local" / "Doom").exists()
 
 
 def test_folder_stem_normalises_readable_names():
@@ -991,7 +1049,11 @@ def test_iter_prefixes_only_complete_windows_prefixes(xdg_env, tmp_path):
     (base / "incomplete" / "drive_c").mkdir(parents=True)
     (base / "plain").mkdir()
     (base / "file").write_text("")
-    assert [p.name for p in xdgmod.iter_prefixes(str(base))] == ["good"]
+    (base / "local" / "itchy" / "drive_c").mkdir(parents=True)
+    (base / "local" / "itchy" / "system.reg").write_text("")
+    (base / "local" / "broken").mkdir()
+    (base / "itch" / "nogame").mkdir(parents=True)
+    assert [p.name for p in xdgmod.iter_prefixes(str(base))] == ["good", "itchy"]
     assert xdgmod.iter_prefixes(str(tmp_path / "missing")) == []
 
 
@@ -1504,6 +1566,14 @@ def test_new_local_id_unique_slug(xdg_env):
     C.save(cfg)
     assert C.new_local_id("Doom") == "local-doom-2"
     assert C.new_local_id("213") == "local-213"
+
+
+def test_new_itch_id_unique_slug(xdg_env):
+    assert C.new_itch_id("FJORDS") == "itch-fjords"
+    cfg = C.GameConfig()
+    cfg.general.appid = "itch-fjords"
+    C.save(cfg)
+    assert C.new_itch_id("FJORDS") == "itch-fjords-2"
 
 
 def test_local_slug_collapses_separators():

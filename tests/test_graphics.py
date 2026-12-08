@@ -246,7 +246,7 @@ def test_launcher_installs_the_layer(xdg_env, fake_bin):
     cfg.graphics.dxvk = True
     cfg.graphics.dxvk_version = "v2.6.2"
     _cmd, env, warnings = build_final_command(cfg, [])
-    prefix = xdg_env["data"] / "tkarcade/prefixes/local-doom"
+    prefix = xdg_env["data"] / "tkarcade/prefixes/local/local-doom"
     dll = prefix / "drive_c/windows/system32/d3d11.dll"
     assert dll.read_bytes() == b"v2.6.2-x64"
     assert env["WINEDLLOVERRIDES"].startswith("d3d9")

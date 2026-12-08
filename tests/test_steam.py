@@ -5,8 +5,19 @@ def test_is_steam_id(xdg_env):
     assert S.is_steam_id("  213  ") is True
     assert S.is_steam_id("steam-213") is True
     assert S.is_steam_id("local-doom") is False
+    assert S.is_steam_id("itch-fjords") is False
     assert S.is_steam_id("steam-doom") is False
     assert S.is_steam_id("") is False
+    assert S.is_itch_id("itch-fjords") is True
+    assert S.is_itch_id("ITCH-Fjords") is True
+    assert S.is_itch_id("local-doom") is False
+    assert S.is_local_family("local-doom") is True
+    assert S.is_local_family("itch-fjords") is True
+    assert S.is_local_family("steam-213") is False
+    assert S.origin_label("itch") == "itch.io"
+    assert S.origin_label("itch-fjords") == "itch.io"
+    assert S.origin_label("steam-213") == "Steam"
+    assert S.origin_label("local-doom") == "Local"
 
 
 def test_origin_and_steam_appid():
@@ -16,11 +27,14 @@ def test_origin_and_steam_appid():
     assert S.origin("STEAM-213") == "steam"  # hand-typed prefix is Steam too
     assert S.origin("213") == "steam"  # legacy bare digits
     assert S.origin("local-doom") == "local"
+    assert S.origin("itch-fjords") == "itch"
+    assert S.origin("ITCH-Fjords") == "itch"
     assert S.origin("") == "local"
     assert S.steam_appid("steam-213") == "213"
     assert S.steam_appid("STEAM-213") == "213"
     assert S.steam_appid("213") == "213"
     assert S.steam_appid("local-doom") == ""
+    assert S.steam_appid("itch-fjords") == ""
     assert S.steam_appid("steam-doom") == ""
 
 
@@ -35,6 +49,7 @@ def test_canonical_ids(xdg_env):
     assert S.canonical_new_id("steam-213") == "steam-213"
     assert S.canonical_new_id("STEAM-213") == "steam-213"
     assert S.canonical_new_id("local-doom") == "local-doom"
+    assert S.canonical_new_id("itch-fjords") == "itch-fjords"
     assert S.canonical_new_id("steam-foo") == "steam-foo"
     assert S.canonical_new_id("Doom - Ep. 1") == "local-doom-ep-1"
 

@@ -3,10 +3,11 @@
 Status: proposal, not approved. Awaiting the maintainer's decisions
 below; when it lands it becomes `docs/decisions/game-sources.md` with a
 landing banner and this file is deleted.
-Target: 2.0, after the 1.0 release. The origin becomes a `[store]` config
-field, not an ID prefix: the 1.0 release removed `--migrate-ids` and the
-automatic rename, so a `gog-*`/`epic-*` prefix would have no migration
-left. A store game imported before 2.0 keeps a `local` ID.
+Target: 2.0, after the 1.0 release. Each store origin gets its own ID
+prefix (`epic-<slug>`, `gog-<slug>`) and records the store identity in
+`[store] kind/id`, following the origin foundation that the itch.io
+source landed first (`docs/decisions/itch-source.md`). A store game
+imported before that foundation keeps a `local` ID.
 Created: 2026-11-11. Read `TODO.md` "2.0" and `docs/STATE.md` "Next" for
 the current snapshot.
 
@@ -22,7 +23,9 @@ in discovery, origin label and store metadata.
 
 **Origin is binary today.**
 - `steam.origin()` (`src/tkarcade/steam.py:21`) returns `steam`/`local`
-  from the ID prefix; `is_steam_id()` delegates; no value registry.
+  from the ID prefix; `is_steam_id()` delegates; no value registry. The
+  itch.io source added `itch` and the registry this plan needs; Epic/GOG
+  extend it with `epic`/`gog`.
 - Hard-coded binary branches: runtime matrix `launcher.py:69-82`,
   prefix target `config.py:904`, Play `gui/model.py:4779`,
   source filter `gui/model.py:5373`, counts `gui/model.py:424`,
@@ -64,16 +67,17 @@ fallback chain and ProtonDB-via-`[metadata] steam_appid` still apply.
 3. Launch: direct exe with TKArcade wine/umu (recommended, keeps env,
    presets, prefix and runtime selection), handoff to Heroic, or direct
    with Heroic fallback.
-4. Import UI: Add Game for one game plus an ImportDialog batch page
-   (recommended), Add Game only, or ImportDialog only.
+4. Import UI: Add Game for one game (recommended, the itch flow) plus
+   an optional ImportDialog batch page with its own decision, Add Game
+   only, or ImportDialog only.
 
 ## Batches (one commit each)
 
 ### 1. Origin foundation, no UI
 
-- `steam.py`: a small origin registry (`steam`, `local`, `epic`, `gog`),
-  `origin()` parsing `<origin>-<body>` and reading `[store] kind` for a
-  store game imported before 2.0, `is_local_family()`.
+- `steam.py`: the origin registry landed with itch (`steam`, `local`,
+  `itch`); add `epic`/`gog`, `new_game_id(origin, name)` and
+  `is_local_family()`.
 - `launcher.py`: `runtime_problem()` allows native|wine|umu for the
   local family (epic/gog), proton only for steam; error messages keep
   naming valid choices.
@@ -100,9 +104,9 @@ fallback chain and ProtonDB-via-`[metadata] steam_appid` still apply.
 - Add Game dialog: source combo gains GOG (and Epic); picking one lists
   installed candidates, creates the config with origin ID
   `gog-<appName>`, name from the store title, runtime `umu` first.
-- ImportDialog: a batch page listing installed store games not yet in
-  the library, with per-row selection, following the removed Scan dialog
-  shape.
+- ImportDialog: an optional batch page listing installed store games not
+  yet in the library, with per-row selection, following the removed Scan
+  dialog shape. Its own decision; the itch source ships Add Game only.
 - `gui/model.py`: candidate slots, create/save, refresh.
 - QML tests plus an offscreen screenshot check.
 
