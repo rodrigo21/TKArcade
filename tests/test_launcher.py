@@ -1255,3 +1255,15 @@ def test_unknown_shortcut_keeps_steam_id(xdg_env, monkeypatch, tmp_path):
     calls = _counting_load(monkeypatch)
     assert L.main(["--dry-run", "--", "/bin/true"]) == 0
     assert calls == ["steam-3000000002"]
+
+
+def test_cli_import_runs_the_extraction_once(tmp_path, monkeypatch, capsys):
+    from tkarcade import config as C
+    from tkarcade import launcher as L
+
+    calls = []
+    monkeypatch.setattr(C, "import_configs", lambda src: calls.append(src) or ["local-a"])
+    source = str(tmp_path / "backup.tar.gz")
+    assert L._cmd_import(source) == 0
+    assert calls == [source]
+    assert "Imported 1 game(s): local-a" in capsys.readouterr().out

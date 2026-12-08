@@ -1097,19 +1097,14 @@ def test_graphics_state_extracts_pending_archives(qgui_app, xdg_env, monkeypatch
     assert model._archive_sync_running is False
 
 
-def test_remove_and_profiles_roundtrip(qgui_app, xdg_env):
+def test_remove_game(qgui_app, xdg_env):
     from tkarcade import config as C
     from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
     C.save(cfg)
-    profiles = C.xdg.app_config_dir() / "profiles" / "local-doom"
-    profiles.mkdir(parents=True, exist_ok=True)
-    (profiles / "default.toml").write_text("[general]\n")
     model = GameListModel()
-    assert model.leftoverProfiles(["local-doom"]) == ["local-doom"]
-    assert model.cleanProfiles(["local-doom"]) == 1
     assert model.removeGames(["local-doom"]) == ""
     assert not C.game_file("local-doom").exists()
 

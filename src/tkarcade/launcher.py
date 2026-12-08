@@ -1188,7 +1188,6 @@ def _cmd_import(src: str) -> int:
     except (OSError, ValueError) as e:
         print(f"tkarcade: import failed: {e}", file=sys.stderr)
         return 16
-    imported = cfgmod.import_configs(src)
     print(f"Imported {len(imported)} game(s): {', '.join(imported)}")
     return 0
 
