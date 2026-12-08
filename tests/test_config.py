@@ -1216,6 +1216,37 @@ def test_non_utf8_config_warns_instead_of_raising(xdg_env):
     assert C.load("131").general.appid == "131"  # must not raise
 
 
+def test_empty_config_is_reported_and_backed_up(xdg_env):
+    path = C.game_file("140")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    assert C.toml_error(path)
+    cfg, warning = C.load_with_warning("140")
+    assert warning
+    C.save(cfg)
+    assert path.with_name(path.name + ".bak").exists()
+    assert C.toml_error(path) is None
+
+
+def test_import_ignores_a_symlinked_game_config(xdg_env, tmp_path):
+    import io
+    import tarfile
+
+    archive = tmp_path / "evil.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        link = tarfile.TarInfo("games/local-x.toml")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "../tags.toml"
+        tar.addfile(link)
+        data = b'[general]\nname = "Defaults"\n'
+        entry = tarfile.TarInfo("defaults.toml")
+        entry.size = len(data)
+        tar.addfile(entry, io.BytesIO(data))
+
+    assert C.import_configs(archive) == []
+    assert not C.game_file("local-x").exists()
+
+
 def test_needs_newer_app(xdg_env):
     assert C.needs_newer_app(C.game_file("120")) is False  # missing
     C.game_file("120").parent.mkdir(parents=True, exist_ok=True)

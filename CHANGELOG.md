@@ -47,6 +47,12 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 
+- A config or preferences write is flushed and fsynced before the
+  rename, and a zero-byte file is reported as unreadable instead of
+  loading defaults over it.
+- Importing an archive ignores a symlinked game config, so a repacked
+  archive cannot redirect a later save onto another store file.
+- The command-line import extracts the archive once, not twice.
 - Deleting a prefix, clearing a shader cache and removing leftover
   prefixes run in a worker; the dialog reports the result when it lands.
 - The library header follows the filtered count, so it appears with the

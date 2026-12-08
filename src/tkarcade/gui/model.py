@@ -5725,37 +5725,6 @@ class GameListModel(QAbstractTableModel):
             log.warning("leftoverData(%s) failed: %s", appids, e)
             return []
 
-    @Slot(list, result=list)
-    def leftoverProfiles(self, appids: list) -> list:
-        """Subset of appids still holding saved profiles."""
-        out = []
-        for appid in [str(a) for a in appids]:
-            try:
-                left = [
-                    p
-                    for p in (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)).glob(
-                        "*.toml"
-                    )
-                    if p.is_file()
-                ]
-            except Exception:
-                left = []
-            if left:
-                out.append(appid)
-        return out
-
-    @Slot(list, result=int)
-    def cleanProfiles(self, appids: list) -> int:
-        """Delete saved profiles; returns games cleaned."""
-        cleaned = 0
-        for appid in [str(a) for a in appids]:
-            try:
-                shutil.rmtree(xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid))
-                cleaned += 1
-            except Exception as e:
-                log.warning("cleanProfiles(%s) failed: %s", appid, e)
-        return cleaned
-
     @staticmethod
     def _clean_game_files(appid: str) -> bool:
         """Delete profiles, the per-game session log and the Proton logs."""

@@ -851,7 +851,7 @@ def _render_toml(data: dict) -> str:
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """Write via temp file + rename so a crash never truncates the file."""
+    """Write via temp file, fsync and rename so a crash never truncates it."""
     path = Path(path)
     if path.is_symlink():
         # A dotfiles symlink must keep pointing at its target: replace the
@@ -866,11 +866,21 @@ def write_atomic(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         try:
             os.chmod(tmp, path.stat().st_mode & 0o777)
         except OSError:
             pass  # new file: keep mkstemp's owner-only mode
         os.replace(tmp, path)
+        try:
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass  # a filesystem without directory fsync still keeps the rename
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -1193,6 +1203,8 @@ def toml_error(path: Path) -> str | None:
     if not path.exists():
         return None
     try:
+        if path.stat().st_size == 0:
+            return "empty file"
         with path.open("rb") as f:
             tomllib.load(f)
     except OSError as e:
@@ -2680,6 +2692,8 @@ _IMPORT_GLOBAL_FILES = ("defaults.toml", "preferences.toml", "categories.toml", 
 
 def _import_config_member(member) -> bool:
     """Whether a tar member is one of the config files an import restores."""
+    if not member.isfile():
+        return False
     name = member.name
     if name in _IMPORT_GLOBAL_FILES:
         return True
