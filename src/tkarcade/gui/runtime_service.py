@@ -995,7 +995,7 @@ def apply_wine_version(host, appid: str, tool: str) -> str:
     return "No Steam config.vdf Found."
 
 
-def wine_env(host, cfg) -> tuple[Path, str, object]:
+def wine_env(host, cfg) -> tuple[Path, str, runtimes.ProtonInstall | None]:
     """(prefix dir, wine binary, Proton install) for a local game."""
     prefs = cfgmod.load_preferences()
     target = cfgmod.prefix_target(cfg.general.appid, cfg, prefs)

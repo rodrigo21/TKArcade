@@ -45,11 +45,10 @@ Next release, only when the maintainer opens the subject:
 
 Post-1.0; no behaviour change.
 
-- [ ] **Type gate.** Pyright (basic mode) gates 60 modules in CI
-  (`[tool.pyright]` include list; everything except `model.py` and
-  `filter.py`); widen it module by module and tighten the mode as
-  annotations allow. The coverage floor is a ratchet: raise it,
-  never lower it.
+- [ ] **Type gate.** Pyright (basic mode) gates every module in CI
+  (`[tool.pyright]` include list); tighten the mode (strict per
+  module) as annotations allow. The coverage floor is a ratchet:
+  raise it, never lower it.
 ## Profiles
 
 - [ ] **Default profile with Runtime/Graphics/Audio.** Named global

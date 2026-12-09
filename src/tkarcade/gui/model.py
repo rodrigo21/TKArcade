@@ -16,10 +16,12 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import (
     Property,
     QAbstractTableModel,
+    QByteArray,
     QEvent,
     QMetaObject,
     QModelIndex,
     QObject,
+    QPersistentModelIndex,
     Qt,
     QTimer,
     Signal,
@@ -240,14 +242,45 @@ class GameListModel(QAbstractTableModel):
         ("TagsRole", "gameTags"),
         ("BannerRole", "gameBanner"),
     )
+    # Declared for the type checker; values generated below the class.
+    IdRole: int
+    NameRole: int
+    OriginRole: int
+    PlayedRole: int
+    TierRole: int
+    TierBgRole: int
+    TierFgRole: int
+    IconRole: int
+    PlayedSecsRole: int
+    PlayedTipRole: int
+    LastPlayedRole: int
+    LastSecsRole: int
+    PlatformRole: int
+    RuntimeRole: int
+    WineRole: int
+    InstallDirRole: int
+    CategoryRole: int
+    RunningRole: int
+    CoverRole: int
+    IssueLevelRole: int
+    IssuesTipRole: int
+    ReleaseDateRole: int
+    InstalledAtRole: int
+    StatusRole: int
+    StatusBgRole: int
+    StatusFgRole: int
+    TagsRole: int
+    BannerRole: int
+    ROLE_NAMES: tuple[str, ...]
+    ROLE_NAMES_BY_ID: dict[int, str]
 
     refreshed = Signal()
     browseFinished = Signal(str)
-    displayModesFinished = Signal("QVariantList")
+    displayModesFinished = Signal(list)
     coverageFinished = Signal(str, str)
     # Parsed `winetricks list-all` rows for the verb picker (verb,
     # description, category); [] when winetricks is missing.
-    verbCatalogReady = Signal("QVariantList")
+    verbCatalogReady = Signal(list)
     # The interactive protontricks/winetricks window exited: the dialog
     # re-reads the prefix log, which the tool may have just written to.
     # status is "" for a clean exit, "failed" otherwise; detail is the
@@ -265,7 +298,7 @@ class GameListModel(QAbstractTableModel):
     # Foreign library import (Lutris/Faugus): the reader runs off the GUI
     # thread, because a large YAML set or a slow mount must not freeze it.
     libraryCandidatesReady = Signal(str, dict)
-    libraryImportFinished = Signal(str, "QVariantList")
+    libraryImportFinished = Signal(str, list)
     # Runtime archive work: download/extraction progress (kind, message),
     # the end of one download (kind, "" = installed) and the managed
     # versions changed. GUI-only; the launcher never imports that helper.
@@ -273,7 +306,7 @@ class GameListModel(QAbstractTableModel):
     archiveFinished = Signal(str, str)
     archivesChanged = Signal()
     # Releases the manager can install (kind, rows, "" or an error message).
-    runtimeReleases = Signal(str, "QVariantList", str)
+    runtimeReleases = Signal(str, list, str)
     # A background shader-cache walk finished (appid, human size).
     shaderSizeReady = Signal(str, str)
     # A background Steam launch-options probe finished (appid).
@@ -287,7 +320,7 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, result=int)
     def roleId(self, roleName: str) -> int:
         """Numeric role id for a game* role name (-1 when unknown)."""
-        ids = {bytes(v).decode(): k for k, v in self.roleNames().items()}
+        ids = {bytes(v.data()).decode(): k for k, v in self.roleNames().items()}
         return int(ids.get(roleName, -1))
 
     def __init__(self, parent=None) -> None:
@@ -399,19 +432,23 @@ class GameListModel(QAbstractTableModel):
 
     hasTags = Property(bool, _has_tags, notify=refreshed)
 
-    def roleNames(self) -> dict:
+    def roleNames(self) -> dict[int, QByteArray]:
         # game-prefixed: bare Qt6 delegate properties must never collide
         # with the delegate item's own properties (name/source do).
-        return {role: name.encode() for role, name in GameListModel.ROLE_NAMES_BY_ID.items()}
+        return {
+            role: QByteArray(name.encode()) for role, name in GameListModel.ROLE_NAMES_BY_ID.items()
+        }
 
-    def rowCount(self, parent: QModelIndex | None = None) -> int:
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
         return 0 if (parent is not None and parent.isValid()) else len(self._rows)
 
-    def columnCount(self, parent: QModelIndex | None = None) -> int:
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
         # Fixed logical columns (proxy permutes/hides them for the view).
         return 0 if (parent is not None and parent.isValid()) else 14
 
-    def index(self, row: int, column: int, parent: QModelIndex | None = None):
+    def index(
+        self, row: int, column: int, parent: QModelIndex | QPersistentModelIndex | None = None
+    ):
         # Table models own their indexes (unlike proxy mapping, this is safe).
         if parent is not None and parent.isValid():
             return QModelIndex()
@@ -419,7 +456,9 @@ class GameListModel(QAbstractTableModel):
             return self.createIndex(row, column)
         return QModelIndex()
 
-    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+    def data(
+        self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole
+    ):
         if not index.isValid() or not 0 <= index.row() < len(self._rows):
             return None
         row = self._rows[index.row()]
@@ -490,7 +529,7 @@ class GameListModel(QAbstractTableModel):
         )
         if not 0 <= row < len(self._rows):
             return {}
-        data = dict(zip(keys, self._rows[row], strict=True))
+        data: dict[str, object] = dict(zip(keys, self._rows[row], strict=True))
         data["gameRunning"] = self.isRunning(str(self._rows[row][0]))
         return data
 
@@ -579,7 +618,7 @@ class GameListModel(QAbstractTableModel):
     def _running_ids(self) -> list[str]:
         return launch_service.running_ids(self)
 
-    runningIds = Property("QVariantList", _running_ids, notify=runningChanged)
+    runningIds = Property(list, _running_ids, notify=runningChanged)
 
     @Slot(str, result=bool)
     def isRunning(self, appid: str) -> bool:
@@ -760,7 +799,9 @@ class GameListModel(QAbstractTableModel):
                 return protonmod.tool_display(appid, with_version=with_version)
             except Exception:
                 return "—"
-        tool = (gcfg.runtime.tool or "").strip() if gcfg is not None else ""
+        if gcfg is None:
+            return "—"
+        tool = (gcfg.runtime.tool or "").strip()
         if not tool or gcfg.runtime.type == cfgmod.RuntimeType.NATIVE:
             return "—"
         if gcfg.runtime.type == cfgmod.RuntimeType.UMU:
@@ -1278,7 +1319,7 @@ class GameListModel(QAbstractTableModel):
             return None
         return runtimes.find_proton(tool)
 
-    def _wine_env(self, cfg) -> tuple[Path, str, object]:
+    def _wine_env(self, cfg) -> tuple[Path, str, runtimes.ProtonInstall | None]:
         return runtime_service.wine_env(self, cfg)
 
     @Slot(str, result="QVariantMap")
@@ -1927,7 +1968,7 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return ""
 
-    def _draft_cfg(self, appid: str, values) -> object:
+    def _draft_cfg(self, appid: str, values) -> cfgmod.GameConfig:
         """Config for the dialog's unsaved state (raises on a load failure)."""
         if appid and cfgmod.game_file(appid).is_file():
             cfg = cfgmod.load(appid)
@@ -2431,7 +2472,7 @@ class GameListModel(QAbstractTableModel):
     #: {kind: [{"url", "thumb", "auto", "label", "note"}, ...]}; the
     #: first row of a kind is the automatic pick and nothing is
     #: downloaded yet.
-    artworkGallery = Signal(str, "QVariantMap")
+    artworkGallery = Signal(str, dict)
     #: (appid, igdb_id) when an explicit art action resolved the IGDB
     #: game; the open dialog writes the draft identity back.
     igdbResolved = Signal(str, str)
@@ -2440,7 +2481,7 @@ class GameListModel(QAbstractTableModel):
     vndbResolved = Signal(str, str)
     #: (appid, [{"id", "name", "provider"}, ...]) when a title search
     #: needs a choice; provider is "sgdb", "igdb" or "vndb".
-    artworkChoices = Signal(str, "QVariantList")
+    artworkChoices = Signal(str, list)
     #: (appid, kind, error) after a stored artwork image, from a pasted
     #: URL or a picked file (`.exe` included); error is "", "network",
     #: "not-image", "no-icon", "too-large", "huge", "large" (stored with a
@@ -2450,13 +2491,13 @@ class GameListModel(QAbstractTableModel):
     artworkReencoded = Signal(str)
     #: (appid, fields) after Download Metadata; fields is the empty map
     #: when the provider has no target or answered nothing.
-    metadataFetched = Signal(str, "QVariantMap")
+    metadataFetched = Signal(str, dict)
     #: (appid, rows) when a title search needs a pick: rows are
     #: [{"id": "v2002", "name": "STEINS;GATE (2009)"}, ...].
-    metadataChoices = Signal(str, "QVariantList")
+    metadataChoices = Signal(str, list)
     #: (appid, target, rows) with a provider's release list for the picker:
     #: rows are [{"id": "r1234", "name": ..., "detail": ..., "langs": [...]}].
-    metadataReleases = Signal(str, str, "QVariantList")
+    metadataReleases = Signal(str, str, list)
 
     def _clean_prefixes_worker(self, touched: set[str], prefixes: list[tuple[str, str]]) -> None:
         return runtime_service.clean_prefixes_worker(self, touched, prefixes)
@@ -3025,10 +3066,13 @@ class GameListModel(QAbstractTableModel):
         return str(appid or "")
 
 
-for _offset, (_attr, _role_name) in enumerate(GameListModel._ROLE_TABLE, start=1):
-    setattr(GameListModel, _attr, Qt.ItemDataRole.UserRole + _offset)
-GameListModel.ROLE_NAMES_BY_ID = {
-    getattr(GameListModel, _attr): _role_name for _attr, _role_name in GameListModel._ROLE_TABLE
-}
-GameListModel.ROLE_NAMES = tuple(_role_name for _attr, _role_name in GameListModel._ROLE_TABLE)
-del _offset, _attr, _role_name
+def _install_roles() -> tuple[dict[int, str], tuple[str, ...]]:
+    by_id: dict[int, str] = {}
+    for offset, (attr, role_name) in enumerate(GameListModel._ROLE_TABLE, start=1):
+        value = Qt.ItemDataRole.UserRole + offset
+        setattr(GameListModel, attr, value)
+        by_id[value] = role_name
+    return by_id, tuple(name for _attr, name in GameListModel._ROLE_TABLE)
+
+
+GameListModel.ROLE_NAMES_BY_ID, GameListModel.ROLE_NAMES = _install_roles()

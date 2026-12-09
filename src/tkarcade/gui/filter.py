@@ -7,10 +7,12 @@ its roles through the source model.
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 from PySide6.QtCore import (
     Property,
     QModelIndex,
+    QPersistentModelIndex,
     QSortFilterProxyModel,
     Qt,
     Signal,
@@ -121,11 +123,11 @@ class GameFilterModel(QSortFilterProxyModel):
         except (TypeError, ValueError):
             version = 0
         try:
-            order = [int(x) for x in prefs.column_order.split(",")]
+            order: list[int] = [int(x) for x in prefs.column_order.split(",")]
         except Exception:
             order = []
         try:
-            hidden = {int(x) for x in prefs.hidden_columns.split(",")}
+            hidden: set[int] = {int(x) for x in prefs.hidden_columns.split(",")}
         except Exception:
             hidden = set()
         if version >= cfgmod.COLUMN_LAYOUT_VERSION and sorted(order) == list(range(total)):
@@ -177,7 +179,7 @@ class GameFilterModel(QSortFilterProxyModel):
         except OSError as e:
             log.debug("save columns failed: %s", e)
 
-    def columnCount(self, parent: QModelIndex | None = None) -> int:
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
         if parent is not None and parent.isValid():
             return 0
         return len(self.TABLE_COLUMNS)
@@ -302,7 +304,9 @@ class GameFilterModel(QSortFilterProxyModel):
         self._save_columns()
         self.widthsChanged.emit()
 
-    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+    def data(
+        self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole
+    ):
         # Presentation permutation only: view column c shows logical
         # _order[c]; rows/filters/sorts stay base-mapped, so no
         # index/map overrides exist (hand-made indexes segfault).
@@ -352,8 +356,10 @@ class GameFilterModel(QSortFilterProxyModel):
                 return self.COLUMN_TITLES[self.TABLE_COLUMNS[order[section]]]
         return None
 
+    # Name collides with Qt's moveColumn virtual on purpose: QML calls
+    # this slot with (logical, direction), never the Qt 5-arg form.
     @Slot(int, int)
-    def moveColumn(self, logical: int, direction: int) -> None:
+    def moveColumn(self, logical: int, direction: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         """Swap a logical column with its neighbour (-1 left, +1 right)."""
         order = list(self._order)
         if logical not in order:
@@ -440,7 +446,7 @@ class GameFilterModel(QSortFilterProxyModel):
             self.tagsChanged.emit()
             self._save_tag_state()
 
-    tagKeys = Property("QVariantList", _get_tags, _set_tags, notify=tagsChanged)
+    tagKeys = Property(list, _get_tags, _set_tags, notify=tagsChanged)
 
     def _get_tag_match_any(self) -> bool:
         return self._tag_match_any
@@ -466,7 +472,7 @@ class GameFilterModel(QSortFilterProxyModel):
             log.debug("save tag state failed: %s", e)
 
     def setSourceModel(self, model):
-        old = self.sourceModel()
+        old = cast("GameListModel", self.sourceModel())
         if old is not None:
             try:
                 old.refreshed.disconnect(self._prune_tag_selection)
@@ -480,7 +486,7 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot()
     def _prune_tag_selection(self) -> None:
         """Drop selected names that left the store on a refresh."""
-        model = self.sourceModel()
+        model = cast("GameListModel", self.sourceModel())
         if model is None or not self._tags:
             return
         known = {str(tag).lower() for tag in model.allTags()}
@@ -615,7 +621,7 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot(int, result="QVariantMap")
     def rowData(self, row: int) -> dict:
         """Display roles for one proxy row (QML table delegates)."""
-        model = self.sourceModel()
+        model = cast("GameListModel", self.sourceModel())
         if model is None or not 0 <= row < self.rowCount():
             return {}
         try:
@@ -637,7 +643,7 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot(str, result=int)
     def indexOf(self, appid: str) -> int:
         """Proxy row for an AppID (-1 when filtered out). Drives selection."""
-        model = self.sourceModel()
+        model = cast("GameListModel", self.sourceModel())
         if model is None:
             return -1
         row = model.rowForId(appid)
@@ -659,11 +665,11 @@ class GameFilterModel(QSortFilterProxyModel):
         self._sort_role = roleName if roleName in GameListModel.ROLE_NAMES else "gameName"
         model = self.sourceModel()
         ids = (
-            {bytes(v).decode(): k for k, v in model.roleNames().items()}
+            {bytes(v.data()).decode(): k for k, v in model.roleNames().items()}
             if model is not None
             else {}
         )
-        self._sort_role_id = ids.get(self._sort_role, GameListModel.NameRole)
+        self._sort_role_id = cast("int", ids.get(self._sort_role, GameListModel.NameRole))
         self._sort_descending = bool(descending)
         self.sort(
             0,
@@ -689,8 +695,10 @@ class GameFilterModel(QSortFilterProxyModel):
     librarySortRole = Property(str, _get_sort_role, notify=sortChanged)
     librarySortDescending = Property(bool, _get_sort_descending, notify=sortChanged)
 
-    def lessThan(self, left: QModelIndex, right: QModelIndex) -> bool:
-        model = self.sourceModel()
+    def lessThan(
+        self, left: QModelIndex | QPersistentModelIndex, right: QModelIndex | QPersistentModelIndex
+    ) -> bool:
+        model = cast("GameListModel", self.sourceModel())
         if model is None:
             return False
         role = self._sort_role_id
@@ -698,8 +706,10 @@ class GameFilterModel(QSortFilterProxyModel):
         right_value = model.data(right, role)
         if role == GameListModel.TagsRole:
             # Sort by the visible list, not by the repr of a Python list.
-            lang = ", ".join(str(tag) for tag in left_value or [])
-            rang = ", ".join(str(tag) for tag in right_value or [])
+            left_tags = left_value if isinstance(left_value, list) else []
+            right_tags = right_value if isinstance(right_value, list) else []
+            lang = ", ".join(str(tag) for tag in left_tags)
+            rang = ", ".join(str(tag) for tag in right_tags)
         else:
             lang = str(left_value or "")
             rang = str(right_value or "")
@@ -708,8 +718,10 @@ class GameFilterModel(QSortFilterProxyModel):
         except (TypeError, ValueError):
             return lang.lower() < rang.lower()
 
-    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
-        model = self.sourceModel()
+    def filterAcceptsRow(
+        self, source_row: int, source_parent: QModelIndex | QPersistentModelIndex
+    ) -> bool:
+        model = cast("GameListModel", self.sourceModel())
         if model is None:
             return False
         index = model.index(source_row, 0, source_parent)
