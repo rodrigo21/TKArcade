@@ -3,6 +3,8 @@
 import json
 
 from tkarcade import artwork as art
+from tkarcade import artwork_cache as artcache
+from tkarcade import artwork_providers as artprov
 
 
 class _Resp:
@@ -1230,7 +1232,7 @@ def test_igdb_search_uses_the_steam_name(monkeypatch, xdg_env):
     """A Steam game without an IGDB id searches its official name."""
     _igdb_creds()
     _stub(monkeypatch, IGDB_ROUTES)
-    monkeypatch.setattr(art, "steam_app", lambda _appid: {"name": "Hades"})
+    monkeypatch.setattr(artprov, "steam_app", lambda _appid: {"name": "Hades"})
     seen = []
     monkeypatch.setattr(
         art.igdbmod,
@@ -1362,7 +1364,7 @@ def test_vndb_search_returns_candidates(monkeypatch, xdg_env):
 
 def test_vndb_search_uses_the_steam_name(monkeypatch, xdg_env):
     """A Steam game without a VNDB id searches its official name."""
-    monkeypatch.setattr(art, "steam_app", lambda _appid: {"name": "Steins;Gate"})
+    monkeypatch.setattr(artprov, "steam_app", lambda _appid: {"name": "Steins;Gate"})
     monkeypatch.setattr(
         art.vndbmod,
         "search",
@@ -1451,11 +1453,11 @@ def test_provider_order_puts_the_choice_first(xdg_env, monkeypatch):
         calls.append("vndb")
         return {}, "no-vndb-id"
 
-    monkeypatch.setattr(art, "steam_app", lambda _appid: {"name": "Game"})
-    monkeypatch.setattr(art, "fetch_official", fake_steam)
-    monkeypatch.setattr(art, "fetch_sgdb", fake_sgdb)
-    monkeypatch.setattr(art, "fetch_igdb", fake_igdb)
-    monkeypatch.setattr(art, "fetch_vndb", fake_vndb)
+    monkeypatch.setattr(artprov, "steam_app", lambda _appid: {"name": "Game"})
+    monkeypatch.setattr(artprov, "fetch_official", fake_steam)
+    monkeypatch.setattr(artprov, "fetch_sgdb", fake_sgdb)
+    monkeypatch.setattr(artprov, "fetch_igdb", fake_igdb)
+    monkeypatch.setattr(artprov, "fetch_vndb", fake_vndb)
     monkeypatch.setattr(art.vndbmod, "search", lambda _query: [])
     art.fetch_best("620", "igdb", "", ("cover",))
     assert calls == ["igdb", "steam", "sgdb", "vndb"]
@@ -1485,20 +1487,20 @@ def test_manifest_write_survives_a_failed_rename(monkeypatch, xdg_env):
 def test_store_rejects_a_page_served_as_an_image(monkeypatch, xdg_env):
     """A 200 page must not fill the slot, or the kind is never retried."""
     html = b"<!DOCTYPE html><html><body>challenge</body></html>"
-    monkeypatch.setattr(art, "_get", lambda url, *_a, **_k: (html, ""))
+    monkeypatch.setattr(artcache, "_get", lambda url, *_a, **_k: (html, ""))
     assert art._store("local-x", "cover", "https://cdn/x.jpg") is None
     assert art.cached_path("local-x", "cover") is None
     assert art.provider_for("local-x", "cover") == ""
     assert art._missing_kinds("local-x", ("cover",), False) == ["cover"]
     # A real image still lands.
-    monkeypatch.setattr(art, "_get", lambda url, *_a, **_k: (_img("A"), ""))
+    monkeypatch.setattr(artcache, "_get", lambda url, *_a, **_k: (_img("A"), ""))
     assert art._store("local-x", "cover", "https://cdn/x.png") is not None
 
 
 def test_steam_options_mark_the_first_existing_asset(monkeypatch, xdg_env):
     """Steam candidates keep the official order; 404 rows are hidden."""
-    monkeypatch.setattr(art, "steam_app", lambda appid: {"name": "Canon", "icon": "abc"})
-    monkeypatch.setattr(art, "_url_exists", lambda url: "library_600x900_2x" not in url)
+    monkeypatch.setattr(artprov, "steam_app", lambda appid: {"name": "Canon", "icon": "abc"})
+    monkeypatch.setattr(artprov, "_url_exists", lambda url: "library_600x900_2x" not in url)
 
     groups = art.steam_options("480")
 
@@ -1534,7 +1536,7 @@ def test_sgdb_game_options_sort_cap_and_mark(monkeypatch, xdg_env):
         seen.append((game_id, kind, api_key, safe))
         return rows
 
-    monkeypatch.setattr(art, "_sgdb_thumbs", fake_thumbs)
+    monkeypatch.setattr(artprov, "_sgdb_thumbs", fake_thumbs)
     groups = art.sgdb_game_options("7", "KEY", ("cover",), safe=True)
     assert seen == [("7", "cover", "KEY", True)]
     assert len(groups["cover"]) == art.GALLERY_LIMIT
@@ -1594,11 +1596,11 @@ def test_store_kind_copy_duplicates_a_stored_image(xdg_env, tmp_path):
 
 def test_art_gallery_falls_back_to_sgdb_for_a_local_game(monkeypatch, xdg_env):
     """A local game with Steam selected is queried on SteamGridDB by name."""
-    monkeypatch.setattr(art, "steam_options", lambda *_a, **_k: {})
-    monkeypatch.setattr(art, "stored_sgdb_id", lambda appid: "")
-    monkeypatch.setattr(art, "_resolve_sgdb_game", lambda key, names: ("7", "Doom", []))
+    monkeypatch.setattr(artprov, "steam_options", lambda *_a, **_k: {})
+    monkeypatch.setattr(artcache, "stored_sgdb_id", lambda appid: "")
+    monkeypatch.setattr(artprov, "_resolve_sgdb_game", lambda key, names: ("7", "Doom", []))
     monkeypatch.setattr(
-        art,
+        artprov,
         "sgdb_game_options",
         lambda game_id, key, kinds, safe=None: {
             "cover": [{"url": "https://cdn/c.png", "thumb": "https://cdn/c.png", "auto": True}]
@@ -1612,7 +1614,7 @@ def test_art_gallery_falls_back_to_sgdb_for_a_local_game(monkeypatch, xdg_env):
 
 def test_art_gallery_reads_igdb_without_downloading(monkeypatch, xdg_env):
     """The IGDB path returns the candidate rows and the resolved identity."""
-    monkeypatch.setattr(art, "_resolved_igdb_id", lambda gid, draft="": "1")
+    monkeypatch.setattr(artprov, "_resolved_igdb_id", lambda gid, draft="": "1")
     monkeypatch.setattr(
         art.igdbmod,
         "art_options",

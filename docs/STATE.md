@@ -11,11 +11,13 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and sixty-one batches. The latest: a CI
-  coverage floor (measured 81% on the hosted selection; floor 78,
-  a ratchet). Before it: the silent-except audit (write/worker/
-  action failures now log at debug; probes, event filters and the
-  launch-path idiom keep their deliberate pass). Before it: the
+- Landed: one hundred and sixty-two batches. The latest: artwork.py
+  split into transport/cache/providers behind the same facade (the
+  public surface, including the test patch seams, moved with it).
+  Before it: a CI coverage floor (measured 81% on the hosted
+  selection; floor 78, a ratchet). Before it: the silent-except
+  audit (write/worker/action failures now log at debug; probes,
+  event filters and the launch-path idiom keep their deliberate pass). Before it: the
   model roles derive from one table (constants, names-by-id and
   the sort list can no longer drift). Before it: per-game links
   (provider pages append on download; manual rows editable in
@@ -54,7 +56,8 @@ commit; run `/handoff` only when stopping mid-task.
   --changed` and `--qml` (967 passed each) on the links diff,
   `--changed` (236 passed) on the role-table batch and (290 passed)
   on the except-audit batch, and the coverage gate measured 81%
-  locally (floor 78); the 1.3.2 diff ran 964;
+  locally (floor 78), and `--changed` (966 passed) on the artwork
+  split; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
