@@ -45,12 +45,11 @@ Next release, only when the maintainer opens the subject:
 
 Post-1.0; no behaviour change.
 
-- [ ] **Type gate.** Pyright (basic mode) gates 56 modules in CI
-  (`[tool.pyright]` include list; everything except `model.py`,
-  `filter.py`, `graphics.py`, `library_import.py`, `artwork_io.py`
-  and `runtime_service.py`); widen it module by module and tighten
-  the mode as annotations allow. The coverage floor is a ratchet:
-  raise it, never lower it.
+- [ ] **Type gate.** Pyright (basic mode) gates 60 modules in CI
+  (`[tool.pyright]` include list; everything except `model.py` and
+  `filter.py`); widen it module by module and tighten the mode as
+  annotations allow. The coverage floor is a ratchet: raise it,
+  never lower it.
 ## Profiles
 
 - [ ] **Default profile with Runtime/Graphics/Audio.** Named global

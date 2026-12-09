@@ -37,7 +37,7 @@ def _writers() -> set[str]:
     if _WRITERS is None:
         try:
             _WRITERS = {
-                bytes(name).decode().lower() for name in QImageWriter.supportedImageFormats()
+                bytes(name.data()).decode().lower() for name in QImageWriter.supportedImageFormats()
             }
         except Exception:
             _WRITERS = {"png", "jpeg"}
@@ -103,7 +103,7 @@ def decode(data: bytes) -> tuple[QImage | None, str]:
     reader = QImageReader(buffer)
     # Format and frame count are read first: querying the size first makes
     # PySide6 report an empty format afterwards.
-    fmt = bytes(reader.format()).lower()
+    fmt = bytes(reader.format().data()).lower()
     count = reader.imageCount()
     reader.setAutoTransform(True)
     size = reader.size()
@@ -138,7 +138,7 @@ def _encode(image: QImage, fmt: str, quality: int) -> bytes | None:
     if not writer.write(image) or out.size() == 0:
         log.warning("artwork: %s encode failed: %s", fmt, writer.errorString())
         return None
-    return bytes(out.data())
+    return bytes(out.data().data())
 
 
 def _encode_best(image: QImage, kind: str) -> tuple[bytes | None, str]:

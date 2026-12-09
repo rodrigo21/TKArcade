@@ -100,7 +100,9 @@ def installed(prefix: Path) -> dict[str, str]:
     return out
 
 
-def _find_version(kind: str, prefs: object, version: str) -> tuple[str, object]:
+def _find_version(
+    kind: str, prefs: object, version: str
+) -> tuple[str, runtimes.GraphicsVersion | None]:
     """(name tried, version found); only the layer default falls back."""
     game = str(version or "").strip()
     selected = game or selected_version(kind, prefs)
@@ -152,8 +154,10 @@ def install(prefix: Path, layer: str, prefs: object, version: str = "") -> tuple
             return False, [f"{kind}: could not install {src.name}: {e}"]
         copied.append(dest.relative_to(prefix).as_posix())
     marker = read_marker(prefix)
-    layers = marker.get("layers") if isinstance(marker.get("layers"), dict) else {}
-    previous = layers.get(kind) if isinstance(layers.get(kind), dict) else {}
+    raw_layers = marker.get("layers")
+    layers = raw_layers if isinstance(raw_layers, dict) else {}
+    raw_previous = layers.get(kind)
+    previous = raw_previous if isinstance(raw_previous, dict) else {}
     old_files = set(previous.get("files", []) or [])
     layers[kind] = {"version": found.name, "files": sorted(old_files | set(copied))}
     marker = {"version": MARKER_VERSION, "layers": layers}
@@ -171,12 +175,14 @@ def uninstall(prefix: Path, kind: str = "") -> tuple[int, list[str]]:
     touched; anything else in the prefix is left alone.
     """
     marker = read_marker(prefix)
-    layers = marker.get("layers") if isinstance(marker.get("layers"), dict) else {}
+    raw_layers = marker.get("layers")
+    layers = raw_layers if isinstance(raw_layers, dict) else {}
     keys = [kind] if kind else list(layers)
     removed = 0
     warnings: list[str] = []
     for key in keys:
-        entry = layers.get(key) if isinstance(layers.get(key), dict) else {}
+        raw_entry = layers.get(key)
+        entry = raw_entry if isinstance(raw_entry, dict) else {}
         for rel in entry.get("files", []) or []:
             dest = _safe_dest(prefix, str(rel))
             if dest is None:

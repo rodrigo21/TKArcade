@@ -453,9 +453,12 @@ def _lutris_game(
     configpath = row.get("configpath")
     yml_path = _lutris_game_config_path(configpath)
     yml = _read_yaml(yml_path) if yml_path is not None else {}
-    game = yml.get("game") if isinstance(yml.get("game"), dict) else {}
-    system = yml.get("system") if isinstance(yml.get("system"), dict) else {}
-    wine = yml.get("wine") if isinstance(yml.get("wine"), dict) else {}
+    raw_game = yml.get("game")
+    game = raw_game if isinstance(raw_game, dict) else {}
+    raw_system = yml.get("system")
+    system = raw_system if isinstance(raw_system, dict) else {}
+    raw_wine = yml.get("wine")
+    wine = raw_wine if isinstance(raw_wine, dict) else {}
 
     directory = _path(game.get("directory") or row.get("directory"), "", True)
     runner = str(row.get("runner") or "").strip().casefold()

@@ -670,13 +670,13 @@ def ensure_prefix(host, appid: str, target: str = "") -> str:
         cfg = cfgmod.load(appid)
     except Exception as e:
         return f"Could Not Read the Config: {e}"
-    target = cfgmod.prefix_target(appid, cfg)
-    if target is None or (steammod.is_steam_id(appid) and not target.managed):
+    resolved = cfgmod.prefix_target(appid, cfg)
+    if resolved is None or (steammod.is_steam_id(appid) and not resolved.managed):
         return "Set a Custom Prefix Dir First (Steam Creates Its Own)."
     try:
-        target.container.mkdir(parents=True, exist_ok=True)
+        resolved.container.mkdir(parents=True, exist_ok=True)
     except Exception as e:
-        return f"Could Not Create {target.container}: {e}"
+        return f"Could Not Create {resolved.container}: {e}"
     return ""
 
 
@@ -693,6 +693,7 @@ def clear_custom_prefix(host, appid: str) -> str:
     target, error = prefix_to_clear(host, appid, cfg)
     if error:
         return error
+    assert target is not None  # prefix_to_clear pairs a None target with a message
     try:
         resolved = target.resolve()
         home = Path.home().resolve()
@@ -997,7 +998,8 @@ def apply_wine_version(host, appid: str, tool: str) -> str:
 def wine_env(host, cfg) -> tuple[Path, str, object]:
     """(prefix dir, wine binary, Proton install) for a local game."""
     prefs = cfgmod.load_preferences()
-    prefix = cfgmod.prefix_target(cfg.general.appid, cfg, prefs).wineprefix
+    target = cfgmod.prefix_target(cfg.general.appid, cfg, prefs)
+    prefix = target.wineprefix if target is not None else Path("")
     wine = runtimes.wine_binary(cfg.runtime.tool or prefs.wine_default, prefs.wine_versions)
     proton = runtimes.find_proton(cfg.runtime.tool)
     return prefix, wine, proton
