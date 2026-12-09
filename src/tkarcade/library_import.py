@@ -1,3 +1,4 @@
+# pyright: strict
 """Read Lutris and Faugus libraries (GUI-only, read-only on their files).
 
 The readers map the subset both programs share onto a LibraryGame; the
@@ -17,6 +18,7 @@ import sqlite3
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from . import config as cfgmod
 from . import runtimes, xdg
@@ -78,8 +80,8 @@ class LibraryGame:
     steam_appid: str = ""
     store_kind: str = ""
     store_id: str = ""
-    categories: list[str] = field(default_factory=list)
-    env: dict[str, str] = field(default_factory=dict)
+    categories: list[str] = field(default_factory=list[str])
+    env: dict[str, str] = field(default_factory=dict[str, str])
     pre_command: str = ""
     post_command: str = ""
     mangohud: bool = False
@@ -89,7 +91,7 @@ class LibraryGame:
     gamescope: bool = False
     gamescope_args: str = ""
     inhibit_idle: bool = False
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list[str])
     problem: str = ""  # non-empty: no TKArcade launch path
 
 
@@ -270,7 +272,7 @@ def _lutris_game_config_path(configpath: object) -> Path | None:
     return None
 
 
-def _read_yaml(path: Path) -> dict:
+def _read_yaml(path: Path) -> dict[str, object]:
     try:
         import yaml
     except ImportError as e:  # declared dependency; a source tree may lack it
@@ -279,14 +281,17 @@ def _read_yaml(path: Path) -> dict:
         data = yaml.safe_load(path.read_text(encoding="utf-8", errors="replace"))
     except (OSError, yaml.YAMLError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast("dict[str, object]", data) if isinstance(data, dict) else {}
 
 
-def _read_lutris_rows(db: Path) -> tuple[list[dict], dict[int, list[str]]]:
+def _read_lutris_rows(db: Path) -> tuple[list[dict[str, object]], dict[int, list[str]]]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        rows = [dict(row) for row in con.execute("select * from games where installed = 1")]
+        rows = [
+            cast("dict[str, object]", dict(row))
+            for row in con.execute("select * from games where installed = 1")
+        ]
         categories: dict[int, list[str]] = {}
         try:
             query = (
@@ -323,7 +328,7 @@ def _lutris_wine(version: str, conf: dict[str, str], data_dir: Path) -> tuple[st
     return found, note
 
 
-def _lutris_store(row: dict, service: str) -> tuple[str, str, str]:
+def _lutris_store(row: dict[str, object], service: str) -> tuple[str, str, str]:
     """(store kind, store id, Steam AppID) from the DB row."""
     service_id = str(row.get("service_id") or "").strip()
     steam_id = _digits(row.get("steamid"))
@@ -352,7 +357,7 @@ def _lutris_runtime(
     out: LibraryGame,
     runner: str,
     service: str,
-    wine: dict,
+    wine: dict[str, object],
     conf: dict[str, str],
     data_dir: Path,
 ) -> None:
@@ -374,7 +379,7 @@ def _lutris_runtime(
         out.problem = f"Lutris runner {runner or 'unknown'!r} has no TKArcade equivalent"
 
 
-def _gamescope_args(system: dict) -> str:
+def _gamescope_args(system: dict[str, object]) -> str:
     """Gamescope options from a Lutris `system` block, its own order."""
     args: list[str] = []
     mode = str(system.get("gamescope_window_mode") or "").strip()
@@ -419,9 +424,10 @@ def _adapt_overlay_env(game: LibraryGame) -> None:
             env.pop("MANGOHUD_CONFIGFILE", None)
 
 
-def _lutris_system(system: dict, directory: str, out: LibraryGame) -> None:
-    env = system.get("env")
-    if isinstance(env, dict):
+def _lutris_system(system: dict[str, object], directory: str, out: LibraryGame) -> None:
+    env_obj = system.get("env")
+    if isinstance(env_obj, dict):
+        env = cast("dict[str, object]", env_obj)
         for key, value in env.items():
             name = str(key).strip()
             if name:
@@ -444,7 +450,7 @@ def _lutris_system(system: dict, directory: str, out: LibraryGame) -> None:
 
 
 def _lutris_game(
-    row: dict,
+    row: dict[str, object],
     categories: list[str],
     conf: dict[str, str],
     data_dir: Path,
@@ -454,11 +460,11 @@ def _lutris_game(
     yml_path = _lutris_game_config_path(configpath)
     yml = _read_yaml(yml_path) if yml_path is not None else {}
     raw_game = yml.get("game")
-    game = raw_game if isinstance(raw_game, dict) else {}
+    game = cast("dict[str, object]", raw_game) if isinstance(raw_game, dict) else {}
     raw_system = yml.get("system")
-    system = raw_system if isinstance(raw_system, dict) else {}
+    system = cast("dict[str, object]", raw_system) if isinstance(raw_system, dict) else {}
     raw_wine = yml.get("wine")
-    wine = raw_wine if isinstance(raw_wine, dict) else {}
+    wine = cast("dict[str, object]", raw_wine) if isinstance(raw_wine, dict) else {}
 
     directory = _path(game.get("directory") or row.get("directory"), "", True)
     runner = str(row.get("runner") or "").strip().casefold()
@@ -525,7 +531,7 @@ def _lutris_games() -> tuple[list[LibraryGame], str]:
     games: list[LibraryGame] = []
     for row in rows:
         try:
-            game_id = int(row.get("id") or 0)
+            game_id = int(cast("int | float | str", row.get("id") or 0))
         except (TypeError, ValueError):
             game_id = 0
         try:
@@ -567,7 +573,7 @@ def faugus_library_path() -> Path | None:
     return None
 
 
-def _faugus_config() -> dict:
+def _faugus_config() -> dict[str, object]:
     for path in _faugus_paths()[1]:
         if not path.is_file():
             continue
@@ -576,7 +582,7 @@ def _faugus_config() -> dict:
         except (OSError, ValueError):
             continue
         if isinstance(data, dict):
-            return data
+            return cast("dict[str, object]", data)
     return {}
 
 
@@ -591,7 +597,7 @@ def _faugus_steam_runtime(value: object) -> tuple[str, str]:
     return "", f"Steam Linux Runtime {text!r} has no equivalent"
 
 
-def _faugus_runner_name(value: object, config: dict) -> str:
+def _faugus_runner_name(value: object, config: dict[str, object]) -> str:
     name = str(value or "").strip()
     if name == "Default":
         return str(config.get("default-runner") or "").strip()
@@ -632,7 +638,7 @@ def _faugus_proton_path(
 
 
 def _faugus_runner(
-    value: object, config: dict, installs: list[runtimes.ProtonInstall]
+    value: object, config: dict[str, object], installs: list[runtimes.ProtonInstall]
 ) -> tuple[str, str, str, str]:
     """(runtime, tool, steam_runtime, problem) for a Faugus runner field.
 
@@ -679,7 +685,7 @@ def _faugus_env(text: object, notes: list[str]) -> dict[str, str]:
 
 
 def _faugus_runtime(
-    entry: dict, config: dict, installs: list[runtimes.ProtonInstall]
+    entry: dict[str, object], config: dict[str, object], installs: list[runtimes.ProtonInstall]
 ) -> tuple[str, str, str, str, str]:
     """(runtime, tool, steam_runtime, Steam AppID, problem)."""
     runtime, tool, steam_runtime, problem = _faugus_runner(entry.get("runner"), config, installs)
@@ -698,10 +704,10 @@ def _faugus_categories(value: object) -> list[str]:
         value = [value] if value else []
     elif not isinstance(value, list):
         value = []
-    return cfgmod.normalize_categories(value)
+    return cfgmod.normalize_categories(cast("list[object]", value))
 
 
-def _faugus_extra_notes(entry: dict, game: LibraryGame) -> None:
+def _faugus_extra_notes(entry: dict[str, object], game: LibraryGame) -> None:
     for key, label in (
         ("protonfix", "protonfix"),
         ("addapp", "the additional application"),
@@ -717,8 +723,8 @@ def _faugus_extra_notes(entry: dict, game: LibraryGame) -> None:
 
 
 def _faugus_game(
-    entry: dict,
-    config: dict,
+    entry: dict[str, object],
+    config: dict[str, object],
     installs: list[runtimes.ProtonInstall],
     mounts: tuple[tuple[str, str], ...],
 ) -> LibraryGame:
@@ -774,7 +780,9 @@ def _faugus_games() -> tuple[list[LibraryGame], str]:
     installs = runtimes.proton_installs()
     mounts = _mount_table()
     games = [
-        _faugus_game(entry, config, installs, mounts) for entry in data if isinstance(entry, dict)
+        _faugus_game(cast("dict[str, object]", entry), config, installs, mounts)
+        for entry in cast("list[object]", data)
+        if isinstance(entry, dict)
     ]
     games.sort(key=lambda g: g.name.casefold())
     return games, ""
@@ -871,13 +879,13 @@ def to_gameconfig(
 
 @dataclass
 class _Index:
-    appids: set[str] = field(default_factory=set)
-    steam: dict[str, str] = field(default_factory=dict)
-    store: dict[tuple[str, str], str] = field(default_factory=dict)
-    exe: dict[str, list[str]] = field(default_factory=dict)
-    name: dict[str, list[str]] = field(default_factory=dict)
+    appids: set[str] = field(default_factory=set[str])
+    steam: dict[str, str] = field(default_factory=dict[str, str])
+    store: dict[tuple[str, str], str] = field(default_factory=dict[tuple[str, str], str])
+    exe: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    name: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
 
-    def add(self, table: dict, key, appid: str) -> None:
+    def add(self, table: dict[str, list[str]], key: str, appid: str) -> None:
         table.setdefault(key, []).append(appid)
 
 
@@ -958,9 +966,9 @@ def candidates(source: str) -> tuple[list[Candidate], str]:
 
 @dataclass
 class ImportResult:
-    created: list[str] = field(default_factory=list)
-    skipped: list[tuple[str, str]] = field(default_factory=list)
-    notes: dict[str, list[str]] = field(default_factory=dict)
+    created: list[str] = field(default_factory=list[str])
+    skipped: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    notes: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
 
 
 def import_games(

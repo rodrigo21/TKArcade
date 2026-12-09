@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Desktop shortcuts and leftover cleanup for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,13 @@ model as host (the leftoversCleaned signal stays on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from .model import GameListModel
 
 import logging
 import os
@@ -23,13 +32,13 @@ from .. import xdg
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def desktop_dir(host) -> str:
+def desktop_dir(host: GameListModel) -> str:
     """The existing XDG desktop directory, or "" (GUI disables the box)."""
     folder = xdg.user_desktop_dir()
     return os.fspath(folder) if folder is not None else ""
 
 
-def create_shortcut(host, appid: str, in_menu: bool, on_desktop: bool) -> str:
+def create_shortcut(host: GameListModel, appid: str, in_menu: bool, on_desktop: bool) -> str:
     """Write the chosen .desktop entries for a local game."""
     appid = str(appid or "").strip()
     if not appid or steammod.is_steam_id(appid):
@@ -53,13 +62,15 @@ def create_shortcut(host, appid: str, in_menu: bool, on_desktop: bool) -> str:
     return "Shortcut Created: " + " and ".join(os.fspath(t) for t in targets)
 
 
-def create_shortcuts(host, appids, in_menu: bool, on_desktop: bool) -> str:
+def create_shortcuts(
+    host: GameListModel, appids: Iterable[str], in_menu: bool, on_desktop: bool
+) -> str:
     """Write the checked targets for every selected local game."""
     ids = host.localGameIds(appids)
     if not ids:
         return "No Local Games Selected."
     created = 0
-    errors = []
+    errors: list[str] = []
     for appid in ids:
         message = create_shortcut(host, appid, in_menu, on_desktop)
         if message.startswith("Shortcut Created:"):
@@ -71,13 +82,15 @@ def create_shortcuts(host, appids, in_menu: bool, on_desktop: bool) -> str:
     return f"Created {created} Shortcut(s)."
 
 
-def remove_shortcuts(host, appids, in_menu: bool, on_desktop: bool) -> str:
+def remove_shortcuts(
+    host: GameListModel, appids: Iterable[str], in_menu: bool, on_desktop: bool
+) -> str:
     """Delete the checked existing targets for every selected local game."""
     ids = host.localGameIds(appids)
     if not ids:
         return "No Local Games Selected."
     removed = missing = 0
-    errors = []
+    errors: list[str] = []
     for appid in ids:
         gone, absent, error = remove_shortcut_targets(host, appid, in_menu, on_desktop)
         if error:
@@ -94,7 +107,7 @@ def remove_shortcuts(host, appids, in_menu: bool, on_desktop: bool) -> str:
     return "No Shortcut to Remove."
 
 
-def shortcut_state(host, appid: str) -> dict:
+def shortcut_state(host: GameListModel, appid: str) -> dict[str, object]:
     """Which shortcut targets already exist for a local game."""
     appid = str(appid or "").strip()
     if not appid or steammod.is_steam_id(appid):
@@ -111,7 +124,7 @@ def shortcut_state(host, appid: str) -> dict:
     }
 
 
-def shortcut_state_many(host, appids) -> dict:
+def shortcut_state_many(host: GameListModel, appids: Iterable[str]) -> dict[str, object]:
     """Existing shortcut counts across the selected local games."""
     ids = host.localGameIds(appids)
     menu = desktop = 0
@@ -122,7 +135,7 @@ def shortcut_state_many(host, appids) -> dict:
     return {"local": len(ids), "menu": menu, "desktop": desktop}
 
 
-def remove_shortcut(host, appid: str, in_menu: bool, on_desktop: bool) -> str:
+def remove_shortcut(host: GameListModel, appid: str, in_menu: bool, on_desktop: bool) -> str:
     """Delete the chosen existing shortcut entries."""
     removed, missing, error = remove_shortcut_targets(host, appid, in_menu, on_desktop)
     if error:
@@ -135,7 +148,7 @@ def remove_shortcut(host, appid: str, in_menu: bool, on_desktop: bool) -> str:
 
 
 def remove_shortcut_targets(
-    host, appid: str, in_menu: bool, on_desktop: bool
+    host: GameListModel, appid: str, in_menu: bool, on_desktop: bool
 ) -> tuple[int, int, str]:
     appid = str(appid or "").strip()
     if not appid or steammod.is_steam_id(appid):
@@ -156,7 +169,7 @@ def remove_shortcut_targets(
     return removed, missing, ""
 
 
-def migrate_shortcuts(host, old: str, new: str, state: dict) -> None:
+def migrate_shortcuts(host: GameListModel, old: str, new: str, state: dict[str, object]) -> None:
     """Move existing menu/desktop entries to a renamed game ID."""
     if state.get("menu"):
         message = create_shortcut(host, new, True, False)
@@ -172,7 +185,7 @@ def migrate_shortcuts(host, old: str, new: str, state: dict) -> None:
             log.warning("shortcut rename (%s): %s", old, message)
 
 
-def refresh_shortcut_names(host, appid: str) -> None:
+def refresh_shortcut_names(host: GameListModel, appid: str) -> None:
     """Rewrite existing shortcuts after a name edit kept the ID."""
     state = shortcut_state(host, appid)
     if state["menu"]:
@@ -181,7 +194,7 @@ def refresh_shortcut_names(host, appid: str) -> None:
         create_shortcut(host, appid, False, True)
 
 
-def remove_all_shortcuts(host, appid: str) -> None:
+def remove_all_shortcuts(host: GameListModel, appid: str) -> None:
     """Best-effort cleanup when a game leaves the library."""
     try:
         remove_shortcut(host, appid, True, False)
@@ -206,7 +219,7 @@ def shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[
     return targets, ""
 
 
-def shortcut_text(cfg, appid: str) -> str:
+def shortcut_text(cfg: cfgmod.GameConfig, appid: str) -> str:
     import sys
 
     name = (cfg.general.name or appid).replace("\n", " ").strip()
@@ -230,7 +243,13 @@ def shortcut_text(cfg, appid: str) -> str:
     )
 
 
-def leftover_row(host, appid, names, stats, live_prefixes) -> dict | None:
+def leftover_row(
+    host: GameListModel,
+    appid: str,
+    names: dict[str, str],
+    stats: dict[str, histmod.GameStats],
+    live_prefixes: set[str],
+) -> dict[str, object] | None:
     """One cleanup row for an appid, or None when nothing is left."""
     appid = str(appid)
     try:
@@ -273,22 +292,22 @@ def leftover_row(host, appid, names, stats, live_prefixes) -> dict | None:
     }
 
 
-def leftover_names(host) -> dict:
+def leftover_names(host: GameListModel) -> dict[str, str]:
     try:
         return host._all_names()
     except Exception:
         return {}
 
 
-def leftover_stats() -> dict:
+def leftover_stats() -> dict[str, histmod.GameStats]:
     try:
         return histmod.summarize(histmod.parse_log(xdg.log_file()))
     except Exception:
         return {}
 
 
-def leftover_candidates(host, stats: dict) -> set:
-    candidates = set()
+def leftover_candidates(host: GameListModel, stats: Mapping[str, object]) -> set[str]:
+    candidates: set[str] = set()
     legacy_profiles = xdg.app_config_dir() / "profiles"
     try:
         candidates.update(p.name for p in legacy_profiles.iterdir() if p.is_dir())
@@ -314,7 +333,9 @@ def leftover_candidates(host, stats: dict) -> set:
     return candidates
 
 
-def leftover_rows(host, appids=None) -> list:
+def leftover_rows(
+    host: GameListModel, appids: Iterable[str] | None = None
+) -> list[dict[str, object]]:
     """Cleanup rows for the given appids (None = every orphan)."""
     names = leftover_names(host)
     names.update(host._removed_names)
@@ -325,7 +346,7 @@ def leftover_rows(host, appids=None) -> list:
     else:
         candidates = [str(a) for a in appids]
     live_prefixes = host._live_prefixes()
-    rows = []
+    rows: list[dict[str, object]] = []
     for appid in sorted(candidates):
         if appid in live:
             continue
@@ -335,7 +356,7 @@ def leftover_rows(host, appids=None) -> list:
     return rows
 
 
-def orphaned_leftovers(host) -> list:
+def orphaned_leftovers(host: GameListModel) -> list[dict[str, object]]:
     """Profiles, logs and history of games with no live config."""
     try:
         return leftover_rows(
@@ -346,7 +367,7 @@ def orphaned_leftovers(host) -> list:
         return []
 
 
-def leftover_data(host, appids: list) -> list:
+def leftover_data(host: GameListModel, appids: Iterable[str]) -> list[dict[str, object]]:
     """Cleanup rows for just-removed appids (prefix captured before)."""
     try:
         return leftover_rows(host, appids)
@@ -413,7 +434,9 @@ def clean_game_leftovers(appid: str) -> bool:
     return touched
 
 
-def clean_leftovers(host, appids: list, delete_prefixes: bool = False) -> int:
+def clean_leftovers(
+    host: GameListModel, appids: Iterable[str], delete_prefixes: bool = False
+) -> int:
     """Delete profiles, logs, history and (optionally) the prefix.
 
     Prefixes go in a worker; when one is queued the call returns -1

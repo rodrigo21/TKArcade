@@ -703,7 +703,7 @@ class GameListModel(QAbstractTableModel):
         )
 
     @staticmethod
-    def _steam_target(appid: str, gcfg=None, draft: str = "") -> str:
+    def _steam_target(appid: str, gcfg: cfgmod.GameConfig | None = None, draft: str = "") -> str:
         """Numeric Steam AppID for store lookups ("" when the game has none).
 
         A Steam ID derives its AppID. A local game uses the Steam store
@@ -822,7 +822,7 @@ class GameListModel(QAbstractTableModel):
         return date or "—"
 
     @staticmethod
-    def _row_installed(appid: str, gcfg) -> str:
+    def _row_installed(appid: str, gcfg: cfgmod.GameConfig | None) -> str:
         """First-save timestamp, falling back to the config file's birth time."""
         stamp = gcfg.general.installed_at if gcfg is not None else ""
         if not stamp:
@@ -1879,7 +1879,7 @@ class GameListModel(QAbstractTableModel):
         return cleanup_service.create_shortcut(self, appid, in_menu, on_desktop)
 
     @Slot("QVariantList", result="QVariantList")
-    def localGameIds(self, appids) -> list:
+    def localGameIds(self, appids: Iterable[str]) -> list[str]:
         """Selected IDs that are local games (shortcut targets)."""
         return [
             str(appid)
@@ -1972,7 +1972,7 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return ""
 
-    def _draft_cfg(self, appid: str, values) -> cfgmod.GameConfig:
+    def _draft_cfg(self, appid: str, values: dict[str, object] | None) -> cfgmod.GameConfig:
         """Config for the dialog's unsaved state (raises on a load failure)."""
         if appid and cfgmod.game_file(appid).is_file():
             cfg = cfgmod.load(appid)
@@ -2009,26 +2009,26 @@ class GameListModel(QAbstractTableModel):
     def diffDefaults(self, appid: str, values) -> str:
         return library_service.diff_defaults(self, appid, values)
 
-    def _dep_draft(self, appid: str, values) -> object | None:
+    def _dep_draft(self, appid: str, values: dict[str, object] | None) -> cfgmod.GameConfig | None:
         return status_service.dep_draft(self, appid, values)
 
     @staticmethod
-    def _dep_prefix_entry(cfg) -> dict:
+    def _dep_prefix_entry(cfg: cfgmod.GameConfig) -> dict[str, object]:
         return runtime_service.dep_prefix_entry(cfg)
 
     @staticmethod
-    def _dep_path_entries(cfg) -> list[dict]:
+    def _dep_path_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
         return status_service.dep_path_entries(cfg)
 
     @staticmethod
-    def _dep_tool_entries(cfg) -> list[dict]:
+    def _dep_tool_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
         return runtime_service.dep_tool_entries(cfg)
 
     def _dep_steam_entry(self, appid: str, check_steam: bool) -> dict | None:
         return status_service.dep_steam_entry(self, appid, check_steam)
 
     @staticmethod
-    def _steam_options_entry(options: str) -> dict:
+    def _steam_options_entry(options: str) -> dict[str, object]:
         """Launch-options row, warning when Steam would run another build.
 
         Steam expands `tkarcade %command%` through PATH, so a system
@@ -2387,7 +2387,7 @@ class GameListModel(QAbstractTableModel):
         return status_service.clear_all_history(self)
 
     @Slot(list, result=list)
-    def gameNames(self, appids: list) -> list:
+    def gameNames(self, appids: Iterable[str]) -> list[str]:
         """Display names for AppIDs (dialog labels)."""
         names = self._all_names()
         return [names.get(str(a), str(a)) for a in appids]

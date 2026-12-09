@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Category and tag stores for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -6,6 +8,13 @@ model as host (refresh signals stay on the model).
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from .model import GameListModel
+
 import logging
 
 from .. import config as cfgmod
@@ -13,36 +22,36 @@ from .. import config as cfgmod
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def has_tags(host) -> bool:
+def has_tags(host: GameListModel) -> bool:
     return bool(host._tags)
 
 
-def all_categories(host) -> list:
+def all_categories(host: GameListModel) -> list[str]:
     """Every category on record (store plus game tags), sorted."""
     return list(host._categories)
 
 
-def category_icons(host) -> dict:
+def category_icons(host: GameListModel) -> dict[str, str]:
     """Sidebar icon for each category on record (theme icon names)."""
     return dict(host._category_icons)
 
 
-def all_tags(host) -> list:
+def all_tags(host: GameListModel) -> list[str]:
     """Every tag on record, sorted; never a sidebar entry."""
     return list(host._tags)
 
 
-def tag_counts(host) -> dict:
+def tag_counts(host: GameListModel) -> dict[str, int]:
     """How many games carry each tag in use, by label."""
     return dict(host._tag_counts)
 
 
-def tag_colors(host) -> dict:
+def tag_colors(host: GameListModel) -> dict[str, str]:
     """Color per tag on record, by canonical label (`#rrggbb`)."""
     return cfgmod.load_tag_colors()
 
 
-def set_tag_color(host, name: str, color: str) -> str:
+def set_tag_color(host: GameListModel, name: str, color: str) -> str:
     """Set or clear one tag's color; colors never narrow a filter.
 
     No refresh: the tag manager reloads its rows itself, and no other
@@ -66,7 +75,7 @@ def set_tag_color(host, name: str, color: str) -> str:
     return "Color Set." if value else "Color Cleared."
 
 
-def rewrite_tag(host, old: str, target: str) -> int:
+def rewrite_tag(host: GameListModel, old: str, target: str) -> int:
     """Replace one tag in every game carrying it; answer the count."""
     key = old.lower()
     changed = 0
@@ -85,7 +94,7 @@ def rewrite_tag(host, old: str, target: str) -> int:
     return changed
 
 
-def rename_tag(host, oldName: str, newName: str) -> str:
+def rename_tag(host: GameListModel, oldName: str, newName: str) -> str:
     """Rename a tag everywhere; an existing name merges into it.
 
     The store alone is not enough: `refresh()` registers every tag in
@@ -126,7 +135,7 @@ def rename_tag(host, oldName: str, newName: str) -> str:
     return f"Renamed {old} to {target} ({changed} Game(s))."
 
 
-def delete_tag(host, name: str) -> str:
+def delete_tag(host: GameListModel, name: str) -> str:
     """Delete a tag from the store and from every game carrying it.
 
     Removing the store entry alone is not enough: the next refresh
@@ -159,7 +168,7 @@ def delete_tag(host, name: str) -> str:
     return f"Deleted {label} ({changed} Game(s))."
 
 
-def prune_tags(host) -> str:
+def prune_tags(host: GameListModel) -> str:
     """Drop every store name that no game carries."""
     store = cfgmod.load_tags()
     kept = [tag for tag in store if host._tag_counts.get(tag, 0) > 0]
@@ -171,7 +180,7 @@ def prune_tags(host) -> str:
     return f"Removed {removed} Unused Tag(s)."
 
 
-def register_categories(host, names) -> None:
+def register_categories(host: GameListModel, names: Iterable[str]) -> None:
     """Keep the given names in the store so they outlive their tags."""
     wanted = cfgmod.normalize_categories(names)
     if not wanted:
@@ -183,7 +192,7 @@ def register_categories(host, names) -> None:
         cfgmod.save_categories(entries + added)
 
 
-def reload_categories(host, per_game: list[list[str]]) -> None:
+def reload_categories(host: GameListModel, per_game: list[list[str]]) -> None:
     """Names, icons and game counts in the pass `refresh()` already made.
 
     `per_game` holds each game's tags as its row was built, so the
@@ -213,7 +222,7 @@ def reload_categories(host, per_game: list[list[str]]) -> None:
     host._category_icons = {label: icons.get(label.lower(), "folder") for label in labels}
 
 
-def register_tags(host, names) -> None:
+def register_tags(host: GameListModel, names: Iterable[str]) -> None:
     """Keep the given names in the store so they outlive their games."""
     wanted = cfgmod.normalize_tags(names)
     if not wanted:
@@ -225,7 +234,7 @@ def register_tags(host, names) -> None:
         cfgmod.save_tags(entries + added)
 
 
-def reload_tags(host, per_game: list[list[str]]) -> None:
+def reload_tags(host: GameListModel, per_game: list[list[str]]) -> None:
     """Global tags and their counts from the pass `refresh()` made.
 
     `per_game` holds each game's `[metadata] tags` as its row was built.
@@ -249,7 +258,9 @@ def reload_tags(host, per_game: list[list[str]]) -> None:
     host._tag_counts = counts
 
 
-def apply_categories(host, appids, rows) -> str:
+def apply_categories(
+    host: GameListModel, appids: Iterable[str] | None, rows: Iterable[object] | None
+) -> str:
     """Patch every given game's category list from the picker rows."""
     ids = [str(a) for a in appids or []]
     if not ids:
@@ -274,7 +285,9 @@ def apply_categories(host, appids, rows) -> str:
     return f"Updated {count} Game(s)."
 
 
-def apply_tags(host, appids, rows) -> str:
+def apply_tags(
+    host: GameListModel, appids: Iterable[str] | None, rows: Iterable[object] | None
+) -> str:
     """Patch every given game's tag list from the picker rows."""
     ids = [str(a) for a in appids or []]
     if not ids:
@@ -296,7 +309,7 @@ def apply_tags(host, appids, rows) -> str:
     return f"Updated {count} Game(s)."
 
 
-def tag_presence(host, appids) -> dict:
+def tag_presence(host: GameListModel, appids: Iterable[str] | None) -> dict[str, int]:
     """How many of `appids` carry each tag in use, by label."""
     ids = [str(a) for a in appids or []]
     canonical = {
@@ -321,7 +334,7 @@ def tag_presence(host, appids) -> dict:
     return counts
 
 
-def category_presence(host, appids) -> dict:
+def category_presence(host: GameListModel, appids: Iterable[str] | None) -> dict[str, int]:
     """How many of `appids` carry each category in use, by label."""
     ids = [str(a) for a in appids or []]
     canonical = {
@@ -346,17 +359,17 @@ def category_presence(host, appids) -> dict:
     return counts
 
 
-def category_counts(host) -> dict:
+def category_counts(host: GameListModel) -> dict[str, int]:
     """How many games carry each category in use, by label."""
     return dict(host._category_counts)
 
 
-def category_game_rows(host, name: str) -> list:
+def category_game_rows(host: GameListModel, name: str) -> list[dict[str, object]]:
     """Every game and whether it carries `name` (category editor rows)."""
     key = str(name or "").strip().lower()
     ids = cfgmod.list_appids()
     labels = host.gameNames(ids)
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     for appid, label in zip(ids, labels, strict=False):
         try:
             cats = cfgmod.load(appid).general.categories
@@ -368,7 +381,7 @@ def category_game_rows(host, name: str) -> list:
     return rows
 
 
-def set_category_games(host, name: str, appids) -> str:
+def set_category_games(host: GameListModel, name: str, appids: Iterable[str] | None) -> str:
     """Apply `name` to the checked games and strip it from the rest."""
     names = cfgmod.normalize_categories([name])
     if not names:
@@ -398,7 +411,7 @@ def set_category_games(host, name: str, appids) -> str:
     return f"Updated {changed} Game(s)."
 
 
-def set_category_icon(host, name: str, icon: str) -> None:
+def set_category_icon(host: GameListModel, name: str, icon: str) -> None:
     """Set the sidebar icon of a category (creates it when missing)."""
     names = cfgmod.normalize_categories([name])
     if not names:
@@ -416,7 +429,7 @@ def set_category_icon(host, name: str, icon: str) -> None:
     host.refresh()
 
 
-def rewrite_category(host, old: str, target: str) -> int:
+def rewrite_category(host: GameListModel, old: str, target: str) -> int:
     """Replace one category in every game carrying it; answer the count."""
     key = old.lower()
     changed = 0
@@ -435,7 +448,7 @@ def rewrite_category(host, old: str, target: str) -> int:
     return changed
 
 
-def rename_category(host, oldName: str, newName: str) -> str:
+def rename_category(host: GameListModel, oldName: str, newName: str) -> str:
     """Rename a category everywhere; an existing name merges into it.
 
     The store alone is not enough: `refresh()` registers every
@@ -479,7 +492,7 @@ def rename_category(host, oldName: str, newName: str) -> str:
     return f"Renamed {old.name} to {target} ({changed} Game(s))."
 
 
-def delete_category(host, name: str) -> str:
+def delete_category(host: GameListModel, name: str) -> str:
     """Delete a category: drop it from the store and every game."""
     names = cfgmod.normalize_categories([name])
     if not names:
@@ -504,7 +517,7 @@ def delete_category(host, name: str) -> str:
     return f"Deleted {stored} ({changed} Game(s))."
 
 
-def _assignment_rows(rows) -> tuple[dict[str, str], set[str]]:
+def _assignment_rows(rows: Iterable[object] | None) -> tuple[dict[str, str], set[str]]:
     """Split picker rows into labels to add and keys to drop.
 
     A checked row (state 2) reaches every selected game, an unchecked row
@@ -513,14 +526,15 @@ def _assignment_rows(rows) -> tuple[dict[str, str], set[str]]:
     """
     add: dict[str, str] = {}
     drop: set[str] = set()
-    for row in rows or []:
-        if not isinstance(row, dict):
+    for raw_row in rows or []:
+        if not isinstance(raw_row, dict):
             continue
+        row = cast("dict[str, object]", raw_row)
         label = str(row.get("name", "")).strip()
         if not label:
             continue
         try:
-            state = int(row.get("state", 0))
+            state = int(cast("int | float | str", row.get("state", 0)))
         except (TypeError, ValueError):
             continue
         if state >= 2:
@@ -531,7 +545,12 @@ def _assignment_rows(rows) -> tuple[dict[str, str], set[str]]:
     return add, drop
 
 
-def _assign_onto(values, add: dict[str, str], drop: set[str], normalize):
+def _assign_onto(
+    values: Iterable[str],
+    add: dict[str, str],
+    drop: set[str],
+    normalize: Callable[[Iterable[str]], list[str]],
+) -> tuple[list[str], list[str]]:
     """(current, wanted) after the drop and add passes, both normalized."""
     current = normalize(values)
     wanted = [value for value in current if value.lower() not in drop]

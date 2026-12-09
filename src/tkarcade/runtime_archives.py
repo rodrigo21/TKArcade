@@ -590,8 +590,8 @@ def _zstd_stream(path: Path):
         pass
     else:
         zstd_open: Any = zstd.open  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
-        entered: Any = zstd_open(path, "rb")
-        with entered as stream:
+        entered: Any = zstd_open(path, "rb")  # pyright: ignore[reportUnknownVariableType]
+        with entered as stream:  # pyright: ignore[reportUnknownVariableType]
             yield cast("BinaryIO", stream)
         return
     try:

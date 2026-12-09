@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Status probes and play statistics for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,11 @@ model as host (caches, busy sets and signals stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .model import GameListModel
 
 import logging
 import os
@@ -23,7 +30,7 @@ from .runtime_service import _split_args
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def play_stats(host, appid: str) -> dict:
+def play_stats(host: GameListModel, appid: str) -> dict[str, object]:
     """Sessions + total playtime for one game ({} when never played).
 
     The pre-launch menu shows this; both pieces are formatted here so
@@ -38,12 +45,12 @@ def play_stats(host, appid: str) -> dict:
     return {"runs": stats.runs, "total": format_duration(stats.total_dur)}
 
 
-def refresh_display_modes(host, provider: str, output: str) -> None:
+def refresh_display_modes(host: GameListModel, provider: str, output: str) -> None:
     """Backend mode query off the GUI thread; rows via displayModesFinished."""
     threading.Thread(target=dmodes_worker, args=(host, provider, output), daemon=True).start()
 
 
-def display_modes_match(host, a: str, b: str) -> bool:
+def display_modes_match(host: GameListModel, a: str, b: str) -> bool:
     """Same WxH (and rate within 1Hz): the dip-workaround condition."""
     from ..backends import display as dispmod
 
@@ -61,10 +68,10 @@ def display_modes_match(host, a: str, b: str) -> bool:
     )
 
 
-def dmodes_worker(host, provider: str, output: str) -> None:
+def dmodes_worker(host: GameListModel, provider: str, output: str) -> None:
     from ..backends import display as dispmod
 
-    rows = []
+    rows: list[list[object]] = []
     try:
         for num, text, is_current in dispmod.offered_modes(provider, output):
             label = text if num is None else f"{num}: {text}{'' if not is_current else ' ★'}"
@@ -74,7 +81,9 @@ def dmodes_worker(host, provider: str, output: str) -> None:
     host.displayModesFinished.emit(rows)
 
 
-def dep_draft(host, appid: str, values) -> object | None:
+def dep_draft(
+    host: GameListModel, appid: str, values: dict[str, object] | None
+) -> cfgmod.GameConfig | None:
     """Config for the dialog (unsaved) state, or None on any failure."""
     try:
         return host._draft_cfg(appid, values)
@@ -83,9 +92,9 @@ def dep_draft(host, appid: str, values) -> object | None:
         return None
 
 
-def dep_path_entries(cfg) -> list[dict]:
+def dep_path_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
     """custom-exe/pre-hook/post-hook lines; empty fields stay hidden."""
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     for key, command in (
         ("custom_exe", cfg.general.custom_executable),
         ("pre_hook", cfg.pre_post.pre_command),
@@ -104,7 +113,12 @@ def dep_path_entries(cfg) -> list[dict]:
         if os.path.exists(expanded) or shutil.which(first):
             rows.append({"key": key, "kind": "ok", "msg": "hook-ok", "args": [name, first]})
             continue
-        entry = {"key": key, "kind": "warn", "msg": "hook-missing", "args": [name, first]}
+        entry: dict[str, object] = {
+            "key": key,
+            "kind": "warn",
+            "msg": "hook-missing",
+            "args": [name, first],
+        }
         parent = os.path.dirname(expanded)
         if parent and os.path.isdir(parent):
             entry["link"] = parent
@@ -112,7 +126,7 @@ def dep_path_entries(cfg) -> list[dict]:
     return rows
 
 
-def dep_steam_entry(host, appid: str, check_steam: bool) -> dict | None:
+def dep_steam_entry(host: GameListModel, appid: str, check_steam: bool) -> dict[str, object] | None:
     """Steam launch-options line (Steam ids only)."""
     if not steammod.is_steam_id(appid):
         return None
@@ -124,7 +138,9 @@ def dep_steam_entry(host, appid: str, check_steam: bool) -> dict | None:
     return {"key": "steam-options", "kind": "ok", "msg": "steam-unknown"}
 
 
-def dependency_status(host, appid: str, values, check_steam: bool = False) -> list[dict]:
+def dependency_status(
+    host: GameListModel, appid: str, values: dict[str, object] | None, check_steam: bool = False
+) -> list[dict[str, object]]:
     """Widgets Dependency Status lines for the dialog (unsaved) state.
 
     Only the visible lines come back, in the widgets order: the
@@ -139,7 +155,7 @@ def dependency_status(host, appid: str, values, check_steam: bool = False) -> li
     cfg = dep_draft(host, appid, values)
     if cfg is None:
         return []
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     prefix = host._dep_prefix_entry(cfg)
     if prefix:
         rows.append(prefix)
@@ -151,7 +167,7 @@ def dependency_status(host, appid: str, values, check_steam: bool = False) -> li
     return rows
 
 
-def steam_launch_options(host, appid: str, check_steam: bool) -> tuple[str, str]:
+def steam_launch_options(host: GameListModel, appid: str, check_steam: bool) -> tuple[str, str]:
     """(status, options) for the Steam launch options, cached per game.
 
     The probe reads and parses every profile's localconfig.vdf, so a
@@ -173,7 +189,7 @@ def steam_launch_options(host, appid: str, check_steam: bool) -> tuple[str, str]
     return "unknown", ""
 
 
-def request_steam_status(host, appid: str) -> None:
+def request_steam_status(host: GameListModel, appid: str) -> None:
     if appid in host._steam_status_busy:
         return
     host._steam_status_busy.add(appid)
@@ -187,7 +203,7 @@ def request_steam_status(host, appid: str) -> None:
     ).start()
 
 
-def probe_steam_status(host, appid: str) -> tuple[str, str]:
+def probe_steam_status(host: GameListModel, appid: str) -> tuple[str, str]:
     try:
         status, options = steammod.launch_options_status(appid)
     except Exception as e:
@@ -197,7 +213,7 @@ def probe_steam_status(host, appid: str) -> tuple[str, str]:
     return status, options
 
 
-def steam_status_worker(host, appid: str) -> None:
+def steam_status_worker(host: GameListModel, appid: str) -> None:
     probe_steam_status(host, appid)
     host._steam_status_busy.discard(appid)
     try:
@@ -206,7 +222,7 @@ def steam_status_worker(host, appid: str) -> None:
         pass
 
 
-def proton_db_info(host, appid: str, target: str = "") -> dict:
+def proton_db_info(host: GameListModel, appid: str, target: str = "") -> dict[str, object]:
     """Cached ProtonDB tier for the settings dialog ({} without a link).
 
     ``target`` is the unsaved Steam AppID field, so the badge follows
@@ -224,7 +240,7 @@ def proton_db_info(host, appid: str, target: str = "") -> dict:
     return {"tier": tier.title(), "bg": bg, "fg": fg}
 
 
-def open_proton_db(host, appid: str, target: str = "") -> bool:
+def open_proton_db(host: GameListModel, appid: str, target: str = "") -> bool:
     """Open the ProtonDB page for a game with a Steam AppID."""
     try:
         numeric = host._steam_target(appid, None, target)
@@ -239,7 +255,7 @@ def open_proton_db(host, appid: str, target: str = "") -> bool:
         return False
 
 
-def refresh_protondb(host, appid, target: str) -> None:
+def refresh_protondb(host: GameListModel, appid: str, target: str) -> None:
     """Refresh one game's cached tier; failures leave the cache alone."""
     try:
         _data, fresh = pdbmod.cached(appid, target)
@@ -249,7 +265,7 @@ def refresh_protondb(host, appid, target: str) -> None:
         log.debug("protondb refresh(%s) failed: %s", appid, e)
 
 
-def shader_dir(host, appid: str) -> str:
+def shader_dir(host: GameListModel, appid: str) -> str:
     """Shader cache path, or '' when unknown."""
     try:
         target = steammod.shader_dir(appid)
@@ -258,7 +274,7 @@ def shader_dir(host, appid: str) -> str:
     return str(target) if target is not None else ""
 
 
-def shader_size(host, appid: str) -> str:
+def shader_size(host: GameListModel, appid: str) -> str:
     """Cached shader-cache size; a miss walks it in the background.
 
     ``dir_size`` can touch thousands of files, so the context menu must
@@ -271,7 +287,7 @@ def shader_size(host, appid: str) -> str:
     return ""
 
 
-def request_shader_size(host, appid: str) -> None:
+def request_shader_size(host: GameListModel, appid: str) -> None:
     if appid in host._shader_size_busy:
         return
     host._shader_size_busy.add(appid)
@@ -285,7 +301,7 @@ def request_shader_size(host, appid: str) -> None:
     ).start()
 
 
-def shader_size_worker(host, appid: str) -> None:
+def shader_size_worker(host: GameListModel, appid: str) -> None:
     try:
         target = steammod.shader_dir(appid)
         size = steammod.format_size(steammod.dir_size(target)) if target else ""
@@ -299,7 +315,7 @@ def shader_size_worker(host, appid: str) -> None:
         pass
 
 
-def clear_shader_cache(host, appid: str) -> str:
+def clear_shader_cache(host: GameListModel, appid: str) -> str:
     """Delete precompiled shaders (Steam rebuilds) in a worker.
 
     The size and the final message arrive as ``shaderCacheCleared``.
@@ -316,7 +332,7 @@ def clear_shader_cache(host, appid: str) -> str:
     return ""
 
 
-def clear_shader_worker(host, appid: str, target: str) -> None:
+def clear_shader_worker(host: GameListModel, appid: str, target: str) -> None:
     """Delete one shader cache off the GUI thread and report back."""
     try:
         size = steammod.format_size(steammod.dir_size(Path(target)))
@@ -328,7 +344,7 @@ def clear_shader_worker(host, appid: str, target: str) -> None:
     host.shaderCacheCleared.emit(appid, f"Cleared {size} of Shader Cache.")
 
 
-def clear_history(host, appid: str) -> int:
+def clear_history(host: GameListModel, appid: str) -> int:
     """Delete session history for one game; returns sessions removed."""
     try:
         removed = histmod.clear_appid(xdg.log_file(), appid)
@@ -339,7 +355,7 @@ def clear_history(host, appid: str) -> int:
     return int(removed)
 
 
-def clear_all_history(host) -> bool:
+def clear_all_history(host: GameListModel) -> bool:
     """Truncate the session log (bulk "Clear History..."); True on success."""
     try:
         xdg.log_file().write_text("", encoding="utf-8")
@@ -350,7 +366,7 @@ def clear_all_history(host) -> bool:
     return True
 
 
-def history_summary(host) -> list:
+def history_summary(host: GameListModel) -> list[dict[str, object]]:
     """Per-game session aggregates (newest first), for the history view."""
     try:
         names = host._all_names()
@@ -358,7 +374,7 @@ def history_summary(host) -> list:
     except Exception:
         return []
     rows = sorted(stats.values(), key=lambda s: s.last, reverse=True)
-    out = []
+    out: list[dict[str, object]] = []
     for s in rows[:500]:
         try:
             cfg = cfgmod.load(s.appid)

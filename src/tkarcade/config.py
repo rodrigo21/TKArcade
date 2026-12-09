@@ -22,7 +22,10 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 from urllib.parse import urlparse
 
 from . import xdg
@@ -1179,7 +1182,9 @@ def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict]:
     return out
 
 
-def apply_profile_fields(cfg: GameConfig, profile: GameConfig, keys, name: str = "") -> None:
+def apply_profile_fields(
+    cfg: GameConfig, profile: GameConfig, keys: Iterable[str], name: str = ""
+) -> None:
     """Copy only the named fields from a profile; the environment merges."""
     wanted = {str(key).strip() for key in keys or ()}
     applied = False
@@ -1196,7 +1201,9 @@ def apply_profile_fields(cfg: GameConfig, profile: GameConfig, keys, name: str =
         cfg.general.profile = str(name).strip()
 
 
-def apply_profile(cfg: GameConfig, profile: GameConfig, groups, name: str = "") -> None:
+def apply_profile(
+    cfg: GameConfig, profile: GameConfig, groups: Iterable[str], name: str = ""
+) -> None:
     """Copy the selected shareable groups from a global profile into cfg.
 
     Runtime copies only the choice (type/tool/steam runtime); the prefix and
