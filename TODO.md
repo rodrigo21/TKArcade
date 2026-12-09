@@ -47,7 +47,7 @@ Post-1.0; no behaviour change.
 
 - [ ] **Type gate.** Pyright gates every module in CI (basic mode,
   `[tool.pyright]` include list; strict mode per file via
-  `# pyright: strict` directives — twenty-eight modules so far).
+  `# pyright: strict` directives — thirty-one modules so far).
   Widen strict file by file as annotations allow. The coverage
   floor is a ratchet: raise it, never lower it.
 

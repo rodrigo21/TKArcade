@@ -11,13 +11,16 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and eighty-six batches. The latest: strict
-  pyright wave B (ten more modules incl. steam/metadata;
-  annotation cascades and three latent Optional defusals). Before
-  it: strict pyright wave A (fourteen more modules; ~150 annotation
-  fixes, two latent Optional crashes defused). Before it: strict
-  pyright on xdg/gpu/exeicon/history (the pyproject include deduped
-  and its comment refreshed). Before it: the QML cases split into
+- Landed: one hundred and eighty-seven batches. The latest:
+  `launcher.py`, `filter.py` and `model.py` join the strict gate
+  (role declarations, Qt override signatures widened to the stubs,
+  roleNames returning QByteArray). Before it: strict pyright wave
+  B (ten more modules incl. steam/metadata; annotation cascades
+  and three latent Optional defusals). Before it: strict pyright
+  wave A (fourteen more modules; ~150 annotation fixes, two latent
+  Optional crashes defused). Before it: strict pyright on
+  xdg/gpu/exeicon/history (the pyproject include deduped and its
+  comment refreshed). Before it: the QML cases split into
   shell/settings/metadata/tags/artwork/dialogs files plus a helpers
   module (213 cases; the driver collects from every
   kirigami_qml_cases*.py). Before it:
@@ -124,7 +127,7 @@ commit; run `/handoff` only when stopping mid-task.
   cleanup- and editor-service batches, and pyright reports 0 errors
   on the widened leaf set (all 62 modules), the split model
   tests pass (227) and the QML driver passes all 213 cases from the
-  split files, and strict pyright is clean on twenty-eight modules;
+  split files, and strict pyright is clean on thirty-one modules;
   the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The

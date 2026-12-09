@@ -498,7 +498,7 @@ class GameListModel(QAbstractTableModel):
         return row[cols[role]] if role in cols else None
 
     @Slot(int, result="QVariantMap")
-    def rowData(self, row: int) -> dict:
+    def rowData(self, row: int) -> dict[str, object]:
         """Display roles for one source row (feeds the proxy rowData)."""
         keys = (
             "gameId",
@@ -1128,7 +1128,7 @@ class GameListModel(QAbstractTableModel):
         return store_service.category_icons(self)
 
     @Slot(result=list)
-    def allTags(self) -> list:
+    def allTags(self) -> list[str]:
         return store_service.all_tags(self)
 
     @Slot(result="QVariantMap")
@@ -2815,7 +2815,7 @@ class GameListModel(QAbstractTableModel):
         )
 
     @Slot(str, result=list)
-    def gameIssues(self, appid: str) -> list:
+    def gameIssues(self, appid: str) -> list[str]:
         """Cached validation issues (powers the issues-only filter)."""
         return [message for _severity, message in self._issue_report(appid)]
 

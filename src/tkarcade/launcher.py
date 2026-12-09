@@ -1,3 +1,4 @@
+# pyright: strict
 """tkarcade CLI: Steam -> tkarcade %command% -> game.
 
 Pipeline:
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import TypedDict
 
 from . import config as cfgmod
 from . import graphics as graphicsmod
@@ -277,7 +279,14 @@ def swap_native_executable(game_cmd: list[str], custom: str) -> list[str]:
     return [custom, *game_cmd[1:]]
 
 
-def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> dict:
+class _RuntimePaths(TypedDict):
+    prefix: Path | None
+    wine: str | None
+    proton: runtimes.ProtonInstall | None
+    prefs: cfgmod.Preferences
+
+
+def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> _RuntimePaths:
     """Resolved Wine/UMU paths: prefix, wine binary, Proton install, prefs.
 
     ``runtime.tool`` is one key whose meaning depends on the environment:
@@ -313,7 +322,7 @@ def _local_argv(cfg: cfgmod.GameConfig, game_cmd: list[str]) -> list[str]:
     return [exe, *tail]
 
 
-def _wrap_local_runtime(cmd: list[str], environment: str, runtime: dict) -> list[str]:
+def _wrap_local_runtime(cmd: list[str], environment: str, runtime: _RuntimePaths) -> list[str]:
     """Prefix a local Windows argv with wine or umu-run, or abort loudly."""
     if environment == "wine":
         wine = runtime.get("wine") or ""
@@ -350,7 +359,7 @@ def _game_argv(
     cfg: cfgmod.GameConfig,
     game_cmd: list[str],
     environment: str,
-    runtime: dict | None = None,
+    runtime: _RuntimePaths | None = None,
     steam_runtime: str = "",
 ) -> tuple[list[str], list[str]]:
     """Game argv: custom executable swapped in, plus configured launch args."""
@@ -367,7 +376,8 @@ def _game_argv(
             )
     else:
         cmd = _local_argv(cfg, game_cmd)
-        cmd = _wrap_local_runtime(cmd, environment, runtime or {})
+        assert runtime is not None  # build_final_command sets it for wine/umu
+        cmd = _wrap_local_runtime(cmd, environment, runtime)
     extra_args = (cfg.general.launch_args or "").strip()
     if extra_args:
         # split_args never raises: unbalanced quotes fall back to plain
@@ -451,7 +461,7 @@ def _apply_wrappers(
     return cmd, warnings
 
 
-def _force_xwayland(env: dict) -> list[str]:
+def _force_xwayland(env: dict[str, str]) -> list[str]:
     """Force XWayland for rt-upscaler (it only handles X11/XWayland windows)."""
     was_wayland = env.get("PROTON_ENABLE_WAYLAND", "").strip() == "1"
     env["PROTON_ENABLE_WAYLAND"] = "0"
@@ -460,7 +470,7 @@ def _force_xwayland(env: dict) -> list[str]:
     return []
 
 
-def _debug_env(env: dict, cfg: cfgmod.GameConfig, environment: str) -> None:
+def _debug_env(env: dict[str, str], cfg: cfgmod.GameConfig, environment: str) -> None:
     """PROTON_LOG / PROTON_LOG_DIR / WINEDEBUG toggles."""
     if cfg.debug.proton_log and environment in ("proton", "umu"):
         env["PROTON_LOG"] = "1"
@@ -484,7 +494,7 @@ def _steam_runtime_for(cfg: cfgmod.GameConfig, environment: str) -> str:
     return cfgmod.normalize_steam_runtime(cfg.runtime.steam_runtime)
 
 
-def _steam_runtime_env(env: dict, cfg: cfgmod.GameConfig, steam_runtime: str) -> None:
+def _steam_runtime_env(env: dict[str, str], cfg: cfgmod.GameConfig, steam_runtime: str) -> None:
     """PROTONPATH/GAMEID for a local native game inside a Steam Linux Runtime.
 
     umu's passthrough tool takes the runtime name from PROTONPATH and GAMEID
@@ -497,12 +507,47 @@ def _steam_runtime_env(env: dict, cfg: cfgmod.GameConfig, steam_runtime: str) ->
     env["GAMEID"] = f"tkarcade-{cfg.general.appid.strip() or 'native'}"
 
 
+def _local_runtime_env(
+    env: dict[str, str], cfg: cfgmod.GameConfig, environment: str, runtime: _RuntimePaths
+) -> list[str]:
+    """WINEPREFIX, PROTONPATH and graphics-layer env for a Wine/umu run."""
+    warnings: list[str] = []
+    # WINEPREFIX: per-game base, else <prefix_base>/<stem>.
+    prefix_path = runtime["prefix"]
+    if prefix_path is not None:
+        env["WINEPREFIX"] = str(prefix_path)
+    proton = runtime.get("proton")
+    if environment == "umu" and proton is not None:
+        env["PROTONPATH"] = str(proton.path)
+    # umu runs a Proton that already ships DXVK and vkd3d: [graphics]
+    # is ignored there, and the all-off call only neutralizes a layer
+    # an earlier install copied into that prefix.
+    if prefix_path is not None:
+        layer_env, w = graphicsmod.launch_env(
+            prefix_path,
+            cfg.graphics.dxvk if environment == "wine" else False,
+            cfg.graphics.vkd3d if environment == "wine" else "",
+            runtime.get("prefs"),
+            cfg.graphics.dxvk_version if environment == "wine" else "",
+            cfg.graphics.vkd3d_version if environment == "wine" else "",
+        )
+        warnings += w
+        for key, value in layer_env.items():
+            if key in env:
+                warnings.append(
+                    f"{key} is set by the game environment; graphics layer override skipped"
+                )
+                continue
+            env[key] = value
+    return warnings
+
+
 def _build_env(
     cfg: cfgmod.GameConfig,
     environment: str,
-    runtime: dict | None = None,
+    runtime: _RuntimePaths | None = None,
     steam_runtime: str = "",
-) -> tuple[dict, list[str]]:
+) -> tuple[dict[str, str], list[str]]:
     """Environment for the game: config vars, wrapper bits, debug toggles."""
     warnings: list[str] = []
     env = dict(cfg.env.vars)
@@ -520,30 +565,7 @@ def _build_env(
         if target is not None and "STEAM_COMPAT_DATA_PATH" not in env:
             env["STEAM_COMPAT_DATA_PATH"] = str(target.container)
     elif environment in ("wine", "umu") and runtime:
-        # WINEPREFIX: per-game base, else <prefix_base>/<stem>.
-        env["WINEPREFIX"] = str(runtime["prefix"])
-        proton = runtime.get("proton")
-        if environment == "umu" and proton is not None:
-            env["PROTONPATH"] = str(proton.path)
-        # umu runs a Proton that already ships DXVK and vkd3d: [graphics]
-        # is ignored there, and the all-off call only neutralizes a layer
-        # an earlier install copied into that prefix.
-        layer_env, w = graphicsmod.launch_env(
-            runtime["prefix"],
-            cfg.graphics.dxvk if environment == "wine" else False,
-            cfg.graphics.vkd3d if environment == "wine" else "",
-            runtime.get("prefs"),
-            cfg.graphics.dxvk_version if environment == "wine" else "",
-            cfg.graphics.vkd3d_version if environment == "wine" else "",
-        )
-        warnings += w
-        for key, value in layer_env.items():
-            if key in env:
-                warnings.append(
-                    f"{key} is set by the game environment; graphics layer override skipped"
-                )
-                continue
-            env[key] = value
+        warnings += _local_runtime_env(env, cfg, environment, runtime)
     fps = max(0, int(cfg.mangohud.fps_limit or 0))
     if cfg.mangohud.enable and fps > 0:
         prior = env.get("MANGOHUD_CONFIG", "").strip()
@@ -556,7 +578,7 @@ def build_final_command(
     game_cmd: list[str],
     wrap_rc_file: str = "",
     runtime_type: str = "",
-) -> tuple[list[str], dict, list[str]]:
+) -> tuple[list[str], dict[str, str], list[str]]:
     """Assemble the launch argv and extra environment for one game.
 
     `runtime_type` overrides the config type (the launcher passes the
@@ -720,7 +742,7 @@ def _runtime_issues(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]
     if environment == "wine":
         wine = runtimes.wine_binary(eff.runtime.tool or prefs.wine_default, prefs.wine_versions)
         return [] if wine else [("error", f"{appid}: wine binary not found (see Preferences)")]
-    issues = []
+    issues: list[tuple[str, str]] = []
     if not shutil.which("umu-run"):
         issues.append(("error", f"{appid}: umu-run not found in PATH (install umu-launcher)"))
     if runtimes.find_proton(eff.runtime.tool) is None:
@@ -740,7 +762,7 @@ def _graphics_issue(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]
     if not kinds:
         return []
     prefs = cfgmod.load_preferences()
-    issues = []
+    issues: list[tuple[str, str]] = []
     for kind in kinds:
         game_version = eff.graphics.dxvk_version if kind == "dxvk" else eff.graphics.vkd3d_version
         selected = graphicsmod.selected_version(kind, prefs, game_version)
@@ -764,7 +786,7 @@ def _graphics_issue(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]
 
 def _exe_issues(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]:
     """Hook, custom prefix and custom executable binaries that are missing."""
-    issues = []
+    issues: list[tuple[str, str]] = []
     # A failed pre hook aborts (exit 12); the post hook only notifies.
     for label, command, severity, shell in (
         ("pre_command", eff.pre_post.pre_command, "error", eff.pre_post.run_in_shell),
@@ -845,7 +867,7 @@ def validate_issues(appid: str) -> list[tuple[str, str]]:
     if prefix:
         return prefix
     eff = cfgmod.load_effective(appid)  # what would actually launch
-    issues = []
+    issues: list[tuple[str, str]] = []
     install_issue = _install_issue(appid)
     if install_issue:
         issues.append(("error", install_issue))
@@ -1456,7 +1478,7 @@ def _prepare_launch(
 
 def _final_command(
     appid: str, cfg: cfgmod.GameConfig, game_cmd: list[str], rc_file: str
-) -> tuple[int, list[str], dict, list[str]]:
+) -> tuple[int, list[str], dict[str, str], list[str]]:
     """Build the launch argv/env. A non-zero code means "return it as-is"."""
     runtime = effective_runtime(appid, cfg, game_cmd)
     if runtime and not cfgmod.normalize_runtime(cfg.runtime.type):
@@ -1502,7 +1524,7 @@ def _final_command(
 
 
 def _pre_hook(
-    appid: str, cfg: cfgmod.GameConfig, extra_env: dict, final_cmd: list[str]
+    appid: str, cfg: cfgmod.GameConfig, extra_env: dict[str, str], final_cmd: list[str]
 ) -> int | None:
     """Run the pre-launch hook. Returns exit 12 when it fails and aborts."""
     if not cfg.pre_post.pre_command.strip():
@@ -1527,7 +1549,7 @@ def _pre_hook(
     return 12
 
 
-def _post_hook(appid: str, cfg: cfgmod.GameConfig, extra_env: dict) -> None:
+def _post_hook(appid: str, cfg: cfgmod.GameConfig, extra_env: dict[str, str]) -> None:
     """Run the post-exit hook (never aborts, only notifies)."""
     if not cfg.pre_post.post_command.strip():
         return
@@ -1554,7 +1576,11 @@ def _ensure_proton_log_dir(appid: str, cfg: cfgmod.GameConfig) -> None:
 
 
 def _run_game_process(
-    appid: str, cfg: cfgmod.GameConfig, final_cmd: list[str], extra_env: dict, rc_file: str
+    appid: str,
+    cfg: cfgmod.GameConfig,
+    final_cmd: list[str],
+    extra_env: dict[str, str],
+    rc_file: str,
 ) -> tuple[bool, int]:
     """Run the game. Returns (failed to start, exit code).
 
@@ -1601,7 +1627,7 @@ def _game_body(
     cfg: cfgmod.GameConfig,
     game_cmd: list[str],
     final_cmd: list[str],
-    extra_env: dict,
+    extra_env: dict[str, str],
     rc_file: str,
 ) -> int:
     """pre hook -> game -> post hook, plus logging and notifications."""
@@ -1639,7 +1665,7 @@ def _run_game(
     cfg: cfgmod.GameConfig,
     game_cmd: list[str],
     final_cmd: list[str],
-    extra_env: dict,
+    extra_env: dict[str, str],
     rc_file: str,
 ) -> int:
     """Run the pipeline with display/audio/nightlight restore guaranteed."""
