@@ -11,7 +11,9 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and fifty-four batches. The latest: Ctrl+F focuses
+- Landed: one hundred and fifty-five batches. The latest: the library
+  sidebar's itch.io origin filter stays selected (the filter whitelist
+  dropped the key and fell back to All Games). Before it: Ctrl+F focuses
   the library filter again, an itch installer whose receipt lists only
   an archive finds the extracted executable,
   and `itch-bin` is an optional Arch dependency. Before it: the pt_BR
@@ -36,7 +38,9 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (964 passed) on the 1.3.2 diff;
+- Verified: the itch source filter case and `scripts/check.sh --changed`
+  (234 passed) pass; `scripts/check.sh --qml` (964 passed) on the 1.3.2
+  diff;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

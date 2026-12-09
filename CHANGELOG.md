@@ -3,6 +3,12 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- The library sidebar's itch.io origin filter stays selected; the
+  filter whitelist dropped the key and fell back to All Games.
+
 ## [1.3.2] - 2026-12-08
 
 ### Fixed

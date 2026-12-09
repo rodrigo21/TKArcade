@@ -666,7 +666,12 @@ def test_sort_persists_across_models(qgui_app, xdg_env):
 def test_filter_model_source_and_text(qgui_app, xdg_env):
     from tkarcade.gui.model import GameFilterModel, GameListModel
 
-    for appid, name in (("steam-213", ""), ("local-doom", "Doom"), ("local-quake", "Quake")):
+    for appid, name in (
+        ("steam-213", ""),
+        ("local-doom", "Doom"),
+        ("local-quake", "Quake"),
+        ("itch-fjords", "Fjords"),
+    ):
         cfg = C.GameConfig()
         cfg.general.appid = appid
         cfg.general.name = name
@@ -680,9 +685,11 @@ def test_filter_model_source_and_text(qgui_app, xdg_env):
             proxy.data(proxy.index(i, 0), GameListModel.IdRole) for i in range(proxy.rowCount())
         )
 
-    assert shown() == ["local-doom", "local-quake", "steam-213"]
+    assert shown() == ["itch-fjords", "local-doom", "local-quake", "steam-213"]
     proxy.sourceKey = "local"
     assert shown() == ["local-doom", "local-quake"]
+    proxy.sourceKey = "itch"
+    assert shown() == ["itch-fjords"]
     proxy.sourceKey = "steam"
     assert shown() == ["steam-213"]
     proxy.sourceKey = "all"
@@ -691,7 +698,7 @@ def test_filter_model_source_and_text(qgui_app, xdg_env):
     proxy.textQuery = "LOCAL-"
     assert shown() == ["local-doom", "local-quake"]
     proxy.textQuery = ""
-    assert shown() == ["local-doom", "local-quake", "steam-213"]
+    assert shown() == ["itch-fjords", "local-doom", "local-quake", "steam-213"]
 
 
 def test_tags_store_and_filter(qgui_app, xdg_env):

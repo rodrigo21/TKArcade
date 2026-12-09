@@ -7501,7 +7501,7 @@ class GameFilterModel(QSortFilterProxyModel):
         return self._source
 
     def _set_source(self, key: str) -> None:
-        key = key if key in ("all", "steam", "local") else "all"
+        key = key if key in ("all", "steam", "local", "itch") else "all"
         if key != self._source:
             self._source = key
             self.invalidate()
