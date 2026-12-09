@@ -5714,7 +5714,7 @@ class GameListModel(QAbstractTableModel):
             resolved = target.container.resolve()
         except Exception:
             return None
-        if steammod.origin(appid) == "steam" and "compatdata" in resolved.parts:
+        if steammod.is_steam_id(appid) and "compatdata" in resolved.parts:
             return None
         return resolved if resolved.is_dir() else None
 

@@ -490,10 +490,14 @@ class ArtworkConfig:
     provider: str = ""  # "" = global preference, else steam|sgdb|igdb|vndb
 
 
+#: Artwork providers a game or the global preference may name.
+ARTWORK_PROVIDERS = ("steam", "sgdb", "igdb", "vndb")
+
+
 def normalize_artwork_provider(value: object) -> str:
     """Per-game artwork provider: "" (global), "steam", "sgdb", "igdb" or "vndb"."""
     text = str(value or "").strip().lower()
-    return text if text in ("steam", "sgdb", "igdb", "vndb") else ""
+    return text if text in ARTWORK_PROVIDERS else ""
 
 
 #: Sidebar width bounds, in grid units: Kirigami's drawer minimum is 8
@@ -1991,9 +1995,7 @@ def load_preferences() -> Preferences:
     out.igdb_client_id = str(ui.get("igdb_client_id", "") or "").strip()
     out.igdb_client_secret = str(ui.get("igdb_client_secret", "") or "").strip()
     artwork_source = str(ui.get("artwork_source", "steam") or "steam").strip()
-    out.artwork_source = (
-        artwork_source if artwork_source in ("steam", "sgdb", "igdb", "vndb") else "steam"
-    )
+    out.artwork_source = artwork_source if artwork_source in ARTWORK_PROVIDERS else "steam"
     out.artwork_format = normalize_artwork_format(ui.get("artwork_format", "auto"))
     out.artwork_quality = clean_artwork_quality(ui.get("artwork_quality", 85))
     out.hide_explicit_artwork = _as_bool(ui.get("hide_explicit_artwork", False), False)
@@ -2279,7 +2281,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "igdb_client_id": prefs.igdb_client_id,
             "igdb_client_secret": prefs.igdb_client_secret,
             "artwork_source": prefs.artwork_source
-            if prefs.artwork_source in ("steam", "sgdb", "igdb", "vndb")
+            if prefs.artwork_source in ARTWORK_PROVIDERS
             else "steam",
             "artwork_format": normalize_artwork_format(prefs.artwork_format),
             "artwork_quality": clean_artwork_quality(prefs.artwork_quality),
