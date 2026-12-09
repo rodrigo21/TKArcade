@@ -508,6 +508,8 @@ and opens the settings with the executable, runtime and `[store]`
 identity already filled. It reads the app's database read-only and never
 downloads, installs or updates a game; an unconfigured game gets an
 `itch-<slug>` ID and a managed prefix under `<prefix_base>/itch/`.
+Without the app the list reports that its database was not found;
+already configured games keep launching.
 
 **Import…** reads an export tarball, a Lutris or Faugus library,
 SteamTinkerLaunch configs, or the predecessor project.

@@ -337,15 +337,6 @@ Kirigami.Page {
         onActivated: gamesPage.viewMode = "cards"
     }
     Shortcut {
-        objectName: "searchShortcut"
-        sequence: "Ctrl+F"
-        onActivated: {
-            if (gamesPage.searchFieldItem !== null) {
-                gamesPage.searchFieldItem.forceActiveFocus()
-            }
-        }
-    }
-    Shortcut {
         objectName: "reloadShortcut"
         sequence: "F5"
         onActivated: gameModel.reload()

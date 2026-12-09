@@ -58,6 +58,9 @@ Java and HTML entries map to the existing launch paths; HTML opens the
 local file in the browser and may need the itch app for games that rely
 on its embedded web runtime.
 
+The itch.io app is optional. Without it the source reports that its
+database was not found; a game already configured still launches.
+
 ## Local games
 
 **Add → Local** keeps the game's own origin. `[runtime] type` is

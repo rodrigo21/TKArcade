@@ -4545,7 +4545,8 @@ def test_filtered_empty_state_clears_filters(qgui_app, xdg_env):
 
 def test_library_shortcuts(qgui_app, xdg_env):
     """The filter, reload and Preferences shortcuts are wired."""
-    from PySide6.QtCore import QObject
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtTest import QTest
 
     from tkarcade import config as C
 
@@ -4557,7 +4558,6 @@ def test_library_shortcuts(qgui_app, xdg_env):
     C.save(cfg)
     win, engine, _proxy, warnings = _load_main(qgui_app)
     for name, sequence in (
-        ("searchShortcut", "Ctrl+F"),
         ("reloadShortcut", "F5"),
         ("prefsShortcut", "Ctrl+,"),
     ):
@@ -4566,6 +4566,10 @@ def test_library_shortcuts(qgui_app, xdg_env):
         assert shortcut.property("sequence") == sequence
     page = win.findChild(QObject, "gamesPage")
     assert page.property("searchFieldItem") is not None
+    # Kirigami's SearchField owns Ctrl+F; a second shortcut made it ambiguous.
+    QTest.keyClick(win, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    focus = win.property("activeFocusItem")
+    assert focus is not None and focus.objectName() == "searchField"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

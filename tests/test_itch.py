@@ -262,6 +262,25 @@ def test_receipt_prefers_html_entry_point(xdg_env):
     assert games[0].target == "web/index.html"
 
 
+def test_scan_finds_the_exe_behind_an_archive_receipt(xdg_env, monkeypatch):
+    home = Path(xdg_env["home"])
+    base = home / "Games" / "archive-game"
+    install = base / "Archive_Game"
+    install.mkdir(parents=True)
+    (install / "Archive Game.exe").write_text("")
+    (install / "UnityCrashHandler32.exe").write_text("")
+    _receipt(base, ["Archive_Game_1.0.rar"])
+    row = _cave(23, title="Archive Game", folder="archive-game", base=str(base), candidates=[])
+    _write_db(home, [row])
+    monkeypatch.setattr(I.runtimes, "wine_path", lambda: "/usr/bin/wine")
+
+    games, _hint = I.list_games()
+    game = games[0]
+    assert game.target == "Archive_Game/Archive Game.exe"
+    assert game.kind == "windows"
+    assert game.problem == ""
+
+
 def test_duplicate_caves_are_deduped(xdg_env):
     home = Path(xdg_env["home"])
     row = _cave(19, title="Once", folder="once")

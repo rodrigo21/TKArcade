@@ -13,6 +13,7 @@ checkdepends=('python-pytest')
 optdepends=('gamemode: Feral GameMode support'
             'gamescope: Gamescope session support'
             'mangohud: MangoHud overlay support'
+            'itch-bin: itch.io library discovery in Add Game (AUR)'
             'ludusavi: save backup and restore support (AUR)'
             'protontricks: winetricks verbs support'
             'linux-rt-upscaler: real-time upscaling support (local package)'

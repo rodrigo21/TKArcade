@@ -7,11 +7,14 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.3.1 is released and pushed; the tree is clean.
+- Branch: `main`; the 1.3.2 fixes are landed and the tree is clean.
 - Released: `v1.3.1` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.1.AppImage`; `v1.3.0` keeps
   its release.
-- Landed: one hundred and fifty-three batches. The latest: the pt_BR
+- Landed: one hundred and fifty-four batches. The latest: Ctrl+F focuses
+  the library filter again, an itch installer whose receipt lists only
+  an archive finds the extracted executable (Archive Game),
+  and `itch-bin` is an optional Arch dependency. Before it: the pt_BR
   catalog is recompiled, the wrapper line and About text are translated,
   and the display-check profile seeds real artwork in the cache. The
   runbook now describes the six-tab dialog, Search Data, the current tray
@@ -33,19 +36,18 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (963 passed) on the 1.3.1 diff;
-  both 1.3.1 `makepkg` `check()` runs passed the same suite; the AppImage
-  reports `1.3.1`. A real-display pass confirmed the six-tab settings
-  layout, the category sidebar, the Add Game itch.io list, the seeded
-  artwork and the pt_BR strings. The remaining interactive items (tray
+- Verified: `scripts/check.sh --qml` (964 passed) on the 1.3.2 diff.
+  The itch reader now resolves `Archive Game` to its Unity exe
+  with the Wine runtime; the offscreen QML case presses Ctrl+F and checks
+  the search field focus. The remaining interactive display items (tray
   placement, drag/resize, audio, blur, VNDB release, long combos, views
   and memory) are still owed. Ruff and formatting clean. Venv refreshed
-  after the merge and release. Hosted CI covers lint plus the non-GUI
-  suite on 3.12 and 3.14.
-- Next: finish the interactive real-display items from
-  `docs/runbooks/real-display-checks.md`. The Default carrying
-  Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
-  3.0, only if another operating system is supported; Epic/GOG is 2.0.
+  after the merge. Hosted CI covers lint plus the non-GUI suite on 3.12
+  and 3.14.
+- Next: run the v1.3.2 release pass (tag, stable and `-git` packages,
+  AppImage, GitHub release). The Default carrying Runtime/Graphics/Audio
+  stays a `TODO.md` item. Playnite is parked for 3.0, only if another
+  operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. #19 (role constants): the `ROLE_NAMES`
   drift was fixed; the single-table refactor is the TODO item. Tag

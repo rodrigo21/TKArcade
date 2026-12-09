@@ -11,6 +11,7 @@ import gzip
 import json
 import logging
 import os
+import re
 import shlex
 import shutil
 import sqlite3
@@ -161,6 +162,53 @@ def _receipt_candidate(files: list[str], base: str) -> tuple[str, str]:
     return "", ""
 
 
+#: An installer-only receipt lists the archive, not the extracted files.
+#: Scanning is the last resort, bounded so a huge game tree stays cheap.
+_SCAN_DEPTH = 4
+_SCAN_ORDER = (
+    (".sh", "script"),
+    (".appimage", "executable"),
+    (".jar", "jar"),
+    (".exe", "windows"),
+    (".html", "html"),
+    (".htm", "html"),
+)
+_SCAN_HELPER = re.compile(
+    r"^(unitycrashhandler|unins|uninstall|vc_?redist|dxsetup|setup|install|crashreport)",
+    re.IGNORECASE,
+)
+
+
+def _scan_candidate(base: str) -> tuple[str, str]:
+    """Find a launch file in an install whose receipt lists only an archive."""
+    if not base or not os.path.isdir(base):
+        return "", ""
+    ranks = {suffix: rank for rank, (suffix, _flavor) in enumerate(_SCAN_ORDER)}
+    best: tuple[tuple, str, str] | None = None
+    for root, dirs, files in os.walk(base):
+        depth = os.path.relpath(root, base).count(os.sep) if root != base else 0
+        dirs[:] = [
+            name for name in dirs if not name.startswith(".") and name.casefold() != "__macosx"
+        ]
+        if depth >= _SCAN_DEPTH:
+            dirs[:] = []
+        for name in files:
+            suffix = os.path.splitext(name.lower())[1]
+            flavor = next((f for s, f in _SCAN_ORDER if s == suffix), "")
+            if not flavor or name.startswith("."):
+                continue
+            if suffix == ".exe" and _SCAN_HELPER.match(name):
+                continue
+            rel = os.path.relpath(os.path.join(root, name), base)
+            index_bonus = 0 if os.path.basename(name).lower() in _HTML_NAMES else 1
+            key = (ranks[suffix], depth, index_bonus, rel.casefold())
+            if best is None or key < best[0]:
+                best = (key, rel, flavor)
+    if best is None:
+        return "", ""
+    return best[1], best[2]
+
+
 def _kind(flavor: str, rel: str) -> str:
     suffix = os.path.splitext(rel.lower())[1]
     if flavor == "html" or suffix in (".html", ".htm"):
@@ -217,6 +265,8 @@ def _game(row: sqlite3.Row) -> ItchGame | None:
     rel, flavor = _first_candidate(verdict)
     if not rel:
         rel, flavor = _receipt_candidate(_receipt_files(base), base)
+    if not rel:
+        rel, flavor = _scan_candidate(base)
     source_name = title
     name, version, tag = cfgmod.split_name_suffixes(source_name)
     slug = (
