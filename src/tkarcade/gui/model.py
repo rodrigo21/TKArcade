@@ -45,6 +45,7 @@ from . import (
     metadata_service,
     runtime_service,
     settings_service,
+    store_service,
 )
 from .library_service import validate_local_game
 from .metadata_service import _apply_metadata
@@ -200,45 +201,6 @@ def _played_cells(st) -> tuple[str, int, str, str, int]:
         last_secs = -1
     tip = f"{st.runs} sessions · last {last} · {st.fails} failures"
     return format_duration(st.total_dur), st.total_dur, tip, last[:16], last_secs
-
-
-def _assignment_rows(rows) -> tuple[dict[str, str], set[str]]:
-    """Split picker rows into labels to add and keys to drop.
-
-    A checked row (state 2) reaches every selected game, an unchecked row
-    (state 0) leaves every one, and a partial row (state 1) leaves each
-    game as it is, as Lutris does with its inconsistent boxes.
-    """
-    add: dict[str, str] = {}
-    drop: set[str] = set()
-    for row in rows or []:
-        if not isinstance(row, dict):
-            continue
-        label = str(row.get("name", "")).strip()
-        if not label:
-            continue
-        try:
-            state = int(row.get("state", 0))
-        except (TypeError, ValueError):
-            continue
-        if state >= 2:
-            add.setdefault(label.lower(), label)
-        elif state == 0:
-            drop.add(label.lower())
-    drop -= add.keys()
-    return add, drop
-
-
-def _assign_onto(values, add: dict[str, str], drop: set[str], normalize):
-    """(current, wanted) after the drop and add passes, both normalized."""
-    current = normalize(values)
-    wanted = [value for value in current if value.lower() not in drop]
-    seen = {value.lower() for value in wanted}
-    for key, label in add.items():
-        if key not in seen:
-            wanted.append(label)
-            seen.add(key)
-    return current, normalize(wanted)
 
 
 class _QuitFilter(QObject):
@@ -509,7 +471,7 @@ class GameListModel(QAbstractTableModel):
     steamDetectedCount = Property(int, _count_steam_detected, notify=refreshed)
 
     def _has_tags(self) -> bool:
-        return bool(self._tags)
+        return store_service.has_tags(self)
 
     hasTags = Property(bool, _has_tags, notify=refreshed)
 
@@ -1412,474 +1374,97 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=list)
     def allCategories(self) -> list:
-        """Every category on record (store plus game tags), sorted."""
-        return list(self._categories)
+        return store_service.all_categories(self)
 
     @Slot(result="QVariantMap")
     def categoryIcons(self) -> dict:
-        """Sidebar icon for each category on record (theme icon names)."""
-        return dict(self._category_icons)
+        return store_service.category_icons(self)
 
     @Slot(result=list)
     def allTags(self) -> list:
-        """Every tag on record, sorted; never a sidebar entry."""
-        return list(self._tags)
+        return store_service.all_tags(self)
 
     @Slot(result="QVariantMap")
     def tagCounts(self) -> dict:
-        """How many games carry each tag in use, by label."""
-        return dict(self._tag_counts)
+        return store_service.tag_counts(self)
 
     @Slot(result="QVariantMap")
     def tagColors(self) -> dict:
-        """Color per tag on record, by canonical label (`#rrggbb`)."""
-        return cfgmod.load_tag_colors()
+        return store_service.tag_colors(self)
 
     @Slot(str, str, result=str)
     def setTagColor(self, name: str, color: str) -> str:
-        """Set or clear one tag's color; colors never narrow a filter.
-
-        No refresh: the tag manager reloads its rows itself, and no other
-        window can hold the store open while the modal manager runs.
-        """
-        names = cfgmod.normalize_tags([name])
-        if not names:
-            return "Pick a Tag First."
-        key = names[0].lower()
-        store = cfgmod.load_tags()
-        label = next((tag for tag in store if tag.lower() == key), None)
-        if label is None:
-            return "Tag Not Found."
-        value = cfgmod.normalize_color(color)
-        colors = cfgmod.load_tag_colors()
-        if value:
-            colors[label] = value
-        else:
-            colors.pop(label, None)
-        cfgmod.save_tags(store, colors)
-        return "Color Set." if value else "Color Cleared."
+        return store_service.set_tag_color(self, name, color)
 
     def _rewrite_tag(self, old: str, target: str) -> int:
-        """Replace one tag in every game carrying it; answer the count."""
-        key = old.lower()
-        changed = 0
-        for appid in cfgmod.list_appids():
-            try:
-                cfg = cfgmod.load(appid)
-                tags = list(cfg.metadata.tags)
-                if not any(str(tag).strip().lower() == key for tag in tags):
-                    continue
-                replaced = [target if str(tag).strip().lower() == key else tag for tag in tags]
-                cfg.metadata.tags = cfgmod.normalize_tags(replaced)
-                cfgmod.save(cfg)
-                changed += 1
-            except Exception as e:
-                log.warning("renameTag(%s) failed: %s", appid, e)
-        return changed
+        return store_service.rewrite_tag(self, old, target)
 
     @Slot(str, str, result=str)
     def renameTag(self, oldName: str, newName: str) -> str:
-        """Rename a tag everywhere; an existing name merges into it.
-
-        The store alone is not enough: `refresh()` registers every tag in
-        use, so the old name would come back from the games. Every config
-        carrying it is rewritten, and a game carrying both names ends up
-        with the target once.
-        """
-        names = cfgmod.normalize_tags([oldName])
-        targets = cfgmod.normalize_tags([newName])
-        if not names:
-            return "Pick a Tag First."
-        if not targets:
-            return "Type a New Tag Name."
-        old = next((tag for tag in self._tags if tag.lower() == names[0].lower()), None)
-        if old is None:
-            return "Tag Not Found."
-        key = old.lower()
-        wanted = targets[0]
-        store = cfgmod.load_tags()
-        merged = any(tag.lower() == wanted.lower() for tag in store if tag.lower() != key)
-        target = next((tag for tag in store if tag.lower() == wanted.lower()), wanted)
-        if target.lower() == key:
-            return "That Is the Same Tag."
-        changed = self._rewrite_tag(old, target)
-        updated = [tag for tag in store if tag.lower() != key]
-        if not any(tag.lower() == target.lower() for tag in updated):
-            updated.append(target)
-        # The target keeps its color when it has one; a plain rename or a
-        # merge into an uncolored name inherits the old color.
-        colors = cfgmod.load_tag_colors()
-        old_color = colors.pop(old, "")
-        if old_color and not colors.get(target):
-            colors[target] = old_color
-        cfgmod.save_tags(updated, colors)
-        self.refresh()
-        if merged:
-            return f"Merged {old} into {target} ({changed} Game(s))."
-        return f"Renamed {old} to {target} ({changed} Game(s))."
+        return store_service.rename_tag(self, oldName, newName)
 
     @Slot(str, result=str)
     def deleteTag(self, name: str) -> str:
-        """Delete a tag from the store and from every game carrying it.
-
-        Removing the store entry alone is not enough: the next refresh
-        registers it again from the game configs.
-        """
-        names = cfgmod.normalize_tags([name])
-        if not names:
-            return "Pick a Tag First."
-        key = names[0].lower()
-        store = cfgmod.load_tags()
-        label = next((tag for tag in store if tag.lower() == key), None)
-        if label is None:
-            return "Tag Not Found."
-        colors = cfgmod.load_tag_colors()
-        colors.pop(label, None)
-        cfgmod.save_tags([tag for tag in store if tag.lower() != key], colors)
-        changed = 0
-        for appid in cfgmod.list_appids():
-            try:
-                cfg = cfgmod.load(appid)
-                tags = list(cfg.metadata.tags)
-                kept = [tag for tag in tags if str(tag).strip().lower() != key]
-                if len(kept) != len(tags):
-                    cfg.metadata.tags = cfgmod.normalize_tags(kept)
-                    cfgmod.save(cfg)
-                    changed += 1
-            except Exception as e:
-                log.warning("deleteTag(%s) failed: %s", appid, e)
-        self.refresh()
-        return f"Deleted {label} ({changed} Game(s))."
+        return store_service.delete_tag(self, name)
 
     @Slot(result=str)
     def pruneTags(self) -> str:
-        """Drop every store name that no game carries."""
-        store = cfgmod.load_tags()
-        kept = [tag for tag in store if self._tag_counts.get(tag, 0) > 0]
-        removed = len(store) - len(kept)
-        if not removed:
-            return "No Unused Tags."
-        cfgmod.save_tags(kept)
-        self.refresh()
-        return f"Removed {removed} Unused Tag(s)."
+        return store_service.prune_tags(self)
 
     def _register_categories(self, names) -> None:
-        """Keep the given names in the store so they outlive their tags."""
-        wanted = cfgmod.normalize_categories(names)
-        if not wanted:
-            return
-        entries = cfgmod.load_categories()
-        known = {cat.name.lower() for cat in entries}
-        added = [cfgmod.Category(name) for name in wanted if name.lower() not in known]
-        if added:
-            cfgmod.save_categories(entries + added)
+        return store_service.register_categories(self, names)
 
     def _reload_categories(self, per_game: list[list[str]]) -> None:
-        """Names, icons and game counts in the pass `refresh()` already made.
-
-        `per_game` holds each game's tags as its row was built, so the
-        sidebar costs no extra config read. Tags seen on disk join the store
-        so a category outlives the last game that carried it.
-        """
-        found = [tag for tags in per_game for tag in tags]
-        self._register_categories(found)
-        entries = cfgmod.load_categories()
-        icons = {entry.name.lower(): entry.icon for entry in entries}
-        labels = sorted(
-            cfgmod.normalize_categories([entry.name for entry in entries] + found),
-            key=str.lower,
-        )
-        canonical = {label.lower(): label for label in labels}
-        counts = dict.fromkeys(labels, 0)
-        for tags in per_game:
-            seen: set[str] = set()
-            for tag in tags:
-                key = str(tag).strip().lower()
-                label = canonical.get(key)
-                if label is not None and key not in seen:
-                    seen.add(key)
-                    counts[label] += 1
-        self._categories = labels
-        self._category_counts = counts
-        self._category_icons = {label: icons.get(label.lower(), "folder") for label in labels}
+        return store_service.reload_categories(self, per_game)
 
     def _register_tags(self, names) -> None:
-        """Keep the given names in the store so they outlive their games."""
-        wanted = cfgmod.normalize_tags(names)
-        if not wanted:
-            return
-        entries = cfgmod.load_tags()
-        known = {tag.lower() for tag in entries}
-        added = [tag for tag in wanted if tag.lower() not in known]
-        if added:
-            cfgmod.save_tags(entries + added)
+        return store_service.register_tags(self, names)
 
     def _reload_tags(self, per_game: list[list[str]]) -> None:
-        """Global tags and their counts from the pass `refresh()` made.
-
-        `per_game` holds each game's `[metadata] tags` as its row was built.
-        Tags seen on disk join the store, so a tag outlives the last game
-        that carried it; the sidebar never reads this.
-        """
-        found = [tag for tags in per_game for tag in tags]
-        self._register_tags(found)
-        labels = cfgmod.normalize_tags(cfgmod.load_tags() + found)
-        canonical = {label.lower(): label for label in labels}
-        counts = dict.fromkeys(labels, 0)
-        for tags in per_game:
-            seen: set[str] = set()
-            for tag in tags:
-                key = str(tag).strip().lower()
-                label = canonical.get(key)
-                if label is not None and key not in seen:
-                    seen.add(key)
-                    counts[label] += 1
-        self._tags = labels
-        self._tag_counts = counts
+        return store_service.reload_tags(self, per_game)
 
     @Slot(list, list, result=str)
     def applyCategories(self, appids, rows) -> str:
-        """Patch every given game's category list from the picker rows."""
-        ids = [str(a) for a in appids or []]
-        if not ids:
-            return "Select Games First."
-        add, drop = _assignment_rows(rows)
-        count = 0
-        for appid in ids:
-            try:
-                cfg = cfgmod.load(appid)
-                current, wanted = _assign_onto(
-                    cfg.general.categories, add, drop, cfgmod.normalize_categories
-                )
-                if wanted == current:
-                    continue
-                cfg.general.categories = wanted
-                cfgmod.save(cfg)
-                count += 1
-            except Exception as e:
-                log.warning("applyCategories(%s) failed: %s", appid, e)
-        self._register_categories(list(add.values()))
-        self.refresh()
-        return f"Updated {count} Game(s)."
+        return store_service.apply_categories(self, appids, rows)
 
     @Slot(list, list, result=str)
     def applyTags(self, appids, rows) -> str:
-        """Patch every given game's tag list from the picker rows."""
-        ids = [str(a) for a in appids or []]
-        if not ids:
-            return "Select Games First."
-        add, drop = _assignment_rows(rows)
-        count = 0
-        for appid in ids:
-            try:
-                cfg = cfgmod.load(appid)
-                current, wanted = _assign_onto(cfg.metadata.tags, add, drop, cfgmod.normalize_tags)
-                if wanted == current:
-                    continue
-                cfg.metadata.tags = wanted
-                cfgmod.save(cfg)
-                count += 1
-            except Exception as e:
-                log.warning("applyTags(%s) failed: %s", appid, e)
-        self.refresh()
-        return f"Updated {count} Game(s)."
+        return store_service.apply_tags(self, appids, rows)
 
     @Slot(list, result="QVariantMap")
     def tagPresence(self, appids) -> dict:
-        """How many of `appids` carry each tag in use, by label."""
-        ids = [str(a) for a in appids or []]
-        canonical = {name.lower(): name for name in self.allTags()}
-        counts: dict[str, int] = {name: 0 for name in canonical.values()}
-        for appid in ids:
-            try:
-                tags = cfgmod.load(appid).metadata.tags
-            except Exception:
-                continue
-            seen: set[str] = set()
-            for tag in tags:
-                key = tag.lower()
-                label = canonical.get(key)
-                if label and key not in seen:
-                    seen.add(key)
-                    counts[label] += 1
-        return counts
+        return store_service.tag_presence(self, appids)
 
     @Slot(list, result="QVariantMap")
     def categoryPresence(self, appids) -> dict:
-        """How many of `appids` carry each category in use, by label."""
-        ids = [str(a) for a in appids or []]
-        canonical = {name.lower(): name for name in self.allCategories()}
-        counts: dict[str, int] = {name: 0 for name in canonical.values()}
-        for appid in ids:
-            try:
-                cats = cfgmod.load(appid).general.categories
-            except Exception:
-                continue
-            seen: set[str] = set()
-            for cat in cats:
-                key = cat.lower()
-                label = canonical.get(key)
-                if label and key not in seen:
-                    seen.add(key)
-                    counts[label] += 1
-        return counts
+        return store_service.category_presence(self, appids)
 
     @Slot(result="QVariantMap")
     def categoryCounts(self) -> dict:
-        """How many games carry each category in use, by label."""
-        return dict(self._category_counts)
+        return store_service.category_counts(self)
 
     @Slot(str, result="QVariantList")
     def categoryGameRows(self, name: str) -> list:
-        """Every game and whether it carries `name` (category editor rows)."""
-        key = str(name or "").strip().lower()
-        ids = cfgmod.list_appids()
-        labels = self.gameNames(ids)
-        rows: list[dict] = []
-        for appid, label in zip(ids, labels, strict=False):
-            try:
-                cats = cfgmod.load(appid).general.categories
-            except Exception:
-                cats = []
-            has = key in [str(cat).strip().lower() for cat in cats]
-            rows.append({"appid": appid, "name": label, "state": 2 if has else 0})
-        rows.sort(key=lambda row: str(row["name"]).lower())
-        return rows
+        return store_service.category_game_rows(self, name)
 
     @Slot(str, list, result=str)
     def setCategoryGames(self, name: str, appids) -> str:
-        """Apply `name` to the checked games and strip it from the rest."""
-        names = cfgmod.normalize_categories([name])
-        if not names:
-            return "Pick a Category First."
-        label, key = names[0], names[0].lower()
-        checked = {str(appid) for appid in appids or []}
-        changed = 0
-        for appid in cfgmod.list_appids():
-            try:
-                cfg = cfgmod.load(appid)
-                cats = list(cfg.general.categories)
-                has = key in [str(cat).strip().lower() for cat in cats]
-                want = appid in checked
-                if want == has:
-                    continue
-                if want:
-                    cats.append(label)
-                else:
-                    cats = [cat for cat in cats if str(cat).strip().lower() != key]
-                cfg.general.categories = cfgmod.normalize_categories(cats)
-                cfgmod.save(cfg)
-                changed += 1
-            except Exception as e:
-                log.warning("setCategoryGames(%s) failed: %s", appid, e)
-        self._register_categories([label])
-        self.refresh()
-        return f"Updated {changed} Game(s)."
+        return store_service.set_category_games(self, name, appids)
 
     @Slot(str, str)
     def setCategoryIcon(self, name: str, icon: str) -> None:
-        """Set the sidebar icon of a category (creates it when missing)."""
-        names = cfgmod.normalize_categories([name])
-        if not names:
-            return
-        label, key = names[0], names[0].lower()
-        value = str(icon or "").strip() or "folder"
-        entries = cfgmod.load_categories()
-        for entry in entries:
-            if entry.name.lower() == key:
-                entry.icon = value
-                break
-        else:
-            entries.append(cfgmod.Category(label, value))
-        cfgmod.save_categories(entries)
-        self.refresh()
+        return store_service.set_category_icon(self, name, icon)
 
     def _rewrite_category(self, old: str, target: str) -> int:
-        """Replace one category in every game carrying it; answer the count."""
-        key = old.lower()
-        changed = 0
-        for appid in cfgmod.list_appids():
-            try:
-                cfg = cfgmod.load(appid)
-                cats = list(cfg.general.categories)
-                if not any(str(cat).strip().lower() == key for cat in cats):
-                    continue
-                replaced = [target if str(cat).strip().lower() == key else cat for cat in cats]
-                cfg.general.categories = cfgmod.normalize_categories(replaced)
-                cfgmod.save(cfg)
-                changed += 1
-            except Exception as e:
-                log.warning("renameCategory(%s) failed: %s", appid, e)
-        return changed
+        return store_service.rewrite_category(self, old, target)
 
     @Slot(str, str, result=str)
     def renameCategory(self, oldName: str, newName: str) -> str:
-        """Rename a category everywhere; an existing name merges into it.
-
-        The store alone is not enough: `refresh()` registers every
-        category found on a config, so the old name would come back from
-        the games. Every config carrying it is rewritten, and a game
-        carrying both names ends up with the target once. A merge keeps
-        the target's icon; a plain rename keeps the old one.
-        """
-        names = cfgmod.normalize_categories([oldName])
-        targets = cfgmod.normalize_categories([newName])
-        if not names:
-            return "Pick a Category First."
-        if not targets:
-            return "Type a New Category Name."
-        entries = cfgmod.load_categories()
-        old = next(
-            (cat for cat in entries if cat.name.lower() == names[0].lower()),
-            None,
-        )
-        if old is None:
-            return "Category Not Found."
-        key = old.name.lower()
-        wanted = targets[0]
-        target_entry = next(
-            (cat for cat in entries if cat.name.lower() == wanted.lower()),
-            None,
-        )
-        merged = target_entry is not None and target_entry.name.lower() != key
-        target = target_entry.name if target_entry is not None else wanted
-        if target.lower() == key:
-            return "That Is the Same Category."
-        changed = self._rewrite_category(old.name, target)
-        updated = [cat for cat in entries if cat.name.lower() != key]
-        if target_entry is None:
-            updated.append(cfgmod.Category(target, old.icon))
-        cfgmod.save_categories(updated)
-        self._register_categories([target])
-        self.refresh()
-        if merged:
-            return f"Merged {old.name} into {target} ({changed} Game(s))."
-        return f"Renamed {old.name} to {target} ({changed} Game(s))."
+        return store_service.rename_category(self, oldName, newName)
 
     @Slot(str, result=str)
     def deleteCategory(self, name: str) -> str:
-        """Delete a category: drop it from the store and every game."""
-        names = cfgmod.normalize_categories([name])
-        if not names:
-            return "Pick a Category First."
-        label, key = names[0], names[0].lower()
-        entries = cfgmod.load_categories()
-        stored = next((cat.name for cat in entries if cat.name.lower() == key), label)
-        cfgmod.save_categories([cat for cat in entries if cat.name.lower() != key])
-        changed = 0
-        for appid in cfgmod.list_appids():
-            try:
-                cfg = cfgmod.load(appid)
-                cats = list(cfg.general.categories)
-                kept = [cat for cat in cats if str(cat).strip().lower() != key]
-                if len(kept) != len(cats):
-                    cfg.general.categories = cfgmod.normalize_categories(kept)
-                    cfgmod.save(cfg)
-                    changed += 1
-            except Exception as e:
-                log.warning("deleteCategory(%s) failed: %s", appid, e)
-        self.refresh()
-        return f"Deleted {stored} ({changed} Game(s))."
+        return store_service.delete_category(self, name)
 
     @Slot(str, str, str, result=str)
     def storeArtwork(self, appid: str, kind: str, src: str) -> str:
