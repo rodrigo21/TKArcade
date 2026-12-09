@@ -7,10 +7,15 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.3.0 is released and pushed; the tree is clean.
+- Branch: `main`; the 1.3.1 display/i18n fixes are landed and the tree is
+  clean.
 - Released: `v1.3.0` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.0.AppImage`.
-- Landed: one hundred and fifty-two batches. The latest: itch.io IDs
+- Landed: one hundred and fifty-three batches. The latest: the pt_BR
+  catalog is recompiled, the wrapper line and About text are translated,
+  and the display-check profile seeds real artwork in the cache. The
+  runbook now describes the six-tab dialog, Search Data, the current tray
+  menu and the itch.io origin. Before it: itch.io IDs
   come from the game title, old folder-based IDs migrate on GUI start,
   and the category picker/editor reset their checks between games. Before
   it: an itch.io game
@@ -28,15 +33,15 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: `scripts/check.sh --qml` (963 passed) on the itch fix diff;
-  both `makepkg` `check()` runs passed the same suite; the AppImage
-  reports `1.3.0`. `pytest tests/test_docs.py tests/test_i18n.py` (10
-  passed) after the decision note. Ruff and formatting clean. Venv
-  refreshed after the branch and merge commits and after the release.
+- Verified: `scripts/check.sh --qml` (963 passed) on the 1.3.1 diff; a
+  real-display pass confirmed the six-tab settings layout, the category
+  sidebar, the Add Game itch.io list, the seeded artwork and the pt_BR
+  strings. The remaining interactive items (tray placement, drag/resize,
+  audio, blur, VNDB release, long combos, views and memory) are still
+  owed. Ruff and formatting clean. Venv refreshed after the merge.
   Hosted CI covers lint plus the non-GUI suite on 3.12 and 3.14.
-- Next: test the real Add Game list, launch one native and one Windows
-  itch.io game, and confirm the local prefix migration.
-  No batch is in flight. The Default carrying Runtime/Graphics/Audio
+- Next: run the v1.3.1 release pass (tag, stable and `-git` packages,
+  AppImage, GitHub release). The Default carrying Runtime/Graphics/Audio
   stays a `TODO.md` item. Playnite is parked for 3.0, only if another
   operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

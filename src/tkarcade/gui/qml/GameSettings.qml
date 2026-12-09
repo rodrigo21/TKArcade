@@ -2621,9 +2621,8 @@ Window {
             lines.push("# warning: " + warns[i])
         }
         previewText.text = lines.join("\n")
-        // Widgets parity: "Will launch with: A · B". The model returns the
-        // joined list or the "No wrappers enabled" sentinel (kept for the
-        // model contract); translate both cases here.
+        // Widgets parity: "Will launch with: A · B". An empty model string
+        // means no wrapper, translated here.
         var w = res.wrappers || ""
         previewWrappers.text = (w === "" || w === "No wrappers enabled")
             ? qsTr("No Wrappers Enabled")

@@ -84,9 +84,11 @@ export TMPDIR="$dir/tmp"
 # Seed through the config API, never hand-written TOML: the files stay
 # valid as the schema grows, and the artwork is a real raster image.
 PYTHONPATH=src "$python" - "$dir" "$lang" "$root" <<'PY'
+import shutil
 import sys
 from pathlib import Path
 
+from tkarcade import artwork as artmod
 from tkarcade import config as C
 
 base, lang, root = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
@@ -132,10 +134,12 @@ def game(appid: str, name: str, exe: str, runtime: str = "", **general) -> None:
 game("check-native", "Check Native", "/bin/true", runtime="native")
 game("check-wine", "Check Wine", "check.exe", runtime="wine")
 game("check-category", "Check Category", "/bin/true", runtime="native", categories=["Testing"])
-cfg = C.load("check-category")
-cfg.artwork.cover = art
-cfg.artwork.banner = art
-C.save(cfg)
+# The views resolve the manual cache, not a raw config path: copy the
+# seeded image into the slot the app actually reads.
+slot = artmod.manual_dir("check-category")
+slot.mkdir(parents=True, exist_ok=True)
+for kind in ("cover", "banner"):
+    shutil.copyfile(art, slot / f"{kind}{Path(art).suffix or '.png'}")
 
 print(f"profile: {base}")
 PY

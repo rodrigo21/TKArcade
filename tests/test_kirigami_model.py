@@ -1003,7 +1003,7 @@ def test_about_text_names_program(qgui_app, xdg_env):
 
     body = GameListModel().aboutText()
     assert "TKArcade" in body and "GPL-3.0-or-later" in body
-    assert "Steam and Local Game Launch Wrapper" in body
+    assert "Steam, itch.io and Local Game Launch Wrapper" in body
 
 
 def test_steam_running_falls_back_to_the_flatpak_process(qgui_app, xdg_env, monkeypatch):
@@ -2913,7 +2913,7 @@ def test_settings_preview_diff(qgui_app, xdg_env):
     )
     assert "/bin/true" in res["command"]
     assert isinstance(res["warnings"], list)
-    assert res["wrappers"] != ""
+    assert res["wrappers"] == ""
     assert model.diffDefaults("", {}) == ""
     diff = model.diffDefaults(
         "local-doom", {"custom_executable": "/bin/true", "runtime_type": "native"}

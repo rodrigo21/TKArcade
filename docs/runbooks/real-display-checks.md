@@ -1,9 +1,11 @@
 # Real-display checks
 
-Status: every item in the table passed on 2026-12-02 on Plasma
-Wayland; the two failures of the first pass (stacked Launch rows,
-shell ignoring the language) are fixed. Items 7–11 were added on that
-date. Runbook for the items offscreen tests cannot verdict.
+Status: the last full pass was 2026-12-02 on Plasma Wayland. The
+descriptions were refreshed on 2026-12-08 for the six-tab game dialog,
+Search Data, the current tray menu and the itch.io origin; a fresh full
+pass is still owed. The two failures of the first pass (stacked Launch
+rows, shell ignoring the language) are fixed. Items 7–11 were added on
+that date. Runbook for the items offscreen tests cannot verdict.
 
 The QML suite asserts geometry, state and dispatch on `QT_QPA_PLATFORM=
 offscreen`. That cannot answer "does the tray menu appear under the
@@ -54,21 +56,17 @@ Preparo: default profile (`tray_enable` on), Plasma Wayland.
    hidden).
 3. Right click: the menu appears **under the icon**, not at the cursor
    corner, not on another monitor.
-4. Entries: recent launches (up to five, most recent first), Preferences…,
-   Global Defaults, About…, Quit.
+4. Entries: Show/Hide, Profiles…, Preferences…, About…, Quit.
 5. Keyboard: the menu takes focus; arrows move, Enter activates, Esc
    dismisses.
 6. Click outside: dismisses, no stray window left behind.
-7. Reopen after playing nothing: the recents list is rebuilt on every
-   open (`aboutToShow`), not stale.
-8. Quit exits the process (not just hides the window).
+7. Quit exits the process (not just hides the window).
 
 Accept: menu positioned under the icon, focus and keyboard navigation
 work, dismissal clean, labels translated in the pt_BR pass (item 5).
 
 Fails if: the menu opens at (0,0) or under the wrong monitor, right
-click does nothing, the recents are stale, or Quit leaves the process
-alive.
+click does nothing, or Quit leaves the process alive.
 
 Where: `gui/tray.py` (the `QMenu`, `setContextMenu`, `aboutToShow`),
 `kirigami_app.py:_tray_callbacks`, `gui/model.py` (`trayAction`,
@@ -85,16 +83,18 @@ rebuilt entries) in its own branch, and keep the offscreen coverage in
 
 Preparo: `TKARCADE_OPEN=settings:check-native`.
 
-1. Every tab, top to bottom: General, Launch, Environment, Compatibility,
-   Performance, Display, System, Artwork/Notes.
+1. Every tab: Details, Execution, Commands, Performance, Display,
+   System. Artwork and Notes live in Search Data now, not in this
+   dialog.
 2. Rows read label left, field right, on one line — the same shape as
    the widgets `QFormLayout` the QML replaced.
 3. Resize the window narrower and taller: no clipped labels, no field
    running past the edge.
 4. Long lists (Proton versions, wine tools, profiles) scroll inside the
    window instead of growing it past the screen.
-5. Footer preview starts collapsed; expanding it does not push the tabs
-   out of reach.
+5. Footer preview follows the `show_preview` preference; the
+   display-check profile turns it on. Expanding it does not push the
+   tabs out of reach.
 6. Dialogs open hugging their content; resizing one hands the extra
    height to its list or text area (prefixes and winetricks verb
    pickers, bulk environment editor, differences report) instead of
@@ -114,7 +114,9 @@ Where: `qml/WidgetsFormLayout.qml`, `qml/GameSettings.qml` (TabBar at
 Preparo: the seeded profile; `check-category` carries a category and a
 platform so those columns have content.
 
-1. Columns Source, Category, Platform and Version show their values.
+1. The default columns Game, Release Date, Origin, Platform, Played,
+   Last Played and Installed show their values; use the Columns dialog
+   for Category, Version and the rest.
 2. Drag a header title past the threshold: the column moves; a plain tap
    still sorts by it.
 3. Drag a header edge: the column resizes; double-click autofits.
@@ -137,8 +139,8 @@ Where: `qml/MainPage.qml` (header, `MouseArea` drag), `qml/ColumnsDialog.qml`,
 Preparo: `TKARCADE_OPEN=category`, then `TKARCADE_OPEN=artwork:check-category`.
 
 1. Category: the expanded sidebar shows an Origins section (All Games,
-   Steam, Local, each with its icon), a separator, and below it a
-   Categories section with the `Edit Categories` action (gear and
+   Steam, itch.io, Local, each with its icon), a separator, and below it
+   a Categories section with the `Edit Categories` action (gear and
    label) first, framed by separator lines, then `All Categories (3)`
    and `Testing (1)` with its folder icon; clicking `Testing`
    highlights it and filters the table, clicking it again clears it.
@@ -148,13 +150,14 @@ Preparo: `TKARCADE_OPEN=category`, then `TKARCADE_OPEN=artwork:check-category`.
    removes the category from the game and the sidebar. Unchecking the
    game and accepting instead leaves `Testing (0)` listed, and
    re-adding it restores the count.
-3. Artwork: the seeded cover and banner render as images (not a broken
-   icon placeholder), with their Clear buttons and "Reuse Artwork From…".
+3. Artwork: Search Data opens on its Artwork tab (the old settings tab
+   no longer exists); the seeded cover and banner render as images, not
+   a broken icon placeholder, with Fetch Artwork and Clear.
 4. The Set Categories dialog is sized to the window, not a fixed
    rectangle; a long category list scrolls, and making the window taller
    grows the list (likewise the manager and editor windows) instead of
    leaving blank space above the buttons.
-5. The Add button beside Categories on the General tab opens the same
+5. The Add button beside Categories on the Details tab opens the same
    checkable list and writes the picked names into the field.
 
 Accept: images render at the right aspect, the filter applies, no
@@ -170,8 +173,7 @@ and manager/editor wiring), `qml/MainPage.qml` (Set Categories action),
 `qml/CategoryPicker.qml` (shared checkable list),
 `qml/CategoryManagerDialog.qml` and `qml/CategoryEditorDialog.qml`
 (category list, game checklist, icon and delete), `qml/GameSettings.qml`
-(categories field and Add button, artwork tab; `SETTINGS_TAB_ARTWORK` in
-`gui/kirigami_app.py` must match the TabBar index — currently 7).
+(categories field, Add button and the Search Data window).
 
 ## 5. pt_BR catalog in situ
 
@@ -180,7 +182,8 @@ Preparo: `scripts/display-check.sh --lang pt_BR` (the language comes from
 
 1. Main window: header, drawer, context menus, empty-state text.
 2. Settings: every tab label and every field label.
-3. Dialogs: Add, Category, Artwork, Preferences, About.
+3. Dialogs: Add (including the `itch.io Game` source), Category,
+   Artwork, Preferences, About.
 4. Tray menu (Python `TrayMenu` context).
 
 Accept: no truncated or ellipsised button text, accents and casing
@@ -237,7 +240,7 @@ offscreen software scenegraph does not draw `MultiEffect`.
 
 Preparo: a visual novel with `[metadata] vndb_id` and a picked release
 (`vndb_release`); open `TKARCADE_OPEN=artwork:<appid>` and run Fetch
-Artwork.
+Artwork in Search Data.
 
 1. The cover candidates list the visual novel's image first and the
    picked release's packaging front (**Release Cover**) after it.

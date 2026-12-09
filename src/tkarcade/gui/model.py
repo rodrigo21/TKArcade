@@ -4540,7 +4540,7 @@ class GameListModel(QAbstractTableModel):
             wrappers = []
         return {
             "command": shlex.join(cmd) if cmd else "(Empty Command)",
-            "wrappers": " · ".join(wrappers) if wrappers else "No Wrappers Enabled",
+            "wrappers": " · ".join(wrappers),
             "warnings": warnings,
         }
 
@@ -6648,7 +6648,7 @@ class GameListModel(QAbstractTableModel):
 
         lines = [
             f"TKArcade {__version__}",
-            "Steam and Local Game Launch Wrapper. License: GPL-3.0-or-later.",
+            "Steam, itch.io and Local Game Launch Wrapper. License: GPL-3.0-or-later.",
             "",
             f"Python {platform.python_version()} On {platform.system()}",
             f"PySide6 {pyside_version} (Qt {qt_version})",

@@ -3,6 +3,16 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- The compiled pt_BR catalog now carries the latest strings: the
+  **itch.io Game** source, **Nenhum Wrapper Ativado** and **Diferenças
+  vs Padrões** render in Portuguese. The About dialog names itch.io too.
+- The display-check profile seeds artwork in the cache the views read,
+  and the runbook describes the six-tab dialog, Search Data, the current
+  tray menu and the itch.io origin.
+
 ## [1.3.0] - 2026-12-08
 
 ### Highlights
