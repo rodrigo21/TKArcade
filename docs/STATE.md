@@ -11,7 +11,9 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and seventy-one batches. The latest: the
+- Landed: one hundred and seventy-two batches. The latest: library
+  import (candidates, tarball/STL, itch discovery) moved to
+  `gui/import_service.py` (slots delegate). Before it: the
   category/tag stores moved to `gui/store_service.py` (slots
   delegate; the assignment helpers moved with their callers).
   Before it: global profiles and preference persistence moved to
@@ -79,10 +81,10 @@ commit; run `/handoff` only when stopping mid-task.
   on the except-audit batch, and the coverage gate measured 81%
   locally (floor 78), and `--changed` (966 passed) on the artwork,
   filter, metadata-service, artwork-service, runtime-service,
-  launch-service, library-service, settings-service and
-  store-service splits, and `--qml` (967 passed) on the prefix-,
-  launch-, library-, settings- and store-service batches; the
-  1.3.2 diff ran 964;
+  launch-service, library-service, settings-service, store-service
+  and import-service splits, and `--qml` (967 passed) on the
+  prefix-, launch-, library-, settings-, store- and import-service
+  batches; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

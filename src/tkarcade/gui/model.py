@@ -40,6 +40,7 @@ from ..backends.notify import format_duration
 from . import artwork_io as artio
 from . import (
     artwork_service,
+    import_service,
     launch_service,
     library_service,
     metadata_service,
@@ -1890,16 +1891,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=str)
     def importTarball(self, path: str) -> str:
-        """Import an export tarball; returns the status message ('' skips)."""
-        path = (path or "").strip()
-        if not path:
-            return ""
-        try:
-            imported = cfgmod.import_configs(path)
-        except (OSError, ValueError) as e:
-            return f"Import Failed: {e}"
-        self.refresh()
-        return f"Imported {len(imported)} Game(s)"
+        return import_service.import_tarball(self, path)
 
     @Slot()
     def restartApp(self) -> None:
@@ -1924,128 +1916,33 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=list)
     def stlCandidates(self) -> list:
-        """Configured games that also have an STL config: [[appid, name]]."""
-        try:
-            names = {a: n for a, n in steammod.list_games()}
-        except Exception:
-            names = {}
-        try:
-            configured = set(cfgmod.list_appids())
-        except Exception:
-            configured = set()
-        try:
-            from .. import stl_import as stimod
-
-            stl = set(stimod.list_stl_appids())
-        except Exception:
-            return []
-        games = [[a, names.get(a, a)] for a in sorted(configured & stl)]
-        return sorted(games, key=lambda g: g[1].lower())
+        return import_service.stl_candidates(self)
 
     @Slot(list, result=str)
     def importStl(self, appids) -> str:
-        """Import STL snapshots as profiles; returns the usage notice."""
-        from .. import stl_import as stimod
-
-        imported, skipped, reports = [], [], {}
-        for appid in appids or []:
-            numeric = steammod.steam_appid(str(appid))
-            raw = (
-                stimod.parse_stl_conf(
-                    stimod.stl_config_dir() / "gamecfgs" / "id" / f"{numeric}.conf"
-                )
-                if numeric
-                else {}
-            )
-            if not raw:
-                skipped.append(appid)
-                continue
-            cfg, report = stimod.map_to_gameconfig(appid, raw, base=cfgmod.load(appid))
-            try:
-                cfgmod.save(cfg)
-            except Exception as e:
-                skipped.append(appid)
-                reports[appid] = [f"save failed: {e}"]
-                continue
-            imported.append(appid)
-            if report:
-                reports[appid] = report
-        self.refresh()
-        lines = []
-        if imported:
-            lines.append("Applied the SteamTinkerLaunch Settings to the Live Config:")
-            lines += [f"  • {a}" for a in imported]
-        if skipped:
-            lines.append("Skipped (No STL Config Found):")
-            lines += [f"  • {a}" for a in skipped]
-        details = "\n".join(f"{a}: {'; '.join(r)}" for a, r in reports.items() if r)
-        if details:
-            lines += ["", "Notes:", details]
-        return "\n".join(lines) or "Nothing Selected."
+        return import_service.import_stl(self, appids)
 
     @Slot(result=str)
     def importPredecessor(self) -> str:
-        """Copy TKSteamLaunch configs (missing files only); status message."""
-        try:
-            imported, skipped = cfgmod.import_tksteamlaunch()
-        except (OSError, ValueError) as e:
-            return f"Import Failed: {e}"
-        lines = [f"Imported {len(imported)} File(s)."]
-        if skipped:
-            lines.append(f"Skipped {len(skipped)} Existing File(s).")
-        self.refresh()
-        return "\n".join(lines)
+        return import_service.import_predecessor(self)
 
     @Slot(str, result="QVariantMap")
     def libraryCandidates(self, source: str) -> dict:
-        """Rows and hint for one foreign library (synchronous, tests)."""
-        return self._library_candidates_data(source)
+        return import_service.library_candidates(self, source)
 
     def _library_candidates_data(self, source: str) -> dict:
-        from .. import library_import as libmod
-
-        try:
-            found, hint = libmod.candidates(source)
-        except Exception as e:  # never break the dialog on a reader bug
-            log.warning("libraryCandidates(%s) failed: %s", source, e)
-            return {"rows": [], "hint": f"Could not read the library: {e}"}
-        rows = [
-            [
-                candidate.game.source_id,
-                candidate.game.source_name or candidate.game.name,
-                candidate.detail,
-                candidate.state,
-                candidate.target,
-            ]
-            for candidate in found
-        ]
-        return {"rows": rows, "hint": hint or ""}
+        return import_service.library_candidates_data(self, source)
 
     @Slot(str)
     def startLibraryCandidates(self, source: str) -> None:
-        """Read one foreign library on a worker; result via the signal."""
-        source = str(source or "")
-        if source in self._library_busy:
-            return
-        self._library_busy.add(source)
-        threading.Thread(
-            target=self._library_candidates_worker, args=(source,), daemon=True
-        ).start()
+        return import_service.start_library_candidates(self, source)
 
     def _library_candidates_worker(self, source: str) -> None:
-        try:
-            data = self._library_candidates_data(source)
-        except Exception as e:  # a worker bug must not leave the dialog spinning
-            log.warning("libraryCandidates(%s) worker failed: %s", source, e)
-            data = {"rows": [], "hint": f"Could not read the library: {e}"}
-        finally:
-            self._library_busy.discard(source)
-        self.libraryCandidatesReady.emit(source, data)
+        return import_service.library_candidates_worker(self, source)
 
     @Slot(str, list, result=str)
     def importLibrary(self, source, keys) -> str:
-        """Import the selected rows (synchronous, tests)."""
-        return self.importLibraryProfile(source, keys, "", [])
+        return import_service.import_library(self, source, keys)
 
     @Slot(str, list, str, list, result=str)
     def importLibraryProfile(self, source, keys, profile, groups) -> str:
@@ -2053,8 +1950,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, list)
     def startLibraryImport(self, source, keys) -> None:
-        """Import on a worker; the caller refreshes on the finished signal."""
-        self.startLibraryImportProfile(source, keys, "", [])
+        return import_service.start_library_import(self, source, keys)
 
     @Slot(str, list, str, list)
     def startLibraryImportProfile(self, source, keys, profile, groups) -> None:
@@ -2063,11 +1959,7 @@ class GameListModel(QAbstractTableModel):
     def _library_import_worker(
         self, source: str, keys: list[str], profile: str = "", groups=()
     ) -> None:
-        try:
-            report, created = self._library_import_report(source, keys, profile, groups)
-        finally:
-            self._library_busy.discard(source)
-        self.libraryImportFinished.emit(report, created)
+        return import_service.library_import_worker(self, source, keys, profile, groups)
 
     @staticmethod
     def _import_profile(profile: str):
@@ -2076,36 +1968,7 @@ class GameListModel(QAbstractTableModel):
     def _library_import_report(
         self, source: str, keys: list[str], profile: str = "", groups=()
     ) -> tuple[str, list[str]]:
-        from .. import library_import as libmod
-
-        profile_cfg, profile_name = self._import_profile(profile)
-        try:
-            result = libmod.import_games(
-                source,
-                list(keys or []),
-                profile=profile_cfg,
-                groups=list(groups or []),
-                profile_name=profile_name,
-            )
-        except Exception as e:
-            log.warning("importLibrary(%s) failed: %s", source, e)
-            return f"Import Failed: {e}", []
-        label = libmod.SOURCE_LABELS.get(source, source)
-        lines = []
-        if result.created:
-            lines.append(f"Imported {len(result.created)} New Game(s) from {label}.")
-        if result.skipped:
-            lines.append(f"Skipped {len(result.skipped)} Game(s):")
-            lines += [f"  • {name}: {reason}" for name, reason in result.skipped[:10]]
-            if len(result.skipped) > 10:
-                lines.append(f"  … and {len(result.skipped) - 10} more")
-        if result.notes:
-            lines.append("Notes:")
-            for name, notes in list(result.notes.items())[:10]:
-                lines.append(f"  {name}: {'; '.join(notes)}")
-            if len(result.notes) > 10:
-                lines.append(f"  … and {len(result.notes) - 10} more")
-        return ("\n".join(lines) or "Nothing Selected."), list(result.created)
+        return import_service.library_import_report(self, source, keys, profile, groups)
 
     @Slot(str, str)
     def refreshDisplayModes(self, provider: str, output: str) -> None:
@@ -3561,29 +3424,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=list)
     def itchCandidates(self) -> list:
-        """Installed itch.io games not configured yet, for Add Game."""
-        from .. import itch as itchmod
-
-        try:
-            games, _hint = itchmod.list_games()
-            configured = self._itch_configured()
-        except Exception as e:
-            log.warning("itchCandidates failed: %s", e)
-            return []
-        rows = []
-        for game in games:
-            if game.store_id in configured:
-                continue
-            rows.append(
-                {
-                    "id": game.store_id,
-                    "title": game.source_name,
-                    "kind": game.kind,
-                    "problem": game.problem,
-                    "enabled": not game.problem,
-                }
-            )
-        return rows
+        return import_service.itch_candidates(self)
 
     @Slot(result=str)
     def itchHint(self) -> str:
@@ -3647,13 +3488,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=list)
     def scanCandidates(self) -> list:
-        """Unconfigured Steam games as [appid, name] pairs."""
-        try:
-            configured = set(cfgmod.list_appids())
-            cands = steammod.unconfigured_games(configured)
-        except Exception:
-            return []
-        return [[str(a), str(n)] for a, n in cands]
+        return import_service.scan_candidates(self)
 
     @Slot(result=list)
     def historySummary(self) -> list:

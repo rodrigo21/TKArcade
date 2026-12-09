@@ -1,0 +1,242 @@
+"""Library import discovery and application for the GUI.
+
+Split from model.py: the GameListModel slots delegate here with the
+model as host (busy state and ready signals stay on the model).
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+
+from .. import config as cfgmod
+from .. import steam as steammod
+
+log = logging.getLogger("tkarcade.kirigami")
+
+
+def library_candidates(host, source: str) -> dict:
+    """Rows and hint for one foreign library (synchronous, tests)."""
+    return host._library_candidates_data(source)
+
+
+def library_candidates_data(host, source: str) -> dict:
+    from .. import library_import as libmod
+
+    try:
+        found, hint = libmod.candidates(source)
+    except Exception as e:  # never break the dialog on a reader bug
+        log.warning("libraryCandidates(%s) failed: %s", source, e)
+        return {"rows": [], "hint": f"Could not read the library: {e}"}
+    rows = [
+        [
+            candidate.game.source_id,
+            candidate.game.source_name or candidate.game.name,
+            candidate.detail,
+            candidate.state,
+            candidate.target,
+        ]
+        for candidate in found
+    ]
+    return {"rows": rows, "hint": hint or ""}
+
+
+def start_library_candidates(host, source: str) -> None:
+    """Read one foreign library on a worker; result via the signal."""
+    source = str(source or "")
+    if source in host._library_busy:
+        return
+    host._library_busy.add(source)
+    threading.Thread(
+        target=library_candidates_worker,
+        args=(
+            host,
+            source,
+        ),
+        daemon=True,
+    ).start()
+
+
+def library_candidates_worker(host, source: str) -> None:
+    try:
+        data = host._library_candidates_data(source)
+    except Exception as e:  # a worker bug must not leave the dialog spinning
+        log.warning("libraryCandidates(%s) worker failed: %s", source, e)
+        data = {"rows": [], "hint": f"Could not read the library: {e}"}
+    finally:
+        host._library_busy.discard(source)
+    host.libraryCandidatesReady.emit(source, data)
+
+
+def import_library(host, source, keys) -> str:
+    """Import the selected rows (synchronous, tests)."""
+    return host.importLibraryProfile(source, keys, "", [])
+
+
+def start_library_import(host, source, keys) -> None:
+    """Import on a worker; the caller refreshes on the finished signal."""
+    host.startLibraryImportProfile(source, keys, "", [])
+
+
+def library_import_worker(host, source: str, keys: list[str], profile: str = "", groups=()) -> None:
+    try:
+        report, created = library_import_report(host, source, keys, profile, groups)
+    finally:
+        host._library_busy.discard(source)
+    host.libraryImportFinished.emit(report, created)
+
+
+def library_import_report(
+    host, source: str, keys: list[str], profile: str = "", groups=()
+) -> tuple[str, list[str]]:
+    from .. import library_import as libmod
+
+    profile_cfg, profile_name = host._import_profile(profile)
+    try:
+        result = libmod.import_games(
+            source,
+            list(keys or []),
+            profile=profile_cfg,
+            groups=list(groups or []),
+            profile_name=profile_name,
+        )
+    except Exception as e:
+        log.warning("importLibrary(%s) failed: %s", source, e)
+        return f"Import Failed: {e}", []
+    label = libmod.SOURCE_LABELS.get(source, source)
+    lines = []
+    if result.created:
+        lines.append(f"Imported {len(result.created)} New Game(s) from {label}.")
+    if result.skipped:
+        lines.append(f"Skipped {len(result.skipped)} Game(s):")
+        lines += [f"  • {name}: {reason}" for name, reason in result.skipped[:10]]
+        if len(result.skipped) > 10:
+            lines.append(f"  … and {len(result.skipped) - 10} more")
+    if result.notes:
+        lines.append("Notes:")
+        for name, notes in list(result.notes.items())[:10]:
+            lines.append(f"  {name}: {'; '.join(notes)}")
+        if len(result.notes) > 10:
+            lines.append(f"  … and {len(result.notes) - 10} more")
+    return ("\n".join(lines) or "Nothing Selected."), list(result.created)
+
+
+def import_tarball(host, path: str) -> str:
+    """Import an export tarball; returns the status message ('' skips)."""
+    path = (path or "").strip()
+    if not path:
+        return ""
+    try:
+        imported = cfgmod.import_configs(path)
+    except (OSError, ValueError) as e:
+        return f"Import Failed: {e}"
+    host.refresh()
+    return f"Imported {len(imported)} Game(s)"
+
+
+def stl_candidates(host) -> list:
+    """Configured games that also have an STL config: [[appid, name]]."""
+    try:
+        names = {a: n for a, n in steammod.list_games()}
+    except Exception:
+        names = {}
+    try:
+        configured = set(cfgmod.list_appids())
+    except Exception:
+        configured = set()
+    try:
+        from .. import stl_import as stimod
+
+        stl = set(stimod.list_stl_appids())
+    except Exception:
+        return []
+    games = [[a, names.get(a, a)] for a in sorted(configured & stl)]
+    return sorted(games, key=lambda g: g[1].lower())
+
+
+def import_stl(host, appids) -> str:
+    """Import STL snapshots as profiles; returns the usage notice."""
+    from .. import stl_import as stimod
+
+    imported, skipped, reports = [], [], {}
+    for appid in appids or []:
+        numeric = steammod.steam_appid(str(appid))
+        raw = (
+            stimod.parse_stl_conf(stimod.stl_config_dir() / "gamecfgs" / "id" / f"{numeric}.conf")
+            if numeric
+            else {}
+        )
+        if not raw:
+            skipped.append(appid)
+            continue
+        cfg, report = stimod.map_to_gameconfig(appid, raw, base=cfgmod.load(appid))
+        try:
+            cfgmod.save(cfg)
+        except Exception as e:
+            skipped.append(appid)
+            reports[appid] = [f"save failed: {e}"]
+            continue
+        imported.append(appid)
+        if report:
+            reports[appid] = report
+    host.refresh()
+    lines = []
+    if imported:
+        lines.append("Applied the SteamTinkerLaunch Settings to the Live Config:")
+        lines += [f"  • {a}" for a in imported]
+    if skipped:
+        lines.append("Skipped (No STL Config Found):")
+        lines += [f"  • {a}" for a in skipped]
+    details = "\n".join(f"{a}: {'; '.join(r)}" for a, r in reports.items() if r)
+    if details:
+        lines += ["", "Notes:", details]
+    return "\n".join(lines) or "Nothing Selected."
+
+
+def import_predecessor(host) -> str:
+    """Copy TKSteamLaunch configs (missing files only); status message."""
+    try:
+        imported, skipped = cfgmod.import_tksteamlaunch()
+    except (OSError, ValueError) as e:
+        return f"Import Failed: {e}"
+    lines = [f"Imported {len(imported)} File(s)."]
+    if skipped:
+        lines.append(f"Skipped {len(skipped)} Existing File(s).")
+    host.refresh()
+    return "\n".join(lines)
+
+
+def itch_candidates(host) -> list:
+    """Installed itch.io games not configured yet, for Add Game."""
+    from .. import itch as itchmod
+
+    try:
+        games, _hint = itchmod.list_games()
+        configured = host._itch_configured()
+    except Exception as e:
+        log.warning("itchCandidates failed: %s", e)
+        return []
+    rows = []
+    for game in games:
+        if game.store_id in configured:
+            continue
+        rows.append(
+            {
+                "id": game.store_id,
+                "title": game.source_name,
+                "kind": game.kind,
+                "problem": game.problem,
+                "enabled": not game.problem,
+            }
+        )
+    return rows
+
+
+def scan_candidates(host) -> list:
+    """Unconfigured Steam games as [appid, name] pairs."""
+    try:
+        configured = set(cfgmod.list_appids())
+        cands = steammod.unconfigured_games(configured)
+    except Exception:
+        return []
+    return [[str(a), str(n)] for a, n in cands]
