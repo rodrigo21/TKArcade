@@ -6,9 +6,11 @@ model as host (archive signals and busy flags stay on the model).
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -19,6 +21,7 @@ from .. import graphics as graphicsmod
 from .. import runtime_archives as archivesmod
 from .. import runtimes, xdg
 from .. import steam as steammod
+from .. import winetricks as wtmod
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -633,3 +636,670 @@ def sync_archive_worker(host) -> None:
         host._archive_sync_running = False
     if changed:
         host.archivesChanged.emit()
+
+
+def pin_prefix_name(cfg, previous_name: str = "") -> None:
+    """Pin the folder name derived from the game name.
+
+    A rename must never move the prefix, so the derived name is kept
+    in ``[runtime] prefix_name`` (the dialog shows it from then on).
+    A rename of an unpinned game pins the name the prefix was created
+    with, not the new one.
+    """
+    if (
+        cfg.runtime.prefix_exact
+        or cfg.runtime.prefix_name
+        or steammod.is_steam_id(cfg.general.appid)
+    ):
+        return
+    stem = xdg.folder_stem(previous_name or cfg.general.name)
+    if stem:
+        cfg.runtime.prefix_name = stem
+
+
+def ensure_prefix(host, appid: str, target: str = "") -> str:
+    """Create a prefix dir: the dialog's target, else the saved one."""
+    if target.strip():
+        chosen = Path(target.strip()).expanduser()
+        try:
+            chosen.mkdir(parents=True, exist_ok=True)
+        except Exception as e:
+            return f"Could Not Create {chosen}: {e}"
+        return ""
+    try:
+        cfg = cfgmod.load(appid)
+    except Exception as e:
+        return f"Could Not Read the Config: {e}"
+    target = cfgmod.prefix_target(appid, cfg)
+    if target is None or (steammod.is_steam_id(appid) and not target.managed):
+        return "Set a Custom Prefix Dir First (Steam Creates Its Own)."
+    try:
+        target.container.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        return f"Could Not Create {target.container}: {e}"
+    return ""
+
+
+def clear_custom_prefix(host, appid: str) -> str:
+    """Delete the game's prefix dir (guarded).
+
+    The guards run here; the tree goes in a worker and the result
+    arrives as ``prefixCleared``.
+    """
+    try:
+        cfg = cfgmod.load(appid)
+    except Exception as e:
+        return f"Could Not Read the Config: {e}"
+    target, error = prefix_to_clear(host, appid, cfg)
+    if error:
+        return error
+    try:
+        resolved = target.resolve()
+        home = Path.home().resolve()
+        if resolved == home or resolved == home.parent or len(resolved.parts) <= 2:
+            return f"Refusing to Delete {resolved}."
+        if not target.is_dir():
+            return f"Not a Directory: {target}."
+    except Exception as e:
+        return f"Could Not Inspect {target}: {e}"
+    threading.Thread(
+        target=clear_prefix_worker, args=(host, appid, str(target)), daemon=True
+    ).start()
+    return ""
+
+
+def clear_prefix_worker(host, appid: str, target: str) -> None:
+    """Delete one guarded prefix off the GUI thread and report back."""
+    try:
+        shutil.rmtree(target)
+    except Exception as e:
+        host.prefixCleared.emit(appid, f"Could Not Delete {target}: {e}")
+        return
+    host.backgroundDone.emit()
+    host.prefixCleared.emit(appid, f"Cleared {target}.")
+
+
+def prefix_to_clear(host, appid: str, cfg) -> tuple[Path | None, str]:
+    """The dir Clear deletes: Steam's custom one, or the local prefix.
+
+    A local prefix is a subfolder of the base: only it is deleted,
+    and never one another game still points at. A directory that is
+    not a Wine prefix is refused: a misconfigured path must never
+    turn Clear into a recursive delete of an unrelated folder.
+    """
+    target = cfgmod.prefix_target(appid, cfg)
+    if target is None or not target.managed:
+        return None, "No Custom Prefix Set."
+    try:
+        users = prefix_users(cfgmod.load_preferences()).get(os.fspath(target.container), [])
+    except Exception:
+        users = []
+    others = [a for a in users if a != appid]
+    if others:
+        return None, f"Shared Prefix: Still Used by {', '.join(others)}."
+    if not deletable_prefix(target.container):
+        return None, f"Refusing to Delete {target.container}: Not a Wine Prefix."
+    return target.container, ""
+
+
+def deletable_prefix(target: Path) -> bool:
+    """True when deleting `target` cannot destroy an unrelated folder.
+
+    An empty directory is harmless; a real prefix has ``drive_c``
+    directly (local WINEPREFIX) or under ``pfx`` (Steam container).
+    Anything else is refused, so a wrong prefix path cannot wipe a
+    games or documents folder.
+    """
+    try:
+        if not target.is_dir():
+            return False
+        if not any(target.iterdir()):
+            return True
+        return (target / "drive_c").is_dir() or (target / "pfx" / "drive_c").is_dir()
+    except OSError:
+        return False
+
+
+def prefix_dir(host, appid: str) -> str:
+    """Effective prefix: Steam's compatdata (or custom), or the local WINEPREFIX."""
+    try:
+        cfg = cfgmod.load(appid)
+        target = cfgmod.prefix_target(appid, cfg)
+    except Exception:
+        return ""
+    return os.fspath(target.container) if target is not None else ""
+
+
+def prefix_users(prefs: cfgmod.Preferences) -> dict[str, list[str]]:
+    """AppIDs resolved to each prefix directory they own.
+
+    A Steam game joins only through a custom prefix: its compatdata
+    dir is Steam's own layout (a ``pfx`` inside), never a local
+    base/subfolder resolution.
+    """
+    usage: dict[str, list[str]] = {}
+    for appid in cfgmod.list_appids():
+        try:
+            cfg = cfgmod.load(appid)
+            target = cfgmod.prefix_target(appid, cfg, prefs)
+        except Exception:
+            continue
+        if target is None or not target.managed:
+            continue
+        usage.setdefault(os.fspath(target.container), []).append(appid)
+    return usage
+
+
+def prefix_users_cached(host, prefs: cfgmod.Preferences) -> dict[str, list[str]]:
+    """`_prefix_users` for the per-keystroke prefix hint, cached."""
+    key = os.fspath(prefs.prefix_base)
+    if host._prefix_users_cache is not None and host._prefix_users_cache[0] == key:
+        return host._prefix_users_cache[1]
+    usage = prefix_users(prefs)
+    host._prefix_users_cache = (key, usage)
+    return usage
+
+
+def prefix_name_state(
+    host, appid: str, name: str, path: str = "", game_name: str = "", exact: bool = False
+) -> dict:
+    """Resolved prefix for the name and dir fields, plus sharing info.
+
+    A Steam game's field is its compatdata dir itself (empty = Steam's
+    default). A local prefix is always ``<base>/<stem>``: the stem is
+    the explicit name, else the game name normalised, else the AppID.
+    An imported exact prefix is taken as the WINEPREFIX ithost.
+    """
+    prefs = cfgmod.load_preferences()
+    typed = name.strip()
+    is_steam = steammod.is_steam_id(appid)
+    if is_steam:
+        custom = path.strip()
+        target = Path(custom).expanduser() if custom else None
+    elif exact and path.strip():
+        target = Path(path.strip()).expanduser()
+    else:
+        target = cfgmod.prefix_dir(appid, path.strip(), prefs.prefix_base, name, game_name)
+    usage = prefix_users_cached(host, prefs)
+    others = []
+    if target is not None:
+        others = [a for a in usage.get(os.fspath(target), []) if a != appid]
+    names = host._all_names()
+    sanitized = ""
+    renamed = False
+    if target is not None and not is_steam and not exact:
+        sanitized = target.name
+        renamed = bool(typed) and target.name != typed
+    return {
+        "target": os.fspath(target) if target is not None else "",
+        "sanitized": sanitized,
+        "renamed": renamed,
+        "shared": [names.get(a, a) for a in others],
+        "exists": target is not None and target.is_dir(),
+        "is_prefix": target is not None and xdg.is_wine_prefix(target),
+        "steam": is_steam,
+    }
+
+
+def prefix_choices(host, appid: str, base: str = "") -> list:
+    """Existing Wine prefixes under the base, with the games using each.
+
+    `base` is the game's own `[runtime] prefix` when set; the
+    Preferences base is the fallback.
+    """
+    prefs = cfgmod.load_preferences()
+    root = base.strip() or prefs.prefix_base
+    usage = prefix_users(prefs)
+    names = host._all_names()
+    out = []
+    for path in xdg.iter_prefixes(root):
+        users = usage.get(os.fspath(path), [])
+        out.append(
+            {
+                "name": path.name,
+                "path": os.fspath(path),
+                "games": [names.get(a, a) for a in users],
+                "current": appid in users,
+            }
+        )
+    return out
+
+
+def resolved_prefix(host, appid: str) -> Path | None:
+    """Prefix owned by a game, excluding Steam's compatdata (Steam's)."""
+    appid = str(appid)
+    try:
+        cfg = cfgmod.load(appid)
+    except Exception:
+        cfg = None
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        prefs = None
+    try:
+        target = cfgmod.prefix_target(appid, cfg, prefs)
+        if target is None or not target.managed:
+            return None
+        resolved = target.container.resolve()
+    except Exception:
+        return None
+    if steammod.is_steam_id(appid) and "compatdata" in resolved.parts:
+        return None
+    return resolved if resolved.is_dir() else None
+
+
+def live_prefixes(host) -> set[str]:
+    """Prefixes still referenced by configured games (shared = keep)."""
+    out = set()
+    for appid in cfgmod.list_appids():
+        prefix = resolved_prefix(host, appid)
+        if prefix is not None:
+            out.add(str(prefix))
+    return out
+
+
+def owned_prefix_target(host, appid: str, live_prefixes: set[str]) -> str:
+    """The removed game's prefix when it can be deleted, else ''."""
+    prefix = host._removed_prefixes.pop(appid, "")
+    if not prefix:
+        found = resolved_prefix(host, appid)
+        prefix = str(found) if found is not None else ""
+    if not prefix or prefix in live_prefixes:
+        return ""
+    if not deletable_prefix(Path(prefix)):
+        log.warning("cleanup: refusing to delete %s: not a Wine prefix", prefix)
+        return ""
+    return prefix
+
+
+def clean_prefixes_worker(host, touched: set[str], prefixes: list[tuple[str, str]]) -> None:
+    """Delete queued prefixes off the GUI thread and report the count."""
+    for appid, prefix in prefixes:
+        try:
+            shutil.rmtree(prefix)
+        except Exception as e:
+            log.warning("cleanLeftovers(%s) prefix: %s", appid, e)
+            continue
+        touched.add(appid)
+    host.backgroundDone.emit()
+    host.leftoversCleaned.emit(len(touched))
+
+
+def dep_prefix_entry(cfg) -> dict:
+    """Custom prefix line: no prefix, or the wrapper's own path check."""
+    prefix = str(cfg.general.custom_prefix or "").strip()
+    if not prefix:
+        return {"key": "custom_prefix", "kind": "ok", "msg": "prefix-none"}
+    parts = _split_args(prefix)
+    if not parts:
+        return {}
+    return {"key": "custom_prefix", **_dep_binary(parts[0], True, "fail")}
+
+
+def wine_tools(host) -> list:
+    """[[tool, version]] installed Proton builds."""
+    from .. import proton as protonmod
+
+    try:
+        return [[t, protonmod.tool_version(t) or ""] for t in protonmod.list_compat_tools()]
+    except Exception:
+        return []
+
+
+def apply_wine_version(host, appid: str, tool: str) -> str:
+    """Point Steam's compat mapping at a tool. '' on success, else why."""
+    numeric = steammod.steam_appid(appid)
+    if not numeric:
+        return "Version Selection Needs a Steam Game."
+    tool = str(tool or "").strip()
+    if not tool:
+        return "Pick a Compat Tool First."
+    if host.steamRunning():
+        return "Quit Steam First: It Rewrites config.vdf on Exit."
+    try:
+        import vdf
+    except ImportError:
+        return "The vdf Module Is Missing."
+    for root in steammod.steam_roots():
+        path = root / "config" / "config.vdf"
+        if not path.is_file():
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = vdf.load(handle)
+            node = data["InstallConfigStore"]["Software"]["Valve"]["Steam"]
+            mapping = node.setdefault("CompatToolMapping", {})
+            mapping[numeric] = {"name": tool}
+            backup = path.with_suffix(".vdf.tkarcade-bak")
+            backup.write_bytes(path.read_bytes())
+            buffer = io.StringIO()
+            vdf.dump(data, buffer, pretty=True)
+            # Dump to memory first: a failing dump must never truncate
+            # Steam's config.vdf.
+            cfgmod.write_atomic(path, buffer.getvalue())
+        except Exception as e:
+            log.warning("applyWineVersion(%s) failed: %s", appid, e)
+            return f"Could Not Update {path}: {e}"
+        try:
+            cfg = cfgmod.load(appid)
+            cfg.runtime.tool = tool
+            cfgmod.save(cfg)
+        except Exception as e:
+            log.warning("applyWineVersion record failed: %s", e)
+        from .. import proton as protonmod
+
+        protonmod.clear_tool_cache()
+        host.refresh()
+        return ""
+    return "No Steam config.vdf Found."
+
+
+def wine_env(host, cfg) -> tuple[Path, str, object]:
+    """(prefix dir, wine binary, Proton install) for a local game."""
+    prefs = cfgmod.load_preferences()
+    prefix = cfgmod.prefix_target(cfg.general.appid, cfg, prefs).wineprefix
+    wine = runtimes.wine_binary(cfg.runtime.tool or prefs.wine_default, prefs.wine_versions)
+    proton = runtimes.find_proton(cfg.runtime.tool)
+    return prefix, wine, proton
+
+
+def steam_runtime_state(host, name: str) -> dict:
+    """A Steam Linux Runtime's label, dir and whether umu already has it.
+
+    A missing runtime is only a hint: umu downloads it on the first launch
+    that asks for it, so this never blocks Save or Play.
+    """
+    code = cfgmod.normalize_steam_runtime(name)
+    if not code:
+        return {"installed": False, "label": "", "path": ""}
+    path = runtimes.steam_runtime_dir(code)
+    return {
+        "installed": runtimes.steam_runtime_installed(code),
+        "label": cfgmod.steam_runtime_label(code),
+        "path": os.fspath(path) if path is not None else "",
+    }
+
+
+def installed_verbs(host, appid: str, verbs: str = "") -> dict:
+    """Verbs in the prefix's winetricks.log, plus the draft's pending ones.
+
+    ``verbs`` is the dialog's field text: what it names and the log
+    does not is installed at the next launch, so the dialog shows the
+    two lists apart. A Steam game reads its compatdata container (the
+    ``pfx`` inside it); a local game reads its WINEPREFIX.
+    """
+    prefix: Path | None = None
+    try:
+        cfg = cfgmod.load(appid)
+        target = cfgmod.prefix_target(appid, cfg)
+        if target is not None:
+            prefix = target.container
+    except Exception:
+        prefix = None
+    installed = wtmod.installed_verbs(prefix) if prefix is not None else []
+    try:
+        wanted = _split_args(str(verbs or ""))
+    except Exception:
+        wanted = str(verbs or "").split()
+    return {"installed": installed, "pending": [v for v in wanted if v not in installed]}
+
+
+def open_winetricks_gui(host, appid: str) -> str:
+    """Open protontricks/winetricks interactively. '' = started, else why."""
+
+    try:
+        cfg = cfgmod.load(appid)
+    except Exception as e:
+        return f"Could Not Read the Config: {e}"
+    env: dict[str, str] = {}
+    target = cfgmod.prefix_target(appid, cfg)
+    if steammod.is_steam_id(appid) and target is not None and target.managed:
+        # protontricks only ever targets Steam's own compatdata dir, so a
+        # custom [runtime] prefix takes winetricks instead: the game's
+        # Proton supplies wine, the container's pfx is the WINEPREFIX.
+        proton = host._steam_proton(cfg)
+        if proton is None:
+            return "Could Not Resolve the Game's Proton: Pick One in the Runtime Tab."
+        argv, env, message = wtmod.local_gui(target.wineprefix, "proton", "", proton)
+    elif steammod.is_steam_id(appid):
+        # protontricks needs the game installed and launched once: it
+        # targets the compatdata prefix and refuses with a message on
+        # stdout that the GUI would never show.
+        if target is None:
+            return (
+                "Protontricks Needs the Game Installed and Launched Once: "
+                "No Proton Prefix Found for This AppID."
+            )
+        from .. import proton as protonmod
+
+        argv, message = protonmod.gui_command(appid)
+    else:
+        environment = cfgmod.normalize_runtime(cfg.runtime.type)
+        if environment not in ("wine", "umu"):
+            return "Winetricks Verbs Need a Wine or Proton Runtime."
+        prefix, wine, proton = wine_env(host, cfg)
+        argv, env, message = wtmod.local_gui(prefix, environment, wine, proton)
+    if message:
+        return message
+    return spawn_verb_tool(host, appid, argv, env)
+
+
+def spawn_verb_tool(host, appid: str, argv: list[str], env: dict[str, str]) -> str:
+    """Start the tool with its output in a per-game log ('' = started)."""
+
+    # protontricks reports "app could not be found" on stdout and
+    # winetricks prints its own failures there: keep them somewhere
+    # the dialog can point at instead of discarding them.
+    log_path: Path | None = xdg.games_log_dir() / f"{xdg.safe_stem(appid)}-winetricks.log"
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("w", encoding="utf-8") as handle:
+            proc = subprocess.Popen(
+                argv,
+                env={**os.environ, **env},
+                start_new_session=True,
+                stdout=handle,
+                stderr=subprocess.STDOUT,
+            )
+    except OSError:
+        # No writable log (read-only state dir): still open the tool.
+        try:
+            proc = subprocess.Popen(argv, env={**os.environ, **env}, start_new_session=True)
+        except OSError as e:
+            return f"Could Not Open the Tool: {e}"
+        log_path = None
+    threading.Thread(
+        target=wait_verb_tool,
+        args=(host, proc, os.fspath(log_path) if log_path is not None else ""),
+        daemon=True,
+    ).start()
+    return ""
+
+
+def wait_verb_tool(host, proc, log_path: str = "") -> None:
+    """Report the tool's exit so the dialog re-reads the log and errors."""
+    try:
+        code = proc.wait()
+    except Exception as e:
+        log.debug("verb tool wait failed: %s", e)
+        code = 0
+    try:
+        host.verbToolClosed.emit("" if code == 0 else "failed", log_path if code else "")
+    except Exception:
+        pass
+
+
+def request_verb_catalog(host) -> None:
+    """Publish `winetricks list-all`; the first call pays its ~2s."""
+    if wtmod.catalog_ready():
+        host.verbCatalogReady.emit(wtmod.list_all())
+        return
+    threading.Thread(target=catalog_worker, args=(host,), daemon=True).start()
+
+
+def catalog_worker(host) -> None:
+    try:
+        rows = wtmod.list_all()
+    except Exception as e:  # never break the dialog on a probe
+        log.warning("winetricks list-all failed: %s", e)
+        rows = []
+    try:
+        host.verbCatalogReady.emit(rows)
+    except Exception:
+        pass
+
+
+def preset_label(name, preset) -> str:
+    tags = []
+    try:
+        if preset.drivers:
+            tags.append("/".join(preset.drivers))
+        if preset.proton:
+            tags.append("/".join(preset.proton))
+    except Exception:
+        pass
+    return f"{name} [{'/'.join(tags)}]" if tags else name
+
+
+def env_preset_labels(host) -> list:
+    """Preset chooser labels, with driver/proton tags."""
+    from .. import presets as presetsmod
+
+    try:
+        names = sorted(presetsmod.PRESETS)
+        return [preset_label(n, presetsmod.PRESETS[n]) for n in names]
+    except Exception:
+        return []
+
+
+def env_preset_name(host, label: str) -> str:
+    """Preset key for a chooser label, or ''."""
+    from .. import presets as presetsmod
+
+    try:
+        names = sorted(presetsmod.PRESETS)
+        labels = {n: preset_label(n, presetsmod.PRESETS[n]) for n in names}
+        return next(n for n in names if labels[n] == label)
+    except Exception:
+        return ""
+
+
+def env_preset_mismatch(host, name: str, appid: str) -> str:
+    """Why a preset may not apply here, or '' when it fits."""
+    from .. import presets as presetsmod
+
+    try:
+        preset = presetsmod.PRESETS.get(name)
+        if preset is None:
+            return ""
+        if preset.drivers:
+            from .. import gpu as gpumod
+
+            try:
+                vendors = gpumod.detect_vendors()
+            except Exception:
+                vendors = []
+            if vendors and not (set(preset.drivers) & set(vendors)):
+                return "/".join(preset.drivers) + " GPUs"
+        if preset.proton and appid:
+            known, flavor = host._proton_flavor(appid)
+            if known and flavor not in preset.proton:
+                return "/".join(preset.proton) + " Proton"
+    except Exception as e:
+        log.warning("envPresetMismatch failed: %s", e)
+    return ""
+
+
+def apply_env_preset(host, rows, name: str) -> dict:
+    """Merge missing preset entries. Returns {rows, added}."""
+    from .. import presets as presetsmod
+
+    clean = [
+        {"key": str(row["key"]).strip(), "value": str(row.get("value", ""))}
+        for row in rows or []
+        if isinstance(row, dict) and str(row.get("key", "")).strip()
+    ]
+    env = {r["key"]: r["value"] for r in clean}
+    try:
+        added = presetsmod.apply_preset(env, name)
+    except Exception as e:
+        log.warning("applyEnvPreset failed: %s", e)
+        return {"rows": clean, "added": 0}
+    return {"rows": [{"key": k, "value": v} for k, v in env.items()], "added": len(added)}
+
+
+def tool_available(host, binary: str) -> bool:
+    """Whether a helper binary exists on PATH (disables its toggle)."""
+    try:
+        return shutil.which(binary or "") is not None
+    except Exception:
+        return False
+
+
+def gamescope_presets(host) -> list:
+    """Starter Gamescope option sets, by name."""
+    from ..backends import overlay as ovmod
+
+    try:
+        return sorted(ovmod.GAMESCOPE_PRESETS)
+    except Exception:
+        return []
+
+
+def gamescope_preset(host, name: str) -> str:
+    """Args for a starter preset, or ''."""
+    from ..backends import overlay as ovmod
+
+    try:
+        return ovmod.GAMESCOPE_PRESETS.get(str(name or ""), "")
+    except Exception:
+        return ""
+
+
+def dep_tool_entries(cfg) -> list[dict]:
+    """Tool lines in the widgets order, missing binaries included."""
+    rows: list[dict] = []
+    feral = bool(cfg.gamemode.feral_gamemode)
+    cachy = bool(cfg.gamemode.cachyos_game_performance)
+    if not cachy:  # the wheels are mutually exclusive: hide the sidelined one
+        rows.append({"key": "gamemoderun", **_dep_binary("gamemoderun", feral)})
+    if not feral:
+        rows.append({"key": "game-performance", **_dep_binary("game-performance", cachy)})
+    rows.append({"key": "gamescope", **_dep_binary("gamescope", bool(cfg.gamescope.enable))})
+    rows.append({"key": "mangohud", **_dep_binary("mangohud", bool(cfg.mangohud.enable))})
+    rows.append({"key": "rt-upscale", **_dep_binary("upscale", bool(cfg.rtupscale.enable))})
+    rows.append({"key": "ludusavi", **_ludusavi_status(cfg)})
+    return rows
+
+
+def _split_args(text: str) -> list[str]:
+    """Shell-like split for the args fields (falls back to whitespace)."""
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
+
+
+def _dep_binary(name: str, enabled: bool, note: str = "") -> dict:
+    """Widgets _binary_status: a missing binary only warns when enabled.
+
+    `note` is "fail" for the custom-prefix probe, where a missing
+    binary kills the launch instead of being skipped. The text stays in
+    QML (`GameSettings.statusText`): the model only names the message.
+    """
+    path = shutil.which(name)
+    if path:
+        msg = "binary-ok" if enabled else "binary-off"
+        return {"kind": "ok", "msg": msg, "args": [name, path]}
+    if enabled:
+        msg = "binary-missing-fatal" if note == "fail" else "binary-missing"
+        return {"kind": "warn", "msg": msg, "args": [name]}
+    return {"kind": "note", "msg": "binary-absent", "args": [name]}
+
+
+def _ludusavi_status(cfg) -> dict:
+    """Flatpak Ludusavi cannot see Wine/Proton prefixes: always warn."""
+    exe = shutil.which("ludusavi")
+    if exe and "flatpak" in exe:
+        return {"kind": "note", "msg": "ludusavi-flatpak", "args": [exe]}
+    return _dep_binary("ludusavi", bool(cfg.ludusavi.enable))
