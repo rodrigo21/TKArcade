@@ -53,7 +53,10 @@ from pathlib import Path
 
 import pytest
 
-CASES = Path(__file__).resolve().parent / "kirigami_qml_cases.py"
+# Case files beside this driver: the shell file plus the themed splits
+# (settings/metadata/tags/artwork/dialogs); helpers live in
+# kirigami_qml_helpers.py and are imported, never collected.
+CASES_FILES = sorted(Path(__file__).resolve().parent.glob("kirigami_qml_cases*.py"))
 ROOT = Path(__file__).resolve().parent.parent
 WORKERS_MAX = 8  # each offscreen Qt subprocess holds ~200MB
 
@@ -118,7 +121,7 @@ def _inner_env() -> dict[str, str]:
 
 def _collect_ids() -> list[str]:
     r = subprocess.run(
-        _base_cmd(str(CASES), "--collect-only", "-q"),
+        _base_cmd(*[str(p) for p in CASES_FILES], "--collect-only", "-q"),
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -128,7 +131,7 @@ def _collect_ids() -> list[str]:
     ids = [
         line.strip()
         for line in r.stdout.splitlines()
-        if line.strip().startswith("tests/kirigami_qml_cases.py::")
+        if line.strip().startswith("tests/kirigami_qml_cases")
     ]
     assert r.returncode == 0 and ids, f"QML case collection failed:\n{r.stdout}\n{r.stderr}"
     return ids
