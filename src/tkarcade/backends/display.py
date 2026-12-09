@@ -129,7 +129,7 @@ def current_x11() -> dict[str, list[_Mode]]:
     r = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=15)
     if r.returncode != 0:
         raise RuntimeError(f"xrandr --query failed: {(r.stderr or '').strip()[:200]}")
-    out: dict[str, list[tuple[int, int, float, bool]]] = {}
+    out: dict[str, list[_Mode]] = {}
     primary: str | None = None
     name: str | None = None
     for line in r.stdout.splitlines():
@@ -301,7 +301,7 @@ class DisplaySession:
         num = _mode_number(modes, want)
         target = str(num) if num is not None else self.mode
         cmds = [["kscreen-doctor", f"output.{name}.mode.{target}"]]
-        if _wants_current(want, prev):
+        if prev is not None and _wants_current(want, prev):
             # Already there (e.g. AMD VRAM clock stuck): dip one mode
             # down and back so the switch actually happens.
             dip_spec = self._plasma_dip_spec(modes, prev)
@@ -334,7 +334,7 @@ class DisplaySession:
                 *(["--rate", f"{wr:g}"] if wr is not None else []),
             ]
         ]
-        if _wants_current(want, prev):
+        if prev is not None and _wants_current(want, prev):
             dip_cmd = self._x11_dip_cmd(name, modes, prev)
             if dip_cmd is not None:
                 cmds.insert(0, dip_cmd)

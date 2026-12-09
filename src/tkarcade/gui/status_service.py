@@ -10,6 +10,7 @@ import logging
 import os
 import shutil
 import threading
+from pathlib import Path
 
 from .. import config as cfgmod
 from .. import history as histmod
@@ -318,7 +319,7 @@ def clear_shader_cache(host, appid: str) -> str:
 def clear_shader_worker(host, appid: str, target: str) -> None:
     """Delete one shader cache off the GUI thread and report back."""
     try:
-        size = steammod.format_size(steammod.dir_size(target))
+        size = steammod.format_size(steammod.dir_size(Path(target)))
         shutil.rmtree(target)
     except Exception as e:
         host.shaderCacheCleared.emit(appid, f"{appid}: {e}")

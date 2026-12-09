@@ -21,6 +21,10 @@ import json
 import os
 import signal
 import sys
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QGuiApplication
 
 
 def _ensure_qapp(tool: str) -> bool:
@@ -72,6 +76,8 @@ def run_editor(
     side could not be created). A window closed some other way counts as
     'cancelled': never launch on unknown user intent.
     """
+    from typing import Any, cast
+
     from PySide6.QtWidgets import QApplication
 
     from .i18n import install_translations, preferred_language
@@ -79,14 +85,14 @@ def run_editor(
 
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("TKArcade")
-    app.setDesktopFileName("tkarcade")
+    cast("QGuiApplication", app).setDesktopFileName("tkarcade")
     install_translations(app, preferred_language())
     engine, _model, _filter = build_engine("Editor.qml")
     roots = engine.rootObjects()
     if not roots:
         print("tkarcade: could not load the editor interface", file=sys.stderr)
         return "unavailable", appid
-    root = roots[0]
+    root = cast("Any", roots[0])
     result = {"outcome": "cancelled", "appid": appid}
 
     def on_decided(outcome, decided_appid) -> None:

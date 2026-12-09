@@ -11,11 +11,13 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and seventy-eight batches. The latest:
-  `launcher.py` joins the pyright gate (annotation fix, an assert
-  on the load-target contract, and a None guard where a Steam cfg
-  could crash the runtime-paths helper). Before it: the pyright
-  gate widened to fourteen leaf/service modules (clean modules
+- Landed: one hundred and seventy-nine batches. The latest: the
+  pyright gate widened to 56 modules (already-clean ones added as-is;
+  thirteen annotation fixes across seven files; filter and model
+  deferred). Before it: `launcher.py` joins the pyright gate
+  (annotation fix, an assert on the load-target contract, and a
+  None guard where a Steam cfg could crash the runtime-paths
+  helper). Before it: the pyright gate widened to fourteen leaf/service modules (clean modules
   added as-is; cast/guard annotation fixes in igdb, vndb,
   releasedate and settings_service). Before it: a pyright baseline
   gate over the leaf modules (steam/xdg/config; six annotation
@@ -101,7 +103,8 @@ commit; run `/handoff` only when stopping mid-task.
   editor-service splits, and `--qml` (967 passed) on the prefix-,
   launch-, library-, settings-, store-, import-, status-,
   cleanup- and editor-service batches, and pyright reports 0 errors
-  on the widened leaf set (launcher included); the 1.3.2 diff ran 964;
+  on the widened leaf set (56 modules, launcher included); the
+  1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

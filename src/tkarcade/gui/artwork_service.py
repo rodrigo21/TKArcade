@@ -74,7 +74,7 @@ def store_artwork_worker(host, appid: str, kind: str, path: Path) -> None:
                 token = "no-icon"
         else:
             data = path.read_bytes()
-        if not token:
+        if not token and data is not None:
             body, _suffix, token = artio.convert_to(data, kind)
             if body is None:
                 token = token or "not-image"

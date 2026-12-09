@@ -25,6 +25,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import BinaryIO, cast
 
 from . import runtimes, xdg
 
@@ -544,7 +545,7 @@ def _extract_tar_members(tf: tarfile.TarFile, staging: Path) -> None:
 def _zstd_stream(path: Path):
     """Decompressing reader: stdlib on 3.14+, the zstandard package below."""
     try:
-        from compression import zstd
+        from compression import zstd  # pyright: ignore[reportMissingImports]  # 3.14+ stdlib; zstandard below on older
     except ImportError:
         pass
     else:
@@ -564,7 +565,10 @@ def _extract_tar(archive: Path, staging: Path, fmt: str) -> None:
         with tarfile.open(archive, mode="r:gz") as tf:
             _extract_tar_members(tf, staging)
         return
-    with _zstd_stream(archive) as stream, tarfile.open(fileobj=stream, mode="r|") as tf:
+    with (
+        _zstd_stream(archive) as stream,
+        tarfile.open(fileobj=cast("BinaryIO", stream), mode="r|") as tf,
+    ):
         _extract_tar_members(tf, staging)
 
 

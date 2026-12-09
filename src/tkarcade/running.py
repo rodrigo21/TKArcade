@@ -22,6 +22,7 @@ import os
 import signal
 import time
 from pathlib import Path
+from typing import cast
 
 from . import xdg
 
@@ -55,7 +56,7 @@ def is_alive(record: dict) -> bool:
     """A record is live only while the same process still holds the PID."""
     try:
         pid = int(record.get("pid", 0))
-        start = int(record.get("start"))
+        start = int(cast("int | float | str", record.get("start")))
     except (TypeError, ValueError):
         return False
     if pid <= 0 or start < 0:

@@ -11,6 +11,7 @@ import subprocess
 import threading
 import unicodedata
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import (
     Property,
@@ -52,6 +53,9 @@ from . import (
 )
 
 log = logging.getLogger("tkarcade.kirigami")
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 #: Solid status badge colors (background, text). The text is always black:
@@ -308,7 +312,7 @@ class GameListModel(QAbstractTableModel):
         self._tag_counts: dict[str, int] = {}
         self._steam_detected = 0
         self._tray_active = False
-        self._tray_refresher = None
+        self._tray_refresher: Callable[[], bool] | None = None
         self._tray_actions: dict = {}
         self._quit_filter = _QuitFilter()
         self._dialog_key_filter = _DialogKeyFilter()
