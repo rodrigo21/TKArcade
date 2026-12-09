@@ -25,6 +25,8 @@ jobs:
       - run: pip install "ruff>=0.9"
       - run: ruff check src tests
       - run: ruff format --check src tests
+      - run: pip install "pyright>=1.1"
+      - run: pyright
 
   tests:
     runs-on: ubuntu-latest

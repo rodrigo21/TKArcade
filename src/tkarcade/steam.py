@@ -226,7 +226,7 @@ def _is_steam_tool(installdir: str) -> bool:
 
 _GAMES_CACHE: dict[tuple[str, str], list[tuple[str, str]]] = {}
 _LIBRARY_PATHS_CACHE: dict[tuple[str, str], list[Path]] = {}
-_LAUNCH_OPTIONS_CACHE: dict[tuple[str, int, int], tuple[str, str]] = {}
+_LAUNCH_OPTIONS_CACHE: dict[tuple[str, int, int, str], tuple[str, str | None]] = {}
 
 
 def local_names() -> dict[str, str]:
@@ -465,7 +465,7 @@ def launch_options_status(appid: str) -> tuple[str, str]:
                 _LAUNCH_OPTIONS_CACHE[key] = cached
             found_any = True
             if cached[0] == "ok":
-                return cached
+                return "ok", cached[1] or ""
     if found_any:
         return "missing", ""
     return "unknown", ""

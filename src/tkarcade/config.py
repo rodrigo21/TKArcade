@@ -22,6 +22,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlparse
 
 from . import xdg
@@ -537,7 +538,7 @@ DRAWER_WIDTH_MAX = 25
 def clamp_drawer_width(value: object) -> int:
     """Sidebar width in grid units: 0 (default) or 10..25."""
     try:
-        units = int(value)
+        units = int(cast("int | float | str", value))
     except (TypeError, ValueError):
         return 0
     if units <= 0:
@@ -554,7 +555,7 @@ def normalize_artwork_format(value: object) -> str:
 def clean_artwork_quality(value: object) -> int:
     """Quality for stored art: 1-100, 85 when the value is unusable."""
     try:
-        number = int(value)
+        number = int(cast("int | float | str", value))
     except (TypeError, ValueError):
         return 85
     return max(1, min(100, number))

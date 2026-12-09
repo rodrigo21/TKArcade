@@ -59,6 +59,7 @@ dependencies = [
 dev = [
   "pytest>=9",
   "pytest-cov>=6",
+  "pyright>=1.1",
   "ruff>=0.17",
 ]
 
@@ -113,6 +114,16 @@ ignore = ["SIM105"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 9
+
+[tool.pyright]
+# Basic-mode gate over the leaf modules; widen the include list as
+# annotations land (the GUI services come last, they lean on Qt types).
+include = [
+  "src/tkarcade/steam.py",
+  "src/tkarcade/xdg.py",
+  "src/tkarcade/config.py",
+]
+pythonVersion = "3.12"
 
 [project.scripts]
 tkarcade = "tkarcade.launcher:main"

@@ -11,7 +11,9 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and seventy-five batches. The latest: the
+- Landed: one hundred and seventy-six batches. The latest: a
+  pyright baseline gate over the leaf modules (steam/xdg/config;
+  six annotation fixes, no behaviour change). Before it: the
   game-dialog backend (file pickers, form load, name suggestion)
   moved to `gui/editor_service.py`, closing the god-module split
   (model.py keeps the table core and the delegates). Before it:
@@ -92,7 +94,8 @@ commit; run `/handoff` only when stopping mid-task.
   import-service, status-service, cleanup-service and
   editor-service splits, and `--qml` (967 passed) on the prefix-,
   launch-, library-, settings-, store-, import-, status-,
-  cleanup- and editor-service batches; the 1.3.2 diff ran 964;
+  cleanup- and editor-service batches, and pyright reports 0 errors
+  on the leaf modules; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
