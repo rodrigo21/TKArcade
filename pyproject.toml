@@ -122,6 +122,7 @@ include = [
   "src/tkarcade/steam.py",
   "src/tkarcade/xdg.py",
   "src/tkarcade/config.py",
+  "src/tkarcade/launcher.py",
   "src/tkarcade/proton.py",
   "src/tkarcade/metadata.py",
   "src/tkarcade/protondb.py",

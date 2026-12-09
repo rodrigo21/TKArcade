@@ -294,8 +294,9 @@ def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> dict:
         wine = runtimes.wine_binary(tool or prefs.wine_default, prefs.wine_versions)
     elif environment == "umu":
         proton = runtimes.find_proton(tool)
+    target = cfgmod.prefix_target(appid, cfg, prefs)
     return {
-        "prefix": cfgmod.prefix_target(appid, cfg, prefs).container,
+        "prefix": target.container if target is not None else None,
         "wine": wine,
         "proton": proton,
         "prefs": prefs,
@@ -816,7 +817,7 @@ def _mangohud_config_issue(appid: str, path: str) -> str | None:
 
 def _tool_issues(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]:
     """Enabled wrappers whose binary (or MangoHud config) is missing."""
-    issues: list[str] = []
+    issues: list[tuple[str, str]] = []
     checks = (
         (eff.gamemode.feral_gamemode, "gamemoderun", "gamemoderun not found (Feral GameMode on)"),
         (
@@ -1702,6 +1703,7 @@ def main(argv: list[str] | None = None) -> int:
     rc, appid, cfg = _load_target(args, game_cmd)
     if rc is not None:
         return rc
+    assert cfg is not None  # _load_target only pairs a None cfg with an rc
     rc, appid, cfg = _maybe_run_menus(args, appid, cfg, game_cmd)
     if rc is not None:
         return rc

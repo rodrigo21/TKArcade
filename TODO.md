@@ -45,7 +45,7 @@ Next release, only when the maintainer opens the subject:
 
 Post-1.0; no behaviour change.
 
-- [ ] **Type gate.** Pyright (basic mode) gates fourteen leaf and
+- [ ] **Type gate.** Pyright (basic mode) gates fifteen leaf and
   service modules in CI (`[tool.pyright]` include list); widen it
   module by module and tighten the mode as annotations allow. The
   coverage floor is a ratchet: raise it, never lower it.
