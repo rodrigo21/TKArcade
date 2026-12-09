@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.3.2] - 2026-12-08
 
 ### Fixed
 - **Ctrl+F** focuses the library filter again. The custom shortcut
