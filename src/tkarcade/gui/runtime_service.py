@@ -639,7 +639,7 @@ def sync_archive_worker(host) -> None:
         host.archivesChanged.emit()
 
 
-def pin_prefix_name(cfg, previous_name: str = "") -> None:
+def pin_prefix_name(cfg: cfgmod.GameConfig, previous_name: str = "") -> None:
     """Pin the folder name derived from the game name.
 
     A rename must never move the prefix, so the derived name is kept

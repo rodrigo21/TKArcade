@@ -268,11 +268,11 @@ class MetadataConfig:
     # the global tags.toml store. Not the sidebar categories and not the
     # `tag` state label. Download Metadata fills an empty list or replaces
     # it when the switch is on; the tag picker edits it and Save persists.
-    tags: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list[str])
     # The game's links: provider pages plus the user's own rows, edited
     # in the dialog and opened in the browser. A provider download only
     # appends urls the game does not carry yet; manual rows stay put.
-    links: list[dict] = field(default_factory=list)
+    links: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
 
 
 def clean_links(value: object) -> list[dict[str, str]]:

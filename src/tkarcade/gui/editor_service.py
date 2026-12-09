@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Game dialog backend: file picking and form loading for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,11 @@ model as host (dialog state and signals stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from .model import GameListModel
 
 import logging
 import threading
@@ -15,18 +22,18 @@ from .. import steam as steammod
 from .. import xdg
 from . import library_service, runtime_service
 from .library_service import validate_local_game
-from .metadata_service import _apply_metadata
+from .metadata_service import apply_metadata_fields
 from .runtime_service import _split_args
 
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def suggest_game_name(host, path: str) -> str:
+def suggest_game_name(host: GameListModel, path: str) -> str:
     """Game name derived from a chosen executable ('' when none)."""
     return suggest_name_from_path(path)
 
 
-def add_local(host, name: str, exe: str) -> str:
+def add_local(host: GameListModel, name: str, exe: str) -> str:
     """Create a native local game. Returns the new id, or '' + logs."""
     err = validate_local_game(name, exe)
     if err:
@@ -45,7 +52,7 @@ def add_local(host, name: str, exe: str) -> str:
     return appid
 
 
-def browse_executable(host) -> None:
+def browse_executable(host: GameListModel) -> None:
     """Native file picker off the GUI thread; result via browseFinished.
 
     Blocking D-Bus round-trips must never freeze the interface: the
@@ -58,7 +65,7 @@ def browse_executable(host) -> None:
     ).start()
 
 
-def browse_executable_at(host, start_dir: str) -> None:
+def browse_executable_at(host: GameListModel, start_dir: str) -> None:
     """Game Executable picker starting in a store's install folder."""
     threading.Thread(
         target=pick_worker,
@@ -67,7 +74,7 @@ def browse_executable_at(host, start_dir: str) -> None:
     ).start()
 
 
-def pick_dir(host, title: str, accept_label: str) -> None:
+def pick_dir(host: GameListModel, title: str, accept_label: str) -> None:
     """Generic folder picker off the GUI thread; result via browseFinished."""
     threading.Thread(
         target=pick_dir_worker,
@@ -76,7 +83,7 @@ def pick_dir(host, title: str, accept_label: str) -> None:
     ).start()
 
 
-def pick_dir_worker(host, title: str, accept_label: str) -> None:
+def pick_dir_worker(host: GameListModel, title: str, accept_label: str) -> None:
     from ..backends import portal as portalmod
 
     try:
@@ -87,7 +94,7 @@ def pick_dir_worker(host, title: str, accept_label: str) -> None:
     host.browseFinished.emit(path)
 
 
-def pick_path(host, title: str, accept_label: str) -> None:
+def pick_path(host: GameListModel, title: str, accept_label: str) -> None:
     """Generic open picker off the GUI thread; result via browseFinished."""
     threading.Thread(
         target=pick_worker,
@@ -96,7 +103,7 @@ def pick_path(host, title: str, accept_label: str) -> None:
     ).start()
 
 
-def pick_save_path(host, title: str, accept_label: str, filename: str) -> None:
+def pick_save_path(host: GameListModel, title: str, accept_label: str, filename: str) -> None:
     """Generic save picker off the GUI thread; result via browseFinished."""
     threading.Thread(
         target=pick_worker,
@@ -106,7 +113,12 @@ def pick_save_path(host, title: str, accept_label: str, filename: str) -> None:
 
 
 def pick_worker(
-    host, title: str, accept_label: str, save: bool, filename: str, start_dir: str = ""
+    host: GameListModel,
+    title: str,
+    accept_label: str,
+    save: bool,
+    filename: str,
+    start_dir: str = "",
 ) -> None:
     from ..backends import portal as portalmod
 
@@ -121,7 +133,7 @@ def pick_worker(
     host.browseFinished.emit(path)
 
 
-def load_game(host, appid: str) -> dict:
+def load_game(host: GameListModel, appid: str) -> dict[str, object]:
     """Settings form fields plus profile names for one game."""
     try:
         cfg, warning = cfgmod.load_with_warning(appid)
@@ -131,7 +143,7 @@ def load_game(host, appid: str) -> dict:
     return host._game_to_map(cfg, appid, warning or "")
 
 
-def needs_newer_app(host, appid: str, _profile: str) -> bool:
+def needs_newer_app(host: GameListModel, appid: str, _profile: str) -> bool:
     """True when the source behind the dialog stamps a newer version.
 
     `appid` empty means the Global Defaults template. Gates Save and
@@ -145,12 +157,12 @@ def needs_newer_app(host, appid: str, _profile: str) -> bool:
         return False
 
 
-def metadata_date_valid(host, value: str) -> bool:
+def metadata_date_valid(host: GameListModel, value: str) -> bool:
     """Release-date shape accepted by the metadata field."""
     return cfgmod.metadata_date_valid(str(value or ""))
 
 
-def follow_name_id(host, appid: str, cfg, old_name: str) -> str:
+def follow_name_id(host: GameListModel, appid: str, cfg: cfgmod.GameConfig, old_name: str) -> str:
     """The new ID when a local game's name move should carry it."""
     base = cfgmod.local_id_base(cfg.general.name)
     if base == appid:
@@ -164,7 +176,7 @@ def follow_name_id(host, appid: str, cfg, old_name: str) -> str:
     return base
 
 
-def load_or_new(appid: str):
+def load_or_new(appid: str) -> cfgmod.GameConfig | None:
     """The saved config, defaults for an unsaved Steam id, else None.
 
     Uses load_with_warning, so a config written by a newer TKArcade (or
@@ -186,13 +198,15 @@ def load_or_new(appid: str):
     return cfg
 
 
-def apply_map(cfg, data: dict, previous_name: str = "") -> None:
+def apply_map(cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: str = "") -> None:
     """Write settings form fields into a config (no save, no refresh)."""
     cfg.general.custom_executable = str(data.get("custom_executable", "")).strip()
     cfg.runtime.type = cfgmod.normalize_runtime(data.get("runtime_type", ""))
     cfg.general.show_menu = bool(data.get("show_menu", False))
     try:
-        cfg.general.menu_timeout = max(0, min(600, int(data.get("menu_timeout", 0) or 0)))
+        cfg.general.menu_timeout = max(
+            0, min(600, int(cast("int | float | str", data.get("menu_timeout", 0) or 0)))
+        )
     except (TypeError, ValueError):
         cfg.general.menu_timeout = 0
     cfg.general.custom_prefix = str(data.get("custom_prefix", "")).strip()
@@ -219,11 +233,13 @@ def apply_map(cfg, data: dict, previous_name: str = "") -> None:
     cats = data.get("categories", [])
     if isinstance(cats, str):
         cats = [c.strip() for c in cats.split(",")]
-    cfg.general.categories = cfgmod.normalize_categories(cats)
+    cfg.general.categories = cfgmod.normalize_categories(
+        cast("list[object]", cats) if isinstance(cats, list) else cats
+    )
     cfg.general.launch_args = str(data.get("launch_args", "")).strip()
     cfg.general.launch_cwd = str(data.get("launch_cwd", "")).strip()
     library_service.apply_store(cfg, data)
-    _apply_metadata(cfg, data)
+    apply_metadata_fields(cfg, data)
     cfg.artwork.icon = str(data.get("art_icon", "")).strip()
     cfg.artwork.cover = str(data.get("art_cover", "")).strip()
     cfg.artwork.banner = str(data.get("art_banner", "")).strip()
@@ -231,9 +247,10 @@ def apply_map(cfg, data: dict, previous_name: str = "") -> None:
     cfg.artwork.artwork_appid = str(data.get("art_source", "")).strip()
     cfg.artwork.provider = cfgmod.normalize_artwork_provider(data.get("art_provider", ""))
     cfg.notes.text = str(data.get("notes", ""))
-    env_vars = {}
-    for row in data.get("env_vars", []) or []:
-        if isinstance(row, dict):
+    env_vars: dict[str, str] = {}
+    for raw_row in cast("list[object]", data.get("env_vars", []) or []):
+        if isinstance(raw_row, dict):
+            row = cast("dict[str, object]", raw_row)
             key = str(row.get("key", "")).strip()
             if key:
                 env_vars[key] = str(row.get("value", ""))
@@ -243,7 +260,9 @@ def apply_map(cfg, data: dict, previous_name: str = "") -> None:
     cfg.pre_post.post_command = str(data.get("post_command", "")).strip()
     cfg.pre_post.post_args = _split_args(str(data.get("post_args", "")))
     try:
-        cfg.pre_post.timeout = max(1, min(3600, int(data.get("pp_timeout", 60) or 60)))
+        cfg.pre_post.timeout = max(
+            1, min(3600, int(cast("int | float | str", data.get("pp_timeout", 60) or 60)))
+        )
     except (TypeError, ValueError):
         cfg.pre_post.timeout = 60
     cfg.pre_post.run_in_shell = bool(data.get("run_in_shell", False))
@@ -256,7 +275,9 @@ def apply_map(cfg, data: dict, previous_name: str = "") -> None:
     cfg.display.output = str(data.get("display_output", "")).strip()
     cfg.display.mode = str(data.get("display_mode", "")).strip()
     try:
-        cfg.display.dip_seconds = max(3, min(15, int(data.get("dip_seconds", 8) or 8)))
+        cfg.display.dip_seconds = max(
+            3, min(15, int(cast("int | float | str", data.get("dip_seconds", 8) or 8)))
+        )
     except (TypeError, ValueError):
         cfg.display.dip_seconds = 8
     cfg.gamescope.enable = bool(data.get("gamescope_enable", False))
@@ -265,7 +286,9 @@ def apply_map(cfg, data: dict, previous_name: str = "") -> None:
     cfg.mangohud.args = str(data.get("mangohud_args", "")).strip()
     cfg.mangohud.config_file = str(data.get("mangohud_config", "")).strip()
     try:
-        cfg.mangohud.fps_limit = max(0, int(data.get("mangohud_fps", 0) or 0))
+        cfg.mangohud.fps_limit = max(
+            0, int(cast("int | float | str", data.get("mangohud_fps", 0) or 0))
+        )
     except (TypeError, ValueError):
         cfg.mangohud.fps_limit = 0
     cfg.rtupscale.enable = bool(data.get("rt_enable", False))

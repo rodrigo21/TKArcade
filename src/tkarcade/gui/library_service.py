@@ -15,7 +15,7 @@ import shutil
 from .. import config as cfgmod
 from .. import steam as steammod
 from .. import xdg
-from .metadata_service import _split_display_suffixes
+from .metadata_service import split_display_suffixes
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -200,7 +200,7 @@ def save_game(host, appid: str, values) -> str:
     # A trailing [version] typed into the name moves into its own
     # field; Steam names are Steam's and never rewritten.
     if not appid or not steammod.is_steam_id(appid):
-        _split_display_suffixes(data)
+        split_display_suffixes(data)
     if not appid:
         cfg = new_local_game(data)
         if cfg is None:
@@ -257,7 +257,7 @@ def new_local_game(data: dict):
     return cfg
 
 
-def apply_store(cfg, data: dict) -> None:
+def apply_store(cfg: cfgmod.GameConfig, data: dict[str, object]) -> None:
     """Store identity and repair paths from the settings map."""
     if "store_kind" in data:
         cfg.store.kind = str(data.get("store_kind", "")).strip().casefold()

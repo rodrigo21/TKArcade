@@ -375,7 +375,7 @@ class GameListModel(QAbstractTableModel):
         # the worker never writes, so Apply can run while it finishes.
         self._batch_cancel = False
         self._batch_gen = 0
-        self._batch_rows: dict[int, dict] = {}
+        self._batch_rows: dict[int, dict[str, object]] = {}
         # Resolve the image writers before any worker queries them.
         artio.preload()
         self.backgroundDone.connect(self.refresh, Qt.ConnectionType.QueuedConnection)
@@ -882,7 +882,7 @@ class GameListModel(QAbstractTableModel):
         return editor_service.pick_worker(self, title, accept_label, save, filename, start_dir)
 
     @staticmethod
-    def _game_to_map(cfg, appid: str, warning: str = "") -> dict:
+    def _game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[str, object]:
         return library_service.game_to_map(cfg, appid, warning)
 
     @Slot(str, result="QVariantMap")
@@ -1896,7 +1896,7 @@ class GameListModel(QAbstractTableModel):
         return cleanup_service.remove_shortcuts(self, appids, in_menu, on_desktop)
 
     @Slot(str, result="QVariantMap")
-    def shortcutState(self, appid: str) -> dict:
+    def shortcutState(self, appid: str) -> dict[str, object]:
         return cleanup_service.shortcut_state(self, appid)
 
     @Slot("QVariantList", result="QVariantMap")
@@ -1912,7 +1912,7 @@ class GameListModel(QAbstractTableModel):
     ) -> tuple[int, int, str]:
         return cleanup_service.remove_shortcut_targets(self, appid, in_menu, on_desktop)
 
-    def _migrate_shortcuts(self, old: str, new: str, state: dict) -> None:
+    def _migrate_shortcuts(self, old: str, new: str, state: dict[str, object]) -> None:
         return cleanup_service.migrate_shortcuts(self, old, new, state)
 
     def _refresh_shortcut_names(self, appid: str) -> None:
@@ -2510,7 +2510,7 @@ class GameListModel(QAbstractTableModel):
     def fetchMissing(self) -> None:
         return artwork_service.fetch_missing(self)
 
-    def _fetch_async(self, appids=None, enrich: bool = False) -> None:
+    def _fetch_async(self, appids: Iterable[str] | None = None, enrich: bool = False) -> None:
         return artwork_service.fetch_async(self, appids, enrich)
 
     def _fetch_worker(self, appids=None, enrich: bool = False) -> None:
@@ -2597,7 +2597,7 @@ class GameListModel(QAbstractTableModel):
         return bool(match and known_year and match.group(0) == known_year)
 
     @staticmethod
-    def _known_year(cfg) -> str:
+    def _known_year(cfg: cfgmod.GameConfig) -> str:
         """The release year the config states, in its date or its name."""
         date = str(cfg.metadata.date or "").strip()
         if re.match(r"\d{4}", date):

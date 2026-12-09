@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Metadata downloads for the GUI: provider fetch, search and batch.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,13 @@ model as host (signals and batch state stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from .model import GameListModel
 
 import logging
 import os
@@ -17,7 +26,7 @@ from .. import steam as steammod
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def _apply_metadata(cfg, data: dict) -> None:
+def apply_metadata_fields(cfg: cfgmod.GameConfig, data: dict[str, object]) -> None:
     """Write the Details metadata fields into a config (helper keeps lint sane)."""
     md = cfg.metadata
     md.version = str(data.get("version", "")).strip()
@@ -33,8 +42,8 @@ def _apply_metadata(cfg, data: dict) -> None:
         raw_ratings = [part.strip() for part in raw_ratings.split(",")]
     elif not isinstance(raw_ratings, (list, tuple)):
         raw_ratings = []
-    ratings = []
-    for value in raw_ratings:
+    ratings: list[str] = []
+    for value in cast("list[object]", raw_ratings):
         rating = str(value).strip()
         if rating in cfgmod.AGE_RATINGS and rating not in ratings:
             ratings.append(rating)
@@ -63,7 +72,7 @@ def _apply_metadata(cfg, data: dict) -> None:
         md.links = cfgmod.clean_links(data.get("links", []))
 
 
-def _split_display_suffixes(data: dict) -> None:
+def split_display_suffixes(data: dict[str, object]) -> None:
     """Move a name's ``[version]``/``(state tag)`` into empty form fields."""
     name, version, tag = cfgmod.split_name_suffixes(str(data.get("name", "")))
     data["name"] = name
@@ -73,7 +82,7 @@ def _split_display_suffixes(data: dict) -> None:
         data["tag"] = tag
 
 
-def _fill_metadata(cfg, data: dict) -> bool:
+def _fill_metadata(cfg: cfgmod.GameConfig, data: dict[str, object]) -> bool:
     """Fill a config's empty metadata fields from any provider payload.
 
     Fill-empty only, and a locked field stays out even when it is empty: a
@@ -100,14 +109,16 @@ def _fill_metadata(cfg, data: dict) -> bool:
     ratings = data.get("age_ratings")
     known = [
         str(value).strip()
-        for value in (ratings if isinstance(ratings, list) else [])
+        for value in (cast("list[object]", ratings) if isinstance(ratings, list) else [])
         if str(value).strip() in cfgmod.AGE_RATINGS
     ]
     if known and "age_ratings" not in locked and not md.age_ratings:
         md.age_ratings = list(dict.fromkeys(known))
         changed = True
     raw_tags = data.get("tags")
-    tags = cfgmod.normalize_tags(raw_tags if isinstance(raw_tags, list) else [])
+    tags = cfgmod.normalize_tags(
+        cast("list[object]", raw_tags) if isinstance(raw_tags, list) else []
+    )
     if tags and "tags" not in locked and not md.tags:
         md.tags = tags
         changed = True
@@ -121,7 +132,7 @@ def _fill_metadata(cfg, data: dict) -> bool:
     return changed
 
 
-def enrich_steam(host, appid: str) -> None:
+def enrich_steam(host: GameListModel, appid: str) -> None:
     """Write a just-added Steam game's store metadata (background).
 
     Fill-empty and the locks decide what lands; a failed fetch changes
@@ -148,7 +159,7 @@ def enrich_steam(host, appid: str) -> None:
 
 
 def fetch_metadata(
-    host, appid: str, provider: str = "steam", target: str = "", release: str = ""
+    host: GameListModel, appid: str, provider: str = "steam", target: str = "", release: str = ""
 ) -> None:
     """Download one provider's metadata off-thread for the dialog to fill."""
     if provider not in metamod.PROVIDERS:
@@ -170,7 +181,9 @@ def fetch_metadata(
     ).start()
 
 
-def metadata_worker(host, appid: str, provider: str, target: str, release: str = "") -> None:
+def metadata_worker(
+    host: GameListModel, appid: str, provider: str, target: str, release: str = ""
+) -> None:
     """Use the fresh cache first; the provider call only when stale/missing."""
     try:
         data = metamod.download(provider, appid, target, release)
@@ -179,7 +192,9 @@ def metadata_worker(host, appid: str, provider: str, target: str, release: str =
     host.metadataFetched.emit(appid, data or {})
 
 
-def fetch_releases(host, appid: str, provider: str = "vndb", target: str = "") -> None:
+def fetch_releases(
+    host: GameListModel, appid: str, provider: str = "vndb", target: str = ""
+) -> None:
     """List a provider's releases off-thread for the dialog picker."""
     if provider not in metamod.PROVIDERS or not str(target or "").strip():
         host.metadataReleases.emit(appid, target, [])
@@ -192,7 +207,7 @@ def fetch_releases(host, appid: str, provider: str = "vndb", target: str = "") -
     ).start()
 
 
-def metadata_releases_worker(host, appid: str, provider: str, target: str) -> None:
+def metadata_releases_worker(host: GameListModel, appid: str, provider: str, target: str) -> None:
     try:
         rows = metamod.releases(provider, target)
     except Exception:
@@ -200,7 +215,7 @@ def metadata_releases_worker(host, appid: str, provider: str, target: str) -> No
     host.metadataReleases.emit(appid, target, rows)
 
 
-def search_metadata(host, appid: str, provider: str, title: str = "") -> None:
+def search_metadata(host: GameListModel, appid: str, provider: str, title: str = "") -> None:
     """Search a provider by title off-thread; the dialog picks a candidate."""
     query = str(title or "").strip()
     if not query or provider not in metamod.PROVIDERS:
@@ -214,7 +229,7 @@ def search_metadata(host, appid: str, provider: str, title: str = "") -> None:
     ).start()
 
 
-def metadata_search_worker(host, appid: str, provider: str, query: str) -> None:
+def metadata_search_worker(host: GameListModel, appid: str, provider: str, query: str) -> None:
     try:
         rows = metamod.search(provider, query)
     except Exception:
@@ -222,7 +237,9 @@ def metadata_search_worker(host, appid: str, provider: str, query: str) -> None:
     host.metadataChoices.emit(appid, rows)
 
 
-def resolve_metadata_batch(host, appids, source: str = "vndb") -> None:
+def resolve_metadata_batch(
+    host: GameListModel, appids: Iterable[str] | None, source: str = "vndb"
+) -> None:
     """Resolve a library selection for the batch list off-thread.
 
     The worker reads configs and providers only: Apply writes.
@@ -245,7 +262,9 @@ def resolve_metadata_batch(host, appids, source: str = "vndb") -> None:
     ).start()
 
 
-def metadata_batch_worker(host, ids: list[str], source: str, generation: int) -> None:
+def metadata_batch_worker(
+    host: GameListModel, ids: list[str], source: str, generation: int
+) -> None:
     for index, appid in enumerate(ids):
         if host._batch_cancel or generation != host._batch_gen:
             break
@@ -258,12 +277,12 @@ def metadata_batch_worker(host, ids: list[str], source: str, generation: int) ->
         host.metadataBatchFinished.emit(len(ids))
 
 
-def batch_metadata_row(host, index: int) -> dict:
+def batch_metadata_row(host: GameListModel, index: int) -> dict[str, object]:
     """The resolved row the worker just emitted for `index`."""
     return host._batch_rows.get(int(index), {})
 
 
-def metadata_batch_row(host, appid: str, source: str) -> dict:
+def metadata_batch_row(host: GameListModel, appid: str, source: str) -> dict[str, object]:
     """Resolve one selected game: stored identity first, else a search.
 
     Read-only: the proposal is filled on a second load of the config, so
@@ -271,7 +290,7 @@ def metadata_batch_row(host, appid: str, source: str) -> dict:
     search uses the config's own name, so no Steam library scan runs on
     this path.
     """
-    row = {
+    row: dict[str, object] = {
         "id": appid,
         "provider": "",
         "target": "",
@@ -331,7 +350,7 @@ def metadata_batch_row(host, appid: str, source: str) -> dict:
     return row
 
 
-def stored_metadata_target(appid: str, cfg) -> tuple[str, str]:
+def stored_metadata_target(appid: str, cfg: cfgmod.GameConfig) -> tuple[str, str]:
     """Identity the batch downloads from: (provider, target), "" if none.
 
     The order is the one Search Data starts with: a visual novel, then
@@ -352,7 +371,7 @@ def stored_metadata_target(appid: str, cfg) -> tuple[str, str]:
     return "", ""
 
 
-def write_metadata_target(cfg, provider: str, target: str) -> bool:
+def write_metadata_target(cfg: cfgmod.GameConfig, provider: str, target: str) -> bool:
     """Store the identity a checked search matched. False when unchanged."""
     md = cfg.metadata
     if provider == "steam":
@@ -377,7 +396,7 @@ def write_metadata_target(cfg, provider: str, target: str) -> bool:
     return False
 
 
-def apply_metadata_batch(host, rows) -> str:
+def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> str:
     """Write the checked batch rows: fill-empty fields and searched ids.
 
     A lock still wins, the lists fill only when empty, and a save that
@@ -385,10 +404,11 @@ def apply_metadata_batch(host, rows) -> str:
     """
     host._batch_cancel = True
     filled = skipped = failed = 0
-    for entry in rows or []:
-        if not isinstance(entry, dict):
+    for raw_entry in rows or []:
+        if not isinstance(raw_entry, dict):
             skipped += 1
             continue
+        entry = cast("dict[str, object]", raw_entry)
         appid = str(entry.get("id", ""))
         provider = str(entry.get("provider", ""))
         target = str(entry.get("target", ""))
