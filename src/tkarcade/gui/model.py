@@ -46,6 +46,7 @@ from . import (
     metadata_service,
     runtime_service,
     settings_service,
+    status_service,
     store_service,
 )
 from .library_service import validate_local_game
@@ -1272,18 +1273,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result="QVariantMap")
     def playStats(self, appid: str) -> dict:
-        """Sessions + total playtime for one game ({} when never played).
-
-        The pre-launch menu shows this; both pieces are formatted here so
-        the QML side only lays out translatable text.
-        """
-        try:
-            stats = histmod.summarize(histmod.parse_log(xdg.log_file())).get(appid or "")
-        except Exception:
-            return {}
-        if stats is None or not stats.runs:
-            return {}
-        return {"runs": stats.runs, "total": format_duration(stats.total_dur)}
+        return status_service.play_stats(self, appid)
 
     @Slot(str, result=str)
     def activeWrappers(self, appid: str) -> str:
@@ -1972,38 +1962,14 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, str)
     def refreshDisplayModes(self, provider: str, output: str) -> None:
-        """Backend mode query off the GUI thread; rows via displayModesFinished."""
-        threading.Thread(target=self._dmodes_worker, args=(provider, output), daemon=True).start()
+        return status_service.refresh_display_modes(self, provider, output)
 
     def _dmodes_worker(self, provider: str, output: str) -> None:
-        from ..backends import display as dispmod
-
-        rows = []
-        try:
-            for num, text, is_current in dispmod.offered_modes(provider, output):
-                label = text if num is None else f"{num}: {text}{'' if not is_current else ' ★'}"
-                rows.append([label, text, bool(is_current)])
-        except Exception as e:  # backends must never break the dialog
-            log.warning("display modes query failed: %s", e)
-        self.displayModesFinished.emit(rows)
+        return status_service.dmodes_worker(self, provider, output)
 
     @Slot(str, str, result=bool)
     def displayModesMatch(self, a: str, b: str) -> bool:
-        """Same WxH (and rate within 1Hz): the dip-workaround condition."""
-        from ..backends import display as dispmod
-
-        try:
-            want = dispmod.parse_mode((a or "").strip())
-            cur = dispmod.parse_mode((b or "").strip())
-        except Exception:
-            return False
-        return (
-            want is not None
-            and cur is not None
-            and want[0] == cur[0]
-            and want[1] == cur[1]
-            and (want[2] is None or cur[2] is None or abs(want[2] - cur[2]) < 1.0)
-        )
+        return status_service.display_modes_match(self, a, b)
 
     @Slot(result=list)
     def gamescopePresets(self) -> list:
@@ -2437,12 +2403,7 @@ class GameListModel(QAbstractTableModel):
         return library_service.diff_defaults(self, appid, values)
 
     def _dep_draft(self, appid: str, values) -> object | None:
-        """Config for the dialog (unsaved) state, or None on any failure."""
-        try:
-            return self._draft_cfg(appid, values)
-        except Exception as e:
-            log.warning("dependencyStatus failed: %s", e)
-            return None
+        return status_service.dep_draft(self, appid, values)
 
     @staticmethod
     def _dep_prefix_entry(cfg) -> dict:
@@ -2450,47 +2411,14 @@ class GameListModel(QAbstractTableModel):
 
     @staticmethod
     def _dep_path_entries(cfg) -> list[dict]:
-        """custom-exe/pre-hook/post-hook lines; empty fields stay hidden."""
-        rows: list[dict] = []
-        for key, command in (
-            ("custom_exe", cfg.general.custom_executable),
-            ("pre_hook", cfg.pre_post.pre_command),
-            ("post_hook", cfg.pre_post.post_command),
-        ):
-            parts = _split_args(str(command or "").strip())
-            if not parts:
-                continue
-            first = parts[0]
-            name = key.replace("_", "-")
-            if key in ("pre_hook", "post_hook") and cfg.pre_post.run_in_shell:
-                # The shell resolves builtins, variables and chains.
-                rows.append({"key": key, "kind": "ok", "msg": "hook-ok", "args": [name, command]})
-                continue
-            expanded = os.path.expanduser(first)
-            if os.path.exists(expanded) or shutil.which(first):
-                rows.append({"key": key, "kind": "ok", "msg": "hook-ok", "args": [name, first]})
-                continue
-            entry = {"key": key, "kind": "warn", "msg": "hook-missing", "args": [name, first]}
-            parent = os.path.dirname(expanded)
-            if parent and os.path.isdir(parent):
-                entry["link"] = parent
-            rows.append(entry)
-        return rows
+        return status_service.dep_path_entries(cfg)
 
     @staticmethod
     def _dep_tool_entries(cfg) -> list[dict]:
         return runtime_service.dep_tool_entries(cfg)
 
     def _dep_steam_entry(self, appid: str, check_steam: bool) -> dict | None:
-        """Steam launch-options line (Steam ids only)."""
-        if not steammod.is_steam_id(appid):
-            return None
-        status, options = self._steam_launch_options(appid, check_steam)
-        if status == "ok":
-            return self._steam_options_entry(options)
-        if status == "missing":
-            return {"key": "steam-options", "kind": "warn", "msg": "steam-missing"}
-        return {"key": "steam-options", "kind": "ok", "msg": "steam-unknown"}
+        return status_service.dep_steam_entry(self, appid, check_steam)
 
     @staticmethod
     def _steam_options_entry(options: str) -> dict:
@@ -2516,109 +2444,29 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, "QVariantMap", bool, result="QVariantList")
     def dependencyStatus(self, appid: str, values, check_steam: bool = False) -> list[dict]:
-        """Widgets Dependency Status lines for the dialog (unsaved) state.
-
-        Only the visible lines come back, in the widgets order: the
-        caller packs them into two columns (the widgets reflows the same
-        way). Every line is {key, kind, msg, args?}: the QML table
-        (`GameSettings.statusText`) owns the wording and its translation,
-        so lupdate never has to parse this module. `check_steam` gates
-        the launch-options probe, which reads each Steam profile's
-        localconfig.vdf: the dialog asks for it on open and on tool
-        toggles, never on every keystroke.
-        """
-        cfg = self._dep_draft(appid, values)
-        if cfg is None:
-            return []
-        rows: list[dict] = []
-        prefix = self._dep_prefix_entry(cfg)
-        if prefix:
-            rows.append(prefix)
-        rows.extend(self._dep_path_entries(cfg))
-        rows.extend(self._dep_tool_entries(cfg))
-        steam = self._dep_steam_entry(appid, check_steam)
-        if steam is not None:
-            rows.append(steam)
-        return rows
+        return status_service.dependency_status(self, appid, values, check_steam)
 
     def _steam_launch_options(self, appid: str, check_steam: bool) -> tuple[str, str]:
-        """(status, options) for the Steam launch options, cached per game.
-
-        The probe reads and parses every profile's localconfig.vdf, so a
-        forced check runs off the GUI thread and reports back through
-        ``steamStatusReady``; the dialog re-renders with the cache. Tests
-        (and headless runs) keep the synchronous path.
-        """
-        cached = self._steam_status.get(appid)
-        if check_steam:
-            if not os.environ.get("TKARCADE_NO_BG_FETCH"):
-                self._request_steam_status(appid)
-                return cached if cached is not None else ("unknown", "")
-            return self._probe_steam_status(appid)
-        if cached is not None:
-            return cached
-        if os.environ.get("TKARCADE_NO_BG_FETCH"):
-            return self._probe_steam_status(appid)
-        self._request_steam_status(appid)
-        return "unknown", ""
+        return status_service.steam_launch_options(self, appid, check_steam)
 
     def _request_steam_status(self, appid: str) -> None:
-        if appid in self._steam_status_busy:
-            return
-        self._steam_status_busy.add(appid)
-        threading.Thread(target=self._steam_status_worker, args=(appid,), daemon=True).start()
+        return status_service.request_steam_status(self, appid)
 
     def _probe_steam_status(self, appid: str) -> tuple[str, str]:
-        try:
-            status, options = steammod.launch_options_status(appid)
-        except Exception as e:
-            log.warning("launch_options_status(%s) failed: %s", appid, e)
-            status, options = "unknown", ""
-        self._steam_status[appid] = (status, options)
-        return status, options
+        return status_service.probe_steam_status(self, appid)
 
     def _steam_status_worker(self, appid: str) -> None:
-        self._probe_steam_status(appid)
-        self._steam_status_busy.discard(appid)
-        try:
-            self.steamStatusReady.emit(appid)
-        except Exception:
-            pass
+        return status_service.steam_status_worker(self, appid)
 
     @Slot(str, result="QVariantMap")
     @Slot(str, str, result="QVariantMap")
     def protonDBInfo(self, appid: str, target: str = "") -> dict:
-        """Cached ProtonDB tier for the settings dialog ({} without a link).
-
-        ``target`` is the unsaved Steam AppID field, so the badge follows
-        the dialog before Save.
-        """
-        numeric = self._steam_target(appid, None, target)
-        if not numeric:
-            return {}
-        try:
-            data, _fresh = pdbmod.cached(appid, numeric)
-        except Exception:
-            data = None
-        tier = str((data or {}).get("tier", "") or "").lower()
-        bg, fg = pdbmod.TIER_STYLE.get(tier, ("", ""))
-        return {"tier": tier.title(), "bg": bg, "fg": fg}
+        return status_service.proton_db_info(self, appid, target)
 
     @Slot(str, result=bool)
     @Slot(str, str, result=bool)
     def openProtonDB(self, appid: str, target: str = "") -> bool:
-        """Open the ProtonDB page for a game with a Steam AppID."""
-        try:
-            numeric = self._steam_target(appid, None, target)
-            if not numeric:
-                return False
-            from PySide6.QtCore import QUrl
-            from PySide6.QtGui import QDesktopServices
-
-            return bool(QDesktopServices.openUrl(QUrl(pdbmod.GAME_URL.format(appid=numeric))))
-        except Exception as e:  # never crash the list on a browser failure
-            log.warning("openProtonDB(%s) failed: %s", appid, e)
-            return False
+        return status_service.open_proton_db(self, appid, target)
 
     @Slot(str, result=bool)
     def openLink(self, url: str) -> bool:
@@ -2845,44 +2693,17 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=str)
     def shaderDir(self, appid: str) -> str:
-        """Shader cache path, or '' when unknown."""
-        try:
-            target = steammod.shader_dir(appid)
-        except Exception:
-            target = None
-        return str(target) if target is not None else ""
+        return status_service.shader_dir(self, appid)
 
     @Slot(str, result=str)
     def shaderSize(self, appid: str) -> str:
-        """Cached shader-cache size; a miss walks it in the background.
-
-        ``dir_size`` can touch thousands of files, so the context menu must
-        never wait for it: the first call returns "" and the walk reports
-        through ``shaderSizeReady``.
-        """
-        if appid in self._shader_sizes:
-            return self._shader_sizes[appid]
-        self._request_shader_size(appid)
-        return ""
+        return status_service.shader_size(self, appid)
 
     def _request_shader_size(self, appid: str) -> None:
-        if appid in self._shader_size_busy:
-            return
-        self._shader_size_busy.add(appid)
-        threading.Thread(target=self._shader_size_worker, args=(appid,), daemon=True).start()
+        return status_service.request_shader_size(self, appid)
 
     def _shader_size_worker(self, appid: str) -> None:
-        try:
-            target = steammod.shader_dir(appid)
-            size = steammod.format_size(steammod.dir_size(target)) if target else ""
-        except Exception:
-            size = ""
-        self._shader_sizes[appid] = size
-        self._shader_size_busy.discard(appid)
-        try:
-            self.shaderSizeReady.emit(appid, size)
-        except Exception:
-            pass
+        return status_service.shader_size_worker(self, appid)
 
     @Slot(str, result=bool)
     def openPath(self, path: str) -> bool:
@@ -2907,31 +2728,10 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=str)
     def clearShaderCache(self, appid: str) -> str:
-        """Delete precompiled shaders (Steam rebuilds) in a worker.
-
-        The size and the final message arrive as ``shaderCacheCleared``.
-        """
-        try:
-            target = steammod.shader_dir(appid)
-        except Exception:
-            return ""
-        if target is None:
-            return ""
-        threading.Thread(
-            target=self._clear_shader_worker, args=(appid, str(target)), daemon=True
-        ).start()
-        return ""
+        return status_service.clear_shader_cache(self, appid)
 
     def _clear_shader_worker(self, appid: str, target: str) -> None:
-        """Delete one shader cache off the GUI thread and report back."""
-        try:
-            size = steammod.format_size(steammod.dir_size(target))
-            shutil.rmtree(target)
-        except Exception as e:
-            self.shaderCacheCleared.emit(appid, f"{appid}: {e}")
-            return
-        self._shader_sizes.pop(appid, None)
-        self.shaderCacheCleared.emit(appid, f"Cleared {size} of Shader Cache.")
+        return status_service.clear_shader_worker(self, appid, target)
 
     @Slot(str, result=list)
     def validateGame(self, appid: str) -> list:
@@ -2973,25 +2773,11 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=int)
     def clearHistory(self, appid: str) -> int:
-        """Delete session history for one game; returns sessions removed."""
-        try:
-            removed = histmod.clear_appid(xdg.log_file(), appid)
-        except Exception as e:
-            log.warning("clearHistory(%s) failed: %s", appid, e)
-            return 0
-        self.refresh()
-        return int(removed)
+        return status_service.clear_history(self, appid)
 
     @Slot(result=bool)
     def clearAllHistory(self) -> bool:
-        """Truncate the session log (bulk "Clear History..."); True on success."""
-        try:
-            xdg.log_file().write_text("", encoding="utf-8")
-        except OSError as e:
-            log.warning("clearAllHistory failed: %s", e)
-            return False
-        self.refresh()
-        return True
+        return status_service.clear_all_history(self)
 
     @Slot(list, result=list)
     def gameNames(self, appids: list) -> list:
@@ -3296,13 +3082,7 @@ class GameListModel(QAbstractTableModel):
         return artwork_service.fetch_one(self, appid, api_key, provider, target)
 
     def _refresh_protondb(self, appid, target: str) -> None:
-        """Refresh one game's cached tier; failures leave the cache alone."""
-        try:
-            _data, fresh = pdbmod.cached(appid, target)
-            if not fresh:
-                pdbmod.refresh(appid, target)
-        except Exception as e:
-            log.debug("protondb refresh(%s) failed: %s", appid, e)
+        return status_service.refresh_protondb(self, appid, target)
 
     @Slot(str, str, str, str)
     def fetchMetadata(
@@ -3492,31 +3272,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=list)
     def historySummary(self) -> list:
-        """Per-game session aggregates (newest first), for the history view."""
-        try:
-            names = self._all_names()
-            stats = histmod.summarize(histmod.parse_log(xdg.log_file()))
-        except Exception:
-            return []
-        rows = sorted(stats.values(), key=lambda s: s.last, reverse=True)
-        out = []
-        for s in rows[:500]:
-            try:
-                cfg = cfgmod.load(s.appid)
-            except Exception:
-                cfg = None
-            out.append(
-                {
-                    "appid": s.appid,
-                    "name": names.get(s.appid, s.appid),
-                    "last": s.last.replace("T", " "),
-                    "installed": self._row_installed(s.appid, cfg),
-                    "runs": s.runs,
-                    "total": format_duration(s.total_dur),
-                    "fails": s.fails,
-                }
-            )
-        return out
+        return status_service.history_summary(self)
 
     @Slot(result=str)
     def openLudusavi(self) -> str:
