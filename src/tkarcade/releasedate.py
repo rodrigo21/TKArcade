@@ -58,7 +58,7 @@ def parse_date(text: object) -> str:
     known = [index for index, month in enumerate(months) if month is not None]
     if len(known) != 1:
         return ""
-    month_num = months[known[0]]
+    month_num = months[known[0]] or 0
     rest = [part for index, part in enumerate(parts) if index != known[0]]
     if not all(part.isdecimal() for part in rest):
         return ""

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import cast
 
 from .. import config as cfgmod
 from .. import steam as steammod
@@ -266,7 +267,10 @@ def save_prefs(host, values) -> bool:
         prefs.minimize_to_tray = bool(get("minimizeToTray", prefs.minimize_to_tray))
         prefs.close_to_tray = bool(get("closeToTray", prefs.close_to_tray))
         prefs.tray_quick_launch = bool(get("trayQuickLaunch", prefs.tray_quick_launch))
-        prefs.tray_quick_count = max(1, min(10, int(get("trayQuickCount", prefs.tray_quick_count))))
+        prefs.tray_quick_count = max(
+            1,
+            min(10, int(cast("int | float | str", get("trayQuickCount", prefs.tray_quick_count)))),
+        )
         prefs.sgdb_api_key = str(get("sgdbApiKey", prefs.sgdb_api_key))
         prefs.igdb_client_id = str(get("igdbClientId", prefs.igdb_client_id)).strip()
         prefs.igdb_client_secret = str(get("igdbClientSecret", prefs.igdb_client_secret)).strip()

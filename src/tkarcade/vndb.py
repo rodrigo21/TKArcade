@@ -99,7 +99,8 @@ def _publishers(value: object) -> str:
 
 def _langs(row: dict) -> list[str]:
     codes: list[str] = []
-    for part in row.get("languages") if isinstance(row.get("languages"), list) else []:
+    langs = row.get("languages")
+    for part in langs if isinstance(langs, list) else []:
         if not isinstance(part, dict):
             continue
         code = str(part.get("lang", "") or "").strip()
@@ -110,7 +111,8 @@ def _langs(row: dict) -> list[str]:
 
 def _linked_rtype(row: dict, vn_id: str) -> str:
     """This release's link type to the visual novel ("" when not linked)."""
-    for part in row.get("vns") if isinstance(row.get("vns"), list) else []:
+    vns = row.get("vns")
+    for part in vns if isinstance(vns, list) else []:
         if not isinstance(part, dict):
             continue
         if str(part.get("id", "")) == vn_id:
@@ -154,7 +156,8 @@ def _release_detail(row: dict) -> str:
         parts.append(f"Languages {', '.join(langs)}")
     parts.append("Official" if row.get("official") else "Unofficial")
     producers: list[str] = []
-    for part in row.get("producers") if isinstance(row.get("producers"), list) else []:
+    raw_producers = row.get("producers")
+    for part in raw_producers if isinstance(raw_producers, list) else []:
         if not isinstance(part, dict):
             continue
         name = str(part.get("name", "")).strip()
@@ -430,7 +433,7 @@ def art_options(
     row = rows[0]
     out: dict[str, list[dict]] = {}
     image = row.get("image")
-    if not (safe and _explicit(image)) and _image_url(image):
+    if isinstance(image, dict) and not (safe and _explicit(image)) and _image_url(image):
         out["cover"] = [_art_option(image, auto=True)]
     picked = cfgmod.normalize_vndb_release(release)
     if picked:

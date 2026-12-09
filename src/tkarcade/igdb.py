@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
+from typing import cast
 
 from . import config as cfgmod
 from . import xdg
@@ -212,7 +213,7 @@ def _escaped(term: str) -> str:
 def _date(value: object) -> str:
     """Unix release date -> ``YYYY-MM-DD``; "" when missing or invalid."""
     try:
-        stamp = int(value)
+        stamp = int(cast("int | float | str", value))
     except (TypeError, ValueError):
         return ""
     try:
@@ -227,7 +228,9 @@ def _label(row: dict) -> str:
     name = str(row.get("name", "") or "").strip()
     year = ""
     try:
-        year = datetime.fromtimestamp(int(row.get("first_release_date")), tz=UTC).strftime("%Y")
+        year = datetime.fromtimestamp(
+            int(cast("int | float | str", row.get("first_release_date"))), tz=UTC
+        ).strftime("%Y")
     except (TypeError, ValueError, OSError):
         year = ""
     return f"{name} ({year})" if year else name
@@ -283,7 +286,7 @@ def _ratings(value: object) -> list[str]:
         if not isinstance(part, dict):
             continue
         try:
-            label = RATINGS.get(int(part.get("rating")))
+            label = RATINGS.get(int(cast("int | float | str", part.get("rating"))))
         except (TypeError, ValueError):
             label = None
         if label and label not in out:
@@ -401,9 +404,10 @@ def art_options(
     data = rows[0]
     out: dict[str, list[dict]] = {}
     cover = data.get("cover")
-    cover_url = _image(cover.get("url") if isinstance(cover, dict) else "", ART_SIZES["cover"])
+    cover_raw = cover.get("url") if isinstance(cover, dict) else ""
+    cover_url = _image(cover_raw, ART_SIZES["cover"])
     if cover_url:
-        thumb = _image(cover.get("url"), ART_PREVIEW_SIZES["cover"])
+        thumb = _image(cover_raw, ART_PREVIEW_SIZES["cover"])
         out["cover"] = [_option(cover_url, thumb, auto=True)]
     banner = _artwork_banner(data)
     if banner:

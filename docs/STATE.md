@@ -11,13 +11,16 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and seventy-six batches. The latest: a
-  pyright baseline gate over the leaf modules (steam/xdg/config;
-  six annotation fixes, no behaviour change). Before it: the
-  game-dialog backend (file pickers, form load, name suggestion)
-  moved to `gui/editor_service.py`, closing the god-module split
-  (model.py keeps the table core and the delegates). Before it:
-  shortcuts and leftover cleanup moved to `gui/cleanup_service.py`
+- Landed: one hundred and seventy-seven batches. The latest: the
+  pyright gate widened to fourteen leaf/service modules (clean
+  modules added as-is; cast/guard annotation fixes in igdb, vndb,
+  releasedate and settings_service). Before it: a pyright baseline
+  gate over the leaf modules (steam/xdg/config; six annotation
+  fixes, no behaviour change). Before it: the game-dialog backend
+  (file pickers, form load, name suggestion) moved to
+  `gui/editor_service.py`, closing the god-module split (model.py
+  keeps the table core and the delegates). Before it: shortcuts
+  and leftover cleanup moved to `gui/cleanup_service.py`
   (slots delegate). Before it: status probes and play statistics
   moved to `gui/status_service.py` (slots delegate; caches and
   signals stay on the model). Before it: library import
@@ -95,7 +98,7 @@ commit; run `/handoff` only when stopping mid-task.
   editor-service splits, and `--qml` (967 passed) on the prefix-,
   launch-, library-, settings-, store-, import-, status-,
   cleanup- and editor-service batches, and pyright reports 0 errors
-  on the leaf modules; the 1.3.2 diff ran 964;
+  on the widened leaf set; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

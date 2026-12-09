@@ -122,6 +122,17 @@ include = [
   "src/tkarcade/steam.py",
   "src/tkarcade/xdg.py",
   "src/tkarcade/config.py",
+  "src/tkarcade/proton.py",
+  "src/tkarcade/metadata.py",
+  "src/tkarcade/protondb.py",
+  "src/tkarcade/storemeta.py",
+  "src/tkarcade/itch.py",
+  "src/tkarcade/releasedate.py",
+  "src/tkarcade/igdb.py",
+  "src/tkarcade/vndb.py",
+  "src/tkarcade/gui/metadata_service.py",
+  "src/tkarcade/gui/settings_service.py",
+  "src/tkarcade/gui/store_service.py",
 ]
 pythonVersion = "3.12"
 
