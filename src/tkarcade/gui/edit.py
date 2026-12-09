@@ -1,4 +1,3 @@
-# pyright: strict
 """Standalone settings editor for subprocess use.
 
 The launcher spawns this instead of opening Qt in-process so the dialog
@@ -14,6 +13,8 @@ Usage: python -m tkarcade.gui.edit [--game-id ID] [--pick]
        [--can-launch | --no-can-launch] [--menu]
        [--first-run [--runtime proton|native]]
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

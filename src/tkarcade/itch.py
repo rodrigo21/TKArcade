@@ -1,3 +1,4 @@
+# pyright: strict
 """Read the itch.io app's installed games (GUI/helper-only, read-only).
 
 The itch app owns downloads and updates. This module only reads its
@@ -17,6 +18,7 @@ import shutil
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from . import config as cfgmod
 from . import runtimes
@@ -49,7 +51,7 @@ class ItchGame:
     working_dir: str = ""
     kind: str = ""  # native|windows|java|html
     problem: str = ""
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list[str])
 
 
 def database_paths() -> list[Path]:
@@ -93,15 +95,15 @@ def _read_rows(path: Path) -> list[sqlite3.Row]:
         con.close()
 
 
-def _json(value: object) -> dict:
+def _json(value: object) -> dict[str, object]:
     try:
         data = json.loads(str(value or ""))
     except (TypeError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast("dict[str, object]", data) if isinstance(data, dict) else {}
 
 
-def _base_path(verdict: dict, root: str, folder: str) -> str:
+def _base_path(verdict: dict[str, object], root: str, folder: str) -> str:
     base = str(verdict.get("basePath") or "").strip()
     if base:
         return base
@@ -110,14 +112,17 @@ def _base_path(verdict: dict, root: str, folder: str) -> str:
     return ""
 
 
-def _first_candidate(verdict: dict) -> tuple[str, str]:
+def _first_candidate(verdict: dict[str, object]) -> tuple[str, str]:
     """(relative path, flavor) from the itch app's resolved candidates."""
-    for candidate in verdict.get("candidates") or []:
+    raw = verdict.get("candidates")
+    candidates = cast("list[object]", raw) if isinstance(raw, list) else []
+    for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
-        path = str(candidate.get("path") or "").strip()
+        entry = cast("dict[str, object]", candidate)
+        path = str(entry.get("path") or "").strip()
         if path:
-            return path, str(candidate.get("flavor") or "").strip().lower()
+            return path, str(entry.get("flavor") or "").strip().lower()
     return "", ""
 
 
@@ -131,8 +136,10 @@ def _receipt_files(base: str) -> list[str]:
             receipt = json.load(handle)
     except (OSError, ValueError):
         return []
-    files = receipt.get("files") if isinstance(receipt, dict) else []
-    return [str(rel) for rel in files or [] if str(rel).strip()]
+    if not isinstance(receipt, dict):
+        return []
+    files = cast("dict[str, object]", receipt).get("files")
+    return [str(rel) for rel in cast("list[object]", files or []) if str(rel).strip()]
 
 
 def _depth(path: str) -> int:
@@ -184,7 +191,7 @@ def _scan_candidate(base: str) -> tuple[str, str]:
     if not base or not os.path.isdir(base):
         return "", ""
     ranks = {suffix: rank for rank, (suffix, _flavor) in enumerate(_SCAN_ORDER)}
-    best: tuple[tuple, str, str] | None = None
+    best: tuple[tuple[int, int, int, str], str, str] | None = None
     for root, dirs, files in os.walk(base):
         depth = os.path.relpath(root, base).count(os.sep) if root != base else 0
         dirs[:] = [

@@ -1,4 +1,3 @@
-# pyright: strict
 """ludusavi integration (simple level: CLI delegation only).
 
 Uses `ludusavi wrap` as the game invocation: it restores before launch and
@@ -8,6 +7,8 @@ split approach cannot address games by Steam AppID. `wrap` supports both
 `--infer steam` and `--name`, plus `--no-restore`/`--no-backup` for the
 independent toggles.
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

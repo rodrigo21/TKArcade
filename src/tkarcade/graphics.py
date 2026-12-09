@@ -10,10 +10,13 @@ vkd3d-proton cover different Direct3D versions, so both can be enabled.
 Stdlib only: the launcher installs the layer at launch.
 """
 
+# pyright: strict
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 from . import runtimes
 
@@ -43,7 +46,7 @@ def overrides(dxvk: bool = False, vkd3d: str = "") -> str:
 
 def enabled_kinds(dxvk: bool, vkd3d: str) -> list[str]:
     """Layer kinds that must be copied into the prefix for this setting."""
-    kinds = []
+    kinds: list[str] = []
     if dxvk:
         kinds.append("dxvk")
     if vkd3d == "proton":
@@ -55,16 +58,16 @@ def marker_path(prefix: Path) -> Path:
     return Path(prefix) / MARKER
 
 
-def read_marker(prefix: Path) -> dict:
+def read_marker(prefix: Path) -> dict[str, object]:
     """Marker document, or {} when missing/unreadable (never raises)."""
     try:
         data = json.loads(marker_path(prefix).read_text(encoding="utf-8"))
     except Exception:
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast("dict[str, object]", data) if isinstance(data, dict) else {}
 
 
-def _write_marker(prefix: Path, data: dict) -> None:
+def _write_marker(prefix: Path, data: dict[str, object]) -> None:
     marker_path(prefix).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
@@ -90,13 +93,12 @@ def selected_version(layer: str, prefs: object, version: str = "") -> str:
 
 def installed(prefix: Path) -> dict[str, str]:
     """Layer key -> installed version name, from the marker."""
-    layers = read_marker(prefix).get("layers", {})
-    if not isinstance(layers, dict):
-        return {}
-    out = {}
+    layers_obj = read_marker(prefix).get("layers", {})
+    layers = cast("dict[str, object]", layers_obj) if isinstance(layers_obj, dict) else {}
+    out: dict[str, str] = {}
     for key, entry in layers.items():
         if isinstance(entry, dict):
-            out[str(key)] = str(entry.get("version", ""))
+            out[str(key)] = str(cast("dict[str, object]", entry).get("version", ""))
     return out
 
 
@@ -153,14 +155,20 @@ def install(prefix: Path, layer: str, prefs: object, version: str = "") -> tuple
         except OSError as e:
             return False, [f"{kind}: could not install {src.name}: {e}"]
         copied.append(dest.relative_to(prefix).as_posix())
-    marker = read_marker(prefix)
+    marker: dict[str, object] = read_marker(prefix)
     raw_layers = marker.get("layers")
-    layers = raw_layers if isinstance(raw_layers, dict) else {}
+    layers: dict[str, object] = (
+        cast("dict[str, object]", raw_layers) if isinstance(raw_layers, dict) else {}
+    )
     raw_previous = layers.get(kind)
-    previous = raw_previous if isinstance(raw_previous, dict) else {}
-    old_files = set(previous.get("files", []) or [])
+    previous: dict[str, object] = (
+        cast("dict[str, object]", raw_previous) if isinstance(raw_previous, dict) else {}
+    )
+    old_files: set[str] = {
+        str(rel) for rel in cast("list[object]", previous.get("files", []) or [])
+    }
     layers[kind] = {"version": found.name, "files": sorted(old_files | set(copied))}
-    marker = {"version": MARKER_VERSION, "layers": layers}
+    marker: dict[str, object] = {"version": MARKER_VERSION, "layers": layers}
     try:
         _write_marker(prefix, marker)
     except OSError as e:
@@ -174,16 +182,20 @@ def uninstall(prefix: Path, kind: str = "") -> tuple[int, list[str]]:
     Only paths recorded in the marker and inside drive_c/windows are
     touched; anything else in the prefix is left alone.
     """
-    marker = read_marker(prefix)
+    marker: dict[str, object] = read_marker(prefix)
     raw_layers = marker.get("layers")
-    layers = raw_layers if isinstance(raw_layers, dict) else {}
+    layers: dict[str, object] = (
+        cast("dict[str, object]", raw_layers) if isinstance(raw_layers, dict) else {}
+    )
     keys = [kind] if kind else list(layers)
     removed = 0
     warnings: list[str] = []
     for key in keys:
         raw_entry = layers.get(key)
-        entry = raw_entry if isinstance(raw_entry, dict) else {}
-        for rel in entry.get("files", []) or []:
+        entry: dict[str, object] = (
+            cast("dict[str, object]", raw_entry) if isinstance(raw_entry, dict) else {}
+        )
+        for rel in cast("list[object]", entry.get("files", []) or []):
             dest = _safe_dest(prefix, str(rel))
             if dest is None:
                 warnings.append(f"ignored unsafe marker path: {rel!r}")
@@ -212,7 +224,7 @@ def launch_env(
     prefs: object,
     dxvk_version: str = "",
     vkd3d_version: str = "",
-) -> tuple[dict, list[str]]:
+) -> tuple[dict[str, str], list[str]]:
     """Environment for the enabled layers, installing them first.
 
     All layers off: no overrides unless a previous install left a marker

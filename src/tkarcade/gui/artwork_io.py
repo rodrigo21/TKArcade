@@ -1,4 +1,3 @@
-# pyright: strict
 """Decode and re-encode stored artwork through Qt (GUI only).
 
 Every image the app stores — a pasted URL, a picked file, an icon pulled
@@ -11,6 +10,8 @@ JPEG has no transparency, so an `icon` never stores as JPEG.
 The core artwork module stays stdlib-first on the launch path; this one
 imports Qt and is used only by the model and its workers.
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

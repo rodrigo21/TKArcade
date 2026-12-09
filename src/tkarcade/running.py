@@ -14,6 +14,8 @@ game's whole process group and keeps the launcher alive for the cleanup.
 Every game start loads this module, so it stays stdlib-only.
 """
 
+# pyright: strict
+
 from __future__ import annotations
 
 import contextlib
@@ -22,7 +24,12 @@ import os
 import signal
 import time
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    import subprocess
+    from collections.abc import Iterator
+    from types import FrameType, TracebackType
 
 from . import xdg
 
@@ -52,10 +59,10 @@ def process_start_time(pid: int) -> int | None:
         return None
 
 
-def is_alive(record: dict) -> bool:
+def is_alive(record: dict[str, object]) -> bool:
     """A record is live only while the same process still holds the PID."""
     try:
-        pid = int(record.get("pid", 0))
+        pid = int(cast("int | float | str", record.get("pid", 0)))
         start = int(cast("int | float | str", record.get("start")))
     except (TypeError, ValueError):
         return False
@@ -64,7 +71,7 @@ def is_alive(record: dict) -> bool:
     return process_start_time(pid) == start
 
 
-def _write(record: dict) -> None:
+def _write(record: dict[str, object]) -> None:
     path = record_path(str(record["appid"]))
     path.parent.mkdir(parents=True, exist_ok=True)
     # PID-stamped temp: two launches writing at once must not share it.
@@ -73,15 +80,15 @@ def _write(record: dict) -> None:
     os.replace(tmp, path)
 
 
-def _read_file(path: Path) -> dict | None:
+def _read_file(path: Path) -> dict[str, object] | None:
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) else None
+    return cast("dict[str, object]", data) if isinstance(data, dict) else None
 
 
-def read(appid: str) -> dict | None:
+def read(appid: str) -> dict[str, object] | None:
     """The live record for an AppID, or None (stale files are removed)."""
     path = record_path(appid)
     record = _read_file(path)
@@ -109,10 +116,10 @@ def sweep() -> None:
             path.unlink()
 
 
-def list_running() -> dict[str, dict]:
+def list_running() -> dict[str, dict[str, object]]:
     """Live records by AppID, sweeping stale ones on the way."""
     sweep()
-    running: dict[str, dict] = {}
+    running: dict[str, dict[str, object]] = {}
     try:
         paths = list(running_dir().glob("*.json"))
     except OSError:
@@ -149,12 +156,17 @@ class Record:
         with contextlib.suppress(OSError):
             record_path(self.appid).unlink()
 
-    def __exit__(self, *exc_info) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.clear()
 
 
-@contextlib.contextmanager
-def forward_signals(proc):
+@contextlib.contextmanager  # pyright: ignore[reportDeprecated]
+def forward_signals(proc: subprocess.Popen[Any]) -> Iterator[None]:
     """Turn "stop the launcher" into "stop the game's process group".
 
     Games and wrappers share the launcher's process group, so the group
@@ -169,7 +181,7 @@ def forward_signals(proc):
     previous = {sig: signal.getsignal(sig) for sig in TERMINATION_SIGNALS}
     stopping = False
 
-    def handler(signum, frame) -> None:
+    def handler(signum: int, frame: FrameType | None) -> None:
         nonlocal stopping
         if stopping:
             return
@@ -186,7 +198,7 @@ def forward_signals(proc):
             signal.signal(sig, old)
 
 
-def terminate(appid: str) -> dict | None:
+def terminate(appid: str) -> dict[str, object] | None:
     """Ask the launcher running `appid` to stop the game (SIGTERM).
 
     Returns the record it signalled, or None when nothing is running.
@@ -196,13 +208,13 @@ def terminate(appid: str) -> dict | None:
     if record is None:
         return None
     try:
-        os.kill(int(record["pid"]), signal.SIGTERM)
+        os.kill(int(cast("int | float | str", record["pid"])), signal.SIGTERM)
     except (OSError, KeyError, TypeError):
         return None
     return record
 
 
-def kill(record: dict) -> bool:
+def kill(record: dict[str, object]) -> bool:
     """Last resort: SIGKILL the launcher's whole process group.
 
     Only when the recorded process is still the one we signalled, so a
@@ -211,7 +223,7 @@ def kill(record: dict) -> bool:
     if not is_alive(record):
         return False
     try:
-        pid = int(record["pid"])
+        pid = int(cast("int | float | str", record["pid"]))
         os.killpg(os.getpgid(pid), signal.SIGKILL)
     except (OSError, KeyError, TypeError):
         return False

@@ -1,9 +1,10 @@
-# pyright: strict
 """Proton version lookup (best effort).
 
 Reads the per-game compat tool from Steam's config.vdf and its `version`
 file from the tool install dir. Anything missing -> None (callers omit).
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

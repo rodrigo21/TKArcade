@@ -5,6 +5,8 @@ wlroots detect by name but warn as unsupported until phase 2. Empty
 mode disables the feature: nothing is queried, applied or restored.
 """
 
+# pyright: strict
+
 from __future__ import annotations
 
 import logging
@@ -13,7 +15,11 @@ import re
 import shutil
 import subprocess
 import time
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import TracebackType
 
 from ..config import DisplayProvider
 
@@ -70,11 +76,18 @@ def parse_mode(text: str) -> tuple[int, int, float | None] | None:
     return (w, h, float(m.group(3)) if m.group(3) else None)
 
 
+class _Block(TypedDict):
+    name: str
+    flags: set[str]
+    modes: list[_Mode]
+    primary: bool
+
+
 def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
-def _primary_first(outputs: dict, primary: str | None) -> dict:
+def _primary_first(outputs: dict[str, list[_Mode]], primary: str | None) -> dict[str, list[_Mode]]:
     """Put the primary output first so an unset choice picks it."""
     if primary not in outputs:
         return outputs
@@ -91,12 +104,12 @@ def current_plasma() -> dict[str, list[_Mode]]:
     r = subprocess.run(["kscreen-doctor", "-o"], capture_output=True, text=True, timeout=15)
     if r.returncode != 0:
         raise RuntimeError(f"kscreen-doctor -o failed: {(r.stderr or '').strip()[:200]}")
-    blocks: list[dict] = []
-    current: dict | None = None
+    blocks: list[_Block] = []
+    current: _Block | None = None
     for line in _strip_ansi(r.stdout).splitlines():
         m = re.match(r"^Output:\s+\d+\s+(\S+)", line.strip())
         if m:
-            current = {"name": m.group(1), "flags": set(), "modes": []}
+            current = {"name": m.group(1), "flags": set(), "modes": [], "primary": False}
             blocks.append(current)
             continue
         if current is None:
@@ -213,7 +226,7 @@ def _wants_current(want: tuple[int, int, float | None], current: _Mode | None) -
     )
 
 
-def offered_modes(provider: str = "auto", output: str = "") -> list[tuple]:
+def offered_modes(provider: str = "auto", output: str = "") -> list[tuple[int | None, str, bool]]:
     """Offered modes as (number|None, 'WxH@R', is_current), resolution first.
 
     Numbers are kscreen N: ids (None for xrandr); manual entry stays
@@ -289,7 +302,7 @@ class DisplaySession:
             return self._start_x11(want)
         return [f"unknown display provider: {provider}"]
 
-    def _pick_output(self, outputs: dict[str, list[tuple[int, int, float, bool]]]) -> str | None:
+    def _pick_output(self, outputs: dict[str, list[_Mode]]) -> str | None:
         if self.output:
             return self.output if self.output in outputs else None
         return next(iter(outputs), None)
@@ -363,7 +376,10 @@ class DisplaySession:
         ]
 
     def _prepare_output(
-        self, tool: str, reader, want: tuple[int, int, float | None]
+        self,
+        tool: str,
+        reader: Callable[[], dict[str, list[_Mode]]],
+        want: tuple[int, int, float | None],
     ) -> tuple[str, _Mode | None, list[_Mode], list[str]]:
         """Tool check, output choice and current mode (shared by providers).
 
@@ -496,5 +512,10 @@ class DisplaySession:
             log.warning("display: %s", w)
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.stop()

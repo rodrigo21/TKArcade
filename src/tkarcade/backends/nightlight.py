@@ -1,4 +1,3 @@
-# pyright: strict
 """Night light handling.
 
 KDE Plasma 6: org.kde.KWin.NightLight at /org/kde/KWin/NightLight with
@@ -9,6 +8,8 @@ immediately (verified: only "return" notification visible).
 
 GNOME: gsettings night-light-enabled (persistent, no holder needed).
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

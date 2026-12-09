@@ -1,5 +1,6 @@
-# pyright: strict
 """pre/post hook execution (option B: executable + args, optional shell)."""
+
+# pyright: strict
 
 from __future__ import annotations
 

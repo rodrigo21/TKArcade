@@ -252,7 +252,7 @@ def _post(body: dict, timeout: int = 15, endpoint: str = ENDPOINT) -> dict | Non
     return payload if isinstance(payload, dict) else None
 
 
-def search(query: str, timeout: int = 15) -> list[dict]:
+def search(query: str, timeout: int = 15) -> list[dict[str, object]]:
     """Visual novels matching a title: [{"id", "name"}], best first."""
     term = str(query or "").strip()
     if not term:
@@ -286,7 +286,7 @@ def search(query: str, timeout: int = 15) -> list[dict]:
     return found
 
 
-def releases(vn_id: str, timeout: int = 15) -> list[dict]:
+def releases(vn_id: str, timeout: int = 15) -> list[dict[str, object]]:
     """Releases linked to a visual novel: [{"id", "name", "detail", "langs"}]."""
     wanted = cfgmod.normalize_vndb_id(vn_id)
     if not wanted:
@@ -339,7 +339,9 @@ def _release(
     return row if _linked_rtype(row, vn_id) else None
 
 
-def fetch(game_id: str, target: str = "", timeout: int = 15, release: str = "") -> dict | None:
+def fetch(
+    game_id: str, target: str = "", timeout: int = 15, release: str = ""
+) -> dict[str, object] | None:
     """Fetch one visual novel's metadata. None on any failure or no entry."""
     vid = resolve(game_id, target)
     if not vid:

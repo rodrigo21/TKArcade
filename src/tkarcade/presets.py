@@ -1,4 +1,3 @@
-# pyright: strict
 """Curated environment presets with driver/proton applicability metadata.
 
 Applicability audited 2026-09-30 against the proton-cachyos README
@@ -8,6 +7,8 @@ GE-Proton, proton-cachyos-slr and DW-Proton on the maintainer's PC
 (absence in a build's `proton` script = no-op there, so the preset is
 not offered for that flavor).
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

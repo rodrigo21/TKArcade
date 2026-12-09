@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: strict
 """Steam helpers: resolve AppID, list installed games, read Steam VDF files."""
 
 from __future__ import annotations
@@ -5,7 +7,10 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _ICON_HASH_RE = re.compile(r"^[0-9a-f]{40}\.jpg$")
 _STEAM_PREFIX = "steam-"
@@ -120,27 +125,28 @@ def loads_kv1(text: str) -> dict[str, object] | None:
     try:
         import vdf  # type: ignore
 
-        data = vdf.loads(text)
+        loads: Callable[..., object] = cast("Callable[..., object]", vdf.loads)  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
+        data = loads(text)
         return cast("dict[str, object]", data) if isinstance(data, dict) else None
     except Exception:
         return None
 
 
-def _vdf_library_section(data: dict) -> dict:
+def _vdf_library_section(data: dict[str, object]) -> dict[str, object]:
     """The libraries dict, whichever root key the file uses."""
     for root_key in ("libraryfolders", "LibraryFolders"):
         section = data.get(root_key)
         if isinstance(section, dict):
-            return section
+            return cast("dict[str, object]", section)
     return {}
 
 
-def _section_paths(libs: dict) -> list[Path]:
+def _section_paths(libs: dict[str, object]) -> list[Path]:
     """Existing paths in a parsed section (dicts, or legacy bare strings)."""
-    out = []
+    out: list[Path] = []
     for v in libs.values():
         if isinstance(v, dict) and "path" in v:
-            out.append(Path(str(v["path"])))
+            out.append(Path(str(cast("dict[str, object]", v)["path"])))
         elif isinstance(v, str) and v.strip():
             # Legacy layout stores libraries as bare strings
             # ("1" "/mnt/steam") instead of {"path": ...} dicts.
@@ -192,20 +198,15 @@ def _parse_acf(path: Path) -> tuple[str, str, str]:
     data = loads_kv1(text)
     if data is None:
         return "", "", ""
-    app = data.get("AppState", {})
-    if isinstance(app, dict):
+    app_obj = data.get("AppState", {})
+    if isinstance(app_obj, dict):
+        app = cast("dict[str, object]", app_obj)
         return (
             str(app.get("appid", "")),
             str(app.get("name", "")),
             str(app.get("installdir", "")),
         )
     return "", "", ""
-
-
-def _parse_acf_name(path: Path) -> tuple[str, str]:
-    """Return (appid, name) from appmanifest_<id>.acf."""
-    appid, name, _installdir = _parse_acf(path)
-    return appid, name
 
 
 #: Install dirs that belong to Steam's own runtimes, not to a game.
@@ -472,20 +473,22 @@ def launch_options_status(appid: str) -> tuple[str, str]:
     return "unknown", ""
 
 
-def _shortcuts_entries(path: Path) -> list[dict]:
+def _shortcuts_entries(path: Path) -> list[dict[str, object]]:
     try:
         import vdf  # type: ignore
 
         with path.open("rb") as handle:
-            data = vdf.binary_load(handle)
+            binary_load: Callable[..., object] = cast("Callable[..., object]", vdf.binary_load)  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
+            data = binary_load(handle)
     except Exception:
         return []
     if not isinstance(data, dict):
         return []
-    entries = data.get("shortcuts", {})
-    if not isinstance(entries, dict):
+    entries_obj = cast("dict[str, object]", data).get("shortcuts", {})
+    if not isinstance(entries_obj, dict):
         return []
-    return [e for e in entries.values() if isinstance(e, dict)]
+    entries = cast("dict[str, object]", entries_obj)
+    return [cast("dict[str, object]", e) for e in entries.values() if isinstance(e, dict)]
 
 
 def _clean_exe(value: object) -> str:
@@ -538,5 +541,5 @@ def _launch_options_from_text(text: str, appid: str) -> str | None:
     except (KeyError, TypeError, AttributeError):
         return None
     if isinstance(entry, dict) and "LaunchOptions" in entry:
-        return str(entry["LaunchOptions"])
+        return str(cast("dict[str, object]", entry)["LaunchOptions"])
     return None

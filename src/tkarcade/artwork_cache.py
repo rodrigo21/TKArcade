@@ -1,9 +1,15 @@
+# pyright: strict
 """Artwork cache keys, manifests and manual storage.
 
 Split from artwork.py; that module re-exports the public surface.
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 import json
 import logging
@@ -250,7 +256,7 @@ def manifest_path(appid: str) -> Path:
     return xdg.app_cache_dir() / "grids" / f"{xdg.safe_stem(_cache_key(appid))}.json"
 
 
-def read_manifest(appid: str) -> dict:
+def read_manifest(appid: str) -> dict[str, object]:
     """{kind: {"provider": ...}} for one game (may be empty).
 
     One file per kind cannot say where it came from; the sidecar does,
@@ -260,10 +266,10 @@ def read_manifest(appid: str) -> dict:
         data = json.loads(manifest_path(appid).read_text(encoding="utf-8"))
     except Exception:
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast("dict[str, object]", data) if isinstance(data, dict) else {}
 
 
-def _store_manifest(appid: str, data: dict) -> None:
+def _store_manifest(appid: str, data: dict[str, object]) -> None:
     """Persist the sidecar atomically: a crash or a second writer must not
     truncate it, since an empty read loses every provider and cached id."""
     path = manifest_path(appid)
@@ -279,7 +285,7 @@ def _write_manifest(appid: str, kind: str, provider: str) -> None:
     data.pop(CLEARED_KEY, None)
     marked = data.get(CLEARED_KINDS_KEY)
     if isinstance(marked, list):
-        left = [item for item in marked if item != kind]
+        left = [item for item in cast("list[object]", marked) if item != kind]
         if left:
             data[CLEARED_KINDS_KEY] = left
         else:
@@ -324,13 +330,17 @@ def is_kind_cleared(appid: str, kind: str) -> bool:
     return isinstance(marked, list) and kind in marked
 
 
-def unmark_cleared(appid: str, kinds=()) -> None:
+def unmark_cleared(appid: str, kinds: Iterable[str] = ()) -> None:
     """Drop the cleared marks: an explicit fetch or pick asked for the art."""
     data = read_manifest(appid)
     changed = bool(data.pop(CLEARED_KEY, None))
     marked = data.get(CLEARED_KINDS_KEY)
     if isinstance(marked, list):
-        left = [item for item in marked if item not in kinds] if kinds else []
+        left = (
+            [item for item in cast("list[object]", marked) if str(item) not in kinds]
+            if kinds
+            else []
+        )
         if left != marked:
             changed = True
         if left:
@@ -393,8 +403,9 @@ def clear_kind(appid: str, kind: str) -> bool:
             log.warning("artwork: could not remove %s: %s", cand, e)
     data = read_manifest(gid)
     data.pop(kind, None)
-    marked = data.get(CLEARED_KINDS_KEY)
-    marked = [item for item in marked if item != kind] if isinstance(marked, list) else []
+    marked_obj = data.get(CLEARED_KINDS_KEY)
+    marked: list[object] = cast("list[object]", marked_obj) if isinstance(marked_obj, list) else []
+    marked = [item for item in marked if item != kind]
     marked.append(kind)
     data[CLEARED_KINDS_KEY] = marked
     try:
@@ -408,7 +419,7 @@ def provider_for(appid: str, kind: str) -> str:
     """Recorded provider of one kind ("steam", "sgdb", "igdb", "vndb") or ""."""
     entry = read_manifest(appid).get(kind)
     if isinstance(entry, dict):
-        value = str(entry.get("provider", "")).strip()
+        value = str(cast("dict[str, object]", entry).get("provider", "")).strip()
         if value in PROVIDERS:
             return value
     return ""
@@ -418,7 +429,7 @@ def stored_sgdb_id(appid: str) -> str:
     """SteamGridDB game id a name lookup resolved for this game ("" one)."""
     entry = read_manifest(appid).get(SGDB_KEY)
     if isinstance(entry, dict):
-        return str(entry.get("game_id", "")).strip()
+        return str(cast("dict[str, object]", entry).get("game_id", "")).strip()
     return ""
 
 
@@ -437,7 +448,7 @@ def stored_igdb_id(appid: str) -> str:
     """IGDB game id a title search or a pick resolved for this game ("" one)."""
     entry = read_manifest(appid).get(IGDB_KEY)
     if isinstance(entry, dict):
-        return str(entry.get("game_id", "")).strip()
+        return str(cast("dict[str, object]", entry).get("game_id", "")).strip()
     return ""
 
 
@@ -455,7 +466,7 @@ def stored_vndb_id(appid: str) -> str:
     """VNDB id a title search or a pick resolved for this game ("" one)."""
     entry = read_manifest(appid).get(VNDB_KEY)
     if isinstance(entry, dict):
-        return str(entry.get("game_id", "")).strip()
+        return str(cast("dict[str, object]", entry).get("game_id", "")).strip()
     return ""
 
 
@@ -498,8 +509,11 @@ def _drop_stale_sgdb_icon(appid: str) -> None:
     if not gid.isdigit():
         return
     data = read_manifest(gid)
-    entry = data.get("icon")
-    if not isinstance(entry, dict) or entry.get("provider") != "sgdb":
+    entry_obj = data.get("icon")
+    if not isinstance(entry_obj, dict):
+        return
+    entry = cast("dict[str, object]", entry_obj)
+    if entry.get("provider") != "sgdb":
         return
     if data.get(ICON_CHAIN_KEY) == ICON_CHAIN:
         return

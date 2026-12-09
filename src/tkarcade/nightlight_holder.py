@@ -1,4 +1,3 @@
-# pyright: strict
 """Persistent KDE NightLight inhibit holder.
 
 Holds org.kde.KWin.NightLight.inhibit() for the whole game session.
@@ -7,6 +6,8 @@ then waits for SIGTERM/SIGINT and calls uninhibit(cookie).
 
 Usage: python -m tkarcade.nightlight_holder
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

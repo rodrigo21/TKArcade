@@ -1,8 +1,9 @@
-# pyright: strict
 """Artwork transport: downloads, ICO frames and atomic writes.
 
 Split from artwork.py; that module re-exports the public surface.
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

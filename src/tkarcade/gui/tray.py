@@ -1,4 +1,3 @@
-# pyright: strict
 """System tray icon with a native context menu (GUI-only).
 
 Owned by kirigami_app when the prefs enable it; rebuilt in place by
@@ -21,6 +20,8 @@ recents are rebuilt on every open (aboutToShow), the freshness the QML
 menu had. Labels go through the Python `TrayMenu` translation context
 (fed to lupdate by scripts/refresh-translations.sh).
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

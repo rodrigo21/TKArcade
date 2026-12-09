@@ -272,7 +272,7 @@ class MetadataConfig:
     links: list[dict] = field(default_factory=list)
 
 
-def clean_links(value: object) -> list[dict]:
+def clean_links(value: object) -> list[dict[str, str]]:
     """Link rows: dicts with a url, the name falling back to the host.
 
     Entries without a usable url are dropped and later duplicates of a

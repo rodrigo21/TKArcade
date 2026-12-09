@@ -1117,10 +1117,12 @@ def _resolve_igdb_game(names) -> tuple[str, str, list[dict]]:
     for name in names:
         rows = igdbmod.search(name)
         exact = [
-            row for row in rows if normalize_name(_igdb_title(row["name"])) == normalize_name(name)
+            row
+            for row in rows
+            if normalize_name(_igdb_title(str(row["name"]))) == normalize_name(name)
         ]
         if exact:
-            return exact[0]["id"], exact[0]["name"], []
+            return str(exact[0]["id"]), str(exact[0]["name"]), []
         if rows and not candidates:
             candidates = [dict(row, provider="igdb") for row in rows[:10]]
     return "", "", candidates
@@ -1175,7 +1177,7 @@ def _vndb_lookup(gid: str, vndb_id: str, names) -> tuple[str, list[dict], str]:
         rows = vndbmod.search(name)
         exact = [row for row in rows if _vndb_title_match(row, name)]
         if exact:
-            return exact[0]["id"], [], ""
+            return str(exact[0]["id"]), [], ""
         if rows and not candidates:
             candidates = [dict(row, provider="vndb") for row in rows[:10]]
     return "", candidates, ("no-match" if candidates else "not-found")

@@ -1,3 +1,4 @@
+# pyright: strict
 """Steam store metadata payload (stdlib urllib).
 
 The same ``appdetails`` payload backs the release date: a Steam game
@@ -13,6 +14,7 @@ import json
 import logging
 import urllib.parse
 import urllib.request
+from typing import cast
 
 from . import releasedate as rdmod
 from . import steam as steammod
@@ -50,7 +52,8 @@ def resolve(appid: str, target: str = "") -> str:
 def _joined(value: object) -> str:
     if not isinstance(value, list):
         return ""
-    return "; ".join(str(part).strip() for part in value if str(part).strip())
+    items = cast("list[object]", value)
+    return "; ".join(str(part).strip() for part in items if str(part).strip())
 
 
 def _descriptions(value: object) -> list[str]:
@@ -58,14 +61,19 @@ def _descriptions(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
     out: list[str] = []
-    for part in value:
-        name = str(part.get("description", "")).strip() if isinstance(part, dict) else ""
+    items = cast("list[object]", value)
+    for part in items:
+        name = (
+            str(cast("dict[str, object]", part).get("description", "")).strip()
+            if isinstance(part, dict)
+            else ""
+        )
         if name and name not in out:
             out.append(name)
     return out
 
 
-def _tags(data: dict) -> list[str]:
+def _tags(data: dict[str, object]) -> list[str]:
     """Genres, store features and the franchise, as one tag list."""
     out: list[str] = []
     seen: set[str] = set()
@@ -82,11 +90,13 @@ def _tags(data: dict) -> list[str]:
 def _age_ratings(ratings: object) -> list[str]:
     if not isinstance(ratings, dict):
         return []
+    ratings = cast("dict[str, object]", ratings)
     out: list[str] = []
     for board, values in RATINGS.items():
-        entry = ratings.get(board)
-        if not isinstance(entry, dict):
+        entry_obj = ratings.get(board)
+        if not isinstance(entry_obj, dict):
             continue
+        entry = cast("dict[str, object]", entry_obj)
         rating = str(entry.get("rating", "") or "").strip().lower()
         label = values.get(rating)
         if label and label not in out:
@@ -94,18 +104,25 @@ def _age_ratings(ratings: object) -> list[str]:
     return out
 
 
-def normalize(data: dict) -> dict:
+def normalize(data: dict[str, object]) -> dict[str, object]:
     """Metadata fields from an appdetails payload ("" when missing)."""
-    genres = data.get("genres")
+    genres_obj = data.get("genres")
     genre = ""
-    if isinstance(genres, list):
+    if isinstance(genres_obj, list):
+        genres = cast("list[object]", genres_obj)
         names = [
-            str(part.get("description", "")).strip() for part in genres if isinstance(part, dict)
+            str(cast("dict[str, object]", part).get("description", "")).strip()
+            for part in genres
+            if isinstance(part, dict)
         ]
         genre = "; ".join(name for name in names if name)
     franchise = data.get("franchise")
     release = data.get("release_date")
-    date = rdmod.parse_date(release.get("date", "")) if isinstance(release, dict) else ""
+    date = (
+        rdmod.parse_date(str(cast("dict[str, object]", release).get("date", "")))
+        if isinstance(release, dict)
+        else ""
+    )
     return {
         "description": html.unescape(str(data.get("short_description") or "")).strip(),
         "developer": _joined(data.get("developers")),
@@ -118,7 +135,9 @@ def normalize(data: dict) -> dict:
     }
 
 
-def fetch(appid: str, target: str = "", timeout: int = 15, release: str = "") -> dict | None:
+def fetch(
+    appid: str, target: str = "", timeout: int = 15, release: str = ""
+) -> dict[str, object] | None:
     """Fetch the store metadata. None on any failure or no entry.
 
     ``release`` is the registry's shared qualifier; Steam has none.
@@ -134,16 +153,19 @@ def fetch(appid: str, target: str = "", timeout: int = 15, release: str = "") ->
         return None
     if not isinstance(payload, dict):
         return None
-    entry = payload.get(numeric)
-    data = entry.get("data") if isinstance(entry, dict) else None
+    payload = cast("dict[str, object]", payload)
+    entry_obj = payload.get(numeric)
+    if not isinstance(entry_obj, dict):
+        return None
+    data = cast("dict[str, object]", entry_obj).get("data")
     if not isinstance(data, dict):
         return None
-    result = normalize(data)
+    result = normalize(cast("dict[str, object]", data))
     result["links"] = [{"name": "Steam", "url": STORE_URL.format(appid=numeric)}]
     return result
 
 
-def search(query: str, timeout: int = 15) -> list[dict]:
+def search(query: str, timeout: int = 15) -> list[dict[str, object]]:
     """Steam store entries matching a title: [{"id", "name"}], best first.
 
     The store answers apps, bundles and packages alike; only an app has an
@@ -158,13 +180,18 @@ def search(query: str, timeout: int = 15) -> list[dict]:
     except Exception as e:
         log.debug("metadata search failed for %r: %s", query, e)
         return []
-    items = payload.get("items") if isinstance(payload, dict) else None
-    found: list[dict] = []
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict) or item.get("type") not in (None, "app"):
+    payload = cast("dict[str, object]", payload) if isinstance(payload, dict) else {}
+    items_obj = payload.get("items")
+    items = cast("list[object]", items_obj) if isinstance(items_obj, list) else []
+    found: list[dict[str, object]] = []
+    for item in items:
+        if not isinstance(item, dict):
             continue
-        appid = str(item.get("id", "") or "").strip()
-        name = html.unescape(str(item.get("name") or "")).strip()
+        entry = cast("dict[str, object]", item)
+        if entry.get("type") not in (None, "app"):
+            continue
+        appid = str(entry.get("id", "") or "").strip()
+        name = html.unescape(str(entry.get("name") or "")).strip()
         if appid.isdigit() and name:
             found.append({"id": appid, "name": name})
         if len(found) >= SEARCH_RESULTS:

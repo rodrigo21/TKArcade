@@ -1,4 +1,3 @@
-# pyright: strict
 """winetricks verbs for local Wine/umu prefixes (stdlib only).
 
 The Steam path lives in ``proton.run_winetricks`` and goes through
@@ -15,6 +14,8 @@ custom container's ``pfx``.
 The launcher calls this before the command is built, so a failure only
 warns and never blocks the launch.
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

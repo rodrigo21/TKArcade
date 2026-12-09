@@ -1,3 +1,4 @@
+# pyright: strict
 """Qt translations for the Kirigami GUI (QtCore only, no widgets).
 
 Installs the bundled `tkarcade.translations` catalogs; `tests/test_i18n.py`
@@ -6,11 +7,14 @@ keeps them complete against the QML `qsTr()` calls.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 from PySide6.QtCore import QLocale, QTranslator
 
-_translators: list = []  # kept alive: Qt unloads GC'd translators
+_translators: list[tuple[Any, QTranslator]] = []  # kept alive: Qt unloads GC'd translators
 
 #: Autonyms for shipped locales (never translated by definition).
 LANGUAGE_NAMES = {"pt_BR": "Português (Brasil)"}
@@ -57,7 +61,7 @@ def _candidate_locales(choice: str) -> list[str]:
     return candidates
 
 
-def _load_translator(pkg_files, lang: str):
+def _load_translator(pkg_files: Traversable, lang: str) -> QTranslator | None:
     """Load the bundled catalog for lang, or None if it is absent/broken."""
     from importlib import resources
 

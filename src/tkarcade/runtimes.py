@@ -1,4 +1,3 @@
-# pyright: strict
 """Runtime discovery: Wine, Proton and graphics-layer installations.
 
 Read-only on purpose: Proton installs are managed by ProtonPlus/ProtonUp-Qt
@@ -8,6 +7,8 @@ read from the managed installs (written by the GUI-only
 itself never downloads, updates or unpacks anything.
 Stdlib only: the launcher imports this on every game start.
 """
+
+# pyright: strict
 
 from __future__ import annotations
 

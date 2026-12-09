@@ -1,5 +1,6 @@
-# pyright: strict
 """ProtonDB tier lookups with a 30-day disk cache (stdlib urllib)."""
+
+# pyright: strict
 
 from __future__ import annotations
 

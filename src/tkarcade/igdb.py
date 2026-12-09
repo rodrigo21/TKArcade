@@ -294,7 +294,7 @@ def _ratings(value: object) -> list[str]:
     return out
 
 
-def search(query: str, timeout: int = 15) -> list[dict]:
+def search(query: str, timeout: int = 15) -> list[dict[str, object]]:
     """Games matching a title: [{"id", "name"}], best first."""
     term = str(query or "").strip()
     if not term:
@@ -321,7 +321,9 @@ def _page_link(slug: object) -> list[dict]:
     return [{"name": "IGDB", "url": f"https://www.igdb.com/games/{text}"}]
 
 
-def fetch(game_id: str, target: str = "", timeout: int = 15, release: str = "") -> dict | None:
+def fetch(
+    game_id: str, target: str = "", timeout: int = 15, release: str = ""
+) -> dict[str, object] | None:
     """Fetch one IGDB game's metadata. None on any failure or no entry.
 
     ``release`` is the registry's shared qualifier; IGDB has none.

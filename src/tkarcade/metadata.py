@@ -1,3 +1,4 @@
+# pyright: strict
 """Metadata provider registry: one download path, one cache per provider.
 
 A provider declares how a game resolves to a target and how a payload
@@ -13,7 +14,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from . import config as cfgmod
 from . import igdb, storemeta, vndb, xdg
@@ -45,7 +46,7 @@ CACHE_TTL = 30 * 24 * 3600
 CACHE_VERSION = 4
 
 
-def normalize_fields(data: dict) -> dict:
+def normalize_fields(data: dict[str, object]) -> dict[str, object]:
     """Canonical tags and genre on a provider payload (in place)."""
     if "tags" in data:
         data["tags"] = cfgmod.normalize_tags(data.get("tags", []))
@@ -64,9 +65,9 @@ class Provider:
     cache_dir: str
     fields: tuple[str, ...]
     resolve: Callable[[str, str], str]
-    fetch: Callable[..., dict | None]
-    search: Callable[[str], list[dict]] | None = None
-    releases: Callable[[str], list[dict]] | None = None
+    fetch: Callable[..., dict[str, object] | None]
+    search: Callable[[str], list[dict[str, object]]] | None = None
+    releases: Callable[[str], list[dict[str, object]]] | None = None
     resolve_release: Callable[[str, str, str], str] | None = None
     needs_key: bool = False
     min_interval: float = 0.0
@@ -129,7 +130,7 @@ def _resolved_release(entry: Provider, game_id: str, target: str, release: str) 
 
 def cached(
     provider: str, game_id: str, target: str = "", release: str = ""
-) -> tuple[dict | None, bool]:
+) -> tuple[dict[str, object] | None, bool]:
     """Return (fields, is_fresh). Stale fields are returned for display.
 
     The cache stays keyed by the game ID and records the target it was
@@ -150,6 +151,7 @@ def cached(
         return None, False
     if not isinstance(payload, dict):
         return None, False
+    payload = cast("dict[str, object]", payload)
     if payload.get("version") != CACHE_VERSION:
         return None, False
     stored = str(payload.get("target", "") or "")
@@ -159,11 +161,13 @@ def cached(
         return None, False
     data = payload.get("data")
     try:
-        age = time.time() - float(payload.get("saved", 0))
+        age = time.time() - float(cast("float | str", payload.get("saved", 0)))
     except (TypeError, ValueError):
         return None, False
     fresh = isinstance(data, dict) and age < CACHE_TTL
-    return (normalize_fields(data) if isinstance(data, dict) else None), fresh
+    return (
+        normalize_fields(cast("dict[str, object]", data)) if isinstance(data, dict) else None
+    ), fresh
 
 
 def _gate(provider: str) -> None:
@@ -179,7 +183,7 @@ def _gate(provider: str) -> None:
         time.sleep(start - now)
 
 
-def _filled(data: dict) -> bool:
+def _filled(data: dict[str, object]) -> bool:
     """Whether a payload answered at least one field: an empty one is not cached."""
     for name, value in data.items():
         if name == "links":
@@ -192,7 +196,9 @@ def _filled(data: dict) -> bool:
     return False
 
 
-def download(provider: str, game_id: str, target: str = "", release: str = "") -> dict | None:
+def download(
+    provider: str, game_id: str, target: str = "", release: str = ""
+) -> dict[str, object] | None:
     """Fresh cache first, then one provider call.
 
     A failed or empty answer falls back to the stale cache, so an expired
@@ -234,7 +240,7 @@ def download(provider: str, game_id: str, target: str = "", release: str = "") -
     return fetched
 
 
-def releases(provider: str, target: str = "") -> list[dict]:
+def releases(provider: str, target: str = "") -> list[dict[str, object]]:
     """Release list for a provider target: gated and failure-tolerant."""
     entry = PROVIDERS.get(provider)
     wanted = str(target or "").strip()
@@ -248,7 +254,7 @@ def releases(provider: str, target: str = "") -> list[dict]:
         return []
 
 
-def search(provider: str, query: str) -> list[dict]:
+def search(provider: str, query: str) -> list[dict[str, object]]:
     """Name search: gated and failure-tolerant, like ``download()``."""
     entry = PROVIDERS.get(provider)
     if entry is None or entry.search is None:

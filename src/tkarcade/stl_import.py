@@ -1,3 +1,4 @@
+# pyright: strict
 """SteamTinkerLaunch config importer (stdlib only, read-only on STL files).
 
 Reads STL per-game files (~/.config/steamtinkerlaunch/gamecfgs/id/<aid>.conf)
@@ -11,6 +12,10 @@ import os
 import re
 import shlex
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 from . import config as cfgmod
 from . import steam as steammod
@@ -137,7 +142,7 @@ _TOGGLES = (
 _NO_EQUIVALENT = ("USEPROTON", "REDIRCOMPDATA", "USESLR")
 
 
-def _map_switches(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
+def _map_switches(get: Callable[[str], str], cfg: cfgmod.GameConfig, report: list[str]) -> None:
     """Flag toggles, plus USEGAMESCOPE (enable + its argument list)."""
     for key, section, attr in _TOGGLES:
         if get(key) == "1":
@@ -153,7 +158,9 @@ def _map_switches(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
     cfg.gamescope.args = " ".join(args)
 
 
-def _map_custom_command(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
+def _map_custom_command(
+    get: Callable[[str], str], cfg: cfgmod.GameConfig, report: list[str]
+) -> None:
     """CUSTOMCMD becomes the pre-launch hook, or the exe in "only" mode."""
     customcmd, customargs = get("CUSTOMCMD"), get("CUSTOMCMD_ARGS")
     if get("USECUSTOMCMD") != "1" or not _is_set(customcmd):
@@ -169,7 +176,7 @@ def _map_custom_command(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
     report.append("CUSTOMCMD runs alongside the game here (STL fork/inject modes unsupported)")
 
 
-def _map_hooks(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
+def _map_hooks(get: Callable[[str], str], cfg: cfgmod.GameConfig, report: list[str]) -> None:
     """USERSTART / USERSTOP override the pre / post hooks."""
     if _is_set(get("USERSTART")):
         if cfg.pre_post.pre_command:
@@ -181,7 +188,7 @@ def _map_hooks(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
         cfg.pre_post.post_args = []
 
 
-def _map_proton(get, cfg: cfgmod.GameConfig, report: list[str]) -> None:
+def _map_proton(get: Callable[[str], str], cfg: cfgmod.GameConfig, report: list[str]) -> None:
     """Winetricks verbs and the Wine debug selector."""
     verbs = (get("WINETRICKSPAKS") or "").split()
     cfg.runtime.winetricks_verbs = [v for v in verbs if v.lower() not in _UNSET]
@@ -239,7 +246,7 @@ def _audit_hook_paths(cfg: cfgmod.GameConfig, report: list[str]) -> None:
             report.append(f"{label} not found on disk: {path}")
 
 
-def _note_ignored(get, report: list[str]) -> None:
+def _note_ignored(get: Callable[[str], str], report: list[str]) -> None:
     """Count STL-only settings with no equivalent, as one report line."""
     ignored = sum(1 for key in _NO_EQUIVALENT if _is_set(get(key)))
     if ignored:
