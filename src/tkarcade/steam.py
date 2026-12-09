@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import cast
 
 _ICON_HASH_RE = re.compile(r"^[0-9a-f]{40}\.jpg$")
 _STEAM_PREFIX = "steam-"
@@ -114,13 +115,13 @@ def steam_roots() -> list[Path]:
     return roots
 
 
-def loads_kv1(text: str) -> dict | None:
+def loads_kv1(text: str) -> dict[str, object] | None:
     """Parse Valve KV1 text (None when it cannot be parsed)."""
     try:
         import vdf  # type: ignore
 
         data = vdf.loads(text)
-        return data if isinstance(data, dict) else None
+        return cast("dict[str, object]", data) if isinstance(data, dict) else None
     except Exception:
         return None
 
@@ -528,8 +529,11 @@ def _launch_options_from_text(text: str, appid: str) -> str | None:
     if data is None:
         return None
     try:
-        steam = data["UserLocalConfigStore"]["Software"]["Valve"]["Steam"]
-        apps = steam.get("Apps", steam.get("apps", {}))
+        store = cast("dict[str, object]", data["UserLocalConfigStore"])
+        software = cast("dict[str, object]", store["Software"])
+        valve = cast("dict[str, object]", software["Valve"])
+        steam = cast("dict[str, object]", valve["Steam"])
+        apps = cast("dict[str, object]", steam.get("Apps", steam.get("apps", {})))
         entry = apps.get(appid, {})
     except (KeyError, TypeError, AttributeError):
         return None

@@ -1,3 +1,4 @@
+# pyright: strict
 """Persistent KDE NightLight inhibit holder.
 
 Holds org.kde.KWin.NightLight.inhibit() for the whole game session.
@@ -12,12 +13,13 @@ from __future__ import annotations
 import signal
 import sys
 import threading
+from typing import Any, cast
 
 
 def main() -> int:
     try:
-        from jeepney import DBusAddress, new_method_call
-        from jeepney.io.blocking import open_dbus_connection
+        from jeepney import DBusAddress, new_method_call  # pyright: ignore[reportMissingTypeStubs,reportUnknownVariableType]
+        from jeepney.io.blocking import open_dbus_connection  # pyright: ignore[reportMissingTypeStubs]
     except ImportError:
         print("ERROR: jeepney not installed, cannot hold NightLight inhibit", flush=True)
         return 2
@@ -29,14 +31,14 @@ def main() -> int:
     )
     stop = threading.Event()
 
-    def _handler(signum, frame):
+    def _handler(signum: int, frame: object) -> None:
         stop.set()
 
     signal.signal(signal.SIGTERM, _handler)
     signal.signal(signal.SIGINT, _handler)
 
     try:
-        conn = open_dbus_connection(bus="SESSION")
+        conn = cast("Any", open_dbus_connection(bus="SESSION"))
     except Exception as e:
         print(f"ERROR: cannot connect to session bus: {e}", flush=True)
         return 3

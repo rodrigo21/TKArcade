@@ -1,3 +1,4 @@
+# pyright: strict
 """ProtonDB tier lookups with a 30-day disk cache (stdlib urllib)."""
 
 from __future__ import annotations
@@ -6,7 +7,7 @@ import json
 import logging
 import time
 import urllib.request
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from . import steam as steammod
 from . import xdg
@@ -41,7 +42,7 @@ def _numeric(appid: str, target: str = "") -> str:
     return str(target or "").strip() or steammod.steam_appid(appid)
 
 
-def cached(appid: str, target: str = "") -> tuple[dict | None, bool]:
+def cached(appid: str, target: str = "") -> tuple[dict[str, object] | None, bool]:
     """Return (data, is_fresh). Stale data is returned for instant display.
 
     ``target`` is a local game's Steam store link. The cache stays keyed
@@ -58,19 +59,20 @@ def cached(appid: str, target: str = "") -> tuple[dict | None, bool]:
         return None, False
     if not isinstance(payload, dict):
         return None, False
+    payload = cast("dict[str, object]", payload)
     stored = str(payload.get("target", "") or "")
     if stored and stored != numeric:
         return None, False
     data = payload.get("data")
     try:
-        age = time.time() - float(payload.get("saved", 0))
+        age = time.time() - float(cast("float | str", payload.get("saved", 0)))
     except (TypeError, ValueError):
         return None, False
     fresh = isinstance(data, dict) and age < CACHE_TTL
-    return (data if isinstance(data, dict) else None), fresh
+    return (cast("dict[str, object]", data) if isinstance(data, dict) else None), fresh
 
 
-def fetch(appid: str, target: str = "", timeout: int = 15) -> dict | None:
+def fetch(appid: str, target: str = "", timeout: int = 15) -> dict[str, object] | None:
     """Fetch the tier summary from ProtonDB. None on any failure."""
     numeric = _numeric(appid, target)
     if not numeric:
@@ -81,10 +83,10 @@ def fetch(appid: str, target: str = "", timeout: int = 15) -> dict | None:
     except Exception as e:
         log.debug("protondb fetch failed for %s: %s", appid, e)
         return None
-    return data if isinstance(data, dict) else None
+    return cast("dict[str, object]", data) if isinstance(data, dict) else None
 
 
-def refresh(appid: str, target: str = "") -> dict | None:
+def refresh(appid: str, target: str = "") -> dict[str, object] | None:
     """Fetch and cache; returns fresh data or None (cache untouched)."""
     numeric = _numeric(appid, target)
     if not numeric:

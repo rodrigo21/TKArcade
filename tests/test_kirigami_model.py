@@ -2778,11 +2778,11 @@ def test_storage_format_chain_uses_the_available_writers(qgui_app, xdg_env, monk
     prefs.artwork_format = "auto"
     prefs.artwork_quality = 80
     C.save_preferences(prefs)
-    monkeypatch.setattr(io, "_WRITERS", {"png", "jpeg"})
+    monkeypatch.setattr(io, "_writers_cache", {"png", "jpeg"})
     assert io.target("cover") == ("jpeg", 90, ".jpg")
     assert io.target("icon") == ("png", 0, ".png")
     assert io.describe("auto", 80) == "JPEG, Quality 90"
-    monkeypatch.setattr(io, "_WRITERS", {"png", "jpeg", "webp"})
+    monkeypatch.setattr(io, "_writers_cache", {"png", "jpeg", "webp"})
     assert io.target("cover") == ("webp", 90, ".webp")
     prefs.artwork_format = "avif"
     prefs.artwork_quality = 70

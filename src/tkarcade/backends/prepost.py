@@ -1,3 +1,4 @@
+# pyright: strict
 """pre/post hook execution (option B: executable + args, optional shell)."""
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ def run_hook(
     args: list[str],
     timeout: int = 60,
     run_in_shell: bool = False,
-    extra_env: dict | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> int:
     """Run a hook blocking. Returns exit code, -1 if skipped, -2 on timeout/error."""
     if not (command or "").strip():

@@ -1,3 +1,4 @@
+# pyright: strict
 """ludusavi integration (simple level: CLI delegation only).
 
 Uses `ludusavi wrap` as the game invocation: it restores before launch and
@@ -13,6 +14,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from typing import cast
 
 from ..steam import is_steam_id, steam_appid
 from . import is_flatpak_path, which
@@ -133,13 +135,13 @@ def _find_manifest_title(path: str, appid: str, name_override: str) -> tuple[str
     if found.returncode != 0:
         return "", ""
     try:
-        games = json.loads(found.stdout or "{}").get("games", {})
+        games = cast("dict[str, object]", json.loads(found.stdout or "{}").get("games", {}))
     except ValueError:
         return "", ""
-    return (next(iter(games)) if isinstance(games, dict) else ""), ""
+    return (next(iter(games)) if games else ""), ""
 
 
-def _preview_files(path: str, title: str) -> tuple[dict, str]:
+def _preview_files(path: str, title: str) -> tuple[dict[str, object], str]:
     """The manifest's file map for a title. Returns (files, failure detail)."""
     try:
         preview = subprocess.run(
@@ -153,11 +155,14 @@ def _preview_files(path: str, title: str) -> tuple[dict, str]:
     if preview.returncode != 0:
         return {}, "ludusavi preview failed"
     try:
-        entry = json.loads(preview.stdout or "{}").get("games", {}).get(title, {})
+        entry = cast(
+            "dict[str, object]",
+            json.loads(preview.stdout or "{}").get("games", {}).get(title, {}) or {},
+        )
     except ValueError:
         entry = {}
-    files = entry.get("files", {}) if isinstance(entry, dict) else {}
-    return (files if isinstance(files, dict) else {}), ""
+    files = entry.get("files", {})
+    return (cast("dict[str, object]", files) if isinstance(files, dict) else {}), ""
 
 
 def check_coverage(appid: str, name_override: str = "") -> tuple[str, str]:
@@ -180,7 +185,7 @@ def check_coverage(appid: str, name_override: str = "") -> tuple[str, str]:
         return "unavailable", failed
     total = 0
     for info in files.values():
-        size = info.get("bytes", 0) if isinstance(info, dict) else 0
+        size = cast("dict[str, object]", info).get("bytes", 0) if isinstance(info, dict) else 0
         total += size if isinstance(size, int) else 0
     if not files:
         return "no-local-saves", f"Entry '{title}' exists, no saves on disk"

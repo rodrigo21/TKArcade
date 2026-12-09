@@ -520,7 +520,8 @@ def fetch_official(
 def _sgdb_game_id(appid: str, api_key: str) -> str:
     """SteamGridDB game id of a Steam AppID ("" when the site has none)."""
     game = _get_json(GAME_URL.format(appid=appid), api_key)
-    entries = game.get("data", []) if isinstance(game, dict) else []
+    raw = game.get("data", []) if isinstance(game, dict) else []
+    entries = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
     if isinstance(entries, dict):
         # /games/steam/{appid} returns a single object, not a list.
         entries = [entries]
@@ -537,8 +538,12 @@ def _sgdb_thumbs(game_id: str, kind: str, api_key: str, safe: bool = False) -> l
         data = _get_json(HEROES_URL.format(game_id=game_id), api_key)
     else:
         data = _get_json(GRIDS_URL.format(game_id=game_id), api_key)
-    rows = data.get("data", []) if isinstance(data, dict) else []
-    rows = [row for row in rows if isinstance(row, dict) and _is_image(row)]
+    raw_rows = data.get("data", []) if isinstance(data, dict) else []
+    rows = (
+        [row for row in raw_rows if isinstance(row, dict) and _is_image(row)]
+        if isinstance(raw_rows, list)
+        else []
+    )
     if safe:
         rows = [row for row in rows if not row.get("nsfw")]
     shape = _KIND_SHAPE.get(kind, "")

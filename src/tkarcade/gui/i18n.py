@@ -6,6 +6,8 @@ keeps them complete against the QML `qsTr()` calls.
 
 from __future__ import annotations
 
+from typing import Any
+
 from PySide6.QtCore import QLocale, QTranslator
 
 _translators: list = []  # kept alive: Qt unloads GC'd translators
@@ -72,7 +74,7 @@ def _load_translator(pkg_files, lang: str):
     return translator
 
 
-def _already_installed(app, translator) -> bool:
+def _already_installed(app: Any, translator: Any) -> bool:
     """True when this app already carries a translator of the same language."""
     return any(
         installed_app is app and t.language() == translator.language()
@@ -80,7 +82,7 @@ def _already_installed(app, translator) -> bool:
     )
 
 
-def install_translations(app, language: str = "") -> str:
+def install_translations(app: Any, language: str = "") -> str:
     """Install the matching bundled translator, if any.
 
     language: "" or "system" follows the OS locale, "en" forces

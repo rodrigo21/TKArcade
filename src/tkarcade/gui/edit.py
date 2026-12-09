@@ -1,3 +1,4 @@
+# pyright: strict
 """Standalone settings editor for subprocess use.
 
 The launcher spawns this instead of opening Qt in-process so the dialog
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 def _ensure_qapp(tool: str) -> bool:
     """Lazy Qt import + display check. False means 'unavailable'."""
     try:
-        from PySide6.QtWidgets import QApplication  # noqa: F401
+        from PySide6.QtWidgets import QApplication  # noqa: F401  # pyright: ignore[reportUnusedImport]
     except ImportError:
         print(f"tkarcade: {tool} needs PySide6 installed", file=sys.stderr)
         return False
@@ -95,7 +96,7 @@ def run_editor(
     root = cast("Any", roots[0])
     result = {"outcome": "cancelled", "appid": appid}
 
-    def on_decided(outcome, decided_appid) -> None:
+    def on_decided(outcome: object, decided_appid: object) -> None:
         result["outcome"] = str(outcome or "cancelled")
         result["appid"] = str(decided_appid or appid)
         app.quit()

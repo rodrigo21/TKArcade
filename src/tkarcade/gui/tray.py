@@ -1,3 +1,4 @@
+# pyright: strict
 """System tray icon with a native context menu (GUI-only).
 
 Owned by kirigami_app when the prefs enable it; rebuilt in place by
@@ -24,6 +25,12 @@ menu had. Labels go through the Python `TrayMenu` translation context
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QSystemTrayIcon
+
+    from .model import GameListModel
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -31,7 +38,7 @@ log = logging.getLogger("tkarcade.kirigami")
 class TrayController:
     """Owns the QSystemTrayIcon and its native context menu."""
 
-    def __init__(self, model):
+    def __init__(self, model: GameListModel):
         self._model = model
         self.tray = None
         self.menu = None
@@ -143,7 +150,7 @@ class TrayController:
         except Exception as e:
             log.warning("tray recents failed: %s", e)
             return []
-        out = []
+        out: list[tuple[str, str]] = []
         for row in rows:
             try:
                 out.append((str(row[0]), str(row[1])))
@@ -163,7 +170,7 @@ class TrayController:
         except Exception as e:
             log.warning("tray action %s failed: %s", action, e)
 
-    def _on_activated(self, reason) -> None:
+    def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         from PySide6.QtWidgets import QSystemTrayIcon
 
         reasons = QSystemTrayIcon.ActivationReason

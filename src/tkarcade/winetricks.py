@@ -1,3 +1,4 @@
+# pyright: strict
 """winetricks verbs for local Wine/umu prefixes (stdlib only).
 
 The Steam path lives in ``proton.run_winetricks`` and goes through
@@ -33,7 +34,7 @@ PROTON_RUNTIMES = ("umu", "proton")
 
 # `list-all` costs ~2s and never changes while the binary sits there, so
 # the parsed rows are cached per process, keyed by path plus mtime.
-_CATALOG: tuple[tuple[str, int] | None, list[dict]] | None = None
+_catalog_cache: tuple[tuple[str, int] | None, list[dict[str, object]]] | None = None
 
 
 def state_path(appid: str) -> Path:
@@ -77,13 +78,13 @@ def installed_verbs(prefix: Path) -> list[str]:
     return verbs
 
 
-def parse_catalog(text: str) -> list[dict]:
+def parse_catalog(text: str) -> list[dict[str, object]]:
     """Rows of ``winetricks list-all``: verb, description and category.
 
     Sections are ``===== apps =====`` headers; each entry is the verb
     padded to a column and its description. Unparsable lines are skipped.
     """
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     category = ""
     for line in str(text or "").splitlines():
         stripped = line.strip()
@@ -108,8 +109,8 @@ def parse_catalog(text: str) -> list[dict]:
 
 def clear_catalog_cache() -> None:
     """Forget the parsed ``list-all`` rows (tests pick another binary)."""
-    global _CATALOG
-    _CATALOG = None
+    global _catalog_cache
+    _catalog_cache = None
 
 
 def catalog_ready() -> bool:
@@ -117,17 +118,17 @@ def catalog_ready() -> bool:
     exe = shutil.which("winetricks")
     if not exe:
         return True
-    if _CATALOG is None:
+    if _catalog_cache is None:
         return False
     try:
-        return _CATALOG[0] == (exe, Path(exe).stat().st_mtime_ns)
+        return _catalog_cache[0] == (exe, Path(exe).stat().st_mtime_ns)
     except OSError:
         return False
 
 
-def list_all() -> list[dict]:
+def list_all() -> list[dict[str, object]]:
     """``winetricks list-all`` parsed and cached per process ([] without it)."""
-    global _CATALOG
+    global _catalog_cache
     exe = shutil.which("winetricks")
     if not exe:
         return []
@@ -135,8 +136,8 @@ def list_all() -> list[dict]:
         key: tuple[str, int] | None = (exe, Path(exe).stat().st_mtime_ns)
     except OSError:
         key = None
-    if _CATALOG is not None and _CATALOG[0] == key:
-        return _CATALOG[1]
+    if _catalog_cache is not None and _catalog_cache[0] == key:
+        return _catalog_cache[1]
     try:
         proc = subprocess.run([exe, "list-all"], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
@@ -144,7 +145,7 @@ def list_all() -> list[dict]:
     if proc.returncode != 0:
         return []
     rows = parse_catalog(proc.stdout)
-    _CATALOG = (key, rows)
+    _catalog_cache = (key, rows)
     return rows
 
 

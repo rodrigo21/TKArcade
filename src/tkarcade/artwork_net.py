@@ -1,3 +1,4 @@
+# pyright: strict
 """Artwork transport: downloads, ICO frames and atomic writes.
 
 Split from artwork.py; that module re-exports the public surface.
@@ -11,9 +12,9 @@ import os
 import struct
 import tempfile
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any, cast
 
 log = logging.getLogger("tkarcade.artwork")
 
@@ -95,7 +96,7 @@ def _is_avif(data: bytes) -> bool:
     )
 
 
-def _declared_length(response) -> int | None:
+def _declared_length(response: Any) -> int | None:
     """The response's Content-Length, when the server sent one."""
     headers = getattr(response, "headers", None)
     if headers is None:
@@ -146,8 +147,8 @@ def _get(
     return body, ""
 
 
-def _get_json(url: str, api_key: str = "") -> dict | list | None:
-    body, error = _get(url, api_key, timeout=20)
+def _get_json(url: str, api_key: str = "") -> dict[str, object] | list[object] | None:
+    body, _error = _get(url, api_key, timeout=20)
     if body is None:
         return None
     try:
@@ -155,7 +156,9 @@ def _get_json(url: str, api_key: str = "") -> dict | list | None:
     except Exception as e:
         log.warning("artwork: %s returned invalid JSON: %s", url, e)
         return None
-    return data if isinstance(data, (dict, list)) else None
+    return (
+        cast("dict[str, object] | list[object]", data) if isinstance(data, (dict, list)) else None
+    )
 
 
 def _url_exists(url: str, timeout: int = 5) -> bool:
@@ -288,7 +291,7 @@ def _stored_suffix(url: str, body: bytes) -> str:
     return suffix
 
 
-def _is_image(entry: dict) -> bool:
+def _is_image(entry: dict[str, object]) -> bool:
     """A thumb we can hand to Qt (it cannot read the .ico submissions)."""
     thumb = str(entry.get("thumb") or "")
     mime = str(entry.get("mime") or "")

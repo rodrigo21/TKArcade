@@ -1,3 +1,4 @@
+# pyright: strict
 """Steam store release dates with a 30-day disk cache (stdlib urllib)."""
 
 from __future__ import annotations
@@ -7,7 +8,7 @@ import json
 import logging
 import time
 import urllib.request
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from . import steam as steammod
 from . import xdg
@@ -80,9 +81,10 @@ def cached(appid: str) -> tuple[str, bool]:
         return "", False
     if not isinstance(payload, dict):
         return "", False
+    payload = cast("dict[str, object]", payload)
     date = str(payload.get("date", "") or "")
     try:
-        age = time.time() - float(payload.get("saved", 0))
+        age = time.time() - float(cast("float | str", payload.get("saved", 0)))
     except (TypeError, ValueError):
         return "", False
     return date, age < CACHE_TTL
@@ -101,16 +103,19 @@ def fetch(appid: str, timeout: int = 15) -> str | None:
         return None
     if not isinstance(payload, dict):
         return None
+    payload = cast("dict[str, object]", payload)
     entry = payload.get(numeric)
-    data = entry.get("data") if isinstance(entry, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    data = cast("dict[str, object]", entry).get("data")
     if not isinstance(data, dict):
         return None
-    release = data.get("release_date")
+    release = cast("dict[str, object]", data).get("release_date")
     if release is None:
         return ""
     if not isinstance(release, dict):
         return None
-    return parse_date(release.get("date", ""))
+    return parse_date(cast("str", cast("dict[str, object]", release).get("date", "")))
 
 
 def refresh(appid: str) -> str | None:

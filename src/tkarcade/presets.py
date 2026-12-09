@@ -1,3 +1,4 @@
+# pyright: strict
 """Curated environment presets with driver/proton applicability metadata.
 
 Applicability audited 2026-09-30 against the proton-cachyos README
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 class Preset:
     """One preset. Empty drivers/proton means applicable everywhere."""
 
-    vars: dict[str, str] = field(default_factory=dict)
+    vars: dict[str, str] = field(default_factory=dict[str, str])
     drivers: tuple[str, ...] = ()
     proton: tuple[str, ...] = ()
     note: str = ""
@@ -151,7 +152,7 @@ def apply_preset(env: dict[str, str], name: str) -> list[str]:
     preset = PRESETS.get(name)
     if preset is None:
         return []
-    added = []
+    added: list[str] = []
     for key, value in preset.vars.items():
         if key not in env:
             env[key] = value

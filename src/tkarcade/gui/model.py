@@ -2884,7 +2884,7 @@ class GameListModel(QAbstractTableModel):
         self._tray_active = bool(active)
 
     @Slot(result=list)
-    def trayRecentGames(self) -> list:
+    def trayRecentGames(self) -> list[tuple[str, str]]:
         """Recent launches for the tray menu as [appid, label] rows."""
         try:
             prefs = cfgmod.load_preferences()

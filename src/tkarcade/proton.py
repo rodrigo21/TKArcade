@@ -1,3 +1,4 @@
+# pyright: strict
 """Proton version lookup (best effort).
 
 Reads the per-game compat tool from Steam's config.vdf and its `version`
@@ -7,6 +8,7 @@ file from the tool install dir. Anything missing -> None (callers omit).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from . import runtimes, xdg
 from . import steam as steammod
@@ -57,16 +59,24 @@ def _parse_tool_mapping(text: str) -> dict[str, str]:
     if data is None:
         return {}
     try:
-        section = data["InstallConfigStore"]["Software"]["Valve"]["Steam"]["CompatToolMapping"]
+        store = cast("dict[str, object]", data["InstallConfigStore"])
+        software = cast("dict[str, object]", store["Software"])
+        valve = cast("dict[str, object]", software["Valve"])
+        steam_section = cast("dict[str, object]", valve["Steam"])
+        section_obj = steam_section["CompatToolMapping"]
     except (KeyError, TypeError, AttributeError):
         return {}
-    if not isinstance(section, dict):
+    if not isinstance(section_obj, dict):
         return {}
-    return {
-        str(a): str(e.get("name", "")).strip()
-        for a, e in section.items()
-        if isinstance(e, dict) and str(e.get("name", "")).strip()
-    }
+    section = cast("dict[str, object]", section_obj)
+    out: dict[str, str] = {}
+    for appid, entry in section.items():
+        if not isinstance(entry, dict):
+            continue
+        name = str(cast("dict[str, object]", entry).get("name", "")).strip()
+        if name:
+            out[str(appid)] = name
+    return out
 
 
 def default_compat_tool() -> str | None:

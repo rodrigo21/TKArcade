@@ -1,3 +1,4 @@
+# pyright: strict
 """Decode and re-encode stored artwork through Qt (GUI only).
 
 Every image the app stores — a pasted URL, a picked file, an icon pulled
@@ -28,20 +29,20 @@ log = logging.getLogger("tkarcade.artwork_io")
 #: Formats the setting offers and the suffix each one writes.
 _FORMATS = {"avif": ".avif", "webp": ".webp", "jpeg": ".jpg", "png": ".png"}
 
-_WRITERS: set[str] | None = None
+_writers_cache: set[str] | None = None
 
 
 def _writers() -> set[str]:
     """Format names QImageWriter can produce on this machine."""
-    global _WRITERS
-    if _WRITERS is None:
+    global _writers_cache
+    if _writers_cache is None:
         try:
-            _WRITERS = {
+            _writers_cache = {
                 bytes(name.data()).decode().lower() for name in QImageWriter.supportedImageFormats()
             }
         except Exception:
-            _WRITERS = {"png", "jpeg"}
-    return _WRITERS
+            _writers_cache = {"png", "jpeg"}
+    return _writers_cache
 
 
 def _resolve(choice: str, quality: int, kind: str = "") -> tuple[str, int, str]:

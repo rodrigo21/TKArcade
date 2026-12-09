@@ -1,3 +1,4 @@
+# pyright: strict
 """Night light handling.
 
 KDE Plasma 6: org.kde.KWin.NightLight at /org/kde/KWin/NightLight with
@@ -18,10 +19,14 @@ import shutil
 import subprocess
 import sys
 import time
+from typing import TYPE_CHECKING
 
 from ..config import NightlightProvider
 
 log = logging.getLogger("tkarcade.nightlight")
+
+if TYPE_CHECKING:
+    from types import TracebackType
 
 
 def detect_provider(requested: str = "auto") -> str:
@@ -29,6 +34,8 @@ def detect_provider(requested: str = "auto") -> str:
     match req:
         case NightlightProvider.PLASMA | NightlightProvider.GNOME | NightlightProvider.OFF:
             return str(req)
+        case _:
+            pass
     desktop = (
         os.environ.get("XDG_CURRENT_DESKTOP", "") + " " + os.environ.get("DESKTOP_SESSION", "")
     ).lower()
@@ -62,7 +69,7 @@ class NightlightSession:
 
     def __init__(self, provider: str = NightlightProvider.AUTO):
         self.provider = detect_provider(provider)
-        self._holder: subprocess.Popen | None = None
+        self._holder: subprocess.Popen[str] | None = None
         self._gnome_prev: str | None = None
         self._started = False
 
@@ -184,5 +191,10 @@ class NightlightSession:
             log.warning("nightlight: %s", w)
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.stop()

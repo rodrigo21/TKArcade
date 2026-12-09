@@ -1,3 +1,4 @@
+# pyright: strict
 """Runtime discovery: Wine, Proton and graphics-layer installations.
 
 Read-only on purpose: Proton installs are managed by ProtonPlus/ProtonUp-Qt
@@ -220,7 +221,7 @@ def steam_runtime_installed(name: str) -> bool:
     return bool(path and path.is_dir())
 
 
-def _version_key(name: str) -> tuple:
+def _version_key(name: str) -> tuple[tuple[int, ...], str]:
     return (tuple(int(p) for p in re.findall(r"\d+", name)), name.casefold())
 
 
