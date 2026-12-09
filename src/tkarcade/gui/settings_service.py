@@ -1,0 +1,368 @@
+"""Global profiles and preference persistence for the GUI.
+
+Split from model.py: the GameListModel slots delegate here with the
+model as host (configs are read/written through cfgmod directly).
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+
+from .. import config as cfgmod
+from .. import steam as steammod
+
+log = logging.getLogger("tkarcade.kirigami")
+
+
+def global_profiles(host) -> list:
+    """Profile names for the selector: Default first."""
+    try:
+        names = cfgmod.list_global_profiles()
+    except Exception as e:
+        log.warning("globalProfiles failed: %s", e)
+        names = []
+    return ["Default"] + names
+
+
+def load_profile_editor(host, name: str) -> dict:
+    """Form fields for a global profile (Default is defaults.toml)."""
+    name = str(name or "").strip()
+    if not name or name.casefold() == "default":
+        return host.loadDefaults()
+    try:
+        cfg = cfgmod.load_global_profile(name)
+    except cfgmod.ConfigVersionError as e:
+        log.error("profile %s needs a newer app: %s", name, e)
+        return {
+            "newer": True,
+            "load_warning": (
+                f"This Profile Was Written by a Newer TKArcade ({e}). Saving Now Will Downgrade It."
+            ),
+        }
+    except Exception as e:
+        log.warning("loadProfileEditor(%s) failed: %s", name, e)
+        return {}
+    return host._game_to_map(cfg, "")
+
+
+def save_profile_editor(host, name, values) -> bool:
+    """Persist a global profile, or the Default template."""
+    name = str(name or "").strip()
+    if not name or name.casefold() == "default":
+        return host.saveDefaults(values)
+    try:
+        cfg = cfgmod.GameConfig()
+        host._apply_map(cfg, dict(values or {}))
+        cfgmod.save_global_profile(name, cfg)
+    except Exception as e:
+        log.warning("saveProfileEditor(%s) failed: %s", name, e)
+        return False
+    return True
+
+
+def global_profile_exists(host, name: str) -> bool:
+    try:
+        wanted = str(name or "").strip()
+        return wanted != "" and wanted in cfgmod.list_global_profiles()
+    except Exception:
+        return False
+
+
+def game_profile(host, appid: str) -> str:
+    """The profile last applied to a game (provenance marker)."""
+    try:
+        return cfgmod.load(appid).general.profile
+    except Exception:
+        return ""
+
+
+def profile_diff(host, appid: str, profile: str) -> list:
+    """Shareable fields with the game and profile values."""
+    try:
+        cfg = cfgmod.load(appid)
+        name = str(profile or "").strip()
+        wanted = (
+            cfgmod.load_defaults()
+            if not name or name.casefold() == "default"
+            else cfgmod.load_global_profile(name)
+        )
+        rows = cfgmod.profile_field_diff(cfg, wanted)
+        if steammod.is_steam_id(appid):
+            rows = [row for row in rows if row["group"] != "runtime"]
+        return rows
+    except Exception as e:
+        log.warning("profileDiff(%s) failed: %s", appid, e)
+        return []
+
+
+def profile_group_fields(host, groups) -> list:
+    try:
+        return cfgmod.profile_group_fields(groups)
+    except Exception:
+        return []
+
+
+def apply_profile_to_games(host, appids, profile, keys) -> str:
+    """Copy the chosen fields from a profile into the given games."""
+    name = str(profile or "").strip() or "Default"
+    try:
+        wanted = (
+            cfgmod.load_defaults()
+            if name.casefold() == "default"
+            else cfgmod.load_global_profile(name)
+        )
+    except Exception as e:
+        log.warning("applyProfileToGames(%s) failed: %s", name, e)
+        return "Could Not Read the Profile."
+    loaded = []
+    for appid in [str(a) for a in appids or []]:
+        try:
+            cfg = cfgmod.load(appid)
+            use = list(keys or [])
+            if steammod.is_steam_id(appid):
+                use = [key for key in use if not str(key).startswith("runtime.")]
+            cfgmod.apply_profile_fields(cfg, wanted, use, name=name)
+        except Exception as e:
+            log.warning("applyProfileToGames(%s) failed: %s", appid, e)
+            return f"Could Not Apply the Profile to {appid}."
+        loaded.append(cfg)
+    try:
+        for cfg in loaded:
+            cfgmod.save(cfg)
+    except Exception as e:
+        log.warning("applyProfileToGames(%s) save failed: %s", name, e)
+        return "Could Not Save Every Game; Some May Be Unchanged."
+    host.refresh()
+    return f"Applied Profile '{name}' to {len(loaded)} Game(s)."
+
+
+def rename_global_profile(host, old: str, new: str) -> bool:
+    return cfgmod.rename_global_profile(old, new) == ""
+
+
+def delete_global_profile(host, name: str) -> bool:
+    name = str(name or "").strip()
+    if not name or name.casefold() == "default":
+        return False
+    try:
+        cfgmod.delete_global_profile(name)
+    except Exception as e:
+        log.warning("deleteGlobalProfile(%s) failed: %s", name, e)
+        return False
+    return True
+
+
+def import_library_profile(host, source, keys, profile, groups) -> str:
+    """Import with a global profile applied to the new games."""
+    report, _created = host._library_import_report(
+        source, list(keys or []), str(profile or ""), list(groups or [])
+    )
+    host.refresh()
+    return report
+
+
+def start_library_import_profile(host, source, keys, profile, groups) -> None:
+    """Import with a profile on a worker; finished via the signal."""
+    source = str(source or "")
+    if source in host._library_busy:
+        return
+    host._library_busy.add(source)
+    threading.Thread(
+        target=host._library_import_worker,
+        args=(source, list(keys or []), str(profile or ""), list(groups or [])),
+        daemon=True,
+    ).start()
+
+
+def import_profile(profile: str):
+    """(config, name) for the import profile; Default means no overlay."""
+    name = str(profile or "").strip()
+    if not name or name.casefold() == "default":
+        return None, ""
+    try:
+        return cfgmod.load_global_profile(name), name
+    except Exception as e:
+        log.warning("importProfile(%s) failed: %s", name, e)
+        return None, ""
+
+
+def load_prefs(host) -> dict:
+    """App preferences for the QML form."""
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        return {}
+    return {
+        "showPreview": bool(prefs.show_preview),
+        "libraryBackdrop": bool(prefs.library_backdrop),
+        "backgroundPreview": bool(prefs.background_preview),
+        "backdropVisibility": int(prefs.backdrop_visibility),
+        "backdropBold": bool(prefs.backdrop_bold),
+        "libraryView": str(prefs.library_view),
+        "listArt": str(prefs.list_art),
+        "cardColumns": int(prefs.card_columns),
+        "showDependencyStatus": bool(prefs.show_dependency_status),
+        "trayEnable": bool(prefs.tray_enable),
+        "trayIcon": str(prefs.tray_icon),
+        "minimizeToTray": bool(prefs.minimize_to_tray),
+        "closeToTray": bool(prefs.close_to_tray),
+        "trayQuickLaunch": bool(prefs.tray_quick_launch),
+        "trayQuickCount": int(prefs.tray_quick_count),
+        "sgdbApiKey": str(prefs.sgdb_api_key),
+        "igdbClientId": str(prefs.igdb_client_id),
+        "igdbClientSecret": str(prefs.igdb_client_secret),
+        "artworkSource": str(prefs.artwork_source),
+        "artworkFormat": str(prefs.artwork_format),
+        "artworkQuality": int(prefs.artwork_quality),
+        "hideExplicitArtwork": bool(prefs.hide_explicit_artwork),
+        "language": str(prefs.language),
+        "prefixBase": str(prefs.prefix_base),
+        "wineVersions": str(prefs.wine_versions),
+        "wineDefault": str(prefs.wine_default),
+        "protonDefault": str(prefs.proton_default),
+        "dxvkDefault": str(prefs.dxvk_default),
+        "vkd3dDefault": str(prefs.vkd3d_default),
+        "dxvkSource": str(prefs.dxvk_source),
+        "vkd3dSource": str(prefs.vkd3d_source),
+        "downloadMirror": str(prefs.download_mirror),
+    }
+
+
+def save_library_view(host, view: str, list_art: str, columns: int) -> bool:
+    """Persist the library view state as it changes (not a dialog)."""
+    try:
+        prefs = cfgmod.load_preferences()
+        prefs.library_view = view if view in ("list", "cards") else "list"
+        prefs.list_art = list_art if list_art in ("icon", "banner") else "icon"
+        prefs.card_columns = max(2, min(6, int(columns)))
+        cfgmod.save_preferences(prefs)
+        return True
+    except Exception as e:
+        log.warning("saveLibraryView failed: %s", e)
+        return False
+
+
+def save_prefs(host, values) -> bool:
+    """Persist app preferences from the QML form."""
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        return False
+    try:
+        get = values.get if hasattr(values, "get") else lambda k, d=None: d
+        prefs.show_preview = bool(get("showPreview", prefs.show_preview))
+        prefs.library_backdrop = bool(get("libraryBackdrop", prefs.library_backdrop))
+        prefs.background_preview = bool(get("backgroundPreview", prefs.background_preview))
+        prefs.backdrop_visibility = cfgmod.clean_backdrop_visibility(
+            get("backdropVisibility", prefs.backdrop_visibility)
+        )
+        prefs.backdrop_bold = bool(get("backdropBold", prefs.backdrop_bold))
+        prefs.show_dependency_status = bool(
+            get("showDependencyStatus", prefs.show_dependency_status)
+        )
+        prefs.tray_enable = bool(get("trayEnable", prefs.tray_enable))
+        prefs.tray_icon = str(get("trayIcon", prefs.tray_icon))
+        prefs.minimize_to_tray = bool(get("minimizeToTray", prefs.minimize_to_tray))
+        prefs.close_to_tray = bool(get("closeToTray", prefs.close_to_tray))
+        prefs.tray_quick_launch = bool(get("trayQuickLaunch", prefs.tray_quick_launch))
+        prefs.tray_quick_count = max(1, min(10, int(get("trayQuickCount", prefs.tray_quick_count))))
+        prefs.sgdb_api_key = str(get("sgdbApiKey", prefs.sgdb_api_key))
+        prefs.igdb_client_id = str(get("igdbClientId", prefs.igdb_client_id)).strip()
+        prefs.igdb_client_secret = str(get("igdbClientSecret", prefs.igdb_client_secret)).strip()
+        pref_source = str(get("artworkSource", prefs.artwork_source)).strip()
+        prefs.artwork_source = cfgmod.normalize_artwork_provider(pref_source) or "steam"
+        prefs.artwork_format = cfgmod.normalize_artwork_format(
+            get("artworkFormat", prefs.artwork_format)
+        )
+        prefs.artwork_quality = cfgmod.clean_artwork_quality(
+            get("artworkQuality", prefs.artwork_quality)
+        )
+        prefs.hide_explicit_artwork = bool(get("hideExplicitArtwork", prefs.hide_explicit_artwork))
+        lang = str(get("language", prefs.language)).strip() or "system"
+        prefs.language = lang
+        prefs.prefix_base = str(get("prefixBase", prefs.prefix_base)).strip()
+        prefs.wine_versions = cfgmod.clean_wine_versions(get("wineVersions", prefs.wine_versions))
+        prefs.wine_default = str(get("wineDefault", prefs.wine_default)).strip()
+        prefs.proton_default = str(get("protonDefault", prefs.proton_default)).strip()
+        prefs.dxvk_default = str(get("dxvkDefault", prefs.dxvk_default)).strip()
+        prefs.vkd3d_default = str(get("vkd3dDefault", prefs.vkd3d_default)).strip()
+        prefs.dxvk_source = str(get("dxvkSource", prefs.dxvk_source)).strip()
+        prefs.vkd3d_source = str(get("vkd3dSource", prefs.vkd3d_source)).strip()
+        prefs.download_mirror = cfgmod.clean_download_mirror(
+            get("downloadMirror", prefs.download_mirror)
+        )
+        cfgmod.save_preferences(prefs)
+    except Exception as e:
+        log.warning("savePrefs failed: %s", e)
+        return False
+    refresher = host._tray_refresher
+    if callable(refresher):
+        try:
+            host.setTrayActive(bool(refresher()))
+        except Exception as e:
+            log.warning("tray refresh failed: %s", e)
+    return True
+
+
+def drawer_mode(host) -> str:
+    """Persisted Kirigami drawer mode (overlay|collapsible)."""
+    try:
+        return cfgmod.load_preferences().drawer_mode
+    except Exception:
+        return "collapsible"
+
+
+def save_drawer_mode(host, mode: str) -> None:
+    """Persist the drawer mode (best effort, never raises)."""
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        prefs = cfgmod.Preferences()
+    prefs.drawer_mode = mode if mode in ("overlay", "collapsible") else "collapsible"
+    try:
+        cfgmod.save_preferences(prefs)
+    except Exception as e:
+        log.warning("saveDrawerMode failed: %s", e)
+
+
+def drawer_collapsed(host) -> bool:
+    """Persisted collapsible-drawer state (open by default is False)."""
+    try:
+        return bool(cfgmod.load_preferences().drawer_collapsed)
+    except Exception:
+        return True
+
+
+def save_drawer_collapsed(host, collapsed: bool) -> None:
+    """Persist the collapsible-drawer state (best effort)."""
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        prefs = cfgmod.Preferences()
+    prefs.drawer_collapsed = bool(collapsed)
+    try:
+        cfgmod.save_preferences(prefs)
+    except Exception as e:
+        log.warning("saveDrawerCollapsed failed: %s", e)
+
+
+def drawer_width(host) -> int:
+    """Persisted sidebar width in grid units (0 = the built-in default)."""
+    try:
+        return cfgmod.clamp_drawer_width(cfgmod.load_preferences().drawer_width)
+    except Exception:
+        return 0
+
+
+def save_drawer_width(host, units: int) -> None:
+    """Persist a dragged sidebar width (best effort)."""
+    try:
+        prefs = cfgmod.load_preferences()
+    except Exception:
+        prefs = cfgmod.Preferences()
+    prefs.drawer_width = cfgmod.clamp_drawer_width(units)
+    try:
+        cfgmod.save_preferences(prefs)
+    except Exception as e:
+        log.warning("saveDrawerWidth failed: %s", e)
