@@ -12,7 +12,7 @@ from tkarcade import config as C
 
 def test_steam_metadata_fills_only_empty_and_unlocked(qgui_app, xdg_env):
     """A new Steam game absorbs the store answer; typed and locked stay."""
-    from tkarcade.gui.model import _fill_metadata
+    from tkarcade.gui.metadata_service import _fill_metadata
 
     cfg = C.GameConfig()
     cfg.general.appid = "steam-620"
@@ -43,7 +43,7 @@ def test_steam_metadata_fills_only_empty_and_unlocked(qgui_app, xdg_env):
 
 def test_steam_metadata_respects_a_locked_tags_list(qgui_app, xdg_env):
     """A locked Tags list is not filled by the silent Steam pass."""
-    from tkarcade.gui.model import _fill_metadata
+    from tkarcade.gui.metadata_service import _fill_metadata
 
     cfg = C.GameConfig()
     cfg.general.appid = "steam-620"
@@ -54,7 +54,7 @@ def test_steam_metadata_respects_a_locked_tags_list(qgui_app, xdg_env):
 
 def test_steam_metadata_drops_an_invalid_date(qgui_app, xdg_env):
     """A date the config cannot store stays out of the auto-fill."""
-    from tkarcade.gui.model import _fill_metadata
+    from tkarcade.gui.metadata_service import _fill_metadata
 
     cfg = C.GameConfig()
     cfg.general.appid = "steam-70"
@@ -64,7 +64,7 @@ def test_steam_metadata_drops_an_invalid_date(qgui_app, xdg_env):
 
 def test_metadata_fill_appends_new_links_and_keeps_manual_ones(qgui_app, xdg_env):
     """Provider page links append by url; manual rows are never touched."""
-    from tkarcade.gui.model import _fill_metadata
+    from tkarcade.gui.metadata_service import _fill_metadata
 
     cfg = C.GameConfig()
     cfg.general.appid = "itch-fjords"
