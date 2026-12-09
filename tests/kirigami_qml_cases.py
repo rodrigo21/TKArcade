@@ -4,6 +4,7 @@ import base64
 
 import PySide6.QtQuickControls2  # noqa: F401 (registers QQC2 wrappers)
 
+from tkarcade import metadata as metamod
 from tkarcade import runtime_archives as archivesmod
 
 OFFSCREEN_NOISE = ("was not placed in the graphics scene",)
@@ -9538,7 +9539,6 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
     from PySide6.QtTest import QTest
 
     from tkarcade import config as C
-    from tkarcade.gui import model as M
 
     for appid, name in (("local-one", "Doom"), ("local-two", "Hades")):
         cfg = C.GameConfig()
@@ -9547,9 +9547,9 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
         cfg.general.custom_executable = "/bin/true"
         C.save(cfg)
     monkeypatch.delenv("TKARCADE_NO_BG_FETCH", raising=False)
-    monkeypatch.setattr(M.metamod, "search", lambda provider, query: [{"id": "620", "name": query}])
+    monkeypatch.setattr(metamod, "search", lambda provider, query: [{"id": "620", "name": query}])
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": {"description": "Store answer"},
     )

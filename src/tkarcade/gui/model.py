@@ -30,7 +30,6 @@ from .. import artwork as artmod
 from .. import config as cfgmod
 from .. import history as histmod
 from .. import launcher as launchermod
-from .. import metadata as metamod
 from .. import protondb as pdbmod
 from .. import releasedate as rdmod
 from .. import runtimes, xdg
@@ -40,6 +39,7 @@ from ..backends.notify import format_duration
 from . import artwork_io as artio
 from . import (
     artwork_service,
+    cleanup_service,
     import_service,
     launch_service,
     library_service,
@@ -2112,33 +2112,11 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(result=str)
     def desktopDir(self) -> str:
-        """The existing XDG desktop directory, or "" (GUI disables the box)."""
-        folder = xdg.user_desktop_dir()
-        return os.fspath(folder) if folder is not None else ""
+        return cleanup_service.desktop_dir(self)
 
     @Slot(str, bool, bool, result=str)
     def createShortcut(self, appid: str, in_menu: bool, on_desktop: bool) -> str:
-        """Write the chosen .desktop entries for a local game."""
-        appid = str(appid or "").strip()
-        if not appid or steammod.is_steam_id(appid):
-            return "Desktop Shortcuts Are for Local Games."
-        targets, error = self._shortcut_targets(appid, in_menu, on_desktop)
-        if error:
-            return error
-        try:
-            cfg = cfgmod.load(appid)
-        except Exception as e:
-            return f"Could Not Read the Game: {e}"
-        text = self._shortcut_text(cfg, appid)
-        try:
-            for target in targets:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(text, encoding="utf-8")
-            if on_desktop:
-                targets[-1].chmod(0o755)
-        except OSError as e:
-            return f"Could Not Create Shortcut: {e}"
-        return "Shortcut Created: " + " and ".join(os.fspath(t) for t in targets)
+        return cleanup_service.create_shortcut(self, appid, in_menu, on_desktop)
 
     @Slot("QVariantList", result="QVariantList")
     def localGameIds(self, appids) -> list:
@@ -2151,176 +2129,45 @@ class GameListModel(QAbstractTableModel):
 
     @Slot("QVariantList", bool, bool, result=str)
     def createShortcuts(self, appids, in_menu: bool, on_desktop: bool) -> str:
-        """Write the checked targets for every selected local game."""
-        ids = self.localGameIds(appids)
-        if not ids:
-            return "No Local Games Selected."
-        created = 0
-        errors = []
-        for appid in ids:
-            message = self.createShortcut(appid, in_menu, on_desktop)
-            if message.startswith("Shortcut Created:"):
-                created += 1
-            else:
-                errors.append(message)
-        if errors:
-            return f"Created {created} Shortcut(s); {len(errors)} Failed: {errors[0]}"
-        return f"Created {created} Shortcut(s)."
+        return cleanup_service.create_shortcuts(self, appids, in_menu, on_desktop)
 
     @Slot("QVariantList", bool, bool, result=str)
     def removeShortcuts(self, appids, in_menu: bool, on_desktop: bool) -> str:
-        """Delete the checked existing targets for every selected local game."""
-        ids = self.localGameIds(appids)
-        if not ids:
-            return "No Local Games Selected."
-        removed = missing = 0
-        errors = []
-        for appid in ids:
-            gone, absent, error = self._remove_shortcut_targets(appid, in_menu, on_desktop)
-            if error:
-                errors.append(error)
-            else:
-                removed += gone
-                missing += absent
-        if errors:
-            return f"Removed {removed} Shortcut(s); {len(errors)} Failed: {errors[0]}"
-        if removed and missing:
-            return f"Removed {removed} Shortcut Target(s); {missing} Not Found."
-        if removed:
-            return f"Removed {removed} Shortcut(s)." if removed != 1 else "Shortcut Removed."
-        return "No Shortcut to Remove."
+        return cleanup_service.remove_shortcuts(self, appids, in_menu, on_desktop)
 
     @Slot(str, result="QVariantMap")
     def shortcutState(self, appid: str) -> dict:
-        """Which shortcut targets already exist for a local game."""
-        appid = str(appid or "").strip()
-        if not appid or steammod.is_steam_id(appid):
-            return {"menu": False, "desktop": False, "menuPath": "", "desktopPath": ""}
-        filename = f"tkarcade-{xdg.safe_stem(appid)}.desktop"
-        menu = xdg.data_home() / "applications" / filename
-        desktop_dir = xdg.user_desktop_dir()
-        desktop = desktop_dir / filename if desktop_dir is not None else None
-        return {
-            "menu": menu.is_file(),
-            "desktop": bool(desktop and desktop.is_file()),
-            "menuPath": os.fspath(menu),
-            "desktopPath": os.fspath(desktop) if desktop is not None else "",
-        }
+        return cleanup_service.shortcut_state(self, appid)
 
     @Slot("QVariantList", result="QVariantMap")
     def shortcutStateMany(self, appids) -> dict:
-        """Existing shortcut counts across the selected local games."""
-        ids = self.localGameIds(appids)
-        menu = desktop = 0
-        for appid in ids:
-            state = self.shortcutState(appid)
-            menu += 1 if state["menu"] else 0
-            desktop += 1 if state["desktop"] else 0
-        return {"local": len(ids), "menu": menu, "desktop": desktop}
+        return cleanup_service.shortcut_state_many(self, appids)
 
     @Slot(str, bool, bool, result=str)
     def removeShortcut(self, appid: str, in_menu: bool, on_desktop: bool) -> str:
-        """Delete the chosen existing shortcut entries."""
-        removed, missing, error = self._remove_shortcut_targets(appid, in_menu, on_desktop)
-        if error:
-            return error
-        if removed and missing:
-            return f"Removed {removed} Shortcut Target(s); {missing} Not Found."
-        if removed:
-            return "Shortcut Removed."
-        return "No Shortcut to Remove."
+        return cleanup_service.remove_shortcut(self, appid, in_menu, on_desktop)
 
     def _remove_shortcut_targets(
         self, appid: str, in_menu: bool, on_desktop: bool
     ) -> tuple[int, int, str]:
-        appid = str(appid or "").strip()
-        if not appid or steammod.is_steam_id(appid):
-            return 0, 0, "Desktop Shortcuts Are for Local Games."
-        targets, error = self._shortcut_targets(appid, in_menu, on_desktop)
-        if error:
-            return 0, 0, error
-        removed = missing = 0
-        try:
-            for target in targets:
-                if target.is_file():
-                    target.unlink()
-                    removed += 1
-                else:
-                    missing += 1
-        except OSError as e:
-            return 0, 0, f"Could Not Remove Shortcut: {e}"
-        return removed, missing, ""
+        return cleanup_service.remove_shortcut_targets(self, appid, in_menu, on_desktop)
 
     def _migrate_shortcuts(self, old: str, new: str, state: dict) -> None:
-        """Move existing menu/desktop entries to a renamed game ID."""
-        if state.get("menu"):
-            message = self.createShortcut(new, True, False)
-            if message.startswith("Shortcut Created"):
-                self.removeShortcut(old, True, False)
-            else:
-                log.warning("shortcut rename (%s): %s", old, message)
-        if state.get("desktop"):
-            message = self.createShortcut(new, False, True)
-            if message.startswith("Shortcut Created"):
-                self.removeShortcut(old, False, True)
-            else:
-                log.warning("shortcut rename (%s): %s", old, message)
+        return cleanup_service.migrate_shortcuts(self, old, new, state)
 
     def _refresh_shortcut_names(self, appid: str) -> None:
-        """Rewrite existing shortcuts after a name edit kept the ID."""
-        state = self.shortcutState(appid)
-        if state["menu"]:
-            self.createShortcut(appid, True, False)
-        if state["desktop"]:
-            self.createShortcut(appid, False, True)
+        return cleanup_service.refresh_shortcut_names(self, appid)
 
     def _remove_all_shortcuts(self, appid: str) -> None:
-        """Best-effort cleanup when a game leaves the library."""
-        try:
-            self.removeShortcut(appid, True, False)
-            if xdg.user_desktop_dir() is not None:
-                self.removeShortcut(appid, False, True)
-        except Exception as e:
-            log.warning("shortcut cleanup (%s) failed: %s", appid, e)
+        return cleanup_service.remove_all_shortcuts(self, appid)
 
     @staticmethod
     def _shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[Path], str]:
-        if not in_menu and not on_desktop:
-            return [], "Choose Application Menu, Desktop or Both."
-        desktop = xdg.user_desktop_dir() if on_desktop else None
-        if on_desktop and desktop is None:
-            return [], "No Desktop Folder Found."
-        filename = f"tkarcade-{xdg.safe_stem(appid)}.desktop"
-        targets: list[Path] = []
-        if in_menu:
-            targets.append(xdg.data_home() / "applications" / filename)
-        if desktop is not None:
-            targets.append(desktop / filename)
-        return targets, ""
+        return cleanup_service.shortcut_targets(appid, in_menu, on_desktop)
 
     @staticmethod
     def _shortcut_text(cfg, appid: str) -> str:
-        import sys
-
-        name = (cfg.general.name or appid).replace("\n", " ").strip()
-        icon = artmod.resolve_icon(appid)
-        if icon is None:
-            icon = Path(__file__).resolve().parent.parent / "icons" / "tkarcade.svg"
-        exec_line = shlex.join([sys.executable, "-m", "tkarcade", "--game-id", appid])
-        return "\n".join(
-            [
-                "[Desktop Entry]",
-                "Type=Application",
-                f"Name={name}",
-                f"Comment=Play {name} with TKArcade",
-                f"Exec={exec_line}",
-                f"Icon={icon}",
-                "Terminal=false",
-                "Categories=Game;",
-                "StartupNotify=false",
-                "",
-            ]
-        )
+        return cleanup_service.shortcut_text(cfg, appid)
 
     @Slot(str, str, str)
     def checkCoverage(self, appid: str, name_override: str, game_name: str = "") -> None:
@@ -2810,214 +2657,48 @@ class GameListModel(QAbstractTableModel):
         return runtime_service.live_prefixes(self)
 
     def _leftover_row(self, appid, names, stats, live_prefixes) -> dict | None:
-        """One cleanup row for an appid, or None when nothing is left."""
-        appid = str(appid)
-        try:
-            profiles = sum(
-                1
-                for p in (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)).glob("*.toml")
-                if p.is_file()
-            )
-        except Exception:
-            profiles = 0
-        session_log = xdg.game_log_file(appid).is_file()
-        proton_log = (xdg.games_log_dir() / xdg.safe_stem(appid)).is_dir()
-        game_stats = stats.get(appid)
-        history = int(game_stats.runs) if game_stats is not None else 0
-        try:
-            artwork = len(artmod.cache_files(appid)) + sum(
-                1
-                for name in ("protondb", "steam-release", *metamod.cache_dirs())
-                if (xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json").is_file()
-            )
-        except Exception:
-            artwork = 0
-        prefix = self._removed_prefixes.get(appid, "")
-        if not prefix:
-            found = self._resolved_prefix(appid)
-            prefix = str(found) if found is not None else ""
-        if prefix and prefix in live_prefixes:
-            prefix = ""
-        if not (profiles or session_log or proton_log or history or prefix or artwork):
-            return None
-        return {
-            "appid": appid,
-            "name": names.get(appid, appid),
-            "session_log": session_log,
-            "proton_log": proton_log,
-            "history": history,
-            "artwork": artwork,
-            "profiles": profiles,
-            "prefix": prefix,
-        }
+        return cleanup_service.leftover_row(self, appid, names, stats, live_prefixes)
 
-    @staticmethod
-    def _leftover_names() -> dict:
-        try:
-            return GameListModel._all_names()
-        except Exception:
-            return {}
+    def _leftover_names(self) -> dict:
+        return cleanup_service.leftover_names(self)
 
     @staticmethod
     def _leftover_stats() -> dict:
-        try:
-            return histmod.summarize(histmod.parse_log(xdg.log_file()))
-        except Exception:
-            return {}
+        return cleanup_service.leftover_stats()
 
     def _leftover_candidates(self, stats: dict) -> set:
-        candidates = set()
-        legacy_profiles = xdg.app_config_dir() / "profiles"
-        try:
-            candidates.update(p.name for p in legacy_profiles.iterdir() if p.is_dir())
-        except OSError:
-            pass
-        games = xdg.games_log_dir()
-        if games.is_dir():
-            for entry in games.iterdir():
-                if entry.is_file() and entry.suffix == ".log":
-                    candidates.add(entry.stem)
-                elif entry.is_dir():
-                    candidates.add(entry.name)
-        candidates.update(stats)
-        try:
-            candidates.update(artmod.cache_keys())
-        except Exception:
-            pass
-        for name in ("protondb", "steam-release", *metamod.cache_dirs()):
-            try:
-                candidates.update(p.stem for p in (xdg.app_cache_dir() / name).glob("*.json"))
-            except OSError:
-                pass
-        return candidates
+        return cleanup_service.leftover_candidates(self, stats)
 
     def _leftover_rows(self, appids=None) -> list:
-        """Cleanup rows for the given appids (None = every orphan)."""
-        names = self._leftover_names()
-        names.update(self._removed_names)
-        stats = self._leftover_stats()
-        live = set(cfgmod.list_appids())
-        if appids is None:
-            candidates = self._leftover_candidates(stats) - live
-        else:
-            candidates = [str(a) for a in appids]
-        live_prefixes = self._live_prefixes()
-        rows = []
-        for appid in sorted(candidates):
-            if appid in live:
-                continue
-            row = self._leftover_row(appid, names, stats, live_prefixes)
-            if row is not None:
-                rows.append(row)
-        return rows
+        return cleanup_service.leftover_rows(self, appids)
 
     @Slot(result=list)
     def orphanedLeftovers(self) -> list:
-        """Profiles, logs and history of games with no live config."""
-        try:
-            return self._leftover_rows()
-        except Exception as e:
-            log.warning("orphanedLeftovers failed: %s", e)
-            return []
+        return cleanup_service.orphaned_leftovers(self)
 
     @Slot(list, result=list)
     def leftoverData(self, appids: list) -> list:
-        """Cleanup rows for just-removed appids (prefix captured before)."""
-        try:
-            return self._leftover_rows(appids)
-        except Exception as e:
-            log.warning("leftoverData(%s) failed: %s", appids, e)
-            return []
+        return cleanup_service.leftover_data(self, appids)
 
     @staticmethod
     def _clean_game_files(appid: str) -> bool:
-        """Delete profiles, the per-game session log and the Proton logs."""
-        touched = False
-        for target in (
-            (xdg.app_config_dir() / "profiles" / xdg.safe_stem(appid)),
-            xdg.game_log_file(appid),
-        ):
-            try:
-                if target.is_dir():
-                    shutil.rmtree(target)
-                    touched = True
-                elif target.exists():
-                    target.unlink()
-                    touched = True
-            except Exception as e:
-                log.warning("cleanLeftovers(%s) %s: %s", appid, target, e)
-        game_dir = xdg.games_log_dir() / xdg.safe_stem(appid)
-        try:
-            if game_dir.is_dir():
-                shutil.rmtree(game_dir)
-                touched = True
-        except Exception as e:
-            log.warning("cleanLeftovers(%s) logs: %s", appid, e)
-        return touched
+        return cleanup_service.clean_game_files(appid)
 
     @staticmethod
     def _clean_game_cache(appid: str) -> bool:
-        """Delete cached artwork, ProtonDB, release-date and metadata entries."""
-        touched = False
-        try:
-            if artmod.clear_cache(appid):
-                touched = True
-        except Exception as e:
-            log.warning("cleanLeftovers(%s) artwork: %s", appid, e)
-        for name in ("protondb", "steam-release", *metamod.cache_dirs()):
-            try:
-                cached = xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json"
-                if cached.is_file():
-                    cached.unlink()
-                    touched = True
-            except Exception as e:
-                log.warning("cleanLeftovers(%s) %s cache: %s", appid, name, e)
-        return touched
+        return cleanup_service.clean_game_cache(appid)
 
     @staticmethod
     def _clean_game_leftovers(appid: str) -> bool:
-        """Delete profiles, session log, Proton logs, history and cached art."""
-        touched = GameListModel._clean_game_files(appid)
-        if GameListModel._clean_game_cache(appid):
-            touched = True
-        try:
-            if histmod.clear_appid(xdg.log_file(), appid):
-                touched = True
-        except Exception as e:
-            log.warning("cleanLeftovers(%s) history: %s", appid, e)
-        return touched
+        return cleanup_service.clean_game_leftovers(appid)
 
     def _owned_prefix_target(self, appid: str, live_prefixes: set[str]) -> str:
         return runtime_service.owned_prefix_target(self, appid, live_prefixes)
 
     @Slot(list, bool, result=int)
     def cleanLeftovers(self, appids: list, delete_prefixes: bool = False) -> int:
-        """Delete profiles, logs, history and (optionally) the prefix.
+        return cleanup_service.clean_leftovers(self, appids, delete_prefixes)
 
-        Prefixes go in a worker; when one is queued the call returns -1
-        and ``leftoversCleaned`` reports the final game count.
-        """
-        live_prefixes = self._live_prefixes()
-        touched: set[str] = set()
-        prefixes: list[tuple[str, str]] = []
-        for appid in [str(a) for a in appids]:
-            if self._clean_game_leftovers(appid):
-                touched.add(appid)
-            if delete_prefixes:
-                prefix = self._owned_prefix_target(appid, live_prefixes)
-                if prefix:
-                    prefixes.append((appid, prefix))
-        self._removed_prefixes.clear()
-        self._removed_names.clear()
-        self.refresh()
-        if not prefixes:
-            return len(touched)
-        threading.Thread(
-            target=self._clean_prefixes_worker, args=(touched, prefixes), daemon=True
-        ).start()
-        return -1
-
-    #: (appid, final message) after a guarded prefix delete.
     prefixCleared = Signal(str, str)
     #: (appid, final message) after a shader-cache delete.
     shaderCacheCleared = Signal(str, str)

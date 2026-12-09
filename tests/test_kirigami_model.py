@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from tkarcade import config as C
+from tkarcade import metadata as metamod
 from tkarcade import runtime_archives as archivesmod
 
 
@@ -1904,7 +1905,7 @@ def test_fetch_metadata_targets_the_store_link(qgui_app, xdg_env, monkeypatch):
     model.metadataFetched.connect(lambda appid, data: got.append((appid, data)))
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": (
             calls.append((provider, appid, target, release))
@@ -1930,7 +1931,7 @@ def test_metadata_provider_workers(qgui_app, xdg_env, monkeypatch):
     model.metadataChoices.connect(lambda appid, rows: choices.append((appid, rows)))
     model.metadataFetched.connect(lambda appid, data: got.append((appid, data)))
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "search",
         lambda provider, query: [{"id": "v2002", "name": query}] if provider == "vndb" else [],
     )
@@ -1939,7 +1940,7 @@ def test_metadata_provider_workers(qgui_app, xdg_env, monkeypatch):
 
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": (
             calls.append((provider, appid, target, release)) or {"description": "Syn"}
@@ -1961,7 +1962,7 @@ def test_metadata_provider_workers(qgui_app, xdg_env, monkeypatch):
         lambda appid, target, rows: releases.append((appid, target, rows))
     )
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "releases",
         lambda provider, target: [{"id": "r1", "name": target, "detail": "", "langs": ["ja"]}],
     )
@@ -2012,7 +2013,7 @@ def test_metadata_batch_uses_the_stored_identity(qgui_app, xdg_env, monkeypatch)
     model = M.GameListModel()
     searches = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "search",
         lambda provider, query: (
             searches.append((provider, query)) or [{"id": "999", "name": query}]
@@ -2020,7 +2021,7 @@ def test_metadata_batch_uses_the_stored_identity(qgui_app, xdg_env, monkeypatch)
     )
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": (
             calls.append((provider, appid, target)) or {"description": "Syn"}
@@ -2061,14 +2062,14 @@ def test_metadata_batch_searches_and_flags_only_the_exact_title(qgui_app, xdg_en
 
     model = M.GameListModel()
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "search",
         lambda provider, query: (
             [{"id": "2280", "name": "DOOM (1993)"}] if query in ("DOOM", "Doom Eternal") else []
         ),
     )
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": {"description": "Store"},
     )
@@ -2083,14 +2084,14 @@ def test_metadata_batch_searches_and_flags_only_the_exact_title(qgui_app, xdg_en
     assert (row["state"], row["exact"]) == ("ok", False)
     row = model._metadata_batch_row("local-filled", "steam")
     assert row["state"] == "no-match"
-    monkeypatch.setattr(M.metamod, "search", lambda provider, query: [{"id": "1", "name": "Typed"}])
-    monkeypatch.setattr(M.metamod, "download", lambda *a, **k: None)
+    monkeypatch.setattr(metamod, "search", lambda provider, query: [{"id": "1", "name": "Typed"}])
+    monkeypatch.setattr(metamod, "download", lambda *a, **k: None)
     assert model._metadata_batch_row("local-filled", "steam")["state"] == "no-data"
 
     # Nothing to fill on a game that already carries every field and an id.
-    monkeypatch.setattr(M.metamod, "search", lambda provider, query: [{"id": "620", "name": "All"}])
+    monkeypatch.setattr(metamod, "search", lambda provider, query: [{"id": "620", "name": "All"}])
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda *a, **k: {
             "description": "Store",
@@ -2126,7 +2127,7 @@ def test_metadata_batch_worker_reports_rows_and_stops(qgui_app, xdg_env, monkeyp
     two.general.appid = "steam-70"
     C.save(two)
     model = M.GameListModel()
-    monkeypatch.setattr(M.metamod, "download", lambda *a, **k: {"description": "Syn"})
+    monkeypatch.setattr(metamod, "download", lambda *a, **k: {"description": "Syn"})
     rows = []
     finished = []
     model.metadataBatchRow.connect(
@@ -2158,7 +2159,7 @@ def test_apply_metadata_batch_fills_and_stores_the_identity(qgui_app, xdg_env, m
     C.save(broken)
     model = M.GameListModel()
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": {
             "description": "Store",
@@ -6612,7 +6613,7 @@ def test_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, monkey
     C.save(cfg)
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": (
             calls.append((provider, target, release)) or {"description": "Syn"}
@@ -6633,7 +6634,7 @@ def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, 
     C.save(cfg)
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "download",
         lambda provider, appid, target="", release="": (
             calls.append(release) or {"description": "Syn"}
@@ -6655,11 +6656,11 @@ def test_apply_metadata_batch_uses_the_preview_cache(qgui_app, xdg_env, monkeypa
     C.save(cfg)
     calls = []
     monkeypatch.setattr(
-        M.metamod,
+        metamod,
         "cached",
         lambda provider, appid, target="", release="": ({"description": "Cached"}, True),
     )
-    monkeypatch.setattr(M.metamod, "download", lambda *args, **kwargs: calls.append(args) or None)
+    monkeypatch.setattr(metamod, "download", lambda *args, **kwargs: calls.append(args) or None)
     message = M.GameListModel().applyMetadataBatch(
         [{"id": "local-vn", "provider": "vndb", "target": "v2002", "searched": False}]
     )
