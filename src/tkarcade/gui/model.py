@@ -33,13 +33,12 @@ from .. import launcher as launchermod
 from .. import metadata as metamod
 from .. import protondb as pdbmod
 from .. import releasedate as rdmod
-from .. import running as runningmod
 from .. import runtimes, xdg
 from .. import steam as steammod
 from ..backends import network as net_backend
 from ..backends.notify import format_duration
 from . import artwork_io as artio
-from . import artwork_service, metadata_service, runtime_service
+from . import artwork_service, launch_service, metadata_service, runtime_service
 from .metadata_service import _apply_metadata, _split_display_suffixes
 from .runtime_service import _split_args
 
@@ -674,45 +673,13 @@ class GameListModel(QAbstractTableModel):
         self.refresh()
 
     def _load_running(self) -> dict[str, dict]:
-        """Live running records by AppID (never raises: a poll, not a load)."""
-        try:
-            return runningmod.list_running()
-        except Exception as e:
-            log.warning("running records unreadable: %s", e)
-            return {}
+        return launch_service.load_running(self)
 
     def _stop_timers(self) -> None:
-        self._closing = True
-        for timer in (self._running_timer, self._kill_timer):
-            try:
-                timer.stop()
-            except RuntimeError:
-                pass  # already deleted with the C++ parent
+        return launch_service.stop_timers(self)
 
     def _refresh_running(self) -> None:
-        """Re-read the launcher's records; repaint only on a change."""
-        if self._closing:
-            return
-        running = self._load_running()
-        changed = running.keys() != self._running.keys()
-        self._running = running
-        pending = self._kill_record
-        if pending is not None:
-            live = running.get(str(pending.get("appid")))
-            # The game exited (or a new launch replaced it): the escalating
-            # SIGKILL would hit the launcher's post-hook instead.
-            if live is None or live.get("pid") != pending.get("pid"):
-                self._kill_timer.stop()
-                self._kill_record = None
-        if not changed:
-            return
-        if self._rows:
-            self.dataChanged.emit(
-                self.index(0, 0),
-                self.index(len(self._rows) - 1, self.columnCount() - 1),
-                [GameListModel.RunningRole],
-            )
-        self.runningChanged.emit()
+        return launch_service.refresh_running(self)
 
     @staticmethod
     def _log_signature() -> tuple[int, int] | None:
@@ -724,50 +691,23 @@ class GameListModel(QAbstractTableModel):
         return st.st_mtime_ns, st.st_size
 
     def _poll_history(self) -> None:
-        """Reload rows when the launcher appended a session line."""
-        if self._closing:
-            return
-        if self._log_signature() != self._log_sig:
-            self.refresh()
+        return launch_service.poll_history(self)
 
     def _running_ids(self) -> list[str]:
-        return list(self._running)
+        return launch_service.running_ids(self)
 
-    # QML bindings cannot depend on isRunning(); this list is their
-    # notifying dependency (menu entries, badges).
     runningIds = Property("QVariantList", _running_ids, notify=runningChanged)
 
     @Slot(str, result=bool)
     def isRunning(self, appid: str) -> bool:
-        """True while a launcher we started still has the game open."""
-        return str(appid) in self._running
+        return launch_service.is_running(self, appid)
 
     @Slot(str, result=bool)
     def terminate(self, appid: str) -> bool:
-        """Ask the game's launcher to stop it (SIGTERM, then SIGKILL)."""
-        record = runningmod.terminate(appid)
-        name = self._display_name(appid)
-        if record is None:
-            self._refresh_running()
-            self.terminateReported.emit(False, name, "")
-            return False
-        self._kill_record = record
-        self._kill_timer.start(self.TERMINATE_GRACE_MS)
-        self.terminateReported.emit(True, name, "")
-        return True
+        return launch_service.terminate(self, appid)
 
     def _force_kill(self) -> None:
-        """A launcher that ignored SIGTERM takes the group down with it."""
-        if self._closing:
-            return
-        record, self._kill_record = self._kill_record, None
-        # Only while that very launcher still holds the record: after the
-        # game exits the launcher runs its post-hook with the record gone,
-        # and SIGKILL there would skip the display/audio restore.
-        live = runningmod.read(str(record.get("appid"))) if record else None
-        if live is not None and live.get("pid") == record.get("pid") and runningmod.kill(record):
-            log.warning("terminate: SIGKILL to the process group of pid %s", record.get("pid"))
-        self._refresh_running()
+        return launch_service.force_kill(self)
 
     def _row(
         self,
@@ -5058,41 +4998,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, result=bool)
     def play(self, appid: str) -> bool:
-        """Play routing: Steam ids via the client, local ids direct."""
-        kind = steammod.origin(appid)
-        try:
-            if kind == "steam":
-                numeric = steammod.steam_appid(appid)
-                if not numeric:
-                    log.warning("play refused: not a Steam App ID: %s", appid)
-                    self.launchReported.emit(False, kind, self._display_name(appid), "")
-                    return False
-                from PySide6.QtCore import QUrl
-                from PySide6.QtGui import QDesktopServices
-
-                launchermod.plant_menu_skip(appid)
-                ok = bool(QDesktopServices.openUrl(QUrl(f"steam://rungameid/{numeric}")))
-                if not ok:
-                    launchermod.consume_menu_skip(appid)
-                    self.launchReported.emit(False, kind, self._display_name(appid), "")
-                return ok
-            if kind == "itch":
-                try:
-                    cfg = cfgmod.load(appid)
-                    error = self._repair_itch_target(appid, cfg)
-                except Exception:
-                    error = ""
-                if error:
-                    self.launchReported.emit(False, kind, self._display_name(appid), error)
-                    return False
-            launchermod.launch_local_detached(appid)
-            # Steam handoffs report nothing: the client owns the launch.
-            self.launchReported.emit(True, kind, self._display_name(appid), "")
-            return True
-        except Exception as e:  # never crash the list on a launch failure
-            log.warning("play(%s) failed: %s", appid, e)
-            self.launchReported.emit(False, kind, self._display_name(appid), str(e))
-            return False
+        return launch_service.play(self, appid)
 
     def _display_name(self, appid: str) -> str:
         """Name for status messages: the loaded row, else the AppID."""

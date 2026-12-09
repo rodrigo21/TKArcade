@@ -1,0 +1,153 @@
+"""Play routing and running-game lifecycle for the GUI.
+
+Split from model.py: the GameListModel slots delegate here with the
+model as host (running state, timers and signals stay on the model).
+"""
+
+from __future__ import annotations
+
+import logging
+
+from .. import config as cfgmod
+from .. import launcher as launchermod
+from .. import running as runningmod
+from .. import steam as steammod
+
+log = logging.getLogger("tkarcade.kirigami")
+
+
+def play(host, appid: str) -> bool:
+    """Play routing: Steam ids via the client, local ids direct."""
+    kind = steammod.origin(appid)
+    try:
+        if kind == "steam":
+            numeric = steammod.steam_appid(appid)
+            if not numeric:
+                log.warning("play refused: not a Steam App ID: %s", appid)
+                host.launchReported.emit(False, kind, host._display_name(appid), "")
+                return False
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            launchermod.plant_menu_skip(appid)
+            ok = bool(QDesktopServices.openUrl(QUrl(f"steam://rungameid/{numeric}")))
+            if not ok:
+                launchermod.consume_menu_skip(appid)
+                host.launchReported.emit(False, kind, host._display_name(appid), "")
+            return ok
+        if kind == "itch":
+            try:
+                cfg = cfgmod.load(appid)
+                error = host._repair_itch_target(appid, cfg)
+            except Exception:
+                error = ""
+            if error:
+                host.launchReported.emit(False, kind, host._display_name(appid), error)
+                return False
+        launchermod.launch_local_detached(appid)
+        # Steam handoffs report nothing: the client owns the launch.
+        host.launchReported.emit(True, kind, host._display_name(appid), "")
+        return True
+    except Exception as e:  # never crash the list on a launch failure
+        log.warning("play(%s) failed: %s", appid, e)
+        host.launchReported.emit(False, kind, host._display_name(appid), str(e))
+        return False
+
+
+def load_running(host) -> dict[str, dict]:
+    """Live running records by AppID (never raises: a poll, not a load)."""
+    try:
+        return runningmod.list_running()
+    except Exception as e:
+        log.warning("running records unreadable: %s", e)
+        return {}
+
+
+def stop_timers(host) -> None:
+    host._closing = True
+    for timer in (host._running_timer, host._kill_timer):
+        try:
+            timer.stop()
+        except RuntimeError:
+            pass  # already deleted with the C++ parent
+
+
+def refresh_running(host) -> None:
+    """Re-read the launcher's records; repaint only on a change."""
+    if host._closing:
+        return
+    running = load_running(
+        host,
+    )
+    changed = running.keys() != host._running.keys()
+    host._running = running
+    pending = host._kill_record
+    if pending is not None:
+        live = running.get(str(pending.get("appid")))
+        # The game exited (or a new launch replaced it): the escalating
+        # SIGKILL would hit the launcher's post-hook instead.
+        if live is None or live.get("pid") != pending.get("pid"):
+            host._kill_timer.stop()
+            host._kill_record = None
+    if not changed:
+        return
+    if host._rows:
+        host.dataChanged.emit(
+            host.index(0, 0),
+            host.index(len(host._rows) - 1, host.columnCount() - 1),
+            [host.RunningRole],
+        )
+    host.runningChanged.emit()
+
+
+def poll_history(host) -> None:
+    """Reload rows when the launcher appended a session line."""
+    if host._closing:
+        return
+    if host._log_signature() != host._log_sig:
+        host.refresh()
+
+
+def running_ids(host) -> list[str]:
+    return list(host._running)
+
+
+# QML bindings cannot depend on isRunning(); this list is their
+# notifying dependency (menu entries, badges).
+
+
+def is_running(host, appid: str) -> bool:
+    """True while a launcher we started still has the game open."""
+    return str(appid) in host._running
+
+
+def terminate(host, appid: str) -> bool:
+    """Ask the game's launcher to stop it (SIGTERM, then SIGKILL)."""
+    record = runningmod.terminate(appid)
+    name = host._display_name(appid)
+    if record is None:
+        refresh_running(
+            host,
+        )
+        host.terminateReported.emit(False, name, "")
+        return False
+    host._kill_record = record
+    host._kill_timer.start(host.TERMINATE_GRACE_MS)
+    host.terminateReported.emit(True, name, "")
+    return True
+
+
+def force_kill(host) -> None:
+    """A launcher that ignored SIGTERM takes the group down with it."""
+    if host._closing:
+        return
+    record, host._kill_record = host._kill_record, None
+    # Only while that very launcher still holds the record: after the
+    # game exits the launcher runs its post-hook with the record gone,
+    # and SIGKILL there would skip the display/audio restore.
+    live = runningmod.read(str(record.get("appid"))) if record else None
+    if live is not None and live.get("pid") == record.get("pid") and runningmod.kill(record):
+        log.warning("terminate: SIGKILL to the process group of pid %s", record.get("pid"))
+    refresh_running(
+        host,
+    )
