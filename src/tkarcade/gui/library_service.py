@@ -1,0 +1,368 @@
+"""Library editing for the GUI: form maps, save, clone, reset, remove.
+
+Split from model.py: the GameListModel slots delegate here with the
+model as host (QML-facing signals and dialog state stay on the model).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shlex
+import shutil
+
+from .. import config as cfgmod
+from .. import steam as steammod
+from .. import xdg
+from .metadata_service import _split_display_suffixes
+
+log = logging.getLogger("tkarcade.kirigami")
+
+
+def validate_local_game(name: str, exe: str) -> str:
+    """Return an error string, or '' when the pair is acceptable."""
+    if not name.strip():
+        return "Give the Game a Name."
+    if not exe.strip():
+        return "Pick the Game Executable."
+    if not os.path.isfile(exe.strip()) and shutil.which(exe.strip()) is None:
+        return f"Executable Not Found: {exe.strip()}"
+    return ""
+
+
+def game_to_map(cfg, appid: str, warning: str = "") -> dict:
+    """Settings form fields for a config (games, factory, defaults)."""
+    g = cfg.general
+    return {
+        "appid": g.appid,
+        "load_warning": warning or "",
+        "name": g.name,
+        "version": cfg.metadata.version,
+        "date": cfg.metadata.date,
+        "tag": cfg.metadata.tag,
+        "description": cfg.metadata.description,
+        "developer": cfg.metadata.developer,
+        "publisher": cfg.metadata.publisher,
+        "genre": cfg.metadata.genre,
+        "series": cfg.metadata.series,
+        "age_ratings": list(cfg.metadata.age_ratings),
+        "region": cfg.metadata.region,
+        "status": cfg.metadata.status,
+        "locked": cfg.metadata.locked,
+        "steam_appid": cfg.metadata.steam_appid,
+        "vndb_id": cfg.metadata.vndb_id,
+        "vndb_release": cfg.metadata.vndb_release,
+        "igdb_id": cfg.metadata.igdb_id,
+        "tags": list(cfg.metadata.tags),
+        "links": [dict(row) for row in cfg.metadata.links],
+        "custom_executable": g.custom_executable,
+        "runtime_type": cfgmod.normalize_runtime(cfg.runtime.type),
+        "show_menu": bool(g.show_menu),
+        "menu_timeout": max(0, min(600, int(g.menu_timeout or 0))),
+        "custom_prefix": g.custom_prefix,
+        "edit_unlocked": g.edit_unlocked,
+        "categories": list(g.categories),
+        "launch_args": g.launch_args,
+        "launch_cwd": g.launch_cwd,
+        "art_icon": cfg.artwork.icon,
+        "art_cover": cfg.artwork.cover,
+        "art_banner": cfg.artwork.banner,
+        "art_background": cfg.artwork.background,
+        "art_source": cfg.artwork.artwork_appid,
+        "art_provider": cfg.artwork.provider,
+        "notes": cfg.notes.text,
+        "is_steam": bool(steammod.is_steam_id(appid)),
+        "new_id": (
+            str(appid)
+            if appid and steammod.is_itch_id(appid) and not cfgmod.game_file(appid).exists()
+            else ""
+        ),
+        "store_kind": cfg.store.kind,
+        "store_id": cfg.store.id,
+        "store_path": cfg.store.path,
+        "store_target": cfg.store.target,
+        "env_vars": [{"key": k, "value": v} for k, v in cfg.env.vars.items()],
+        "pre_command": cfg.pre_post.pre_command,
+        "pre_args": shlex.join(cfg.pre_post.pre_args),
+        "post_command": cfg.pre_post.post_command,
+        "post_args": shlex.join(cfg.pre_post.post_args),
+        "pp_timeout": max(1, min(3600, int(cfg.pre_post.timeout or 60))),
+        "run_in_shell": bool(cfg.pre_post.run_in_shell),
+        "gamemode_feral": bool(cfg.gamemode.feral_gamemode),
+        "gamemode_cachy": bool(cfg.gamemode.cachyos_game_performance),
+        "display_provider": cfg.display.provider
+        if cfg.display.provider in ("auto", "plasma", "gnome", "wlroots", "x11", "off")
+        else "auto",
+        "display_output": cfg.display.output,
+        "display_mode": cfg.display.mode,
+        "dip_seconds": max(3, min(15, int(cfg.display.dip_seconds or 8))),
+        "gamescope_enable": bool(cfg.gamescope.enable),
+        "gamescope_args": cfg.gamescope.args,
+        "mangohud_enable": bool(cfg.mangohud.enable),
+        "mangohud_args": cfg.mangohud.args,
+        "mangohud_config": cfg.mangohud.config_file,
+        "mangohud_fps": max(0, int(cfg.mangohud.fps_limit or 0)),
+        "rt_enable": bool(cfg.rtupscale.enable),
+        "rt_args": cfg.rtupscale.args,
+        "ludusavi_enable": bool(cfg.ludusavi.enable),
+        "ludusavi_restore": bool(cfg.ludusavi.restore),
+        "ludusavi_backup": bool(cfg.ludusavi.backup),
+        "ludusavi_name": cfg.ludusavi.name_override,
+        "ludusavi_gui": bool(cfg.ludusavi.use_gui),
+        "notify_on_launch": bool(cfg.notifications.notify_on_launch),
+        "inhibit_idle": bool(cfg.session.inhibit_idle),
+        "block_internet": bool(cfg.network.block_internet),
+        "nl_disable": bool(cfg.nightlight.disable_during_game),
+        "nl_provider": cfg.nightlight.provider
+        if cfg.nightlight.provider in ("auto", "plasma", "gnome", "off")
+        else "auto",
+        "fresh_prefix": bool(cfg.runtime.fresh_prefix),
+        "audio_sink": cfg.audio.sink,
+        "winetricks_verbs": " ".join(cfg.runtime.winetricks_verbs),
+        "proton_log": bool(cfg.debug.proton_log),
+        "winedebug": cfg.debug.winedebug,
+        "runtime_prefix": cfg.runtime.prefix,
+        "runtime_prefix_exact": cfg.runtime.prefix_exact,
+        "runtime_prefix_name": cfg.runtime.prefix_name,
+        "runtime_tool": cfg.runtime.tool,
+        "runtime_steam_runtime": cfg.runtime.steam_runtime,
+        "graphics_dxvk": bool(cfg.graphics.dxvk),
+        "graphics_dxvk_version": cfg.graphics.dxvk_version,
+        "graphics_vkd3d": cfgmod.normalize_graphics_vkd3d(cfg.graphics.vkd3d),
+        "graphics_vkd3d_version": cfg.graphics.vkd3d_version,
+    }
+
+
+def load_defaults(host) -> dict:
+    """Global defaults template for the settings UI."""
+    try:
+        return game_to_map(cfgmod.load_defaults(), "")
+    except Exception as e:
+        log.warning("loadDefaults failed: %s", e)
+        return {}
+
+
+def factory_game(host, appid: str) -> dict:
+    """Built-in factory fields (defaults editor Reset, unsaved until Save)."""
+    cfg = cfgmod.GameConfig()
+    cfg.general.appid = appid
+    return game_to_map(cfg, appid)
+
+
+def keep_local_identity(cfg, live) -> None:
+    """Keep what identifies and launches a local game across a Reset."""
+    cfg.general.name = live.general.name
+    cfg.general.custom_executable = live.general.custom_executable
+    cfg.runtime.type = live.runtime.type
+    cfg.runtime.tool = live.runtime.tool
+    cfg.runtime.prefix = live.runtime.prefix
+    cfg.runtime.prefix_exact = live.runtime.prefix_exact
+    cfg.runtime.prefix_name = live.runtime.prefix_name
+
+
+def template_game(host, appid: str) -> dict:
+    """The user's Global Defaults template as fields for one game.
+
+    Widgets parity (_on_reset): Reset applies defaults.toml, never the
+    built-in factory values, and the AppID is kept. A local-family game
+    keeps its identity (name, executable, runtime); profiles are not
+    touched (the caller clears the active profile).
+    """
+    try:
+        cfg = cfgmod.load_defaults()
+        cfg.general.appid = appid
+        if appid and steammod.is_local_family(appid):
+            keep_local_identity(cfg, cfgmod.load(appid))
+    except Exception as e:
+        log.warning("templateGame(%s) failed: %s", appid, e)
+        return {}
+    return game_to_map(cfg, appid)
+
+
+def rename_game_id(host, old: str, new: str) -> dict:
+    """Manual ID change for a local game; answers {id, error}."""
+    state = host.shortcutState(old)
+    err = cfgmod.rename_game_id(old, new)
+    if err:
+        return {"id": "", "error": err}
+    host._migrate_shortcuts(old, new.strip(), state)
+    host.refresh()
+    return {"id": new.strip(), "error": ""}
+
+
+def save_game(host, appid: str, values) -> str:
+    """Persist the General-section fields. Returns the id, or ''."""
+    data = dict(values or {})
+    # The form says whether the ID lock may be overridden by a name
+    # edit; the marker never reaches the config.
+    auto_id = bool(data.pop("_auto_id", True))
+    # A trailing [version] typed into the name moves into its own
+    # field; Steam names are Steam's and never rewritten.
+    if not appid or not steammod.is_steam_id(appid):
+        _split_display_suffixes(data)
+    if not appid:
+        cfg = new_local_game(data)
+        if cfg is None:
+            return ""
+        appid = cfg.general.appid
+        follows_id = False
+        old_name = ""
+    else:
+        cfg = host._load_or_new(appid)
+        if cfg is None:
+            return ""
+        follows_id = False
+        old_name = ""
+        if not steammod.is_steam_id(appid):
+            old_name = cfg.general.name
+            # A local ID that still follows the name moves with it; a
+            # hand-picked ID stays put (Change Game ID is available).
+            follows_id = appid == cfgmod.local_id_base(old_name)
+            cfg.general.name = str(data.get("name", "")).strip()
+    is_new = not cfgmod.game_file(appid).is_file()
+    old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
+    host._apply_map(cfg, data, old_name)
+    try:
+        cfgmod.save(cfg)
+    except Exception as e:
+        log.warning("saveGame(%s) failed: %s", appid, e)
+        return ""
+    name_changed = cfg.general.name.strip() != old_name.strip()
+    if auto_id and follows_id and name_changed:
+        appid = host._follow_name_id(appid, cfg, old_name)
+    elif name_changed:
+        # A fixed ID keeps its shortcut path; rewrite the label.
+        host._refresh_shortcut_names(appid)
+    host.refresh()
+    host._fetch_on_save(appid, is_new or cfg.metadata.steam_appid != old_link)
+    return appid
+
+
+def new_local_game(data: dict):
+    """Defaults config for a brand-new local game, or None when invalid."""
+    err = validate_local_game(str(data.get("name", "")), str(data.get("custom_executable", "")))
+    if err:
+        log.warning("saveGame create rejected: %s", err)
+        return None
+    name = str(data.get("name", "")).strip()
+    cfg = cfgmod.load_defaults()
+    new_id = str(data.get("new_id", "")).strip()
+    if new_id and steammod.is_itch_id(new_id):
+        appid = new_id if not cfgmod.game_file(new_id).exists() else cfgmod.new_itch_id(name)
+    else:
+        appid = cfgmod.new_local_id(name)
+    cfg.general.appid = appid
+    cfg.general.name = name
+    return cfg
+
+
+def apply_store(cfg, data: dict) -> None:
+    """Store identity and repair paths from the settings map."""
+    if "store_kind" in data:
+        cfg.store.kind = str(data.get("store_kind", "")).strip().casefold()
+    if "store_id" in data:
+        cfg.store.id = str(data.get("store_id", "")).strip()
+    if "store_path" in data:
+        cfg.store.path = str(data.get("store_path", "")).strip()
+    if "store_target" in data:
+        cfg.store.target = str(data.get("store_target", "")).strip()
+
+
+def save_defaults(host, values) -> bool:
+    """Persist the global defaults template."""
+    try:
+        cfg = cfgmod.load_defaults()
+        host._apply_map(cfg, dict(values or {}))
+        cfgmod.save_defaults(cfg)
+    except Exception as e:
+        log.warning("saveDefaults failed: %s", e)
+        return False
+    return True
+
+
+def diff_defaults(host, appid: str, values) -> str:
+    """Unified diff of dialog state vs Global Defaults ('' when same)."""
+    try:
+        return cfgmod.diff_vs_defaults(host._draft_cfg(appid, values))
+    except Exception as e:
+        return f"(Diff Unavailable: {e})"
+
+
+def clone_targets(host, exclude: str) -> list:
+    """Configured games except one: [[appid, name]], by name."""
+    try:
+        names = host._all_names()
+        rows = [[a, names.get(a, a)] for a in sorted(set(cfgmod.list_appids()) - {exclude})]
+    except Exception:
+        return []
+    return sorted(rows, key=lambda r: r[1].lower())
+
+
+def clone_game_to(host, src: str, dest: str, force: bool) -> str:
+    """Clone live config plus profiles; '' on success, else a message."""
+
+    m = re.search(r"\[(.+)\]\s*$", dest or "")
+    cand = (m.group(1) if m else (dest or "")).strip()
+    if not cand or xdg.safe_stem(cand) != cand:
+        return f"Invalid game ID: {dest}"
+    cand = steammod.canonical_new_id(cand)
+    if cand == src:
+        return "Source and Target Are the Same."
+    if cfgmod.game_file(cand).is_file() and not force:
+        return "OVERWRITE"
+    try:
+        cfgmod.clone_game(src, cand)
+    except (OSError, ValueError) as e:
+        return str(e)
+    host.refresh()
+    msg = f"Cloned {src} to {cand}."
+    if steammod.origin(src) != steammod.origin(cand):
+        msg += " Review the Runtime for the New Origin."
+    return msg
+
+
+def reset_games(host, appids) -> str:
+    """Reset live configs to the Global Defaults template (keeps profiles)."""
+    ids = [str(a) for a in appids or []]
+    if not ids:
+        return "Select Games First."
+    count = 0
+    for appid in ids:
+        try:
+            cfg = cfgmod.load_defaults()
+            cfg.general.appid = appid
+            if steammod.is_local_family(appid):
+                keep_local_identity(cfg, cfgmod.load(appid))
+            cfgmod.save(cfg)
+            count += 1
+        except Exception as e:
+            log.warning("resetGames(%s) failed: %s", appid, e)
+    host.refresh()
+    return f"Reset {count} Game(s) to the Global Defaults Template."
+
+
+def remove_games(host, appids: list) -> str:
+    """Delete configs; returns '' or joined errors. Refreshes the list."""
+    errors = []
+    host._removed_prefixes = {}
+    host._removed_names = {}
+    for appid in [str(a) for a in appids]:
+        # Capture name and prefix while the config still exists.
+        try:
+            host._removed_names[appid] = host._display_name(appid)
+        except Exception as e:
+            log.debug("removed name capture(%s) failed: %s", appid, e)
+        try:
+            prefix = host._resolved_prefix(appid)
+            if prefix is not None:
+                host._removed_prefixes[appid] = str(prefix)
+        except Exception as e:
+            log.warning("prefix capture(%s) failed: %s", appid, e)
+        try:
+            cfgmod.game_file(appid).unlink(missing_ok=True)
+        except Exception as e:
+            errors.append(f"{appid}: {e}")
+        host._remove_all_shortcuts(appid)
+    host.refresh()
+    return "\n".join(errors)

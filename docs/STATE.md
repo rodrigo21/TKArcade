@@ -11,14 +11,17 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and sixty-eight batches. The latest: play
-  routing and the running lifecycle moved to `gui/launch_service.py`
-  (slots delegate; timers, running state and signals stay on the
-  model). Before it: prefix lifecycle, Wine tools/verbs and env
-  presets joined `gui/runtime_service.py` (the signal declarations
-  a move had swallowed are back on the model). Before it: runtime
-  archives and version management moved to `gui/runtime_service.py`
-  (slots delegate; `_WINE_VERSION_CACHE` moved with its only user).
+- Landed: one hundred and sixty-nine batches. The latest: library
+  editing (form maps, save, clone, reset, remove) moved to
+  `gui/library_service.py` (slots delegate; `validate_local_game`
+  moved with its callers). Before it: play routing and the running
+  lifecycle moved to `gui/launch_service.py` (slots delegate;
+  timers, running state and signals stay on the model). Before it:
+  prefix lifecycle, Wine tools/verbs and env presets joined
+  `gui/runtime_service.py` (the signal declarations a move had
+  swallowed are back on the model). Before it: runtime archives
+  and version management moved to `gui/runtime_service.py` (slots
+  delegate; `_WINE_VERSION_CACHE` moved with its only user).
   Before it: the artwork fetch/store/gallery actions moved to
   `gui/artwork_service.py` (slots delegate; the weak-icon threshold
   moved with its only user). Before it: metadata fetch/search/batch
@@ -71,9 +74,10 @@ commit; run `/handoff` only when stopping mid-task.
   `--changed` (236 passed) on the role-table batch and (290 passed)
   on the except-audit batch, and the coverage gate measured 81%
   locally (floor 78), and `--changed` (966 passed) on the artwork,
-  filter, metadata-service, artwork-service, runtime-service and
-  launch-service splits, and `--qml` (967 passed) on the prefix- and
-  launch-service batches; the 1.3.2 diff ran 964;
+  filter, metadata-service, artwork-service, runtime-service,
+  launch-service and library-service splits, and `--qml` (967
+  passed) on the prefix-, launch- and library-service batches; the
+  1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
