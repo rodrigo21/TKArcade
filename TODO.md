@@ -58,11 +58,6 @@ Post-1.0; no behaviour change.
   stdlib-first invariant.
 - [ ] **Type and coverage gates.** Add pyright/mypy incrementally and a
   coverage run with a floor, then tighten both as the split lands.
-- [ ] **Audit silent broad excepts.** The launch path's best-effort
-  `except Exception` is deliberate; review the GUI/backend silent
-  `except Exception: pass` sites and add at least `log.debug` where a
-  failure would otherwise be invisible.
-
 ## Profiles
 
 - [ ] **Default profile with Runtime/Graphics/Audio.** Named global

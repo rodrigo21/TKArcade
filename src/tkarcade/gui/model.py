@@ -3002,7 +3002,8 @@ class GameListModel(QAbstractTableModel):
         """Report the tool's exit so the dialog re-reads the log and errors."""
         try:
             code = proc.wait()
-        except Exception:
+        except Exception as e:
+            log.debug("verb tool wait failed: %s", e)
             code = 0
         try:
             self.verbToolClosed.emit("" if code == 0 else "failed", log_path if code else "")
@@ -3035,7 +3036,8 @@ class GameListModel(QAbstractTableModel):
             art = cfgmod.load(appid).artwork
             value = getattr(art, kind, "") if kind in artmod.MANUAL_KINDS else ""
             return str(value or "")
-        except Exception:
+        except Exception as e:
+            log.debug("artworkPath(%s) failed: %s", appid, e)
             return ""
 
     @Slot(str, str, str, result=str)
@@ -5553,15 +5555,15 @@ class GameListModel(QAbstractTableModel):
         try:
             if QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
                 return True
-        except Exception:
-            pass
+        except Exception as e:
+            log.debug("openPath desktop open failed: %s", e)
         xdg_open = shutil.which("xdg-open")
         if xdg_open:
             try:
                 subprocess.Popen([xdg_open, path])
                 return True
-            except Exception:
-                pass
+            except Exception as e:
+                log.warning("openPath(%s) failed: %s", path, e)
         return False
 
     @Slot(str, result=str)
@@ -5682,8 +5684,8 @@ class GameListModel(QAbstractTableModel):
             # Capture name and prefix while the config still exists.
             try:
                 self._removed_names[appid] = self._display_name(appid)
-            except Exception:
-                pass
+            except Exception as e:
+                log.debug("removed name capture(%s) failed: %s", appid, e)
             try:
                 prefix = self._resolved_prefix(appid)
                 if prefix is not None:
@@ -6100,8 +6102,8 @@ class GameListModel(QAbstractTableModel):
                 _date, fresh = rdmod.cached(appid)
                 if not fresh:
                     rdmod.refresh(appid)
-        except Exception:
-            pass
+        except Exception as e:
+            log.debug("release-date refresh(%s) failed: %s", appid, e)
         self._fetch_steam_art(target, api_key, provider)
 
     def _refresh_protondb(self, appid, target: str) -> None:
@@ -6110,8 +6112,8 @@ class GameListModel(QAbstractTableModel):
             _data, fresh = pdbmod.cached(appid, target)
             if not fresh:
                 pdbmod.refresh(appid, target)
-        except Exception:
-            pass
+        except Exception as e:
+            log.debug("protondb refresh(%s) failed: %s", appid, e)
 
     @Slot(str, str, str, str)
     def fetchMetadata(
@@ -7276,8 +7278,8 @@ class GameFilterModel(QSortFilterProxyModel):
         prefs.column_layout_version = cfgmod.COLUMN_LAYOUT_VERSION
         try:
             cfgmod.save_preferences(prefs)
-        except OSError:
-            pass
+        except OSError as e:
+            log.debug("save column layout failed: %s", e)
         return order, hidden
 
     def _view_columns(self) -> list[int]:
@@ -7296,7 +7298,8 @@ class GameFilterModel(QSortFilterProxyModel):
     def _save_columns(self) -> None:
         try:
             prefs = cfgmod.load_preferences()
-        except Exception:
+        except Exception as e:
+            log.debug("save columns: could not load preferences: %s", e)
             return
         prefs.column_order = ",".join(map(str, self._order))
         prefs.hidden_columns = ",".join(map(str, sorted(self._hidden)))
@@ -7304,8 +7307,8 @@ class GameFilterModel(QSortFilterProxyModel):
         prefs.column_layout_version = cfgmod.COLUMN_LAYOUT_VERSION
         try:
             cfgmod.save_preferences(prefs)
-        except OSError:
-            pass
+        except OSError as e:
+            log.debug("save columns failed: %s", e)
 
     def columnCount(self, parent: QModelIndex | None = None) -> int:
         if parent is not None and parent.isValid():
@@ -7592,8 +7595,8 @@ class GameFilterModel(QSortFilterProxyModel):
             prefs.tag_filter = list(self._tags)
             prefs.tag_match_any = self._tag_match_any
             cfgmod.save_preferences(prefs)
-        except OSError:
-            pass
+        except OSError as e:
+            log.debug("save tag state failed: %s", e)
 
     def setSourceModel(self, model):
         old = self.sourceModel()

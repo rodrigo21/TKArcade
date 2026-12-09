@@ -13,6 +13,7 @@ import contextlib
 import datetime
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -26,6 +27,8 @@ import zipfile
 from pathlib import Path
 
 from . import runtimes, xdg
+
+log = logging.getLogger("tkarcade.runtime_archives")
 
 #: kind -> (GitHub repo, preferred asset suffixes)
 LAYERS = {
@@ -440,11 +443,13 @@ def _protected_versions() -> dict[str, set[str]]:
         prefs = cfgmod.load_preferences()
         protected["dxvk"].add(prefs.dxvk_default)
         protected["vkd3d"].add(prefs.vkd3d_default)
-    except Exception:
-        pass
+    except Exception as e:
+        # Without the defaults the prune could delete the default build.
+        log.warning("protected versions: could not load preferences: %s", e)
     try:
         appids = cfgmod.list_appids()
-    except Exception:
+    except Exception as e:
+        log.warning("protected versions: could not list games: %s", e)
         appids = []
     for appid in appids:
         try:

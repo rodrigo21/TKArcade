@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import signal
 import sys
 from pathlib import Path
+
+log = logging.getLogger("tkarcade.kirigami")
 
 
 def qml_url(name: str = "main.qml") -> str:
@@ -105,8 +108,8 @@ def save_window_geometry(win) -> None:
         prefs.main_window_size = f"{max(640, width)}x{max(480, height)}"
     try:
         cfgmod.save_preferences(prefs)
-    except OSError:
-        pass
+    except OSError as e:
+        log.debug("save window geometry failed: %s", e)
 
 
 def single_instance(name: str | None = None):

@@ -11,13 +11,15 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and fifty-nine batches. The latest: the model
-  roles derive from one table (constants, names-by-id and the sort
-  list can no longer drift). Before it: per-game links (provider
-  pages append on download; manual rows editable in the Details
-  tab). Before it: the artwork provider list is one shared constant
-  instead of three literal copies. Before it: resetting an itch.io
-  game keeps its identity (the
+- Landed: one hundred and sixty batches. The latest: the silent-except
+  audit (write/worker/action failures now log at debug; probes, event
+  filters and the launch-path idiom keep their deliberate pass).
+  Before it: the model roles derive from one table (constants,
+  names-by-id and the sort list can no longer drift). Before it:
+  per-game links (provider pages append on download; manual rows
+  editable in the Details tab). Before it: the artwork provider list
+  is one shared constant instead of three literal copies. Before it:
+  resetting an itch.io game keeps its identity (the
   local-family guard missed `itch-` IDs). Before it: the library
   sidebar's itch.io origin filter stays selected (the filter whitelist
   dropped the key and fell back to All Games). Before it: Ctrl+F focuses
@@ -47,9 +49,9 @@ commit; run `/handoff` only when stopping mid-task.
   was dropped because the network probe is already cached.
 - Verified: the itch source-filter and reset-identity cases, the
   links cases and the role cases pass, with `scripts/check.sh
-  --changed` and `--qml` (967 passed each) on the links diff and
-  `--changed` (236 passed) on the role-table batch; the 1.3.2 diff
-  ran 964;
+  --changed` and `--qml` (967 passed each) on the links diff,
+  `--changed` (236 passed) on the role-table batch and (290 passed)
+  on the except-audit batch; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
