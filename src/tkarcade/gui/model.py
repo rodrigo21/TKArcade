@@ -464,66 +464,40 @@ def _popup_open(window) -> bool:
 class GameListModel(QAbstractTableModel):
     """Configured games for QML (id, name and source roles)."""
 
-    IdRole = Qt.ItemDataRole.UserRole + 1
-    NameRole = Qt.ItemDataRole.UserRole + 2
-    OriginRole = Qt.ItemDataRole.UserRole + 3
-    PlayedRole = Qt.ItemDataRole.UserRole + 4
-    TierRole = Qt.ItemDataRole.UserRole + 5
-    TierBgRole = Qt.ItemDataRole.UserRole + 6
-    TierFgRole = Qt.ItemDataRole.UserRole + 7
-    IconRole = Qt.ItemDataRole.UserRole + 8
-    PlayedSecsRole = Qt.ItemDataRole.UserRole + 9
-    PlayedTipRole = Qt.ItemDataRole.UserRole + 10
-    LastPlayedRole = Qt.ItemDataRole.UserRole + 11
-    LastSecsRole = Qt.ItemDataRole.UserRole + 12
-    PlatformRole = Qt.ItemDataRole.UserRole + 13
-    RuntimeRole = Qt.ItemDataRole.UserRole + 14
-    WineRole = Qt.ItemDataRole.UserRole + 15
-    InstallDirRole = Qt.ItemDataRole.UserRole + 16
-    CategoryRole = Qt.ItemDataRole.UserRole + 17
-    RunningRole = Qt.ItemDataRole.UserRole + 18
-    CoverRole = Qt.ItemDataRole.UserRole + 19
-    IssueLevelRole = Qt.ItemDataRole.UserRole + 20
-    IssuesTipRole = Qt.ItemDataRole.UserRole + 21
-    ReleaseDateRole = Qt.ItemDataRole.UserRole + 22
-    InstalledAtRole = Qt.ItemDataRole.UserRole + 23
-    StatusRole = Qt.ItemDataRole.UserRole + 24
-    StatusBgRole = Qt.ItemDataRole.UserRole + 25
-    StatusFgRole = Qt.ItemDataRole.UserRole + 26
-    TagsRole = Qt.ItemDataRole.UserRole + 27
-    BannerRole = Qt.ItemDataRole.UserRole + 28
-
-    ROLE_NAMES_BY_ID = {
-        IdRole: "gameId",
-        NameRole: "gameName",
-        OriginRole: "gameOrigin",
-        PlayedRole: "gamePlayed",
-        TierRole: "gameTier",
-        TierBgRole: "gameTierBg",
-        TierFgRole: "gameTierFg",
-        IconRole: "gameIcon",
-        PlayedSecsRole: "gamePlayedSecs",
-        PlayedTipRole: "gamePlayedTip",
-        LastPlayedRole: "gameLastPlayed",
-        LastSecsRole: "gameLastSecs",
-        PlatformRole: "gamePlatform",
-        RuntimeRole: "gameRuntime",
-        WineRole: "gameWine",
-        InstallDirRole: "gameInstallDir",
-        CategoryRole: "gameCategory",
-        RunningRole: "gameRunning",
-        CoverRole: "gameCover",
-        IssueLevelRole: "gameIssueLevel",
-        IssuesTipRole: "gameIssuesTip",
-        ReleaseDateRole: "gameReleaseDate",
-        InstalledAtRole: "gameInstalledAt",
-        StatusRole: "gameStatus",
-        StatusBgRole: "gameStatusBg",
-        StatusFgRole: "gameStatusFg",
-        TagsRole: "gameTags",
-        BannerRole: "gameBanner",
-    }
-    ROLE_NAMES = tuple(ROLE_NAMES_BY_ID.values())
+    # One table for the roles: (attribute, QML name) in UserRole order.
+    # The constants are generated right below the class; ROLE_NAMES_BY_ID
+    # and ROLE_NAMES derive from this same table, so the views cannot
+    # drift the way the old dual declaration once did.
+    _ROLE_TABLE = (
+        ("IdRole", "gameId"),
+        ("NameRole", "gameName"),
+        ("OriginRole", "gameOrigin"),
+        ("PlayedRole", "gamePlayed"),
+        ("TierRole", "gameTier"),
+        ("TierBgRole", "gameTierBg"),
+        ("TierFgRole", "gameTierFg"),
+        ("IconRole", "gameIcon"),
+        ("PlayedSecsRole", "gamePlayedSecs"),
+        ("PlayedTipRole", "gamePlayedTip"),
+        ("LastPlayedRole", "gameLastPlayed"),
+        ("LastSecsRole", "gameLastSecs"),
+        ("PlatformRole", "gamePlatform"),
+        ("RuntimeRole", "gameRuntime"),
+        ("WineRole", "gameWine"),
+        ("InstallDirRole", "gameInstallDir"),
+        ("CategoryRole", "gameCategory"),
+        ("RunningRole", "gameRunning"),
+        ("CoverRole", "gameCover"),
+        ("IssueLevelRole", "gameIssueLevel"),
+        ("IssuesTipRole", "gameIssuesTip"),
+        ("ReleaseDateRole", "gameReleaseDate"),
+        ("InstalledAtRole", "gameInstalledAt"),
+        ("StatusRole", "gameStatus"),
+        ("StatusBgRole", "gameStatusBg"),
+        ("StatusFgRole", "gameStatusFg"),
+        ("TagsRole", "gameTags"),
+        ("BannerRole", "gameBanner"),
+    )
 
     refreshed = Signal()
     browseFinished = Signal(str)
@@ -7170,6 +7144,15 @@ class GameListModel(QAbstractTableModel):
             if row[0] == appid:
                 return str(row[1])
         return str(appid or "")
+
+
+for _offset, (_attr, _role_name) in enumerate(GameListModel._ROLE_TABLE, start=1):
+    setattr(GameListModel, _attr, Qt.ItemDataRole.UserRole + _offset)
+GameListModel.ROLE_NAMES_BY_ID = {
+    getattr(GameListModel, _attr): _role_name for _attr, _role_name in GameListModel._ROLE_TABLE
+}
+GameListModel.ROLE_NAMES = tuple(_role_name for _attr, _role_name in GameListModel._ROLE_TABLE)
+del _offset, _attr, _role_name
 
 
 class GameFilterModel(QSortFilterProxyModel):

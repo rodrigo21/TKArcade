@@ -11,11 +11,13 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and fifty-eight batches. The latest: per-game
-  links (provider pages append on download; manual rows editable in
-  the Details tab). Before it: the artwork provider list is one
-  shared constant instead of three literal copies. Before it:
-  resetting an itch.io game keeps its identity (the
+- Landed: one hundred and fifty-nine batches. The latest: the model
+  roles derive from one table (constants, names-by-id and the sort
+  list can no longer drift). Before it: per-game links (provider
+  pages append on download; manual rows editable in the Details
+  tab). Before it: the artwork provider list is one shared constant
+  instead of three literal copies. Before it: resetting an itch.io
+  game keeps its identity (the
   local-family guard missed `itch-` IDs). Before it: the library
   sidebar's itch.io origin filter stays selected (the filter whitelist
   dropped the key and fell back to All Games). Before it: Ctrl+F focuses
@@ -43,9 +45,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the itch source-filter and reset-identity cases and the
-  links cases pass, with `scripts/check.sh --changed` and `--qml`
-  (967 passed each) on the links diff; the 1.3.2 diff ran 964;
+- Verified: the itch source-filter and reset-identity cases, the
+  links cases and the role cases pass, with `scripts/check.sh
+  --changed` and `--qml` (967 passed each) on the links diff and
+  `--changed` (236 passed) on the role-table batch; the 1.3.2 diff
+  ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
@@ -62,10 +66,8 @@ commit; run `/handoff` only when stopping mid-task.
   `TODO.md` item. Playnite is parked for 3.0, only if another operating
   system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
-  repository and is dropped. #19 (role constants): the `ROLE_NAMES`
-  drift was fixed; the single-table refactor is the TODO item. Tag
-  display polish is manual order only now, if use shows the need (chips
-  dropped, colors landed).
+  repository and is dropped. Tag display polish is manual order only
+  now, if use shows the need (chips dropped, colors landed).
 - The Proton default is a dialog preselection only: a Steam game
   launches with Steam's own compat choice, and the manager says so.
 - Process: the maintainer's rule (2026-11-06) is in `AGENTS.md` — no

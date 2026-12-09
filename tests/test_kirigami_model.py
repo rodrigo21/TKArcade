@@ -125,7 +125,7 @@ def _rows(model):
 
 
 def test_role_names_match_role_ids(qgui_app):
-    """ROLE_NAMES mirrors roleNames() in id order (one table until the refactor)."""
+    """ROLE_NAMES mirrors roleNames() in id order (both from the one table)."""
     from tkarcade.gui.model import GameListModel
 
     model = GameListModel()
