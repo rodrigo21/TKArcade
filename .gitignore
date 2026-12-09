@@ -34,3 +34,7 @@ packaging/arch/pyproject-appimage/*.tar.gz
 # AppImage build outputs
 packaging/appimage/dist/
 *.AppImage
+
+# Coverage reports
+.coverage
+htmlcov/

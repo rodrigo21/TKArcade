@@ -56,8 +56,10 @@ Post-1.0; no behaviour change.
   and keep the single-source key map intact if it ever lands.
   `launcher.py` stays whole too: stable launch path under the
   stdlib-first invariant.
-- [ ] **Type and coverage gates.** Add pyright/mypy incrementally and a
-  coverage run with a floor, then tighten both as the split lands.
+- [ ] **Type gate.** Add pyright/mypy incrementally, module by module,
+  and tighten it as the god-module split lands. The coverage floor CI
+  gate landed first (measured 81% on the hosted selection, floor 78 in
+  `checks.yml`); keep it a ratchet: raise it, never lower it.
 ## Profiles
 
 - [ ] **Default profile with Runtime/Graphics/Audio.** Named global
