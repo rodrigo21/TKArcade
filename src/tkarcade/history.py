@@ -1,5 +1,7 @@
 """Session history parsed from the global launcher.log (tolerant reader)."""
 
+# pyright: strict
+
 from __future__ import annotations
 
 import os
@@ -38,7 +40,7 @@ def parse_log(path: Path | str) -> list[Session]:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
     except Exception:
         return []
-    out = []
+    out: list[Session] = []
     for line in text.splitlines():
         match = _LINE_RE.match(line.strip())
         if not match:

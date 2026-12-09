@@ -7,6 +7,8 @@ adds no parser of its own. The import is lazy and every failure means
 launch. A build without the dependency simply shows no executable icon.
 """
 
+# pyright: strict
+
 from __future__ import annotations
 
 import logging
@@ -29,7 +31,7 @@ def icon_bytes(exe: str | Path | None) -> bytes | None:
     except OSError:
         return None
     try:
-        from icoextract import IconExtractor
+        from icoextract import IconExtractor  # pyright: ignore[reportMissingTypeStubs]  # untyped optional dep
     except Exception as e:  # optional dependency: no icon without it
         log.debug("exeicon: icoextract unavailable: %s", e)
         return None

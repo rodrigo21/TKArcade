@@ -1,5 +1,7 @@
 """XDG Base Directory helpers (stdlib only)."""
 
+# pyright: strict
+
 from __future__ import annotations
 
 import os

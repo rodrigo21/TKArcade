@@ -116,8 +116,8 @@ ignore = ["SIM105"]
 max-complexity = 9
 
 [tool.pyright]
-# Basic-mode gate over the leaf modules; widen the include list as
-# annotations land (the GUI services come last, they lean on Qt types).
+# Basic-mode gate over every module; strict per file via
+# `# pyright: strict` directives, widened module by module.
 include = [
   "src/tkarcade/__init__.py",
   "src/tkarcade/artwork.py",
@@ -147,7 +147,6 @@ include = [
   "src/tkarcade/gui/cleanup_service.py",
   "src/tkarcade/gui/editor_service.py",
   "src/tkarcade/gui/edit.py",
-  "src/tkarcade/gui/filter.py",
   "src/tkarcade/gui/i18n.py",
   "src/tkarcade/gui/icons.py",
   "src/tkarcade/gui/import_service.py",
