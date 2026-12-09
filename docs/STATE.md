@@ -11,14 +11,17 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and eighty-one batches. The latest:
-  `filter.py` and `model.py` join the pyright gate (role constants
-  declared for the checker, Qt override signatures widened to the
-  stubs, roleNames returning QByteArray per the Qt contract).
-  Before it: the pyright gate widened to 60 modules (graphics,
-  library_import, runtime_service and artwork_io join;
-  guards/casts keep runtime behaviour, one latent crash in the
-  prefix helper becomes an explicit None). Before it: the pyright
+- Landed: one hundred and eighty-two batches. The latest:
+  `test_kirigami_model.py` split into library/artwork/metadata/
+  settings files plus a helpers module (227 tests, check.sh maps
+  the glob). Before it: `filter.py` and `model.py` join the
+  pyright gate (role constants declared for the checker, Qt
+  override signatures widened to the stubs, roleNames returning
+  QByteArray per the Qt contract). Before it: the pyright gate
+  widened to 60 modules (graphics, library_import,
+  runtime_service and artwork_io join; guards/casts keep runtime
+  behaviour, one latent crash in the prefix helper becomes an
+  explicit None). Before it: the pyright
   gate widened to 56 modules (already-clean ones added as-is; thirteen annotation
   fixes across seven files; filter and model deferred). Before it:
   `launcher.py` joins the pyright gate (annotation fix, an assert
@@ -110,7 +113,8 @@ commit; run `/handoff` only when stopping mid-task.
   editor-service splits, and `--qml` (967 passed) on the prefix-,
   launch-, library-, settings-, store-, import-, status-,
   cleanup- and editor-service batches, and pyright reports 0 errors
-  on the widened leaf set (all 62 modules); the 1.3.2 diff ran 964;
+  on the widened leaf set (all 62 modules), and the split model
+  tests pass (227); the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
