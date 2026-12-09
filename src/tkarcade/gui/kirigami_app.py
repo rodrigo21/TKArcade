@@ -30,7 +30,8 @@ def build_engine(name: str = "main.qml"):
     from PySide6.QtCore import QUrl
     from PySide6.QtQml import QQmlApplicationEngine
 
-    from .model import GameFilterModel, GameListModel
+    from .filter import GameFilterModel
+    from .model import GameListModel
 
     engine = QQmlApplicationEngine()
     model = GameListModel(engine)

@@ -655,7 +655,8 @@ def test_model_play_reports_launch(qgui_app, xdg_env, monkeypatch):
 
 
 def test_proxy_sort_by_role(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for appid in ("b-game", "a-game"):
         cfg = C.GameConfig()
@@ -681,7 +682,8 @@ def test_proxy_sort_by_role(qgui_app, xdg_env):
 
 def test_sort_persists_across_models(qgui_app, xdg_env):
     """Sort role and direction are restored with the library view."""
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for appid in ("b-game", "a-game"):
         cfg = C.GameConfig()
@@ -707,7 +709,8 @@ def test_sort_persists_across_models(qgui_app, xdg_env):
 
 
 def test_filter_model_source_and_text(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for appid, name in (
         ("steam-213", ""),
@@ -746,7 +749,8 @@ def test_filter_model_source_and_text(qgui_app, xdg_env):
 
 def test_tags_store_and_filter(qgui_app, xdg_env):
     """Tags join the global store and the filter matches all selected."""
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for appid, tags in (
         ("local-coop", ["Co-op", "Completed"]),
@@ -811,7 +815,8 @@ def test_tags_store_and_filter(qgui_app, xdg_env):
 
 def test_tag_filter_counts_follow_the_selection(qgui_app, xdg_env):
     """Per-tag counts narrow with the filters, in both match modes."""
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     games = (
         ("local-a", "Alpha", ["Action", "RPG"], ["Genre"]),
@@ -1019,7 +1024,8 @@ def test_open_protondb_handoff(qgui_app, xdg_env, monkeypatch):
 
 
 def test_played_tip_role(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -1458,7 +1464,8 @@ def test_clear_history_removes_log_lines(qgui_app, xdg_env):
 
 
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     source = GameListModel()
     proxy = GameFilterModel()
@@ -1477,7 +1484,8 @@ def test_column_prefs_roundtrip(qgui_app, xdg_env):
 
 
 def test_column_width_autofit_persists(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     proxy = _filtered(qgui_app)
     assert proxy.columnWidth(1) == 0
@@ -1525,7 +1533,8 @@ def test_role_id_maps_names(qgui_app, xdg_env):
 
 def test_row_data_roundtrip(qgui_app, xdg_env):
     from tkarcade import config as C
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -1733,7 +1742,8 @@ def test_steam_status_probe_runs_in_the_background(qgui_app, xdg_env, monkeypatc
 
 
 def test_metadata_suffix_and_name_split(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -1766,7 +1776,8 @@ def test_metadata_suffix_and_name_split(qgui_app, xdg_env):
 
 
 def test_metadata_fields_and_status_role(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -2731,7 +2742,8 @@ def test_category_rename_merge_and_delete_count(qgui_app, xdg_env):
 
 
 def test_library_columns_roles(qgui_app, xdg_env):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -2773,7 +2785,8 @@ def test_tags_column_display_and_sort(qgui_app, xdg_env):
         cfg.metadata.tags = tags
         C.save(cfg)
 
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     proxy = GameFilterModel()
     proxy.setSourceModel(GameListModel())
@@ -4260,7 +4273,8 @@ def test_prefix_name_state_exact(qgui_app, xdg_env, tmp_path):
 
 
 def _filtered(qgui_app, appids=("steam-213", "local-doom")):
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for appid in appids:
         cfg = C.GameConfig()
@@ -4332,7 +4346,8 @@ def test_proxy_columns_reset_pre_defaults_layout_once(qgui_app, xdg_env):
     prefs.column_order = "0,1,2,3,4,5,6,7,8,9,10,11,12"
     prefs.hidden_columns = "2,9"
     C.save_preferences(prefs)  # no column_layout_version: pre-defaults
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     proxy = GameFilterModel()
     proxy.setSourceModel(GameListModel())
@@ -4360,7 +4375,8 @@ def test_proxy_columns_append_new_column_once(qgui_app, xdg_env):
     prefs.column_widths = "1=210,6=130"
     prefs.column_layout_version = C.COLUMN_LAYOUT_VERSION - 1
     C.save_preferences(prefs)
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     proxy = GameFilterModel()
     proxy.setSourceModel(GameListModel())
@@ -6547,7 +6563,8 @@ def test_category_slots_reuse_the_refresh_pass(qgui_app, xdg_env, monkeypatch):
 
 def test_indexof_maps_through_the_source_rows(qgui_app, xdg_env):
     """Selection lookups follow the proxy order without a table scan."""
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
 
     for name in ("Alpha", "Beta", "Gamma"):
         cfg = C.GameConfig()

@@ -91,8 +91,9 @@ def test_main_qml_loads_with_model(qgui_app, xdg_env):
     from PySide6.QtQuick import QQuickItem
 
     from tkarcade import config as C
+    from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.kirigami_app import qml_url
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "local-doom"
@@ -288,8 +289,9 @@ def test_list_row_double_click_plays(qgui_app, xdg_env, monkeypatch):
     from PySide6.QtTest import QTest
 
     from tkarcade import config as C
+    from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.kirigami_app import qml_url
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.model import GameListModel
 
     cfg = C.GameConfig()
     cfg.general.appid = "steam-77"
@@ -532,8 +534,9 @@ def test_header_sort_toggles_indicator_and_order(qgui_app, xdg_env):
     from PySide6.QtQuick import QQuickItem, QQuickWindow
 
     from tkarcade import config as C
+    from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.kirigami_app import qml_url
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.model import GameListModel
 
     for appid in ("b-game", "a-game"):
         cfg = C.GameConfig()
@@ -954,8 +957,9 @@ def _load_main(qgui_app, engine_out=None):
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickItem, QQuickWindow
 
+    from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.kirigami_app import qml_url
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.model import GameListModel
 
     # Stragglers from previous tests (separate top-level windows outlive
     # their main window by a few event rounds): close them so title
@@ -11602,8 +11606,9 @@ def _load_editor(
     from PySide6.QtCore import QUrl
     from PySide6.QtQml import QQmlApplicationEngine
 
+    from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.kirigami_app import qml_url
-    from tkarcade.gui.model import GameFilterModel, GameListModel
+    from tkarcade.gui.model import GameListModel
 
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
