@@ -2590,7 +2590,7 @@ def test_tray_action_dispatch(qgui_app, xdg_env, monkeypatch):
     played = []
     monkeypatch.setattr(model, "play", lambda appid: played.append(appid) or True)
     ran = []
-    model._tray_actions = {"prefs": lambda: ran.append("prefs")}
+    model.tray_actions = {"prefs": lambda: ran.append("prefs")}
     assert model.trayDefaultsAvailable() is False
     model.trayAction("prefs")
     model.trayAction("play:local-doom")
@@ -2598,7 +2598,7 @@ def test_tray_action_dispatch(qgui_app, xdg_env, monkeypatch):
     model.trayAction("nope")
     assert ran == ["prefs"]
     assert played == ["local-doom"]
-    model._tray_actions["defaults"] = lambda: None
+    model.tray_actions["defaults"] = lambda: None
     assert model.trayDefaultsAvailable() is True
 
 

@@ -1,3 +1,4 @@
+# pyright: strict
 """Kirigami GUI entry point (kirigami branch spike)."""
 
 from __future__ import annotations
@@ -7,6 +8,18 @@ import os
 import signal
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from PySide6.QtCore import QObject
+    from PySide6.QtGui import QWindow
+    from PySide6.QtNetwork import QLocalServer, QLocalSocket
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from .filter import GameFilterModel
+    from .model import GameListModel
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -18,7 +31,9 @@ def qml_url(name: str = "main.qml") -> str:
     return QUrl.fromLocalFile(str(Path(__file__).parent / "qml" / name)).toString()
 
 
-def build_engine(name: str = "main.qml"):
+def build_engine(
+    name: str = "main.qml",
+) -> tuple[QQmlApplicationEngine, GameListModel, GameFilterModel]:
     """A QML engine with the model context wired in, the document loaded.
 
     Shared by the shell and the standalone editor (gui/edit.py). Models
@@ -64,7 +79,7 @@ def saved_size() -> tuple[int, int]:
         return DEFAULT_SIZE
 
 
-def apply_window_geometry(win) -> None:
+def apply_window_geometry(win: QWindow) -> None:
     """1280x720 (or the saved size), maximized when last closed so."""
     from PySide6.QtCore import QTimer
 
@@ -81,12 +96,16 @@ def apply_window_geometry(win) -> None:
     timer = QTimer(win)
     timer.setSingleShot(True)
     timer.setInterval(500)
+
+    def _on_resize(_value: int) -> None:
+        timer.start()
+
     timer.timeout.connect(lambda: save_window_geometry(win))
-    win.widthChanged.connect(lambda _w: timer.start())
-    win.heightChanged.connect(lambda _h: timer.start())
+    win.widthChanged.connect(_on_resize)
+    win.heightChanged.connect(_on_resize)
 
 
-def save_window_geometry(win) -> None:
+def save_window_geometry(win: QWindow) -> None:
     """Persist size/maximized state (best effort, never raises)."""
     from PySide6.QtGui import QWindow
 
@@ -113,7 +132,7 @@ def save_window_geometry(win) -> None:
         log.debug("save window geometry failed: %s", e)
 
 
-def single_instance(name: str | None = None):
+def single_instance(name: str | None = None) -> QLocalServer | None:
     """Ensure a single GUI instance. Returns the server, or None in followers.
 
     A follower pings the primary (which shows its window) and the caller
@@ -145,12 +164,12 @@ def single_instance(name: str | None = None):
     )
 
 
-def show_requested(server, window) -> None:
+def show_requested(server: QLocalServer, window: QWindow) -> None:
     """Drain show requests from follower instances and raise the window."""
     from PySide6.QtCore import Qt
 
     while server.hasPendingConnections():
-        sock = server.nextPendingConnection()
+        sock = cast("QLocalSocket | None", server.nextPendingConnection())
         if sock is None:
             continue
         if sock.waitForReadyRead(500):
@@ -210,7 +229,9 @@ def _debug_geometry() -> None:
         )
 
 
-def _tray_action(log, name: str, action):
+def _tray_action(
+    log: logging.Logger, name: str, action: Callable[[], object]
+) -> Callable[[], None]:
     """Wrap a tray callback so a failure only logs and never takes the shell down."""
 
     def run() -> None:
@@ -222,7 +243,7 @@ def _tray_action(log, name: str, action):
     return run
 
 
-def _tray_callbacks(root, log) -> dict:
+def _tray_callbacks(root: QWindow, log: logging.Logger) -> dict[str, Callable[[], None]]:
     """Callbacks the native tray menu entries trigger (gui/tray.py)."""
     from PySide6.QtCore import QObject
 
@@ -232,17 +253,17 @@ def _tray_callbacks(root, log) -> dict:
             root.requestActivate()
 
     def open_prefs() -> None:
-        dlg = root.findChild(QObject, "prefsDialog")
+        dlg = cast("Any", root.findChild(QObject, "prefsDialog"))
         dlg.load()
         dlg.open()
 
     def open_about() -> None:
-        root.findChild(QObject, "aboutDialog").open()
+        cast("Any", root.findChild(QObject, "aboutDialog")).open()
 
     def open_defaults() -> None:
         # Same path as the hamburger entry: sets the transient parent so the
         # editor is centered on the main window.
-        root.findChild(QObject, "gamesPage").openDefaultsSettings()
+        cast("Any", root.findChild(QObject, "gamesPage")).openDefaultsSettings()
 
     return {
         "toggle": _tray_action(log, "toggle", toggle_visible),
@@ -264,14 +285,14 @@ def parse_open_request(spec: str) -> tuple[str, str]:
     return surface.strip().lower(), arg.strip()
 
 
-def _child(root, name: str):
+def _child(root: QObject, name: str) -> Any:
     """A QML object by `objectName`, looked up the way the tray does it."""
     from PySide6.QtCore import QObject
 
     return root.findChild(QObject, name)
 
 
-def _open_settings(root, appid: str) -> None:
+def _open_settings(root: QObject, appid: str) -> None:
     page = _child(root, "gamesPage")
     if appid:
         page.openGameSettings(appid)
@@ -280,20 +301,20 @@ def _open_settings(root, appid: str) -> None:
         page.openSettingsForSelection()
 
 
-def _open_artwork(root, appid: str) -> None:
+def _open_artwork(root: QObject, appid: str) -> None:
     _open_settings(root, appid)
     # The art controls live in the Search Data window now: open it on its
     # Artwork tab instead of a settings tab that no longer exists.
     _child(root, "gameSettings").openSearchDataArtwork()
 
 
-def _open_prefs(root) -> None:
+def _open_prefs(root: QObject) -> None:
     dlg = _child(root, "prefsDialog")
     dlg.load()
     dlg.open()
 
 
-def _surface_handlers(root) -> dict:
+def _surface_handlers(root: QObject) -> dict[str, Callable[[str], object]]:
     """One callable per `TKARCADE_OPEN` surface, mirroring the menu paths."""
     return {
         "settings": lambda arg: _open_settings(root, arg),
@@ -306,7 +327,7 @@ def _surface_handlers(root) -> dict:
     }
 
 
-def open_surface(root, log, spec: str) -> bool:
+def open_surface(root: QObject, log: logging.Logger, spec: str) -> bool:
     """Open the dialog named by a `TKARCADE_OPEN` value.
 
     Diagnostic only (docs/runbooks/real-display-checks.md): it saves hunting
@@ -387,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
     if not engine.rootObjects():
         print("tkarcade: could not load the Kirigami interface", file=sys.stderr)
         return 1
-    root = engine.rootObjects()[0]
+    root = cast("QWindow", engine.rootObjects()[0])
     model.watchQuitKeys(root)
     server.newConnection.connect(lambda: show_requested(server, root))
 
@@ -397,12 +418,12 @@ def main(argv: list[str] | None = None) -> int:
     # Same as Ctrl+Q: quits without going through onClosing, so
     # Close-to-tray can never swallow the tray quit.
     actions["quit"] = app.quit
-    model._tray_actions = actions
+    model.tray_actions = actions
 
     from .tray import TrayController
 
     tray = TrayController(model)
-    model._tray_refresher = tray.apply
+    model.tray_refresher = tray.apply
     model.setTrayActive(tray.apply())
     apply_window_geometry(root)
     open_request = os.environ.get("TKARCADE_OPEN", "").strip()

@@ -345,8 +345,8 @@ class GameListModel(QAbstractTableModel):
         self._tag_counts: dict[str, int] = {}
         self._steam_detected = 0
         self._tray_active = False
-        self._tray_refresher: Callable[[], bool] | None = None
-        self._tray_actions: dict = {}
+        self.tray_refresher: Callable[[], bool] | None = None
+        self.tray_actions: dict = {}
         self._quit_filter = _QuitFilter()
         self._dialog_key_filter = _DialogKeyFilter()
         # Last Steam launch-options probe: (appid, status, detail). The
@@ -2907,7 +2907,7 @@ class GameListModel(QAbstractTableModel):
     @Slot(result=bool)
     def trayDefaultsAvailable(self) -> bool:
         """Whether a Global Defaults entry was registered (tray menu)."""
-        return "defaults" in self._tray_actions
+        return "defaults" in self.tray_actions
 
     @Slot(str)
     def trayAction(self, name: str) -> None:
@@ -2916,7 +2916,7 @@ class GameListModel(QAbstractTableModel):
         if action.startswith("play:"):
             self.play(action[len("play:") :])
             return
-        handler = self._tray_actions.get(action)
+        handler = self.tray_actions.get(action)
         if handler is None:
             return
         try:
@@ -2925,7 +2925,7 @@ class GameListModel(QAbstractTableModel):
             log.warning("tray action %s failed: %s", action, e)
 
     @Slot(QObject)
-    def watchQuitKeys(self, window) -> None:
+    def watchQuitKeys(self, window: QObject) -> None:
         """Install the Ctrl+Q filter on a top-level window (best effort)."""
         try:
             if window is not None:
@@ -2934,7 +2934,7 @@ class GameListModel(QAbstractTableModel):
             log.warning("watchQuitKeys failed: %s", e)
 
     @Slot(QObject)
-    def watchDialogKeys(self, window) -> None:
+    def watchDialogKeys(self, window: QObject) -> None:
         """Ctrl+Q, Escape-to-cancel and Enter-to-accept on a dialog window.
 
         `watchQuitKeys` stays for the main window: Escape must never close

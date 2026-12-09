@@ -205,7 +205,7 @@ def test_save_prefs_refreshes_tray(qgui_app, xdg_env):
         calls.append(True)
         return True
 
-    model._tray_refresher = fake_apply
+    model.tray_refresher = fake_apply
     assert model.savePrefs({"trayEnable": True, "closeToTray": True}) is True
     assert calls == [True]
     # The refresher result must reach the model: tray-gated slots flip on.

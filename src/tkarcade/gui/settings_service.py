@@ -300,7 +300,7 @@ def save_prefs(host, values) -> bool:
     except Exception as e:
         log.warning("savePrefs failed: %s", e)
         return False
-    refresher = host._tray_refresher
+    refresher = host.tray_refresher
     if callable(refresher):
         try:
             host.setTrayActive(bool(refresher()))

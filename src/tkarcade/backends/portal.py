@@ -1,3 +1,4 @@
+# pyright: strict
 """Native file picker via xdg-desktop-portal (one per desktop, no QtWidgets).
 
 Uses the desktop's own file dialog (portal-kde, portal-gtk, ...) over
@@ -11,7 +12,11 @@ import logging
 import os
 import random
 import time
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import unquote, urlparse
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 log = logging.getLogger("tkarcade.portal")
 
@@ -19,15 +24,19 @@ _DESKTOP = ("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
 _REQUEST_IFACE = "org.freedesktop.portal.Request"
 
 
-def _unwrap(value):
+def _unwrap(value: object) -> Any:
     """Unwrap a jeepney variant (sig, value) pair, else pass through."""
-    if isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], str):
-        return value[1]
-    return value
+    if not isinstance(value, tuple):
+        return value
+    items: list[object] = list(cast("tuple[object, ...]", value))
+    if len(items) == 2 and isinstance(items[0], str):
+        return items[1]
+    return cast("Any", value)
 
 
-def _file_from_uris(uris) -> str:
-    for uri in uris or []:
+def _file_from_uris(uris: object) -> str:
+    items: list[object] = cast("list[object]", uris) if isinstance(uris, list) else []
+    for uri in items:
         parsed = urlparse(str(uri))
         if parsed.scheme == "file" and parsed.path:
             return unquote(parsed.path)
@@ -39,10 +48,10 @@ def pick_file(
     accept_label: str = "Open",
     timeout: float = 600.0,
     start_dir: str = "",
-    _open=None,
+    _open: Callable[..., Any] | None = None,
 ) -> str:
     """Show the desktop-native file dialog. Returns a path, or ''."""
-    options = {}
+    options: dict[str, object] = {}
     if start_dir:
         options["current_folder"] = ("ay", os.fsencode(start_dir))
     return _run_pick("OpenFile", title, accept_label, options, timeout, _open)
@@ -52,7 +61,7 @@ def pick_dir(
     title: str = "Pick a folder",
     accept_label: str = "Select",
     timeout: float = 600.0,
-    _open=None,
+    _open: Callable[..., Any] | None = None,
 ) -> str:
     """Show the desktop-native folder dialog. Returns a path, or ''."""
     return _run_pick("OpenFile", title, accept_label, {"directory": ("b", True)}, timeout, _open)
@@ -63,17 +72,24 @@ def pick_save_file(
     accept_label: str = "Save",
     filename: str = "",
     timeout: float = 600.0,
-    _open=None,
+    _open: Callable[..., Any] | None = None,
 ) -> str:
     """Show the desktop-native save dialog. Returns a path, or ''."""
-    extra = {"current_name": ("s", filename)} if filename else {}
+    extra: dict[str, object] = {"current_name": ("s", filename)} if filename else {}
     return _run_pick("SaveFile", title, accept_label, extra, timeout, _open)
 
 
-def _run_pick(method, title, accept_label, extra_options, timeout, _open) -> str:
-    from jeepney.io.blocking import open_dbus_connection
+def _run_pick(
+    method: str,
+    title: str,
+    accept_label: str,
+    extra_options: dict[str, object],
+    timeout: float,
+    _open: Callable[..., Any] | None,
+) -> str:
+    from jeepney.io.blocking import open_dbus_connection  # pyright: ignore[reportMissingTypeStubs]
 
-    opener = _open or open_dbus_connection
+    opener: Callable[..., Any] = _open or cast("Callable[..., Any]", open_dbus_connection)
     try:
         conn = opener()
     except Exception as e:
@@ -91,7 +107,7 @@ def _run_pick(method, title, accept_label, extra_options, timeout, _open) -> str
             pass
 
 
-def _unique_bus_name(conn, bus, new_method_call) -> str:
+def _unique_bus_name(conn: Any, bus: Any, new_method_call: Callable[..., Any]) -> str:
     """The connection's unique name (asking the bus for it when absent)."""
     # open_dbus_connection already said Hello: the name is on the conn.
     unique = (getattr(conn, "unique_name", "") or "").lstrip(":").replace(".", "_")
@@ -102,7 +118,15 @@ def _unique_bus_name(conn, bus, new_method_call) -> str:
     return (hello.body[0] if hello.body else "").lstrip(":").replace(".", "_")
 
 
-def _request_handle(conn, portal, method, title, options, new_method_call, message_type) -> str:
+def _request_handle(
+    conn: Any,
+    portal: Any,
+    method: str,
+    title: str,
+    options: dict[str, object],
+    new_method_call: Callable[..., Any],
+    message_type: Any,
+) -> str:
     """Send the FileChooser call; return its request handle ("" on error)."""
     reply = conn.send_and_get_reply(
         new_method_call(portal, method, "ssa{sv}", ("", title, options)),
@@ -118,7 +142,7 @@ def _request_handle(conn, portal, method, title, options, new_method_call, messa
     return handle
 
 
-def _await_response(conn, req_path, timeout, message_type) -> str:
+def _await_response(conn: Any, req_path: str, timeout: float, message_type: Any) -> str:
     """Wait for the portal Response signal; return the picked path or ""."""
     deadline = time.monotonic() + max(timeout, 1.0)
     while True:
@@ -135,14 +159,27 @@ def _await_response(conn, req_path, timeout, message_type) -> str:
             and fields.get(3, "") == "Response"
             and msg.body
         ):
-            response, results = msg.body[0], msg.body[1] if len(msg.body) > 1 else {}
+            response = msg.body[0]
+            results_obj: object = msg.body[1] if len(msg.body) > 1 else {}
+            results = (
+                cast("dict[str, object]", results_obj) if isinstance(results_obj, dict) else {}
+            )
             if int(response) != 0:
                 return ""  # user cancelled (or portal gave up)
             return _file_from_uris(_unwrap(results.get("uris")))
 
 
-def _pick_via(conn, method, title, accept_label, extra_options, timeout) -> str:
-    from jeepney import DBusAddress, MessageType, new_method_call
+def _pick_via(
+    conn: Any,
+    method: str,
+    title: str,
+    accept_label: str,
+    extra_options: dict[str, object],
+    timeout: float,
+) -> str:
+    from jeepney import DBusAddress, MessageType, new_method_call  # pyright: ignore[reportMissingTypeStubs,reportUnknownVariableType]
+
+    new_method_call: Callable[..., Any] = new_method_call  # pyright: ignore[reportUnknownVariableType]
 
     bus = DBusAddress("/org/freedesktop/DBus", "org.freedesktop.DBus", "org.freedesktop.DBus")
     unique = _unique_bus_name(conn, bus, new_method_call)
@@ -158,7 +195,7 @@ def _pick_via(conn, method, title, accept_label, extra_options, timeout) -> str:
     # the FileChooser interface of the same object (wrong interface yields
     # a D-Bus error whose text must never be mistaken for a handle).
     portal = DBusAddress(_DESKTOP[1], _DESKTOP[0], "org.freedesktop.portal.FileChooser")
-    options = {
+    options: dict[str, object] = {
         "handle_token": ("s", token),
         "accept_label": ("s", accept_label),
         "modal": ("b", True),
