@@ -45,17 +45,6 @@ Next release, only when the maintainer opens the subject:
 
 Post-1.0; no behaviour change.
 
-- [ ] **Split the god modules.** `gui/model.py` (~7.9k lines, 475
-  functions) and `artwork.py` (~2.2k) hold several domains each: split
-  the GUI model into library, metadata, artwork, runtime and
-  preferences services, and artwork by function group, without
-  changing the public slots. `config.py` (~2.9k) stays whole by
-  decision (2026-12-09): `SECTION_KEYS` plus the `asdict` roundtrip
-  give it one coherent load/save path, so a split costs coherence for
-  little gain; revisit only if a config change starts hurting there,
-  and keep the single-source key map intact if it ever lands.
-  `launcher.py` stays whole too: stable launch path under the
-  stdlib-first invariant.
 - [ ] **Type gate.** Add pyright/mypy incrementally, module by module,
   and tighten it as the god-module split lands. The coverage floor CI
   gate landed first (measured 81% on the hosted selection, floor 78 in

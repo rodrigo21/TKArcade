@@ -11,7 +11,10 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and seventy-four batches. The latest:
+- Landed: one hundred and seventy-five batches. The latest: the
+  game-dialog backend (file pickers, form load, name suggestion)
+  moved to `gui/editor_service.py`, closing the god-module split
+  (model.py keeps the table core and the delegates). Before it:
   shortcuts and leftover cleanup moved to `gui/cleanup_service.py`
   (slots delegate). Before it: status probes and play statistics
   moved to `gui/status_service.py` (slots delegate; caches and
@@ -86,10 +89,10 @@ commit; run `/handoff` only when stopping mid-task.
   locally (floor 78), and `--changed` (966 passed) on the artwork,
   filter, metadata-service, artwork-service, runtime-service,
   launch-service, library-service, settings-service, store-service,
-  import-service, status-service and cleanup-service splits, and
-  `--qml` (967 passed) on the prefix-, launch-, library-, settings-,
-  store-, import-, status- and cleanup-service batches; the 1.3.2
-  diff ran 964;
+  import-service, status-service, cleanup-service and
+  editor-service splits, and `--qml` (967 passed) on the prefix-,
+  launch-, library-, settings-, store-, import-, status-,
+  cleanup- and editor-service batches; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

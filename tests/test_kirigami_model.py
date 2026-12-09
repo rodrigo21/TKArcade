@@ -473,7 +473,7 @@ def test_steam_tools_are_not_games(qgui_app, xdg_env, monkeypatch, tmp_path):
 
 def test_suggest_game_name_from_executable(qgui_app, xdg_env, tmp_path):
     """A picked executable yields a clean name, folders for wrappers."""
-    from tkarcade.gui.model import suggest_game_name
+    from tkarcade.gui.editor_service import suggest_name_from_path as suggest_game_name
 
     assert suggest_game_name("") == ""
     assert suggest_game_name("/usr/bin/doom") == "doom"
