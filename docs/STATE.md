@@ -13,7 +13,7 @@ commit; run `/handoff` only when stopping mid-task.
   `v1.3.0` keep their releases.
 - Landed: one hundred and fifty-four batches. The latest: Ctrl+F focuses
   the library filter again, an itch installer whose receipt lists only
-  an archive finds the extracted executable (Archive Game),
+  an archive finds the extracted executable,
   and `itch-bin` is an optional Arch dependency. Before it: the pt_BR
   catalog is recompiled, the wrapper line and About text are translated,
   and the display-check profile seeds real artwork in the cache. The
@@ -39,17 +39,17 @@ commit; run `/handoff` only when stopping mid-task.
 - Verified: `scripts/check.sh --qml` (964 passed) on the 1.3.2 diff;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
-  itch reader resolves `Archive Game` to its Unity exe with the
-  Wine runtime, and the maintainer confirmed that row and Ctrl+F on the
-  real display. The remaining interactive display items (tray
+  itch reader resolves an archive-only installer to its Unity exe with
+  the Wine runtime, and the maintainer confirmed that row and Ctrl+F on
+  the real display. The remaining interactive display items (tray
   placement, drag/resize, audio, blur, VNDB release, long combos, views
   and memory) are still owed. Ruff and formatting clean. Venv refreshed
   after the merge and release. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
 - Next: finish the remaining interactive runbook items (tray placement,
   drag/resize, audio, blur, VNDB release, long combos, views and memory).
-  The Archive Game Add Game row and Ctrl+F were confirmed on the
-  real display. The Default carrying Runtime/Graphics/Audio stays a
+  The archive-only Add Game row and Ctrl+F were confirmed on the real
+  display. The Default carrying Runtime/Graphics/Audio stays a
   `TODO.md` item. Playnite is parked for 3.0, only if another operating
   system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

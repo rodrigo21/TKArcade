@@ -10,9 +10,8 @@ Breaking config changes are called out explicitly under `Changed`.
   duplicated Kirigami's `SearchField` `StandardKey.Find` and made the
   sequence ambiguous.
 - An itch.io installer whose receipt lists only the downloaded archive
-  (the Archive Game case) now finds the extracted Windows
-  executable by scanning the install folder, while ignoring Unity crash
-  handlers and installers.
+  now finds the extracted Windows executable by scanning the install
+  folder, while ignoring Unity crash handlers and installers.
 
 ### Changed
 - The Arch packages list `itch-bin` as an optional dependency for the
