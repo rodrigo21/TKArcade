@@ -61,14 +61,14 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.1.0 is installed (it replaced
-  1.0.0; no `tkarcade-git` package). The 1.3.1 builds sit in
-  `/home/rodrigo/Curioso/Packages/makepkg/Packages` (`tkarcade`
-  `1.3.1-1` and `tkarcade-git` `1.3.1.r0.g140ed20-1`), not installed.
-  The v1.3.1 AppImage is `packaging/appimage/dist/TKArcade-1.3.1.AppImage`
-  (the 1.3.0 local bundle was replaced; its asset stays on GitHub). The
-  v1.3.1 GitHub release is public with the package
-  (`tkarcade-1.3.1-1-any.pkg.tar.zst`) and the AppImage.
+- Local: the stable package `tkarcade` 1.3.1 is installed (it replaced
+  1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The 1.3.1 build
+  artifacts sit in `/home/rodrigo/Curioso/Packages/makepkg/Packages`,
+  with the installed `tkarcade-1.3.1-1` and the uninstalled
+  `tkarcade-git-1.3.1.r0.g140ed20-1`. The v1.3.1 AppImage is
+  `packaging/appimage/dist/TKArcade-1.3.1.AppImage`; the v1.3.1 GitHub
+  release is public with the package (`tkarcade-1.3.1-1-any.pkg.tar.zst`)
+  and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
