@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from tkarcade import config as C
+from tkarcade import runtime_archives as archivesmod
 
 
 def test_steam_metadata_fills_only_empty_and_unlocked(qgui_app, xdg_env):
@@ -1227,7 +1228,7 @@ def test_download_latest_graphics_runs_worker(qgui_app, xdg_env, monkeypatch):
 
     monkeypatch.setattr(M.threading, "Thread", FakeThread)
     monkeypatch.setattr(
-        M.archivesmod,
+        archivesmod,
         "download_latest",
         lambda kind, progress=None, repo="": (progress("Halfway."), "")[1],
     )
@@ -1262,7 +1263,7 @@ def test_download_latest_reports_helper_errors(qgui_app, xdg_env, monkeypatch):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(M.threading, "Thread", FakeThread)
-    monkeypatch.setattr(M.archivesmod, "download_latest", fail)
+    monkeypatch.setattr(archivesmod, "download_latest", fail)
     model = M.GameListModel()
     finished: list[tuple[str, str]] = []
     changed: list[bool] = []
@@ -1289,7 +1290,7 @@ def test_graphics_state_extracts_pending_archives(qgui_app, xdg_env, monkeypatch
     cache.mkdir(parents=True)
     (cache / "dxvk-2.7.1.tar.gz").write_bytes(b"x")
     monkeypatch.setattr(M.threading, "Thread", FakeThread)
-    monkeypatch.setattr(M.archivesmod, "sync_archives", lambda progress=None: ["dxvk-2.7.1"])
+    monkeypatch.setattr(archivesmod, "sync_archives", lambda progress=None: ["dxvk-2.7.1"])
     model = M.GameListModel()
     changed: list[bool] = []
     model.archivesChanged.connect(lambda: changed.append(True))
@@ -6161,7 +6162,7 @@ def test_fetch_runtime_releases_emits_rows(qgui_app, xdg_env, monkeypatch):
 
     _fake_threads(monkeypatch)
     monkeypatch.setattr(
-        M.archivesmod,
+        archivesmod,
         "releases",
         lambda kind, opener=None, repo="": [
             {
@@ -6193,9 +6194,9 @@ def test_fetch_runtime_releases_reports_api_errors(qgui_app, xdg_env, monkeypatc
     _fake_threads(monkeypatch)
 
     def fail(kind, opener=None, repo=""):
-        raise M.archivesmod.ArchiveError("HTTP 403")
+        raise archivesmod.ArchiveError("HTTP 403")
 
-    monkeypatch.setattr(M.archivesmod, "releases", fail)
+    monkeypatch.setattr(archivesmod, "releases", fail)
     model = M.GameListModel()
     rows: list = []
     errors: list[str] = []
@@ -6216,7 +6217,7 @@ def test_install_runtime_release_passes_the_asset(qgui_app, xdg_env, monkeypatch
         seen.append((kind, dict(asset), repo))
         return ""
 
-    monkeypatch.setattr(M.archivesmod, "download_release", install)
+    monkeypatch.setattr(archivesmod, "download_release", install)
     model = M.GameListModel()
     finished: list[tuple[str, str]] = []
     changed: list[bool] = []
@@ -6242,7 +6243,7 @@ def test_install_runtime_from_url_rejects_an_empty_url(qgui_app, xdg_env, monkey
     _fake_threads(monkeypatch)
     seen: list[tuple] = []
     monkeypatch.setattr(
-        M.archivesmod,
+        archivesmod,
         "install_from_url",
         lambda kind, url, progress=None: (seen.append((kind, url)), "")[1],
     )
@@ -6269,7 +6270,7 @@ def test_install_runtime_from_file(qgui_app, xdg_env, monkeypatch, tmp_path):
         seen.append((str(path), kind))
         return tmp_path / "dxvk-local"
 
-    monkeypatch.setattr(M.archivesmod, "extract_archive", extract)
+    monkeypatch.setattr(archivesmod, "extract_archive", extract)
     model = M.GameListModel()
     finished: list[tuple[str, str]] = []
     changed: list[bool] = []
@@ -6297,7 +6298,7 @@ def test_runtime_versions_lists_managed_versions_with_sources(qgui_app, xdg_env)
     managed = xdg.runtimes_dir() / "dxvk" / "dxvk-sarek-2.4.1"
     (managed / "x64").mkdir(parents=True)
     (managed / "x64" / "d3d11.dll").write_bytes(b"dll")
-    M.archivesmod._record_source("dxvk", managed, "url", "", "", "https://x/sarek.tar.gz")
+    archivesmod._record_source("dxvk", managed, "url", "", "", "https://x/sarek.tar.gz")
     model = M.GameListModel()
     rows = model.runtimeVersions("dxvk")
     assert rows[0]["name"] == "dxvk-sarek-2.4.1"

@@ -11,8 +11,10 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and sixty-five batches. The latest: the
-  artwork fetch/store/gallery actions moved to
+- Landed: one hundred and sixty-six batches. The latest: runtime
+  archives and version management moved to `gui/runtime_service.py`
+  (slots delegate; `_WINE_VERSION_CACHE` moved with its only user).
+  Before it: the artwork fetch/store/gallery actions moved to
   `gui/artwork_service.py` (slots delegate; the weak-icon threshold
   moved with its only user). Before it: metadata fetch/search/batch
   moved to `gui/metadata_service.py` (slots are thin delegates;
@@ -64,8 +66,8 @@ commit; run `/handoff` only when stopping mid-task.
   `--changed` (236 passed) on the role-table batch and (290 passed)
   on the except-audit batch, and the coverage gate measured 81%
   locally (floor 78), and `--changed` (966 passed) on the artwork,
-  filter, metadata-service and artwork-service splits; the 1.3.2
-  diff ran 964;
+  filter, metadata-service, artwork-service and runtime-service
+  splits; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

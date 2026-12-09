@@ -4,6 +4,8 @@ import base64
 
 import PySide6.QtQuickControls2  # noqa: F401 (registers QQC2 wrappers)
 
+from tkarcade import runtime_archives as archivesmod
+
 OFFSCREEN_NOISE = ("was not placed in the graphics scene",)
 
 # Settings TabBar order (GameSettings.qml) and the scroll body behind each
@@ -4127,10 +4129,9 @@ def test_prefs_runtime_manager(qgui_app, xdg_env, monkeypatch):
     from PySide6.QtQuick import QQuickItem
 
     from tkarcade import xdg
-    from tkarcade.gui import model as M
 
     monkeypatch.setattr(
-        M.archivesmod,
+        archivesmod,
         "releases",
         lambda kind, opener=None, repo="": [
             {
@@ -4225,11 +4226,9 @@ def test_prefs_runtime_release_combo_elides(qgui_app, xdg_env, monkeypatch):
     from PySide6.QtCore import QObject
     from PySide6.QtQuick import QQuickItem
 
-    from tkarcade.gui import model as M
-
     long_tag = "v3.1.1-rc1-long-prerelease-build-name-for-the-elision-check-and-more-text"
     monkeypatch.setattr(
-        M.archivesmod,
+        archivesmod,
         "releases",
         lambda kind, opener=None, repo="": [
             {
