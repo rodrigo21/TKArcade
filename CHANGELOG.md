@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.3.1] - 2026-12-08
 
 ### Fixed
 - The compiled pt_BR catalog now carries the latest strings: the
