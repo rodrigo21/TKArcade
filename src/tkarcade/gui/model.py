@@ -57,7 +57,7 @@ from . import (
 log = logging.getLogger("tkarcade.kirigami")
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 
 #: Solid status badge colors (background, text). The text is always black:
@@ -359,7 +359,7 @@ class GameListModel(QAbstractTableModel):
         self._shader_sizes: dict[str, str] = {}
         self._shader_size_busy: set[str] = set()
         # Live running records by AppID (the launcher owns the files).
-        self._running: dict[str, dict] = {}
+        self._running: dict[str, dict[str, object]] = {}
         # Global log signature at the last refresh, so the poll notices a
         # session line written after the game (and its post-hook) ends.
         self._log_sig: tuple[int, int] | None = None
@@ -386,7 +386,7 @@ class GameListModel(QAbstractTableModel):
         self._running_timer.start()
         # Escalation for a launcher that ignored the SIGTERM (model-owned
         # so a destroyed model cannot fire into nothing).
-        self._kill_record: dict | None = None
+        self._kill_record: dict[str, object] | None = None
         self._kill_timer = QTimer(self)
         self._kill_timer.setSingleShot(True)
         self._kill_timer.timeout.connect(self._force_kill)
@@ -1676,7 +1676,7 @@ class GameListModel(QAbstractTableModel):
     def libraryCandidates(self, source: str) -> dict:
         return import_service.library_candidates(self, source)
 
-    def _library_candidates_data(self, source: str) -> dict:
+    def _library_candidates_data(self, source: str) -> dict[str, object]:
         return import_service.library_candidates_data(self, source)
 
     @Slot(str)
@@ -1691,7 +1691,9 @@ class GameListModel(QAbstractTableModel):
         return import_service.import_library(self, source, keys)
 
     @Slot(str, list, str, list, result=str)
-    def importLibraryProfile(self, source, keys, profile, groups) -> str:
+    def importLibraryProfile(
+        self, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+    ) -> str:
         return settings_service.import_library_profile(self, source, keys, profile, groups)
 
     @Slot(str, list)
@@ -1699,7 +1701,9 @@ class GameListModel(QAbstractTableModel):
         return import_service.start_library_import(self, source, keys)
 
     @Slot(str, list, str, list)
-    def startLibraryImportProfile(self, source, keys, profile, groups) -> None:
+    def startLibraryImportProfile(
+        self, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+    ) -> None:
         return settings_service.start_library_import_profile(self, source, keys, profile, groups)
 
     def _library_import_worker(
@@ -3015,7 +3019,7 @@ class GameListModel(QAbstractTableModel):
     def saveDrawerWidth(self, units: int) -> None:
         return settings_service.save_drawer_width(self, units)
 
-    def _repair_itch_target(self, appid: str, cfg) -> str:
+    def _repair_itch_target(self, appid: str, cfg: cfgmod.GameConfig) -> str:
         """Refresh a missing itch.io launch target from the app database.
 
         Only runs when the stored target is gone; a target that still

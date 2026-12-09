@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 from .. import config as cfgmod
 from .. import steam as steammod
@@ -154,7 +157,9 @@ def delete_global_profile(host, name: str) -> bool:
     return True
 
 
-def import_library_profile(host, source, keys, profile, groups) -> str:
+def import_library_profile(
+    host, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+) -> str:
     """Import with a global profile applied to the new games."""
     report, _created = host._library_import_report(
         source, list(keys or []), str(profile or ""), list(groups or [])
@@ -163,7 +168,9 @@ def import_library_profile(host, source, keys, profile, groups) -> str:
     return report
 
 
-def start_library_import_profile(host, source, keys, profile, groups) -> None:
+def start_library_import_profile(
+    host, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+) -> None:
     """Import with a profile on a worker; finished via the signal."""
     source = str(source or "")
     if source in host._library_busy:

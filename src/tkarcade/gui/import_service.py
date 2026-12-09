@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Library import discovery and application for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -8,6 +10,12 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from .model import GameListModel
 
 from .. import config as cfgmod
 from .. import steam as steammod
@@ -15,12 +23,12 @@ from .. import steam as steammod
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def library_candidates(host, source: str) -> dict:
+def library_candidates(host: GameListModel, source: str) -> dict[str, object]:
     """Rows and hint for one foreign library (synchronous, tests)."""
     return host._library_candidates_data(source)
 
 
-def library_candidates_data(host, source: str) -> dict:
+def library_candidates_data(host: GameListModel, source: str) -> dict[str, object]:
     from .. import library_import as libmod
 
     try:
@@ -28,7 +36,7 @@ def library_candidates_data(host, source: str) -> dict:
     except Exception as e:  # never break the dialog on a reader bug
         log.warning("libraryCandidates(%s) failed: %s", source, e)
         return {"rows": [], "hint": f"Could not read the library: {e}"}
-    rows = [
+    rows: list[list[str]] = [
         [
             candidate.game.source_id,
             candidate.game.source_name or candidate.game.name,
@@ -41,7 +49,7 @@ def library_candidates_data(host, source: str) -> dict:
     return {"rows": rows, "hint": hint or ""}
 
 
-def start_library_candidates(host, source: str) -> None:
+def start_library_candidates(host: GameListModel, source: str) -> None:
     """Read one foreign library on a worker; result via the signal."""
     source = str(source or "")
     if source in host._library_busy:
@@ -57,9 +65,9 @@ def start_library_candidates(host, source: str) -> None:
     ).start()
 
 
-def library_candidates_worker(host, source: str) -> None:
+def library_candidates_worker(host: GameListModel, source: str) -> None:
     try:
-        data = host._library_candidates_data(source)
+        data: dict[str, object] = host._library_candidates_data(source)
     except Exception as e:  # a worker bug must not leave the dialog spinning
         log.warning("libraryCandidates(%s) worker failed: %s", source, e)
         data = {"rows": [], "hint": f"Could not read the library: {e}"}
@@ -68,17 +76,19 @@ def library_candidates_worker(host, source: str) -> None:
     host.libraryCandidatesReady.emit(source, data)
 
 
-def import_library(host, source, keys) -> str:
+def import_library(host: GameListModel, source: str, keys: list[str]) -> str:
     """Import the selected rows (synchronous, tests)."""
     return host.importLibraryProfile(source, keys, "", [])
 
 
-def start_library_import(host, source, keys) -> None:
+def start_library_import(host: GameListModel, source: str, keys: list[str]) -> None:
     """Import on a worker; the caller refreshes on the finished signal."""
     host.startLibraryImportProfile(source, keys, "", [])
 
 
-def library_import_worker(host, source: str, keys: list[str], profile: str = "", groups=()) -> None:
+def library_import_worker(
+    host: GameListModel, source: str, keys: list[str], profile: str = "", groups: Iterable[str] = ()
+) -> None:
     try:
         report, created = library_import_report(host, source, keys, profile, groups)
     finally:
@@ -87,7 +97,7 @@ def library_import_worker(host, source: str, keys: list[str], profile: str = "",
 
 
 def library_import_report(
-    host, source: str, keys: list[str], profile: str = "", groups=()
+    host: GameListModel, source: str, keys: list[str], profile: str = "", groups: Iterable[str] = ()
 ) -> tuple[str, list[str]]:
     from .. import library_import as libmod
 
@@ -104,7 +114,7 @@ def library_import_report(
         log.warning("importLibrary(%s) failed: %s", source, e)
         return f"Import Failed: {e}", []
     label = libmod.SOURCE_LABELS.get(source, source)
-    lines = []
+    lines: list[str] = []
     if result.created:
         lines.append(f"Imported {len(result.created)} New Game(s) from {label}.")
     if result.skipped:
@@ -121,7 +131,7 @@ def library_import_report(
     return ("\n".join(lines) or "Nothing Selected."), list(result.created)
 
 
-def import_tarball(host, path: str) -> str:
+def import_tarball(host: GameListModel, path: str) -> str:
     """Import an export tarball; returns the status message ('' skips)."""
     path = (path or "").strip()
     if not path:
@@ -134,14 +144,14 @@ def import_tarball(host, path: str) -> str:
     return f"Imported {len(imported)} Game(s)"
 
 
-def stl_candidates(host) -> list:
+def stl_candidates(host: GameListModel) -> list[list[str]]:
     """Configured games that also have an STL config: [[appid, name]]."""
     try:
         names = {a: n for a, n in steammod.list_games()}
     except Exception:
         names = {}
     try:
-        configured = set(cfgmod.list_appids())
+        configured: set[str] = set(cfgmod.list_appids())
     except Exception:
         configured = set()
     try:
@@ -154,11 +164,13 @@ def stl_candidates(host) -> list:
     return sorted(games, key=lambda g: g[1].lower())
 
 
-def import_stl(host, appids) -> str:
+def import_stl(host: GameListModel, appids: Iterable[str]) -> str:
     """Import STL snapshots as profiles; returns the usage notice."""
     from .. import stl_import as stimod
 
-    imported, skipped, reports = [], [], {}
+    imported: list[str] = []
+    skipped: list[str] = []
+    reports: dict[str, list[str]] = {}
     for appid in appids or []:
         numeric = steammod.steam_appid(str(appid))
         raw = (
@@ -180,7 +192,7 @@ def import_stl(host, appids) -> str:
         if report:
             reports[appid] = report
     host.refresh()
-    lines = []
+    lines: list[str] = []
     if imported:
         lines.append("Applied the SteamTinkerLaunch Settings to the Live Config:")
         lines += [f"  • {a}" for a in imported]
@@ -193,7 +205,7 @@ def import_stl(host, appids) -> str:
     return "\n".join(lines) or "Nothing Selected."
 
 
-def import_predecessor(host) -> str:
+def import_predecessor(host: GameListModel) -> str:
     """Copy TKSteamLaunch configs (missing files only); status message."""
     try:
         imported, skipped = cfgmod.import_tksteamlaunch()
@@ -206,7 +218,7 @@ def import_predecessor(host) -> str:
     return "\n".join(lines)
 
 
-def itch_candidates(host) -> list:
+def itch_candidates(host: GameListModel) -> list[dict[str, object]]:
     """Installed itch.io games not configured yet, for Add Game."""
     from .. import itch as itchmod
 
@@ -216,7 +228,7 @@ def itch_candidates(host) -> list:
     except Exception as e:
         log.warning("itchCandidates failed: %s", e)
         return []
-    rows = []
+    rows: list[dict[str, object]] = []
     for game in games:
         if game.store_id in configured:
             continue
@@ -232,10 +244,10 @@ def itch_candidates(host) -> list:
     return rows
 
 
-def scan_candidates(host) -> list:
+def scan_candidates(host: GameListModel) -> list[list[str]]:
     """Unconfigured Steam games as [appid, name] pairs."""
     try:
-        configured = set(cfgmod.list_appids())
+        configured: set[str] = set(cfgmod.list_appids())
         cands = steammod.unconfigured_games(configured)
     except Exception:
         return []

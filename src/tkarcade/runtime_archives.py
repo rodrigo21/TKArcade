@@ -1,3 +1,4 @@
+# pyright: strict
 """Runtime archive downloads and extraction (GUI-only helper).
 
 The launcher never imports this module: downloads, digest checks and
@@ -25,7 +26,10 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 from . import runtimes, xdg
 
@@ -49,7 +53,7 @@ class ArchiveError(RuntimeError):
     """A download or extraction step refused to continue."""
 
 
-def _open_url(request, timeout: float = _TIMEOUT):
+def _open_url(request: urllib.request.Request | str, timeout: float = _TIMEOUT) -> Any:
     return urllib.request.urlopen(request, timeout=timeout)
 
 
@@ -103,25 +107,29 @@ def _source_for(kind: str, repo: str) -> tuple[str, str]:
     return ("github" if wanted == official else "repo"), wanted
 
 
-def _pick_asset(assets, suffixes) -> dict | None:
+def _pick_asset(assets: object, suffixes: Iterable[str]) -> dict[str, object] | None:
     """First asset whose name matches a preferred suffix (None = no match)."""
+    items = cast("list[object]", assets) if isinstance(assets, list) else []
     for suffix in suffixes:
-        for asset in assets or []:
+        for asset in items:
             if not isinstance(asset, dict):
                 continue
-            name = str(asset.get("name") or "")
-            url = str(asset.get("browser_download_url") or "")
+            entry = cast("dict[str, object]", asset)
+            name = str(entry.get("name") or "")
+            url = str(entry.get("browser_download_url") or "")
             if name.endswith(suffix) and url:
                 return {
                     "name": name,
                     "url": url,
-                    "size": int(asset.get("size") or 0),
-                    "digest": str(asset.get("digest") or ""),
+                    "size": int(cast("int | float | str", entry.get("size") or 0)),
+                    "digest": str(entry.get("digest") or ""),
                 }
     return None
 
 
-def latest_release(kind: str, opener=None, repo: str = "") -> dict:
+def latest_release(
+    kind: str, opener: Callable[..., Any] | None = None, repo: str = ""
+) -> dict[str, object]:
     """Newest GitHub release asset for a layer (name, url, size, digest, tag)."""
     repo = _repo(kind, repo)
     open_url = opener or _open_url
@@ -136,7 +144,8 @@ def latest_release(kind: str, opener=None, repo: str = "") -> dict:
         raise
     except Exception as e:
         raise ArchiveError(f"could not query the latest {kind} release: {e}") from e
-    assets = data.get("assets") if isinstance(data, dict) else None
+    data = cast("dict[str, object]", data) if isinstance(data, dict) else {}
+    assets = data.get("assets")
     asset = _pick_asset(assets, LAYERS[kind][1])
     if asset is None:
         raise ArchiveError(f"no {kind} archive in the latest release")
@@ -144,7 +153,9 @@ def latest_release(kind: str, opener=None, repo: str = "") -> dict:
     return asset
 
 
-def releases(kind: str, opener=None, repo: str = "") -> list[dict]:
+def releases(
+    kind: str, opener: Callable[..., Any] | None = None, repo: str = ""
+) -> list[dict[str, object]]:
     """GitHub releases for a layer, newest first (drafts skipped)."""
     repo = _repo(kind, repo)
     open_url = opener or _open_url
@@ -161,9 +172,13 @@ def releases(kind: str, opener=None, repo: str = "") -> list[dict]:
         raise ArchiveError(f"could not list {kind} releases: {e}") from e
     if not isinstance(data, list):
         raise ArchiveError(f"unexpected {kind} release list")
-    out = []
-    for entry in data:
-        if not isinstance(entry, dict) or entry.get("draft"):
+    data = cast("list[object]", data)
+    out: list[dict[str, object]] = []
+    for raw_entry in data:
+        if not isinstance(raw_entry, dict):
+            continue
+        entry = cast("dict[str, object]", raw_entry)
+        if entry.get("draft"):
             continue
         asset = _pick_asset(entry.get("assets"), LAYERS[kind][1])
         if asset is None:
@@ -200,18 +215,18 @@ def _has_sha256(digest: object) -> bool:
     return algo.lower() == "sha256" and bool(expected)
 
 
-def _mirror_allowed(release: dict, mirror: bool) -> bool:
+def _mirror_allowed(release: dict[str, object], mirror: bool) -> bool:
     """A mirror may only serve bytes that a digest can verify."""
     return mirror and _has_sha256(release.get("digest"))
 
 
-def _download_url(release: dict, mirror: bool) -> str:
+def _download_url(release: dict[str, object], mirror: bool) -> str:
     if not _mirror_allowed(release, mirror):
-        return release["url"]
-    return _mirror_url(release["url"])
+        return str(release["url"])
+    return _mirror_url(str(release["url"]))
 
 
-def _check_final_url(response) -> None:
+def _check_final_url(response: Any) -> None:
     """Refuse a fetch that a redirect took out of https."""
     geturl = getattr(response, "geturl", None)
     if not callable(geturl):
@@ -221,15 +236,17 @@ def _check_final_url(response) -> None:
         raise ArchiveError("download was redirected away from https")
 
 
-def _check_size(release: dict, written: int) -> None:
-    expected = int(release.get("size") or 0)
+def _check_size(release: dict[str, object], written: int) -> None:
+    expected = int(cast("int | float | str", release.get("size") or 0))
     if expected and written != expected:
         raise ArchiveError(f"downloaded {written} bytes, expected {expected}")
 
 
-def _download(release: dict, part: Path, opener, mirror: bool = True) -> str:
+def _download(
+    release: dict[str, object], part: Path, opener: Callable[..., Any] | None, mirror: bool = True
+) -> str:
     """Stream the asset to `part`, returning the SHA-256 hex digest."""
-    if int(release.get("size") or 0) > MAX_DOWNLOAD_BYTES:
+    if int(cast("int | float | str", release.get("size") or 0)) > MAX_DOWNLOAD_BYTES:
         raise ArchiveError("archive exceeds the download size cap")
     open_url = opener or _open_url
     url = _download_url(release, mirror)
@@ -270,7 +287,7 @@ def _sources_path() -> Path:
     return xdg.runtimes_dir() / ".sources.json"
 
 
-def sources() -> dict[str, dict]:
+def sources() -> dict[str, dict[str, object]]:
     """Provenance per "<kind>/<name>", pruned to versions still installed.
 
     GUI-only bookkeeping: the launcher never reads it, and a hand-deleted
@@ -282,18 +299,19 @@ def sources() -> dict[str, dict]:
         return {}
     if not isinstance(data, dict):
         return {}
+    data = cast("dict[str, object]", data)
     root = xdg.runtimes_dir()
-    out: dict[str, dict] = {}
+    out: dict[str, dict[str, object]] = {}
     for key, value in data.items():
         kind, _, name = str(key).partition("/")
         if not name or not isinstance(value, dict):
             continue
         if (root / kind / name).is_dir():
-            out[str(key)] = dict(value)
+            out[str(key)] = cast("dict[str, object]", value)
     return out
 
 
-def _write_sources(data: dict[str, dict]) -> None:
+def _write_sources(data: dict[str, dict[str, object]]) -> None:
     root = xdg.runtimes_dir()
     root.mkdir(parents=True, exist_ok=True)
     part = _sources_path().with_name(".sources.json.part")
@@ -319,7 +337,13 @@ def _record_source(
 
 
 def _install_asset(
-    kind: str, asset: dict, opener, say, origin: str, repo: str = "", mirror: bool = True
+    kind: str,
+    asset: dict[str, object],
+    opener: Callable[..., Any] | None,
+    say: Callable[[str], object],
+    origin: str,
+    repo: str = "",
+    mirror: bool = True,
 ) -> str:
     """Download an archive asset, extract it and record where it came from."""
     name = xdg.safe_stem(Path(str(asset.get("name") or "")).name)
@@ -331,7 +355,7 @@ def _install_asset(
     try:
         say(f"Downloading {name}…")
         digest = _download({**asset, "name": name}, part, opener, mirror)
-        _verify_digest(asset.get("digest", ""), digest)
+        _verify_digest(str(asset.get("digest") or ""), digest)
         os.replace(part, dest)
         say(f"Extracting {name}…")
         installed = extract_archive(dest, kind)
@@ -356,9 +380,14 @@ def _install_asset(
         return f"{kind} download failed: {e}"
 
 
-def download_latest(kind: str, opener=None, progress=None, repo: str = "") -> str:
+def download_latest(
+    kind: str,
+    opener: Callable[..., Any] | None = None,
+    progress: Callable[[str], object] | None = None,
+    repo: str = "",
+) -> str:
     """Download and install the latest release; "" on success, else a message."""
-    say = progress if callable(progress) else (lambda _message: None)
+    say: Callable[[str], object] = progress if callable(progress) else (lambda _message: None)
     try:
         origin, wanted = _source_for(kind, repo)
         release = latest_release(kind, opener, wanted)
@@ -369,9 +398,15 @@ def download_latest(kind: str, opener=None, progress=None, repo: str = "") -> st
         return f"{kind} download failed: {e}"
 
 
-def download_release(kind: str, asset: dict, opener=None, progress=None, repo: str = "") -> str:
+def download_release(
+    kind: str,
+    asset: dict[str, object],
+    opener: Callable[..., Any] | None = None,
+    progress: Callable[[str], object] | None = None,
+    repo: str = "",
+) -> str:
     """Install one release picked from `releases()`; "" on success."""
-    say = progress if callable(progress) else (lambda _message: None)
+    say: Callable[[str], object] = progress if callable(progress) else (lambda _message: None)
     try:
         origin, wanted = _source_for(kind, repo)
         return _install_asset(kind, asset, opener, say, origin, wanted)
@@ -381,14 +416,19 @@ def download_release(kind: str, asset: dict, opener=None, progress=None, repo: s
         return f"{kind} download failed: {e}"
 
 
-def install_from_url(kind: str, url: str, opener=None, progress=None) -> str:
+def install_from_url(
+    kind: str,
+    url: str,
+    opener: Callable[..., Any] | None = None,
+    progress: Callable[[str], object] | None = None,
+) -> str:
     """Install a layer from a direct archive URL; "" on success, else a message.
 
     No release metadata: there is no digest to check, so HTTPS and the
     archive checks (suffix, size caps, single version directory) are the
     whole trust model.
     """
-    say = progress if callable(progress) else (lambda _message: None)
+    say: Callable[[str], object] = progress if callable(progress) else (lambda _message: None)
     try:
         _repo(kind)  # validates the kind
         parts = urllib.parse.urlsplit(str(url or ""))
@@ -397,7 +437,7 @@ def install_from_url(kind: str, url: str, opener=None, progress=None) -> str:
         name = Path(parts.path).name
         if not name:
             raise ArchiveError("the URL has no file name")
-        asset = {"name": name, "url": str(url), "size": 0, "digest": ""}
+        asset: dict[str, object] = {"name": name, "url": str(url), "size": 0, "digest": ""}
         return _install_asset(kind, asset, opener, say, "url", mirror=False)
     except ArchiveError as e:
         return str(e)
@@ -545,19 +585,21 @@ def _extract_tar_members(tf: tarfile.TarFile, staging: Path) -> None:
 def _zstd_stream(path: Path):
     """Decompressing reader: stdlib on 3.14+, the zstandard package below."""
     try:
-        from compression import zstd  # pyright: ignore[reportMissingImports]  # 3.14+ stdlib; zstandard below on older
+        from compression import zstd  # pyright: ignore[reportMissingImports,reportMissingTypeStubs,reportUnknownVariableType]  # 3.14+ stdlib; zstandard below on older
     except ImportError:
         pass
     else:
-        with zstd.open(path, "rb") as stream:
-            yield stream
+        zstd_open: Any = zstd.open  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+        entered: Any = zstd_open(path, "rb")
+        with entered as stream:
+            yield cast("BinaryIO", stream)
         return
     try:
         import zstandard
     except ImportError as e:
         raise ArchiveError("zstd archives need Python 3.14+ or the zstandard package") from e
     with open(path, "rb") as raw, zstandard.ZstdDecompressor().stream_reader(raw) as reader:
-        yield reader
+        yield cast("BinaryIO", reader)
 
 
 def _extract_tar(archive: Path, staging: Path, fmt: str) -> None:
@@ -567,7 +609,7 @@ def _extract_tar(archive: Path, staging: Path, fmt: str) -> None:
         return
     with (
         _zstd_stream(archive) as stream,
-        tarfile.open(fileobj=cast("BinaryIO", stream), mode="r|") as tf,
+        tarfile.open(fileobj=stream, mode="r|") as tf,
     ):
         _extract_tar_members(tf, staging)
 
@@ -648,7 +690,7 @@ def _still_copying(archive: Path, now: float) -> bool:
         return True
 
 
-def sync_archives(progress=None) -> list[str]:
+def sync_archives(progress: Callable[[str], object] | None = None) -> list[str]:
     """Extract supported archives in the cache; returns newly installed names.
 
     An archive whose version already exists is skipped and user-dropped
@@ -656,7 +698,7 @@ def sync_archives(progress=None) -> list[str]:
     a `.failed` suffix, so the next scan does not retry it. Failures go
     through `progress`.
     """
-    say = progress if callable(progress) else (lambda _message: None)
+    say: Callable[[str], object] = progress if callable(progress) else (lambda _message: None)
     root = xdg.runtimes_dir()
     _cleanup_staging(root)
     cache = xdg.archives_cache_dir()

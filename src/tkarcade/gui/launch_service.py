@@ -1,3 +1,7 @@
+# pyright: strict
+# The host is the model itself (same-package collaborator), so its
+# protected members are used deliberately throughout this module.
+# pyright: reportPrivateUsage=false
 """Play routing and running-game lifecycle for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -7,16 +11,20 @@ model as host (running state, timers and signals stay on the model).
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from .. import config as cfgmod
 from .. import launcher as launchermod
 from .. import running as runningmod
 from .. import steam as steammod
 
+if TYPE_CHECKING:
+    from .model import GameListModel
+
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def play(host, appid: str) -> bool:
+def play(host: GameListModel, appid: str) -> bool:
     """Play routing: Steam ids via the client, local ids direct."""
     kind = steammod.origin(appid)
     try:
@@ -54,7 +62,7 @@ def play(host, appid: str) -> bool:
         return False
 
 
-def load_running(host) -> dict[str, dict]:
+def load_running(host: GameListModel) -> dict[str, dict[str, object]]:
     """Live running records by AppID (never raises: a poll, not a load)."""
     try:
         return runningmod.list_running()
@@ -63,7 +71,7 @@ def load_running(host) -> dict[str, dict]:
         return {}
 
 
-def stop_timers(host) -> None:
+def stop_timers(host: GameListModel) -> None:
     host._closing = True
     for timer in (host._running_timer, host._kill_timer):
         try:
@@ -72,7 +80,7 @@ def stop_timers(host) -> None:
             pass  # already deleted with the C++ parent
 
 
-def refresh_running(host) -> None:
+def refresh_running(host: GameListModel) -> None:
     """Re-read the launcher's records; repaint only on a change."""
     if host._closing:
         return
@@ -100,7 +108,7 @@ def refresh_running(host) -> None:
     host.runningChanged.emit()
 
 
-def poll_history(host) -> None:
+def poll_history(host: GameListModel) -> None:
     """Reload rows when the launcher appended a session line."""
     if host._closing:
         return
@@ -108,7 +116,7 @@ def poll_history(host) -> None:
         host.refresh()
 
 
-def running_ids(host) -> list[str]:
+def running_ids(host: GameListModel) -> list[str]:
     return list(host._running)
 
 
@@ -116,12 +124,12 @@ def running_ids(host) -> list[str]:
 # notifying dependency (menu entries, badges).
 
 
-def is_running(host, appid: str) -> bool:
+def is_running(host: GameListModel, appid: str) -> bool:
     """True while a launcher we started still has the game open."""
     return str(appid) in host._running
 
 
-def terminate(host, appid: str) -> bool:
+def terminate(host: GameListModel, appid: str) -> bool:
     """Ask the game's launcher to stop it (SIGTERM, then SIGKILL)."""
     record = runningmod.terminate(appid)
     name = host._display_name(appid)
@@ -137,7 +145,7 @@ def terminate(host, appid: str) -> bool:
     return True
 
 
-def force_kill(host) -> None:
+def force_kill(host: GameListModel) -> None:
     """A launcher that ignored SIGTERM takes the group down with it."""
     if host._closing:
         return
@@ -146,7 +154,12 @@ def force_kill(host) -> None:
     # game exits the launcher runs its post-hook with the record gone,
     # and SIGKILL there would skip the display/audio restore.
     live = runningmod.read(str(record.get("appid"))) if record else None
-    if live is not None and live.get("pid") == record.get("pid") and runningmod.kill(record):
+    if (
+        record is not None
+        and live is not None
+        and live.get("pid") == record.get("pid")
+        and runningmod.kill(record)
+    ):
         log.warning("terminate: SIGKILL to the process group of pid %s", record.get("pid"))
     refresh_running(
         host,

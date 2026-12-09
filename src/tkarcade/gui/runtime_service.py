@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
+from typing import cast
 
 from .. import config as cfgmod
 from .. import graphics as graphicsmod
@@ -476,7 +477,7 @@ def releases_worker(host, kind: str, repo: str) -> None:
                 "tag": str(item.get("tag") or ""),
                 "name": str(item.get("name") or ""),
                 "url": str(item.get("url") or ""),
-                "size": int(item.get("size") or 0),
+                "size": int(cast("int | float | str", item.get("size") or 0)),
                 "digest": str(item.get("digest") or ""),
                 "prerelease": bool(item.get("prerelease")),
             }
