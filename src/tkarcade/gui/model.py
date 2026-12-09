@@ -29,7 +29,6 @@ from PySide6.QtQuick import QQuickItem
 
 from .. import artwork as artmod
 from .. import config as cfgmod
-from .. import exeicon as exeiconmod
 from .. import graphics as graphicsmod
 from .. import history as histmod
 from .. import launcher as launchermod
@@ -44,14 +43,10 @@ from .. import winetricks as wtmod
 from ..backends import network as net_backend
 from ..backends.notify import format_duration
 from . import artwork_io as artio
-from . import metadata_service
+from . import artwork_service, metadata_service
 from .metadata_service import _apply_metadata, _split_display_suffixes
 
 log = logging.getLogger("tkarcade.kirigami")
-
-#: An official Steam client icon below this side is worse than the icon
-#: a local executable ships or a community one; a fetch tries SteamGridDB.
-WEAK_ICON_SIDE = 128
 
 
 #: Solid status badge colors (background, text). The text is always black:
@@ -1367,15 +1362,7 @@ class GameListModel(QAbstractTableModel):
         return base
 
     def _fetch_on_save(self, appid: str, needed: bool) -> None:
-        """Fill missing art after every save; new games also get metadata.
-
-        The pass is cache-aware, so a game with all its art costs no
-        request; a new game or a changed Steam store link also gets the
-        store metadata (only a Steam id has one).
-        """
-        # A Steam game also gets its store metadata for a new game or a
-        # changed link: the source is official and there is nothing to lose.
-        self._fetch_async([appid], enrich=needed)
+        return artwork_service.fetch_on_save(self, appid, needed)
 
     @staticmethod
     def _new_local_game(data: dict):
@@ -2321,264 +2308,51 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, str, str, result=str)
     def storeArtwork(self, appid: str, kind: str, src: str) -> str:
-        """Store an image file (or the icon of a `.exe`) as a manual slot.
-
-        A missing game or file answers here; the read, decode and encode
-        run in a worker and report the outcome through `artworkStored`
-        (same tokens as a pasted URL).
-        """
-        if not appid:
-            return "Save the Game First."
-        if kind not in artmod.MANUAL_KINDS:
-            return "Could Not Save the Artwork."
-        try:
-            path = Path(str(src or "").strip()).expanduser()
-            if not path.is_file():
-                return "Could Not Read That File."
-        except (OSError, ValueError):
-            return "Could Not Read That File."
-        threading.Thread(
-            target=self._store_artwork_worker,
-            args=(str(appid), kind, path),
-            daemon=True,
-        ).start()
-        return ""
+        return artwork_service.store_artwork(self, appid, kind, src)
 
     def _store_artwork_worker(self, appid: str, kind: str, path: Path) -> None:
-        """Read, convert and store one picked artwork file (worker only)."""
-        token = ""
-        try:
-            if path.suffix.lower() == ".exe":
-                data = exeiconmod.icon_bytes(path)
-                if data is None:
-                    token = "no-icon"
-            else:
-                data = path.read_bytes()
-            if not token:
-                body, _suffix, token = artio.convert_to(data, kind)
-                if body is None:
-                    token = token or "not-image"
-                else:
-                    dest = artmod.store_manual_bytes(appid, kind, body)
-                    if dest is None:
-                        token = "save"
-                    else:
-                        cfg = cfgmod.load(appid)
-                        setattr(cfg.artwork, kind, os.fspath(dest))
-                        cfgmod.save(cfg)
-                        artmod.unmark_cleared(appid, (kind,))
-        except Exception as e:
-            log.warning("storeArtwork(%s) failed: %s", appid, e)
-            token = token or "file"
-        self.backgroundDone.emit()
-        self.artworkStored.emit(str(appid), kind, token)
+        return artwork_service.store_artwork_worker(self, appid, kind, path)
 
     @Slot(str, str, str, result=str)
     def storeArtworkUrl(self, appid: str, kind: str, url: str) -> str:
-        """Download an image from a pasted URL into a manual slot.
-
-        Validation is synchronous (the token comes back at once); the
-        download and the re-encode run in a worker and report through
-        `artworkStored`.
-        """
-        if not appid:
-            return "no-game"
-        if kind not in artmod.MANUAL_KINDS:
-            return "no-kind"
-        link = str(url or "").strip()
-        if not link.startswith(("http://", "https://")):
-            return "bad-url"
-        threading.Thread(
-            target=self._store_url_worker,
-            args=(str(appid), kind, link),
-            daemon=True,
-        ).start()
-        return ""
+        return artwork_service.store_artwork_url(self, appid, kind, url)
 
     def _store_url_worker(self, appid: str, kind: str, link: str) -> None:
-        """Fetch, convert and store one pasted URL (worker only)."""
-        token = ""
-        try:
-            data, error = artmod.fetch_image(link)
-            if data is None:
-                token = error or "network"
-            else:
-                body, _suffix, token = artio.convert_to(data, kind)
-                if body is None:
-                    token = token or "not-image"
-                else:
-                    dest = artmod.store_manual_bytes(appid, kind, body)
-                    if dest is None:
-                        token = "save"
-                    else:
-                        cfg = cfgmod.load(appid)
-                        setattr(cfg.artwork, kind, os.fspath(dest))
-                        cfgmod.save(cfg)
-                        artmod.unmark_cleared(appid, (kind,))
-        except Exception as e:
-            log.warning("storeArtworkUrl(%s) failed: %s", appid, e)
-            token = "network"
-        self.backgroundDone.emit()
-        self.artworkStored.emit(str(appid), kind, token)
+        return artwork_service.store_url_worker(self, appid, kind, link)
 
     @Slot()
     def reencodeArtwork(self) -> None:
-        """Re-encode every stored artwork file, off-thread.
-
-        One pass under the current format/quality. The summary arrives
-        as `artworkReencoded`; a second click while the worker runs is
-        ignored.
-        """
-        if self._reencode_busy:
-            return
-        self._reencode_busy = True
-        threading.Thread(target=self._reencode_worker, daemon=True).start()
+        return artwork_service.reencode_artwork(self)
 
     def _reencode_worker(self) -> None:
-        try:
-            converted, skipped, failed, _mapping = artio.reencode_all()
-            summary = (
-                f"Re-encoded {converted} Image(s); "
-                f"{skipped} Already in the Target Format, {failed} Failed."
-            )
-        except Exception as e:
-            log.warning("reencodeArtwork failed: %s", e)
-            summary = "Could Not Re-encode the Artwork."
-        finally:
-            self._reencode_busy = False
-        self.backgroundDone.emit()
-        self.artworkReencoded.emit(summary)
+        return artwork_service.reencode_worker(self)
 
     def _reencode_downloads(self, art) -> None:
-        """Rewrite freshly downloaded kinds in the configured format."""
-        for kind, path in dict(art or {}).items():
-            try:
-                artio.convert_file(Path(path), str(kind))
-            except Exception as e:
-                log.warning("artwork re-encode(%s) failed: %s", path, e)
+        return artwork_service.reencode_downloads(self, art)
 
     @staticmethod
     def _icon_stamp(target: str) -> int:
-        """mtime of the cached icon (0 when absent): a download changed it."""
-        path = artmod.cached_path(str(target), "icon")
-        try:
-            return path.stat().st_mtime_ns if path is not None else 0
-        except OSError:
-            return 0
+        return artwork_service.icon_stamp(target)
 
     @staticmethod
     def _icon_is_weak(target: str) -> bool:
-        """A cached official Steam icon too small to draw (32x32 client)."""
-        path = artmod.cached_path(str(target), "icon")
-        if path is None or artmod.provider_for(str(target), "icon") != "steam":
-            return False
-        try:
-            from PySide6.QtGui import QImageReader
-
-            size = QImageReader(str(path)).size()
-        except Exception:
-            return False
-        if not size.isValid():
-            return False
-        return max(size.width(), size.height()) < WEAK_ICON_SIDE
+        return artwork_service.icon_is_weak(target)
 
     def _upgrade_weak_icon(self, target: str, api_key: str) -> None:
-        """Try SteamGridDB over a tiny official client icon.
-
-        `fetch_sgdb` writes only when it has an icon to write: a game
-        with no community icon keeps the official one.
-        """
-        target = str(target or "").strip()
-        if not api_key or not self._icon_is_weak(target):
-            return
-        try:
-            art, _error = artmod.fetch_sgdb(target, api_key, kinds=("icon",), force=True)
-        except Exception as e:
-            log.warning("icon upgrade(%s) failed: %s", target, e)
-            return
-        if art:
-            self._reencode_downloads(art)
+        return artwork_service.upgrade_weak_icon(self, target, api_key)
 
     def _convert_exe_icons(self) -> None:
-        """Rewrite cached executable icons in the configured format."""
-        for appid in cfgmod.list_appids():
-            if not str(appid).startswith("local-"):
-                continue
-            try:
-                cfg = cfgmod.load(str(appid))
-                exe = str(cfg.general.custom_executable or "").strip()
-            except Exception:
-                continue
-            if not exe:
-                continue
-            try:
-                path = artmod.exe_icon(str(appid), exe)
-                if path is not None:
-                    artio.convert_exe_icon(str(appid), path)
-            except Exception as e:
-                log.warning("exe icon conversion(%s) failed: %s", appid, e)
+        return artwork_service.convert_exe_icons(self)
 
     def _icon_upgrade_targets(self) -> set[str]:
-        """Cache slots the one-time icon upgrade looks at."""
-        targets: set[str] = set()
-        for appid in cfgmod.list_appids():
-            targets.add(str(appid))
-            numeric = self._steam_target(str(appid))
-            if numeric:
-                targets.add(numeric)
-            try:
-                source = cfgmod.load(str(appid)).artwork.artwork_appid.strip()
-            except Exception:
-                source = ""
-            if source:
-                targets.add(source)
-        return targets
+        return artwork_service.icon_upgrade_targets(self)
 
     def _upgrade_weak_icons_once(self, api_key: str) -> None:
-        """One pass over the cached official icons, once per cache.
-
-        The marker lives in the cache; deleting it runs the pass again.
-        """
-        if not api_key:
-            return
-        marker = xdg.app_cache_dir() / "grids" / ".icon-upgrade-v1"
-        try:
-            if marker.exists():
-                return
-        except OSError:
-            return
-        seen: set[Path] = set()
-        for target in self._icon_upgrade_targets():
-            cache = artmod.grid_path(target, "icon")
-            if cache in seen:
-                continue
-            seen.add(cache)
-            self._upgrade_weak_icon(target, api_key)
-        try:
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.write_text("1", encoding="utf-8")
-        except OSError as e:
-            log.debug("icon upgrade marker failed: %s", e)
+        return artwork_service.upgrade_weak_icons_once(self, api_key)
 
     @Slot(str, str, result=bool)
     def clearArtwork(self, appid: str, kind: str) -> bool:
-        """Empty one slot: manual file, downloaded copy and config path.
-
-        The kind stays hidden — Steam's own art and the exec icon too —
-        until Fetch Artwork is pressed.
-        """
-        try:
-            cfg = cfgmod.load(appid)
-            if kind in artmod.MANUAL_KINDS:
-                setattr(cfg.artwork, kind, "")
-            cfgmod.save(cfg)
-        except Exception as e:
-            log.warning("clearArtwork(%s) failed: %s", appid, e)
-            return False
-        artmod.clear_manual(appid, kind)
-        artmod.clear_kind(appid, kind)
-        self.refresh()
-        return True
+        return artwork_service.clear_artwork(self, appid, kind)
 
     @Slot(result=list)
     def wineTools(self) -> list:
@@ -2928,169 +2702,38 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, str, result=str)
     def artworkPath(self, appid: str, kind: str) -> str:
-        """Stored config path for a manual artwork slot ('' when none)."""
-        try:
-            art = cfgmod.load(appid).artwork
-            value = getattr(art, kind, "") if kind in artmod.MANUAL_KINDS else ""
-            return str(value or "")
-        except Exception as e:
-            log.debug("artworkPath(%s) failed: %s", appid, e)
-            return ""
+        return artwork_service.artwork_path(self, appid, kind)
 
     @Slot(str, str, str, result=str)
     def effectiveArtwork(self, appid: str, kind: str, source: str = "") -> str:
-        """Path the views actually use for one kind ('' when none).
-
-        Follows `artwork.resolve`: the game's manual slot, the Artwork
-        Source AppID (draft or saved), then the game's cache and Steam,
-        then the local executable's embedded icon.
-        """
-        try:
-            path, _source = artmod.resolve(
-                appid, kind, self._art_source(appid, source), self._local_exe(appid)
-            )
-            return str(path) if path else ""
-        except Exception:
-            return ""
+        return artwork_service.effective_artwork(self, appid, kind, source)
 
     @Slot(str, str, str, result=str)
     def artworkPreview(self, appid: str, kind: str, source: str = "") -> str:
-        """`file://` URL of the art the views use, versioned by its mtime.
-
-        QML caches an image by URL, so a file Fetch or Clear replaced
-        would keep showing the previous picture without the `?v=` stamp.
-        Empty when the slot has nothing to show.
-        """
-        try:
-            path, _source = artmod.resolve(
-                appid, kind, self._art_source(appid, source), self._local_exe(appid)
-            )
-            if path is None:
-                return ""
-            return f"file://{path}?v={path.stat().st_mtime_ns}"
-        except Exception:
-            return ""
+        return artwork_service.artwork_preview(self, appid, kind, source)
 
     @Slot(str, str, str, result=str)
     def artworkOrigin(self, appid: str, kind: str, source: str = "") -> str:
-        """Token naming where one kind's art comes from ("" when empty).
-
-        `manual`, `steam`, `exe`, `cache:<provider>` (`cache:steam`,
-        `cache:sgdb`) or plain `cache` when the sidecar does not say.
-        """
-        try:
-            path, origin = artmod.resolve(
-                appid, kind, self._art_source(appid, source), self._local_exe(appid)
-            )
-        except Exception:
-            return ""
-        if path is None:
-            return ""
-        return self._art_origin(appid, kind, origin, source)
+        return artwork_service.artwork_origin(self, appid, kind, source)
 
     def _art_origin(self, appid: str, kind: str, origin: str, source: str) -> str:
-        """Origin token for a resolved kind (see `artworkOrigin`)."""
-        if origin in ("manual", "steam", "exe"):
-            return origin
-        gid = str(appid)
-        provider = artmod.provider_for(gid, kind)
-        if not provider and origin.startswith("appid-") and source:
-            gid = self._art_source(appid, source)
-            provider = artmod.provider_for(gid, kind)
-        if not provider:
-            # The icon falls back to the cached cover, whose provider is
-            # recorded under its own kind; the background falls back to
-            # the banner the same way.
-            if kind == "icon":
-                provider = artmod.provider_for(gid, "cover")
-            elif kind == "background":
-                provider = artmod.provider_for(gid, "banner")
-        return f"cache:{provider}" if provider in artmod.PROVIDERS else "cache"
+        return artwork_service.art_origin(self, appid, kind, origin, source)
 
     @Slot(str, str, result=str)
     def artworkProvider(self, appid: str, source: str = "") -> str:
-        """Provider of the downloaded art: "steam", "sgdb" or "".
-
-        Read from the cache sidecar, preferring the Artwork Source AppID.
-        """
-        return self._art_provider(self._art_source(appid, source), str(appid))
+        return artwork_service.artwork_provider(self, appid, source)
 
     @staticmethod
     def _art_provider(source_appid: str, appid: str) -> str:
-        """First provider recorded across the source AppID's kinds."""
-        chain = [source_appid, str(appid)] if source_appid else [str(appid)]
-        for gid in chain:
-            for kind in ("cover", "icon", "banner"):
-                value = artmod.provider_for(gid, kind)
-                if value:
-                    return value
-        return ""
+        return artwork_service.art_provider(source_appid, appid)
 
     @Slot(str, str, result="QVariantMap")
     def artworkPanel(self, appid: str, source: str = "") -> dict:
-        """Every art slot in one pass (the dialog asks on each edit).
-
-        One config load and four `artwork.resolve()` calls replace the eight
-        resolvers plus the status and the provider, each of which reloaded
-        the config and re-statted the cache.
-        """
-        try:
-            gcfg = cfgmod.load(str(appid))
-        except Exception:
-            gcfg = None
-        source_appid = self._art_source(appid, source, gcfg)
-        exe = self._local_exe(appid, gcfg)
-        out: dict[str, str] = {}
-        own = missing = 0
-        for kind in artmod.ART_KINDS:
-            try:
-                path, origin = artmod.resolve(appid, kind, source_appid, exe)
-            except Exception:
-                path, origin = None, ""
-            if path is None:
-                missing += 1
-                out[f"{kind}Preview"] = ""
-                out[f"{kind}Origin"] = ""
-                continue
-            own += 1
-            try:
-                out[f"{kind}Preview"] = f"file://{path}?v={path.stat().st_mtime_ns}"
-            except OSError:
-                out[f"{kind}Preview"] = ""
-            out[f"{kind}Origin"] = self._art_origin(appid, kind, origin, source)
-        if artmod.is_cleared(source_appid or str(appid)):
-            out["status"] = "cleared"
-        elif own and not missing:
-            out["status"] = "own"
-        else:
-            out["status"] = "partial" if own else "none"
-        out["provider"] = self._art_provider(source_appid, str(appid))
-        return out
+        return artwork_service.artwork_panel(self, appid, source)
 
     @Slot(str, str, result=str)
     def artworkStatus(self, appid: str, source: str = "") -> str:
-        """Where a game's three images come from: a token for the dialog.
-
-        "own" (all three present), "partial" (some missing), "none", or
-        "cleared" (the downloaded art was removed on purpose).
-        """
-        source_appid = self._art_source(appid, source)
-        if artmod.is_cleared(source_appid or str(appid)):
-            return "cleared"
-        own = missing = 0
-        exe = self._local_exe(appid)
-        for kind in artmod.ART_KINDS:
-            try:
-                path = artmod.resolve(appid, kind, source_appid, exe)[0]
-            except Exception:
-                path = None
-            if path is None:
-                missing += 1
-            else:
-                own += 1
-        if own and not missing:
-            return "own"
-        return "partial" if own else "none"
+        return artwork_service.artwork_status(self, appid, source)
 
     @staticmethod
     def _game_provider(appid: str, default: str) -> str:
@@ -3115,41 +2758,10 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, str, result=str)
     def clearFetchedArtwork(self, appid: str, source: str = "") -> str:
-        """Delete the downloaded art this game points at ("no-game" if empty).
-
-        With an Artwork Source AppID the cache belongs to that AppID, so
-        every game pointing there loses it; the confirmation says so. The
-        game shows no art — no Steam fallback, no exe icon — until Fetch
-        Artwork is pressed.
-        """
-        if not appid:
-            return "no-game"
-        target = self._art_source(appid, source)
-        if not target.isdigit():
-            target = steammod.steam_appid(str(appid)) or str(appid)
-        try:
-            artmod.clear_fetched(target)
-        except Exception as e:
-            log.warning("clearFetchedArtwork(%s) failed: %s", appid, e)
-            return "no-appid"
-        self.refresh()
-        return "done"
+        return artwork_service.clear_fetched_artwork(self, appid, source)
 
     def _art_target(self, appid: str, source: str = "") -> tuple[str, tuple]:
-        """(fetch target, name queries) for a game, or ("", ()) when none.
-
-        The typed Artwork Source AppID wins; otherwise a Steam game uses
-        its own AppID and a local game its name. A typed value that is
-        not numeric is a user error, not a name to search.
-        """
-        source_appid = self._art_source(appid, source)
-        if source_appid and not source_appid.isdigit():
-            return "", ()
-        target = source_appid or steammod.steam_appid(str(appid)) or str(appid)
-        names = () if target.isdigit() else tuple(self._name_queries(appid))
-        if not target.isdigit() and not names:
-            return "", ()
-        return target, names
+        return artwork_service.art_target(self, appid, source)
 
     @staticmethod
     def _store_igdb_metadata(appid: str, igdb_id: str) -> str:
@@ -3193,31 +2805,10 @@ class GameListModel(QAbstractTableModel):
 
     @staticmethod
     def _owns_art_target(appid: str, source: str = "") -> bool:
-        """True when the art target is the game itself, not a source AppID."""
-        if str(source or "").strip():
-            return False
-        try:
-            return not cfgmod.load(str(appid)).artwork.artwork_appid.strip()
-        except Exception:
-            return False
+        return artwork_service.owns_art_target(appid, source)
 
     def _store_art_identity(self, appid: str, result: dict, owns_target: bool) -> None:
-        """Write the resolved IGDB/VNDB id and tell the open dialog.
-
-        A source AppID's identity belongs to that AppID, not this game.
-        """
-        if not owns_target:
-            return
-        for key, store, signal in (
-            ("igdb_id", self._store_igdb_metadata, self.igdbResolved),
-            ("vndb_id", self._store_vndb_metadata, self.vndbResolved),
-        ):
-            resolved = str(result.get(key) or "")
-            if not resolved:
-                continue
-            ident = store(appid, resolved)
-            if ident:
-                signal.emit(str(appid), ident)
+        return artwork_service.store_art_identity(self, appid, result, owns_target)
 
     @Slot(str, str, str, str, str, str, result=str)
     def fetchArtwork(
@@ -3229,50 +2820,9 @@ class GameListModel(QAbstractTableModel):
         vndb_id: str = "",
         game_id: str = "",
     ) -> str:
-        """Collect this game's art candidates for the chooser. '' = ok.
-
-        Target: the Artwork Source AppID typed in the dialog, then the
-        game's own Steam AppID, then the SteamGridDB name lookup for a
-        local game (IGDB or VNDB, when chosen, use the stored id or the
-        dialog draft, which wins when set; ``game_id`` is the entry the
-        game picker just resolved).
-        `provider` is the dialog draft, so a just-changed combo applies
-        before Save; empty falls back to the game's key and then to the
-        global preference. Nothing is downloaded here: the outcome
-        arrives as `artworkGallery(appid, data)`, `artworkChoices(appid,
-        rows)` when a title search needs a game pick, or
-        `artworkFetched(appid, status, provider)` on error. The dialog
-        stays responsive.
-        """
-        if not appid:
-            return "no-game"
-        try:
-            prefs = cfgmod.load_preferences()
-            api_key = prefs.sgdb_api_key.strip()
-            default = prefs.artwork_source
-        except Exception:
-            api_key, default = "", "steam"
-        provider = provider if provider in artmod.PROVIDERS else ""
-        provider = provider or self._game_provider(appid, default)
-        target, names = self._art_target(appid, source)
-        if not target:
-            return "no-appid"
-
-        threading.Thread(
-            target=self._artwork_gallery_worker,
-            args=(
-                appid,
-                target,
-                provider,
-                api_key,
-                names,
-                str(igdb_id or "").strip(),
-                str(vndb_id or "").strip(),
-                str(game_id or "").strip(),
-            ),
-            daemon=True,
-        ).start()
-        return ""
+        return artwork_service.fetch_artwork(
+            self, appid, provider, source, igdb_id, vndb_id, game_id
+        )
 
     def _artwork_gallery_worker(
         self,
@@ -3285,41 +2835,9 @@ class GameListModel(QAbstractTableModel):
         draft_vndb: str = "",
         game_id: str = "",
     ) -> None:
-        """Collect one explicit Fetch Artwork request without downloading."""
-        status = "network"
-        try:
-            result = artmod.art_gallery(
-                target,
-                provider,
-                api_key,
-                names=names,
-                igdb_id=draft_id,
-                vndb_id=draft_vndb,
-                game_id=game_id,
-            )
-            choices = result.get("candidates") or []
-            if choices:
-                # A title search needs a human pick before the images.
-                self.artworkChoices.emit(appid, choices)
-                self.artworkFetched.emit(appid, "choose", result.get("provider") or provider)
-                return
-            groups = {kind: rows for kind, rows in (result.get("groups") or {}).items() if rows}
-            if groups:
-                self.artworkGallery.emit(
-                    appid,
-                    {
-                        "provider": result.get("provider") or provider,
-                        "groups": groups,
-                        "igdb_id": str(result.get("igdb_id") or ""),
-                        "vndb_id": str(result.get("vndb_id") or ""),
-                        "game_id": str(result.get("game_id") or ""),
-                    },
-                )
-                return
-            status = result.get("error") or "no-art"
-        except Exception as e:  # pragma: no cover - defensive
-            log.warning("fetchArtwork(%s) failed: %s", appid, e)
-        self.artworkFetched.emit(appid, status, provider)
+        return artwork_service.artwork_gallery_worker(
+            self, appid, target, provider, api_key, names, draft_id, draft_vndb, game_id
+        )
 
     @Slot(str, str, str, str, str, str, "QVariantList", result=str)
     def downloadArtworkChoices(
@@ -3332,82 +2850,13 @@ class GameListModel(QAbstractTableModel):
         game_id: str = "",
         picks=None,
     ) -> str:
-        """Download the gallery's chosen images, then fill the missing kinds.
-
-        `picks` is [{"kind", "url", "provider"}, ...] from the chooser;
-        only those kinds are replaced. A pick with an empty URL is a kind
-        the chooser offered and the user kept: the chain leaves it alone.
-        Kinds the chosen source does not serve are filled by the normal
-        chain when their slot is empty. The outcome arrives as
-        `artworkFetched(appid, status, provider)` and the dialog stays
-        responsive.
-        """
-        if not appid:
-            return "no-game"
-        selections = [pick for pick in (picks or []) if isinstance(pick, dict)]
-        if not selections:
-            return "no-art"
-        try:
-            prefs = cfgmod.load_preferences()
-            api_key = prefs.sgdb_api_key.strip()
-            default = prefs.artwork_source
-        except Exception:
-            api_key, default = "", "steam"
-        provider = provider if provider in artmod.PROVIDERS else ""
-        provider = provider or self._game_provider(appid, default)
-        target, names = self._art_target(appid, source)
-        if not target:
-            return "no-appid"
-        owns_target = self._owns_art_target(appid, source)
-
-        threading.Thread(
-            target=self._artwork_download_worker,
-            args=(
-                appid,
-                target,
-                provider,
-                api_key,
-                names,
-                str(igdb_id or "").strip(),
-                str(vndb_id or "").strip(),
-                str(game_id or "").strip(),
-                owns_target,
-                selections,
-            ),
-            daemon=True,
-        ).start()
-        return ""
+        return artwork_service.download_artwork_choices(
+            self, appid, provider, source, igdb_id, vndb_id, game_id, picks
+        )
 
     @staticmethod
     def _store_gallery_picks(target: str, picks, provider: str) -> tuple[dict, set[str]]:
-        """Store the chosen candidate URLs: (paths by kind, offered kinds).
-
-        A pick with an empty URL is a kind the chooser offered and the
-        user kept: it counts as offered, so the chain leaves it alone,
-        and nothing is written. A URL already stored for another kind is
-        copied instead of downloaded twice (the banner as background).
-        """
-        stored: dict = {}
-        offered: set[str] = set()
-        by_url: dict[str, Path] = {}
-        for pick in picks:
-            kind = str(pick.get("kind") or "")
-            url = str(pick.get("url") or "")
-            picked_from = str(pick.get("provider") or provider)
-            if kind not in artmod.ART_KINDS:
-                continue
-            offered.add(kind)
-            if not url:
-                continue
-            if url in by_url:
-                path = artmod.store_kind_copy(target, kind, by_url[url], picked_from)
-            else:
-                path = artmod.store_choice(target, kind, url, picked_from)
-                if path is not None:
-                    by_url[url] = path
-            if path is not None:
-                stored[kind] = path
-        return stored, offered
+        return artwork_service.store_gallery_picks(target, picks, provider)
 
     def _fill_gallery_kinds(
         self,
@@ -3421,19 +2870,9 @@ class GameListModel(QAbstractTableModel):
         fill: list[str],
         owns_target: bool,
     ) -> tuple[dict, str]:
-        """Fill the kinds the source lacks: (paths, error token)."""
-        result = artmod.fetch_best(
-            target,
-            provider,
-            api_key,
-            kinds=tuple(fill),
-            force=True,
-            names=names,
-            igdb_id=igdb_id,
-            vndb_id=vndb_id,
+        return artwork_service.fill_gallery_kinds(
+            self, appid, target, provider, api_key, names, igdb_id, vndb_id, fill, owns_target
         )
-        self._store_art_identity(appid, result, owns_target)
-        return result.get("art") or {}, result.get("error") or ""
 
     def _artwork_download_worker(
         self,
@@ -3448,59 +2887,19 @@ class GameListModel(QAbstractTableModel):
         owns_target: bool,
         picks,
     ) -> None:
-        """Download one gallery confirmation and report the outcome."""
-        status = "network"
-        provider_used = provider
-        stored: dict = {}
-        error = ""
-        offered: set[str] = set()
-        try:
-            # Fetch is explicit: the game's own Clear mark and the target's
-            # must both go, or the tiles stay hidden after the download.
-            artmod.unmark_cleared(str(appid))
-            artmod.unmark_cleared(target)
-            stored, offered = self._store_gallery_picks(target, picks, provider)
-            if game_id and not target.isdigit():
-                # The sidecar id belongs to a name lookup, like the
-                # automatic fetch stores it.
-                artmod.store_sgdb_id(target, game_id, "")
-            self._store_art_identity(appid, {"igdb_id": igdb_id, "vndb_id": vndb_id}, owns_target)
-            fill = [
-                kind
-                for kind in artmod.FETCH_KINDS
-                if kind not in offered and artmod.cached_path(target, kind) is None
-            ]
-            filled: dict = {}
-            if fill:
-                filled, error = self._fill_gallery_kinds(
-                    appid,
-                    target,
-                    provider,
-                    api_key,
-                    names,
-                    igdb_id,
-                    vndb_id,
-                    fill,
-                    owns_target,
-                )
-            self._reencode_downloads({**stored, **filled})
-            if "icon" not in offered:
-                # The chain filled the icon: the weak-icon upgrade still
-                # applies. A user-picked icon always wins over it.
-                self._upgrade_weak_icon(target, api_key)
-            if stored or filled:
-                status = "ok"
-            elif error:
-                status = error
-            else:
-                status = "no-art"
-        except Exception as e:  # pragma: no cover - defensive
-            log.warning("downloadArtworkChoices(%s) failed: %s", appid, e)
-        self.artworkFetched.emit(appid, status, provider_used)
-        try:
-            self.backgroundDone.emit()
-        except Exception:
-            pass
+        return artwork_service.artwork_download_worker(
+            self,
+            appid,
+            target,
+            provider,
+            api_key,
+            names,
+            igdb_id,
+            vndb_id,
+            game_id,
+            owns_target,
+            picks,
+        )
 
     @Slot(str, str, bool, result=str)
     def cloneGameTo(self, src: str, dest: str, force: bool) -> str:
@@ -5905,78 +5304,19 @@ class GameListModel(QAbstractTableModel):
 
     @Slot()
     def fetchMissing(self) -> None:
-        """Refresh stale ProtonDB tiers, release dates and missing artwork off-thread.
-
-        Only explicit UI entry calls this (never refresh() itself), so
-        headless tests stay offline. Emits backgroundDone -> refresh.
-        """
-        self._fetch_async()
+        return artwork_service.fetch_missing(self)
 
     def _fetch_async(self, appids=None, enrich: bool = False) -> None:
-        """Start the stale-data fetch off-thread: every game, or a subset.
-
-        ``enrich`` also writes the store metadata of a Steam id; only the
-        save path asks for it, never the startup pass.
-        """
-        if os.environ.get("TKARCADE_NO_BG_FETCH"):
-            return
-        threading.Thread(target=self._fetch_worker, args=(appids, enrich), daemon=True).start()
+        return artwork_service.fetch_async(self, appids, enrich)
 
     def _fetch_worker(self, appids=None, enrich: bool = False) -> None:
-        try:
-            prefs = cfgmod.load_preferences()
-            api_key = prefs.sgdb_api_key.strip()
-            default = prefs.artwork_source
-        except Exception:
-            api_key, default = "", "steam"
-        for appid in list(appids) if appids is not None else cfgmod.list_appids():
-            self._fetch_game(str(appid), api_key, default, enrich)
-        self._upgrade_weak_icons_once(api_key)
-        self._convert_exe_icons()
-        try:
-            self.backgroundDone.emit()
-        except Exception:
-            pass
+        return artwork_service.fetch_worker(self, appids, enrich)
 
     def _fetch_game(self, appid: str, api_key: str, default: str, enrich: bool) -> None:
-        """Refresh one game's stale tier, release date and art (worker only)."""
-        if not steammod.is_steam_id(appid):
-            target = self._steam_target(appid)
-            if target:
-                self._refresh_protondb(appid, target)
-        provider = self._game_provider(appid, default)
-        source = self._art_source(appid)
-        target = source if source.isdigit() else steammod.steam_appid(appid)
-        before = self._icon_stamp(target) if target else 0
-        if source.isdigit():
-            # The Artwork Source AppID is a plain Steam appid, never a
-            # configured one: download it on its own.
-            self._fetch_steam_art(source, api_key, provider)
-        elif steammod.is_steam_id(appid):
-            self._fetch_one(appid, api_key, provider, steammod.steam_appid(appid))
-        else:
-            # A local game without an AppID: its art comes from the name.
-            names = self._name_queries(appid)
-            if names:
-                self._fetch_local(appid, names, api_key, provider)
-        # Only a pass that downloaded the icon is worth the upgrade call:
-        # the one-time pass already covered the icons cached before it.
-        if target and self._icon_stamp(target) != before:
-            self._upgrade_weak_icon(str(target), api_key)
-        if enrich and steammod.is_steam_id(appid):
-            metadata_service.enrich_steam(self, appid)
+        return artwork_service.fetch_game(self, appid, api_key, default, enrich)
 
     def _fetch_one(self, appid, api_key: str, provider: str, target: str) -> None:
-        """Refresh ProtonDB, the release date (and art) for one Steam appid."""
-        self._refresh_protondb(appid, target)
-        try:
-            if not cfgmod.load(appid).metadata.date.strip():
-                _date, fresh = rdmod.cached(appid)
-                if not fresh:
-                    rdmod.refresh(appid)
-        except Exception as e:
-            log.debug("release-date refresh(%s) failed: %s", appid, e)
-        self._fetch_steam_art(target, api_key, provider)
+        return artwork_service.fetch_one(self, appid, api_key, provider, target)
 
     def _refresh_protondb(self, appid, target: str) -> None:
         """Refresh one game's cached tier; failures leave the cache alone."""
@@ -6100,23 +5440,10 @@ class GameListModel(QAbstractTableModel):
         metadata_service.metadata_batch_worker(self, ids, source, generation)
 
     def _fetch_steam_art(self, target: str, api_key: str, provider: str) -> None:
-        """Download whatever art kinds are missing for one Steam AppID."""
-        numeric = steammod.steam_appid(target)
-        if not numeric:
-            return
-        try:
-            art = artmod.fetch_best(numeric, provider, api_key)
-            self._reencode_downloads(art.get("art"))
-        except Exception as e:
-            log.warning("artwork fetch(%s) failed: %s", target, e)
+        return artwork_service.fetch_steam_art(self, target, api_key, provider)
 
     def _fetch_local(self, appid: str, names, api_key: str, provider: str) -> None:
-        """Download a local game's art by name (exact match only, no UI)."""
-        try:
-            art = artmod.fetch_best(appid, provider, api_key, names=tuple(names))
-            self._reencode_downloads(art.get("art"))
-        except Exception as e:
-            log.warning("artwork name fetch(%s) failed: %s", appid, e)
+        return artwork_service.fetch_local(self, appid, names, api_key, provider)
 
     @Slot(result=list)
     def itchCandidates(self) -> list:
@@ -6502,11 +5829,7 @@ class GameListModel(QAbstractTableModel):
 
     @Slot(str, int, result=str)
     def artworkFormatDescription(self, choice: str, quality: int) -> str:
-        """What the storage setting actually writes (AVIF, Quality 85…)."""
-        return artio.describe(
-            cfgmod.normalize_artwork_format(choice),
-            cfgmod.clean_artwork_quality(quality),
-        )
+        return artwork_service.artwork_format_description(self, choice, quality)
 
     @Slot(result=list)
     def audioSinks(self) -> list:
