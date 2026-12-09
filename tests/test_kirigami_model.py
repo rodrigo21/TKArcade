@@ -3177,6 +3177,15 @@ def test_clone_reset_games(qgui_app, xdg_env):
     assert model.cloneGameTo("local-doom", "Doom2", False) == "Cloned local-doom to local-doom2."
     assert C.game_file("local-doom2").is_file()
     assert model.cloneGameTo("local-doom", "local-quake", True).startswith("Cloned")
+    itch = C.GameConfig()
+    itch.general.appid = "itch-fjords"
+    itch.general.name = "Fjords"
+    itch.general.custom_executable = "/games/fjords/fjords.x86_64"
+    itch.runtime.type = "wine"
+    itch.runtime.tool = "/opt/wine/bin/wine"
+    itch.runtime.prefix = "/tmp/fjords-prefix"
+    itch.runtime.prefix_name = "itch-fjords-prefix"
+    C.save(itch)
     # The template carries the game's identity; every other field is the
     # Global Defaults template.
     tpl = model.templateGame("local-doom")
@@ -3199,6 +3208,20 @@ def test_clone_reset_games(qgui_app, xdg_env):
     assert reset.general.menu_timeout == 7
     assert model.resetGames(["steam-570"]) == "Reset 1 Game(s) to the Global Defaults Template."
     assert C.load("steam-570").general.name == ""
+    # itch.io games are local-family: Reset keeps their identity too.
+    tpl = model.templateGame("itch-fjords")
+    assert tpl["name"] == "Fjords"
+    assert tpl["custom_executable"] == "/games/fjords/fjords.x86_64"
+    assert tpl["runtime_prefix"] == "/tmp/fjords-prefix"
+    assert model.resetGames(["itch-fjords"]) == "Reset 1 Game(s) to the Global Defaults Template."
+    reset = C.load("itch-fjords")
+    assert reset.general.name == "Fjords"
+    assert reset.general.custom_executable == "/games/fjords/fjords.x86_64"
+    assert reset.runtime.type == "wine"
+    assert reset.runtime.tool == "/opt/wine/bin/wine"
+    assert reset.runtime.prefix == "/tmp/fjords-prefix"
+    assert reset.runtime.prefix_name == "itch-fjords-prefix"
+    assert reset.general.menu_timeout == 7
 
 
 def test_settings_steam_create(qgui_app, xdg_env):

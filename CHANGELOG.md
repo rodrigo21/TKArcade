@@ -8,6 +8,9 @@ Breaking config changes are called out explicitly under `Changed`.
 ### Fixed
 - The library sidebar's itch.io origin filter stays selected; the
   filter whitelist dropped the key and fell back to All Games.
+- Resetting an itch.io game to the Global Defaults template keeps its
+  identity (name, executable, runtime and prefix); the local-family
+  guard only matched `local-` IDs, so the itch values reverted.
 
 ## [1.3.2] - 2026-12-08
 

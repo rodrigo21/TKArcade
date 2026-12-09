@@ -1377,14 +1377,14 @@ class GameListModel(QAbstractTableModel):
         """The user's Global Defaults template as fields for one game.
 
         Widgets parity (_on_reset): Reset applies defaults.toml, never the
-        built-in factory values, and the AppID is kept. A local game keeps
-        its identity (name, executable, runtime); profiles are not touched
-        (the caller clears the active profile).
+        built-in factory values, and the AppID is kept. A local-family game
+        keeps its identity (name, executable, runtime); profiles are not
+        touched (the caller clears the active profile).
         """
         try:
             cfg = cfgmod.load_defaults()
             cfg.general.appid = appid
-            if appid and steammod.origin(appid) == "local":
+            if appid and steammod.is_local_family(appid):
                 self._keep_local_identity(cfg, cfgmod.load(appid))
         except Exception as e:
             log.warning("templateGame(%s) failed: %s", appid, e)
@@ -3651,7 +3651,7 @@ class GameListModel(QAbstractTableModel):
             try:
                 cfg = cfgmod.load_defaults()
                 cfg.general.appid = appid
-                if steammod.origin(appid) == "local":
+                if steammod.is_local_family(appid):
                     self._keep_local_identity(cfg, cfgmod.load(appid))
                 cfgmod.save(cfg)
                 count += 1
