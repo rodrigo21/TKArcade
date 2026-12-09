@@ -28,7 +28,7 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_URL = "https://api.igdb.com/v4/games"
 SEARCH_FIELDS = "id,name,first_release_date"
 FETCH_FIELDS = (
-    "name,summary,first_release_date,genres.name,franchises.name,"
+    "name,slug,summary,first_release_date,genres.name,franchises.name,"
     "themes.name,keywords.name,"
     "involved_companies.company.name,involved_companies.developer,"
     "involved_companies.publisher,age_ratings.rating"
@@ -310,6 +310,14 @@ def search(query: str, timeout: int = 15) -> list[dict]:
     return found
 
 
+def _page_link(slug: object) -> list[dict]:
+    """The game's IGDB page as a link row (none without a slug)."""
+    text = str(slug or "").strip()
+    if not text:
+        return []
+    return [{"name": "IGDB", "url": f"https://www.igdb.com/games/{text}"}]
+
+
 def fetch(game_id: str, target: str = "", timeout: int = 15, release: str = "") -> dict | None:
     """Fetch one IGDB game's metadata. None on any failure or no entry.
 
@@ -332,6 +340,7 @@ def fetch(game_id: str, target: str = "", timeout: int = 15, release: str = "") 
         "age_ratings": _ratings(data.get("age_ratings")),
         "date": _date(data.get("first_release_date")),
         "tags": _tags(data),
+        "links": _page_link(data.get("slug")),
     }
 
 

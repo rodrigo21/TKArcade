@@ -76,6 +76,9 @@ Window {
     // {current, next, choice} (scalars). Apply is the only writer, into the
     // fields; Save still writes the config.
     property var metadataRows: []
+    // Provider page links from the last answer, appended to the Links
+    // rows on Apply (by url; manual rows stay put). Not a preview row.
+    property var pendingLinks: []
     // Title-search candidates the window lists: [{"id", "name"}].
     property var searchCandidates: []
     // VNDB releases under the identity: the fetched rows, the draft pick,
@@ -1299,6 +1302,7 @@ Window {
         previewVisible = prefs.showPreview ?? false
         depStatusVisible = prefs.showDependencyStatus ?? false
         setEnvRows(f.env_vars || [])
+        setLinkRows(f.links || [])
         applyToolCheck(perfFeral, "gamemoderun")
         applyToolCheck(perfCachy, "game-performance")
         applyToolCheck(gsEnable, "gamescope")
@@ -1376,6 +1380,7 @@ Window {
             "notes": notesArea.text,
             "profiles": profiles,
             "env_vars": collectEnv(),
+            "links": collectLinks(),
             "pre_command": ppPre.text,
             "pre_args": ppPreArgs.text,
             "post_command": ppPost.text,
@@ -1552,6 +1557,28 @@ Window {
         // save, so nothing is added until the user fills it in.
         if (envModel.count === 0) {
             envModel.append({"key": "", "value": ""})
+        }
+    }
+
+    function collectLinks() {
+        var out = []
+        for (var i = 0; i < linksModel.count; i++) {
+            var row = linksModel.get(i)
+            out.push({"name": row.name, "url": row.url})
+        }
+        return out
+    }
+
+    function setLinkRows(rows) {
+        pendingLinks = []
+        linksModel.clear()
+        for (var i = 0; i < rows.length; i++) {
+            linksModel.append({"name": rows[i].name || "", "url": rows[i].url || ""})
+        }
+        // One blank row to type into, like the environment variables:
+        // an empty url is dropped on save.
+        if (linksModel.count === 0) {
+            linksModel.append({"name": "", "url": ""})
         }
     }
 
@@ -2557,6 +2584,7 @@ Window {
         }
         steamAutoName = false
         searchStatus = ""
+        pendingLinks = data.links || []
         metadataRows = rows
     }
 
@@ -2604,6 +2632,35 @@ Window {
             }
             applied++
         }
+        // Provider page links ride along on Apply: append the urls the
+        // rows do not carry yet, filling the seeded blank row first;
+        // manual rows are never rewritten here.
+        var knownUrls = {}
+        var blankRow = -1
+        for (var r = 0; r < linksModel.count; r++) {
+            var rowUrl = String(linksModel.get(r).url).trim()
+            knownUrls[rowUrl] = true
+            if (rowUrl === "" && blankRow < 0) {
+                blankRow = r
+            }
+        }
+        for (var p = 0; p < pendingLinks.length; p++) {
+            var candidate = pendingLinks[p]
+            var url = String((candidate && candidate.url) || "").trim()
+            if (url === "" || knownUrls[url]) {
+                continue
+            }
+            knownUrls[url] = true
+            if (blankRow >= 0) {
+                linksModel.setProperty(blankRow, "name", String(candidate.name || ""))
+                linksModel.setProperty(blankRow, "url", url)
+                blankRow = -1
+            } else {
+                linksModel.append({"name": String(candidate.name || ""), "url": url})
+            }
+            applied++
+        }
+        pendingLinks = []
         if (applied === 0) {
             searchStatus = qsTr("Nothing to Fill.")
         } else if (kept > 0) {
@@ -3726,6 +3783,85 @@ Window {
                                     locked: gameSettings.isLocked("description")
                                     onClicked: gameSettings.toggleLock("description")
                                     Layout.alignment: Qt.AlignTop
+                                }
+                            }
+                        }
+
+                        SectionBox {
+                            objectName: "settingsLinks"
+                            title: qsTr("Links")
+                            Layout.fillWidth: true
+                            // Personal rows, like the notes: the template
+                            // never carries them.
+                            visible: !defaultsMode
+                            ColumnLayout {
+                                objectName: "linksForm"
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                ListModel {
+                                    id: linksModel
+                                }
+                                Repeater {
+                                    model: linksModel
+                                    delegate: RowLayout {
+                                        objectName: "linkRow"
+                                        Layout.fillWidth: true
+                                        spacing: Kirigami.Units.smallSpacing
+                                        Controls.TextField {
+                                            objectName: "linkName"
+                                            Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                                            placeholderText: qsTr("Name")
+                                            text: name
+                                            onTextChanged: linksModel.setProperty(index, "name", text)
+                                        }
+                                        Controls.TextField {
+                                            objectName: "linkUrl"
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("https://…")
+                                            text: url
+                                            onTextChanged: linksModel.setProperty(index, "url", text)
+                                        }
+                                        Controls.ToolButton {
+                                            icon.name: gameModel.iconName(["external-link-symbolic", "external-link", "window-new"])
+                                            display: Controls.AbstractButton.IconOnly
+                                            Accessible.name: qsTr("Open Link")
+                                            enabled: /^https?:\/\//.test(url)
+                                            onClicked: gameModel.openLink(url)
+                                        }
+                                        Controls.ToolButton {
+                                            objectName: "linkMoveUp"
+                                            icon.name: gameModel.iconName(["go-up-symbolic", "go-up"])
+                                            display: Controls.AbstractButton.IconOnly
+                                            Accessible.name: qsTr("Move Link Up")
+                                            enabled: index > 0
+                                            onClicked: linksModel.move(index, index - 1, 1)
+                                        }
+                                        Controls.ToolButton {
+                                            objectName: "linkMoveDown"
+                                            icon.name: gameModel.iconName(["go-down-symbolic", "go-down"])
+                                            display: Controls.AbstractButton.IconOnly
+                                            Accessible.name: qsTr("Move Link Down")
+                                            enabled: index < linksModel.count - 1
+                                            onClicked: linksModel.move(index, index + 1, 1)
+                                        }
+                                        Controls.ToolButton {
+                                            icon.name: "list-remove"
+                                            display: Controls.AbstractButton.IconOnly
+                                            Accessible.name: qsTr("Remove Link")
+                                            onClicked: linksModel.remove(index)
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Item {
+                                        Layout.fillWidth: true
+                                    }
+                                    Controls.Button {
+                                        objectName: "settingsLinkAdd"
+                                        text: qsTr("Add Link")
+                                        onClicked: linksModel.append({"name": "", "url": ""})
+                                    }
                                 }
                             }
                         }

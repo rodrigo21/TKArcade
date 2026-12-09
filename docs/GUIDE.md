@@ -395,6 +395,12 @@ offers every screenshot as the banner. It resolves `[metadata] vndb_id`
 the same way; a picked id is written back on confirm, and another visual
 novel clears the stored release pick. VNDB has no square icon either.
 
+A game's web links live in `[metadata] links` (name/url rows, edited
+in the Details tab's Links section and opened in the default browser).
+Download Metadata appends the provider's page — the Steam store page,
+the VNDB or IGDB entry — when the game does not carry that URL yet;
+manual links are never touched.
+
 **Fetch Artwork** opens a chooser with the source's candidates: the row
 the automatic fetch would pick is marked **Automatic** and starts
 selected; only the selected images download on confirm. Clicking a

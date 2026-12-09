@@ -117,6 +117,7 @@ def test_fetch_maps_the_payload(monkeypatch, xdg_env):
             "roguelike",
             "greek mythology",
         ],
+        "links": [],
     }
     request = _api_calls(calls)[0]
     assert "where id = 1145360;" in request.data.decode()

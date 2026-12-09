@@ -93,6 +93,10 @@ def _apply_metadata(cfg, data: dict) -> None:
         if isinstance(raw_tags, str):
             raw_tags = raw_tags.split(",")
         md.tags = cfgmod.normalize_tags(raw_tags)
+    # Same guard as tags: an older form map without links must not
+    # clear the rows on save.
+    if "links" in data:
+        md.links = cfgmod.clean_links(data.get("links", []))
 
 
 def _split_display_suffixes(data: dict) -> None:
@@ -111,8 +115,9 @@ def _fill_metadata(cfg, data: dict) -> bool:
     Fill-empty only, and a locked field stays out even when it is empty: a
     lock is a decision, not a default. The two list fields are written
     only when the game has none, because a fill nobody previewed must not
-    merge (`decisions/metadata-merge.md` §5). Returns whether anything
-    changed.
+    merge (`decisions/metadata-merge.md` §5). Links are the exception:
+    they append by url, so manual rows stay put and a known page never
+    lands twice. Returns whether anything changed.
     """
     md = cfg.metadata
     locked = set(cfgmod.normalize_locked_fields(md.locked).split(","))
@@ -141,6 +146,13 @@ def _fill_metadata(cfg, data: dict) -> bool:
     tags = cfgmod.normalize_tags(raw_tags if isinstance(raw_tags, list) else [])
     if tags and "tags" not in locked and not md.tags:
         md.tags = tags
+        changed = True
+    known_urls = {row["url"] for row in md.links}
+    incoming = [
+        row for row in cfgmod.clean_links(data.get("links")) if row["url"] not in known_urls
+    ]
+    if incoming:
+        md.links = [*md.links, *incoming]
         changed = True
     return changed
 
@@ -1258,6 +1270,7 @@ class GameListModel(QAbstractTableModel):
             "vndb_release": cfg.metadata.vndb_release,
             "igdb_id": cfg.metadata.igdb_id,
             "tags": list(cfg.metadata.tags),
+            "links": [dict(row) for row in cfg.metadata.links],
             "custom_executable": g.custom_executable,
             "runtime_type": cfgmod.normalize_runtime(cfg.runtime.type),
             "show_menu": bool(g.show_menu),
@@ -4761,6 +4774,21 @@ class GameListModel(QAbstractTableModel):
             return bool(QDesktopServices.openUrl(QUrl(pdbmod.GAME_URL.format(appid=numeric))))
         except Exception as e:  # never crash the list on a browser failure
             log.warning("openProtonDB(%s) failed: %s", appid, e)
+            return False
+
+    @Slot(str, result=bool)
+    def openLink(self, url: str) -> bool:
+        """Open a game link in the default browser (http/https only)."""
+        try:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            target = QUrl(str(url or "").strip())
+            if target.scheme() not in ("http", "https"):
+                return False
+            return bool(QDesktopServices.openUrl(target))
+        except Exception as e:  # never crash the dialog on a browser failure
+            log.warning("openLink failed: %s", e)
             return False
 
     @Slot(str, result=str)

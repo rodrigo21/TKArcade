@@ -223,6 +223,7 @@ def test_stale_cache_is_flagged_and_refetched(monkeypatch, xdg_env):
             "age_ratings": [],
             "date": "",
             "tags": [],
+            "links": [{"name": "Steam", "url": "https://store.steampowered.com/app/9/"}],
         },
         True,
     )

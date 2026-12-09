@@ -369,6 +369,7 @@ def fetch(game_id: str, target: str = "", timeout: int = 15, release: str = "") 
         "age_ratings": [],
         "date": date,
         "tags": _tags(data.get("tags")),
+        "links": [{"name": "VNDB", "url": f"https://vndb.org/{vid}"}],
     }
 
 

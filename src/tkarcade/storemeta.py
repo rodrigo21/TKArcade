@@ -20,6 +20,7 @@ from . import steam as steammod
 log = logging.getLogger("tkarcade.storemeta")
 
 ENDPOINT = "https://store.steampowered.com/api/appdetails?appids={appid}&l=english&cc=us"
+STORE_URL = "https://store.steampowered.com/app/{appid}/"
 SEARCH_ENDPOINT = "https://store.steampowered.com/api/storesearch/?term={term}&l=english&cc=us"
 
 #: Store entries a title search lists; the window shows buttons for them.
@@ -137,7 +138,9 @@ def fetch(appid: str, target: str = "", timeout: int = 15, release: str = "") ->
     data = entry.get("data") if isinstance(entry, dict) else None
     if not isinstance(data, dict):
         return None
-    return normalize(data)
+    result = normalize(data)
+    result["links"] = [{"name": "Steam", "url": STORE_URL.format(appid=numeric)}]
+    return result
 
 
 def search(query: str, timeout: int = 15) -> list[dict]:

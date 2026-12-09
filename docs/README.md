@@ -218,6 +218,9 @@ the newer record; the bodies stay untouched.
   read-only app database, the `itch-<slug>` ID, Add Game discovery, the
   per-origin prefix layout with its migration, the native/wine/java/html
   launch mapping and the Play repair.
+- `decisions/links.md` — per-game link rows: the `[metadata] links`
+  storage, provider page links appended by Download Metadata without
+  touching manual rows, and the Details editor.
 
 ## Plans
 

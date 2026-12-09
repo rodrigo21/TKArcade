@@ -11,9 +11,11 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and fifty-seven batches. The latest: the artwork
-  provider list is one shared constant instead of three literal copies.
-  Before it: resetting an itch.io game keeps its identity (the
+- Landed: one hundred and fifty-eight batches. The latest: per-game
+  links (provider pages append on download; manual rows editable in
+  the Details tab). Before it: the artwork provider list is one
+  shared constant instead of three literal copies. Before it:
+  resetting an itch.io game keeps its identity (the
   local-family guard missed `itch-` IDs). Before it: the library
   sidebar's itch.io origin filter stays selected (the filter whitelist
   dropped the key and fell back to All Games). Before it: Ctrl+F focuses
@@ -41,9 +43,9 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the itch source-filter and reset-identity cases and
-  `scripts/check.sh --changed` (349 passed) pass; `scripts/check.sh
-  --qml` (964 passed) on the 1.3.2 diff;
+- Verified: the itch source-filter and reset-identity cases and the
+  links cases pass, with `scripts/check.sh --changed` and `--qml`
+  (967 passed each) on the links diff; the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with

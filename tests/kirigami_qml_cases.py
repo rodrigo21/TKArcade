@@ -2094,7 +2094,7 @@ def _check_settings_sections(win, settings, tabs, qgui_app):
     # Every desktop-integration group draws the widgets QGroupBox look:
     # centered title above a framed panel (the QQC2 GroupBox painted the
     # title inside the frame at the top-left).
-    assert visible_titles(TAB_GENERAL) == ["Game", "Information", "Notes"]
+    assert visible_titles(TAB_GENERAL) == ["Game", "Information", "Links", "Notes"]
     # Env vars and the pre/post hooks share the Commands tab.
     assert visible_titles(TAB_COMMANDS) == ["Environment Variables", "Pre/Post Commands"]
     # Launch leads Execution; a local game picks its Wine/umu runtime
@@ -8148,6 +8148,115 @@ def test_settings_metadata_and_protondb(qgui_app, xdg_env):
     swin = _settings_window(qgui_app)
     assert swin.findChild(QQuickItem, "settingsDeveloper").property("text") == "Valve"
     assert swin.findChild(QQuickItem, "settingsStatus").property("currentIndex") == 3
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_settings_links_section(qgui_app, xdg_env):
+    """Details carries the editable Links section, seeded from the saved rows."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.metadata.links = [{"name": "Wiki", "url": "https://example.org/doom"}]
+    C.save(cfg)
+    empty = C.GameConfig()
+    empty.general.appid = "local-empty"
+    empty.general.name = "Empty"
+    C.save(empty)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-doom")
+    swin = _settings_window(qgui_app)
+    section = swin.findChild(QQuickItem, "settingsLinks")
+    assert section is not None
+    assert section.isVisible() is True
+    assert swin.findChild(QQuickItem, "settingsLinkAdd") is not None
+    _click(swin, "settingsLinkAdd")
+    qgui_app.processEvents()
+    dlg = win.findChild(QObject, "gameSettings")
+    dlg.showProviderAnswer(
+        {
+            "description": "Synopsis.",
+            "links": [
+                {"name": "Steam", "url": "https://example.org/doom"},
+                {"name": "Store", "url": "https://store.steampowered.com/app/570/"},
+            ],
+        }
+    )
+    qgui_app.processEvents()
+    dlg.applyMetadataRows()
+    qgui_app.processEvents()
+    dlg.save()
+    qgui_app.processEvents()
+    # The provider link whose url the manual row carries is skipped; the
+    # new store page appends after it.
+    assert C.load("local-doom").metadata.links == [
+        {"name": "Wiki", "url": "https://example.org/doom"},
+        {"name": "Store", "url": "https://store.steampowered.com/app/570/"},
+    ]
+
+    def link_rows(window):
+        form = window.findChild(QQuickItem, "linksForm")
+        assert form is not None
+        return [
+            c
+            for c in form.childItems()
+            if c.property("objectName") == "linkRow" and c.property("width") > 0
+        ]
+
+    # Reorder: Move Down on the first row swaps the saved order.
+    page.openGameSettings("local-doom")
+    swin = _settings_window(qgui_app)
+    QTest.qWait(150)
+    qgui_app.processEvents()
+    rows = link_rows(swin)
+    assert len(rows) == 2
+    down = rows[0].findChild(QQuickItem, "linkMoveDown")
+    assert down is not None
+    # The row sits below the viewport: scroll it into the window first.
+    scroll = swin.findChild(QQuickItem, "settingsGeneralScroll")
+    content = scroll.property("contentItem")
+    content.setProperty("contentY", max(0, down.mapToItem(content, 0, 0).y() - 100))
+    qgui_app.processEvents()
+    _click_item(down)
+    qgui_app.processEvents()
+    dlg.save()
+    qgui_app.processEvents()
+    assert C.load("local-doom").metadata.links == [
+        {"name": "Store", "url": "https://store.steampowered.com/app/570/"},
+        {"name": "Wiki", "url": "https://example.org/doom"},
+    ]
+
+    # A game with no links: the provider page fills the seeded blank row
+    # instead of landing below it.
+    page.openGameSettings("local-empty")
+    swin = _settings_window(qgui_app)
+    QTest.qWait(150)
+    qgui_app.processEvents()
+    assert len(link_rows(swin)) == 1
+    dlg.showProviderAnswer(
+        {
+            "description": "Synopsis.",
+            "links": [{"name": "Store", "url": "https://example.org/auto"}],
+        }
+    )
+    dlg.applyMetadataRows()
+    qgui_app.processEvents()
+    assert len(link_rows(swin)) == 1
+    dlg.save()
+    qgui_app.processEvents()
+    assert C.load("local-empty").metadata.links == [
+        {"name": "Store", "url": "https://example.org/auto"}
+    ]
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

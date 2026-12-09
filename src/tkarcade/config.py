@@ -22,6 +22,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import xdg
 
@@ -264,6 +265,31 @@ class MetadataConfig:
     # `tag` state label. Download Metadata fills an empty list or replaces
     # it when the switch is on; the tag picker edits it and Save persists.
     tags: list[str] = field(default_factory=list)
+    # The game's links: provider pages plus the user's own rows, edited
+    # in the dialog and opened in the browser. A provider download only
+    # appends urls the game does not carry yet; manual rows stay put.
+    links: list[dict] = field(default_factory=list)
+
+
+def clean_links(value: object) -> list[dict]:
+    """Link rows: dicts with a url, the name falling back to the host.
+
+    Entries without a usable url are dropped and later duplicates of a
+    url lose, so a provider page never lands twice.
+    """
+    rows: list[dict] = []
+    seen: set[str] = set()
+    items = value if isinstance(value, (list, tuple)) else []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url", "") or "").strip()
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        name = str(item.get("name", "") or "").strip() or urlparse(url).netloc or url
+        rows.append({"name": name, "url": url})
+    return rows
 
 
 def normalize_locked_fields(value: object) -> str:
@@ -783,6 +809,7 @@ def to_toml_dict(cfg: GameConfig) -> dict:
     metadata = _to_toml_value(cfg.metadata)
     metadata["genre"] = normalize_genre(metadata.get("genre", ""))
     metadata["tags"] = normalize_tags(metadata.get("tags", []))
+    metadata["links"] = clean_links(metadata.get("links", []))
     data = {
         "general": {"config_version": CONFIG_VERSION, **general},
         "store": _to_toml_value(cfg.store),
@@ -1551,6 +1578,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "vndb_release",
         "igdb_id",
         "tags",
+        "links",
     },
     "env": {"vars"},
     "pre_post": {"pre_command", "pre_args", "post_command", "post_args", "timeout", "run_in_shell"},
@@ -1894,6 +1922,7 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     )
     cfg.metadata.igdb_id = normalize_igdb_id(md.get("igdb_id", ""))
     cfg.metadata.tags = normalize_tags(md.get("tags", []))
+    cfg.metadata.links = clean_links(md.get("links", []))
     raw_vars = _section(data, "env").get("vars", {})
     cfg.env.vars = (
         {str(k): str(v) for k, v in raw_vars.items()} if isinstance(raw_vars, dict) else {}

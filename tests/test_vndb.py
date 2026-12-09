@@ -107,6 +107,7 @@ def test_fetch_maps_the_payload(monkeypatch, xdg_env):
         "age_ratings": [],
         "date": "2009-10",
         "tags": ["Science Fiction", "Romance"],
+        "links": [{"name": "VNDB", "url": "https://vndb.org/v2002"}],
     }
     assert json.loads(calls[0].data)["filters"] == ["id", "=", "v2002"]
 

@@ -39,10 +39,10 @@ FIELDS = (
 CACHE_TTL = 30 * 24 * 3600
 
 #: Cache payload version: a payload written by an older build reads as
-#: cold, so a new field (the online tags) or a fixed one (a release date
-#: the month-first store form used to drop) is fetched instead of showing
-#: a fresh cache that cannot answer for it.
-CACHE_VERSION = 3
+#: cold, so a new field (the online tags, the provider page links) or a
+#: fixed one (a release date the month-first store form used to drop) is
+#: fetched instead of showing a fresh cache that cannot answer for it.
+CACHE_VERSION = 4
 
 
 def normalize_fields(data: dict) -> dict:
@@ -51,6 +51,8 @@ def normalize_fields(data: dict) -> dict:
         data["tags"] = cfgmod.normalize_tags(data.get("tags", []))
     if "genre" in data:
         data["genre"] = cfgmod.normalize_genre(data.get("genre", ""))
+    if "links" in data:
+        data["links"] = cfgmod.clean_links(data.get("links", []))
     return data
 
 
@@ -179,7 +181,9 @@ def _gate(provider: str) -> None:
 
 def _filled(data: dict) -> bool:
     """Whether a payload answered at least one field: an empty one is not cached."""
-    for value in data.values():
+    for name, value in data.items():
+        if name == "links":
+            continue  # derived from the id, not an answer worth caching
         if isinstance(value, str):
             if value.strip():
                 return True

@@ -5,6 +5,12 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+- Per-game links in the game dialog's Details tab: provider pages
+  (Steam store, VNDB, IGDB) are added by Download Metadata without
+  touching manual links, and rows can be added, edited, removed and
+  opened in the browser.
+
 ### Fixed
 - The library sidebar's itch.io origin filter stays selected; the
   filter whitelist dropped the key and fell back to All Games.

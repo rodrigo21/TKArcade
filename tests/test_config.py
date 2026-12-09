@@ -677,6 +677,24 @@ def test_metadata_tags_are_normalized(xdg_env):
     assert C.load("local-doom").metadata.tags == ["Action", "Indie"]
 
 
+def test_metadata_links_are_cleaned_and_roundtrip(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.metadata.links = [
+        {"name": "Steam", "url": " https://store.steampowered.com/app/570/ "},
+        {"name": "Duplicate", "url": "https://store.steampowered.com/app/570/"},
+        {"name": "No URL", "url": ""},
+        {"url": "https://vndb.org/v2002"},
+        "junk",
+    ]
+    C.save(cfg)
+    assert C.load("local-doom").metadata.links == [
+        {"name": "Steam", "url": "https://store.steampowered.com/app/570/"},
+        {"name": "vndb.org", "url": "https://vndb.org/v2002"},
+    ]
+    assert C.clean_links("junk") == []
+
+
 def test_preferences_igdb_credentials_round_trip(xdg_env):
     prefs = C.Preferences()
     prefs.igdb_client_id = "cid"

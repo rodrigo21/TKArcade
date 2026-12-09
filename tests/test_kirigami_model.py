@@ -62,6 +62,49 @@ def test_steam_metadata_drops_an_invalid_date(qgui_app, xdg_env):
     assert cfg.metadata.date == ""
 
 
+def test_metadata_fill_appends_new_links_and_keeps_manual_ones(qgui_app, xdg_env):
+    """Provider page links append by url; manual rows are never touched."""
+    from tkarcade.gui.model import _fill_metadata
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "itch-fjords"
+    cfg.metadata.links = [{"name": "My Page", "url": "https://example.org/fjords"}]
+    payload = {
+        "links": [
+            {"name": "Steam", "url": "https://store.steampowered.com/app/570/"},
+            {"name": "Again", "url": "https://example.org/fjords"},
+        ]
+    }
+    assert _fill_metadata(cfg, payload) is True
+    assert cfg.metadata.links == [
+        {"name": "My Page", "url": "https://example.org/fjords"},
+        {"name": "Steam", "url": "https://store.steampowered.com/app/570/"},
+    ]
+    # A second download finds nothing new to append.
+    assert _fill_metadata(cfg, payload) is False
+
+
+def test_save_game_keeps_link_rows(qgui_app, xdg_env):
+    """The form map's links persist cleaned; a map without the key keeps them."""
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    C.save(cfg)
+    model = GameListModel()
+    values = model.templateGame("local-doom")
+    values["links"] = [{"name": "", "url": "https://example.org/x"}]
+    assert model.saveGame("local-doom", values) == "local-doom"
+    kept = [{"name": "example.org", "url": "https://example.org/x"}]
+    assert C.load("local-doom").metadata.links == kept
+    # An older form map without the key must not clear the rows.
+    values = model.templateGame("local-doom")
+    del values["links"]
+    assert model.saveGame("local-doom", values) == "local-doom"
+    assert C.load("local-doom").metadata.links == kept
+
+
 def _model(qgui_app):
     from tkarcade.gui.model import GameListModel
 
