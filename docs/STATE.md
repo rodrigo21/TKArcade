@@ -71,7 +71,7 @@ commit; run `/handoff` only when stopping mid-task.
   1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The 1.3.2
   build artifacts sit in `/home/rodrigo/Curioso/Packages/makepkg/Packages`
   (`tkarcade` `1.3.2-1` installed and `tkarcade-git`
-  `1.3.2.r0.ga13f0a7-1` not installed). The v1.3.2 AppImage is
+  `1.3.2.r3.gbd6a057-1` not installed). The v1.3.2 AppImage is
   `packaging/appimage/dist/TKArcade-1.3.2.AppImage`; the v1.3.2 GitHub
   release is public with the package (`tkarcade-1.3.2-1-any.pkg.tar.zst`)
   and the AppImage.
