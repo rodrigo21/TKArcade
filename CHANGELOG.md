@@ -3,16 +3,31 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-10
+
+### Highlights
+- Game info panel: clicking a game's name (or its card) opens a
+  right-side panel with its art gallery, Details metadata, play
+  statistics, paths and links — no need to open the settings
+  dialog to glance at a game.
+- Full keyboard navigation: arrows in list and cards, panel and
+  viewer keys, and Enter-family shortcuts for play/settings/panel.
+- Help window (F1) explaining the program and every shortcut.
 
 ### Added
-- Help window (F1 or the hamburger menu) explaining the program,
-  mouse use and every keyboard shortcut.
 - Game info panel: with the toolbar toggle on, clicking a game's
   name (or its card) opens a right-side panel with its background
   art, play statistics, install and prefix paths, artwork status
   and links, plus Play and Configure actions — no need to open the
   settings dialog to glance at a game.
+- Keyboard navigation and shortcuts: arrow keys in the cards
+  view, Up/Down walking games with the panel open, Tab through
+  the panel's clickable rows, Left/Right cycling art in the
+  viewer, Enter plays behind a confirmation, Ctrl+Enter/Ctrl+E
+  opens settings, Shift+Enter/Space opens the panel, Delete
+  removes, F2 renames the ID, Ctrl+R reloads.
+- Help window (F1 or the hamburger menu) explaining the program,
+  mouse use and every keyboard shortcut.
 
 ### Changed
 - The hover background preview is replaced by the info panel; the
@@ -21,6 +36,11 @@ Breaking config changes are called out explicitly under `Changed`.
   the title row so it cannot be silently dropped by header
   overflow, and sessions without a resolvable icon theme (remote
   Wayland) get a fallback theme at startup instead of blank icons.
+
+### Fixed
+- Escape in the library filter clears the text first, then drops
+  focus back to the list; closing the info panel likewise returns
+  focus, so arrow navigation never goes dead after using either.
 
 ## [1.4.0] - 2026-12-09
 
