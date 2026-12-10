@@ -1,3 +1,4 @@
+# pyright: strict
 """Artwork resolution, providers and gallery choices.
 
 Split from artwork.py; that module re-exports the public surface.
@@ -5,14 +6,17 @@ Split from artwork.py; that module re-exports the public surface.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
 import html
 import json
 import logging
 import re
 import unicodedata
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 from . import config as cfgmod
@@ -358,9 +362,10 @@ def exe_icon(appid: str, exe: str = "") -> Path | None:
         stat = exe_path.stat()
     except OSError:
         return None
-    known = read_manifest(appid).get(EXE_ICON_KEY)
+    known_raw = read_manifest(appid).get(EXE_ICON_KEY)
+    known = cast("dict[str, object]", known_raw) if isinstance(known_raw, dict) else None
     if (
-        isinstance(known, dict)
+        known is not None
         and known.get("icon_version") == EXE_ICON_VERSION
         and known.get("path") == str(exe_path)
         and known.get("mtime_ns") == stat.st_mtime_ns
@@ -400,9 +405,10 @@ def record_exe_icon(appid: str, path: Path) -> None:
     the new file instead of re-extracting the executable.
     """
     data = read_manifest(appid)
-    entry = data.get(EXE_ICON_KEY)
-    if not isinstance(entry, dict):
+    raw_entry = data.get(EXE_ICON_KEY)
+    if not isinstance(raw_entry, dict):
         return
+    entry = cast("dict[str, object]", raw_entry)
     entry["suffix"] = Path(path).suffix.lower()
     # The conversion decoded the best frame, so an icon extracted before
     # the frame rule is good now and must not be re-extracted once more.
@@ -421,7 +427,7 @@ def resolve_icon(appid: str, landscape: bool = False) -> Path | None:
 
 # --------------------------------------------------------------------
 # HTTP
-def steam_app(appid: str) -> dict | None:
+def steam_app(appid: str) -> dict[str, object] | None:
     """Official Steam record for an AppID: {"name", "icon"}, or None.
 
     Doubles as validation: Steam answers a bare `{"appid": N}` (no name)
@@ -440,19 +446,20 @@ def steam_app(appid: str) -> dict | None:
         return None
     if not apps or not isinstance(apps[0], dict):
         return None
-    name = str(apps[0].get("name") or "").strip()
+    app_entry = cast("dict[str, object]", apps[0])
+    name = str(app_entry.get("name") or "").strip()
     if not name:
         return None
     return {
-        "appid": str(apps[0].get("appid", gid)),
+        "appid": str(app_entry.get("appid", gid)),
         "name": html.unescape(name),
-        "icon": str(apps[0].get("icon") or ""),
+        "icon": str(app_entry.get("icon") or ""),
     }
 
 
 # --------------------------------------------------------------------
 # Fetching
-def _official_candidates(appid: str, kind: str, info: dict | None) -> list[str]:
+def _official_candidates(appid: str, kind: str, info: Mapping[str, object] | None) -> list[str]:
     """Official Steam URLs to try for one kind, best first.
 
     The icon is the client icon: a multi-size .ico (up to 256x256) whose
@@ -469,13 +476,13 @@ def _official_candidates(appid: str, kind: str, info: dict | None) -> list[str]:
     return [STEAM_CDN.format(appid=appid, name=name) for name in _OFFICIAL_FILES.get(kind, ())]
 
 
-def _missing_kinds(gid: str, kinds, force: bool) -> list[str]:
+def _missing_kinds(gid: str, kinds: Iterable[str], force: bool) -> list[str]:
     """Kinds to download: the missing ones, minus the ones the user cleared.
 
     A cleared kind stays out until Fetch Artwork forces the download; the
     other kinds keep filling as usual.
     """
-    wanted = []
+    wanted: list[str] = []
     for kind in kinds:
         if not force and (is_kind_cleared(gid, kind) or cached_path(gid, kind) is not None):
             continue
@@ -485,8 +492,8 @@ def _missing_kinds(gid: str, kinds, force: bool) -> list[str]:
 
 def fetch_official(
     appid: str,
-    kinds=FETCH_KINDS,
-    info: dict | None = None,
+    kinds: Iterable[str] = FETCH_KINDS,
+    info: Mapping[str, object] | None = None,
     force: bool = False,
 ) -> dict[str, Path]:
     """Download the official Steam art of `appid` (no key needed).
@@ -520,17 +527,25 @@ def fetch_official(
 def _sgdb_game_id(appid: str, api_key: str) -> str:
     """SteamGridDB game id of a Steam AppID ("" when the site has none)."""
     game = _get_json(GAME_URL.format(appid=appid), api_key)
-    raw = game.get("data", []) if isinstance(game, dict) else []
-    entries = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
+    raw: object = game.get("data", []) if isinstance(game, dict) else []
+    entries: list[object] = (
+        cast("list[object]", raw)
+        if isinstance(raw, list)
+        else [raw]
+        if isinstance(raw, dict)
+        else []
+    )
     if isinstance(entries, dict):
         # /games/steam/{appid} returns a single object, not a list.
         entries = [entries]
     if not entries or not isinstance(entries[0], dict):
         return ""
-    return str(entries[0].get("id") or "")
+    return str(cast("dict[str, object]", entries[0]).get("id") or "")
 
 
-def _sgdb_thumbs(game_id: str, kind: str, api_key: str, safe: bool = False) -> list[dict]:
+def _sgdb_thumbs(
+    game_id: str, kind: str, api_key: str, safe: bool = False
+) -> list[dict[str, object]]:
     """SteamGridDB entries for one kind, official ones first."""
     if kind == "icon":
         data = _get_json(ICONS_URL.format(game_id=game_id), api_key)
@@ -538,9 +553,13 @@ def _sgdb_thumbs(game_id: str, kind: str, api_key: str, safe: bool = False) -> l
         data = _get_json(HEROES_URL.format(game_id=game_id), api_key)
     else:
         data = _get_json(GRIDS_URL.format(game_id=game_id), api_key)
-    raw_rows = data.get("data", []) if isinstance(data, dict) else []
-    rows = (
-        [row for row in raw_rows if isinstance(row, dict) and _is_image(row)]
+    raw_rows: object = data.get("data", []) if isinstance(data, dict) else []
+    rows: list[dict[str, object]] = (
+        [
+            cast("dict[str, object]", row)
+            for row in cast("list[object]", raw_rows)
+            if isinstance(row, dict) and _is_image(cast("dict[str, object]", row))
+        ]
         if isinstance(raw_rows, list)
         else []
     )
@@ -555,7 +574,7 @@ def _sgdb_thumbs(game_id: str, kind: str, api_key: str, safe: bool = False) -> l
         key=lambda row: (
             _entry_shape(row) != shape,
             row.get("style") != "official",
-            -(row.get("score") or 0),
+            -int(cast("int | float | str", row.get("score") or 0)),
         ),
     )
 
@@ -563,7 +582,7 @@ def _sgdb_thumbs(game_id: str, kind: str, api_key: str, safe: bool = False) -> l
 def fetch_sgdb(
     appid: str,
     api_key: str,
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
 ) -> tuple[dict[str, Path], str]:
     """Download community art from SteamGridDB. (paths, error token)."""
@@ -580,7 +599,7 @@ def fetch_sgdb_game(
     appid: str,
     game_id: str,
     api_key: str,
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
 ) -> dict[str, Path]:
     """Download the SteamGridDB art of one game id into a game's cache.
@@ -619,7 +638,7 @@ def _resolved_igdb_id(gid: str, igdb_id: str = "") -> str:
 
 def fetch_igdb(
     appid: str,
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
     igdb_id: str = "",
 ) -> tuple[dict[str, Path], str]:
@@ -667,7 +686,7 @@ def _resolved_vndb_id(gid: str, vndb_id: str = "") -> str:
 
 def fetch_vndb(
     appid: str,
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
     vndb_id: str = "",
 ) -> tuple[dict[str, Path], str]:
@@ -707,12 +726,12 @@ def fetch_vndb(
 
 # --------------------------------------------------------------------
 # Chooser candidates (no download)
-def _entry_note(entry: dict) -> str:
+def _entry_note(entry: Mapping[str, object]) -> str:
     """Small label under a SteamGridDB thumb: size and style."""
     parts: list[str] = []
     try:
-        width = int(entry.get("width") or 0)
-        height = int(entry.get("height") or 0)
+        width = int(cast("int | float | str", entry.get("width") or 0))
+        height = int(cast("int | float | str", entry.get("height") or 0))
     except (TypeError, ValueError):
         width = height = 0
     if width and height:
@@ -734,7 +753,9 @@ def _steam_label(kind: str, url: str) -> str:
     return _STEAM_LABELS.get(name, name)
 
 
-def steam_options(appid: str, kinds=FETCH_KINDS, info: dict | None = None) -> dict[str, list[dict]]:
+def steam_options(
+    appid: str, kinds: Iterable[str] = FETCH_KINDS, info: Mapping[str, object] | None = None
+) -> dict[str, list[dict[str, object]]]:
     """Official Steam candidates per kind, missing assets hidden.
 
     The first row of each kind is the automatic pick, the same file
@@ -746,11 +767,11 @@ def steam_options(appid: str, kinds=FETCH_KINDS, info: dict | None = None) -> di
     if info is None:
         info = steam_app(gid)
     icon_hash = str((info or {}).get("icon", "") or "")
-    out: dict[str, list[dict]] = {}
+    out: dict[str, list[dict[str, object]]] = {}
     for kind in kinds:
         if kind not in FETCH_KINDS:
             continue
-        rows: list[dict] = []
+        rows: list[dict[str, object]] = []
         for url in _official_candidates(gid, kind, info):
             if not _url_exists(url):
                 continue
@@ -774,16 +795,16 @@ def steam_options(appid: str, kinds=FETCH_KINDS, info: dict | None = None) -> di
 
 
 def sgdb_game_options(
-    game_id: str, api_key: str, kinds=FETCH_KINDS, safe: bool | None = None
-) -> dict[str, list[dict]]:
+    game_id: str, api_key: str, kinds: Iterable[str] = FETCH_KINDS, safe: bool | None = None
+) -> dict[str, list[dict[str, object]]]:
     """SteamGridDB candidates per kind, sorted like the automatic pick."""
     safe = _safe_downloads() if safe is None else safe
-    out: dict[str, list[dict]] = {}
+    out: dict[str, list[dict[str, object]]] = {}
     for kind in kinds:
         if kind not in FETCH_KINDS:
             continue
         entries = _sgdb_thumbs(game_id, kind, api_key, safe)[:GALLERY_LIMIT]
-        rows = []
+        rows: list[dict[str, object]] = []
         for entry in entries:
             thumb = str(entry.get("thumb") or "")
             if not thumb:
@@ -847,14 +868,19 @@ def store_kind_copy(appid: str, kind: str, source: Path, provider: str) -> Path 
     return path
 
 
-def _gallery_result(result: dict, provider: str, groups: dict) -> dict:
+def _gallery_result(
+    result: dict[str, object], provider: str, groups: Mapping[str, list[dict[str, object]]]
+) -> dict[str, object]:
     """Fill a gallery result with one provider's groups, capped per kind.
 
     The background has no provider list of its own: it mirrors the banner
     candidates, unmarked, so the chooser can offer the same pictures for a
     slot only an explicit pick writes.
     """
-    groups = {kind: rows[:GALLERY_LIMIT] for kind, rows in groups.items() if rows}
+    capped: dict[str, list[dict[str, object]]] = {
+        kind: rows[:GALLERY_LIMIT] for kind, rows in groups.items() if rows
+    }
+    groups = capped
     banner = groups.get("banner")
     if banner and "background" not in groups:
         groups["background"] = [dict(row, auto=False) for row in banner]
@@ -865,7 +891,14 @@ def _gallery_result(result: dict, provider: str, groups: dict) -> dict:
     return result
 
 
-def _gallery_sgdb(result: dict, gid: str, api_key: str, kinds, names, game_id: str) -> dict:
+def _gallery_sgdb(
+    result: dict[str, object],
+    gid: str,
+    api_key: str,
+    kinds: Iterable[str],
+    names: Iterable[str],
+    game_id: str,
+) -> dict[str, object]:
     """SteamGridDB candidates after resolving the game id (no download)."""
     if not (api_key or "").strip():
         result["error"] = "no-key"
@@ -886,7 +919,7 @@ def _gallery_sgdb(result: dict, gid: str, api_key: str, kinds, names, game_id: s
     return _gallery_result(result, "sgdb", sgdb_game_options(game, api_key, kinds))
 
 
-def _gallery_names(gid: str, names) -> tuple:
+def _gallery_names(gid: str, names: Iterable[str]) -> tuple[str, ...]:
     """Title queries; a Steam AppID contributes its official name."""
     wanted = tuple(str(name).strip() for name in names if str(name or "").strip())
     if wanted:
@@ -898,7 +931,14 @@ def _gallery_names(gid: str, names) -> tuple:
     return ()
 
 
-def _gallery_igdb(result: dict, gid: str, kinds, names, igdb_id: str, game_id: str) -> dict:
+def _gallery_igdb(
+    result: dict[str, object],
+    gid: str,
+    kinds: Iterable[str],
+    names: Iterable[str],
+    igdb_id: str,
+    game_id: str,
+) -> dict[str, object]:
     """IGDB candidates after resolving its game id (no download)."""
     draft = str(game_id or "").strip() or igdb_id
     if not _resolved_igdb_id(gid, draft):
@@ -919,7 +959,14 @@ def _gallery_igdb(result: dict, gid: str, kinds, names, igdb_id: str, game_id: s
     return _gallery_result(result, "igdb", groups)
 
 
-def _gallery_vndb(result: dict, gid: str, kinds, names, vndb_id: str, game_id: str) -> dict:
+def _gallery_vndb(
+    result: dict[str, object],
+    gid: str,
+    kinds: Iterable[str],
+    names: Iterable[str],
+    vndb_id: str,
+    game_id: str,
+) -> dict[str, object]:
     """VNDB candidates after resolving its visual novel id (no download)."""
     draft = str(game_id or "").strip() or vndb_id
     if not _resolved_vndb_id(gid, draft):
@@ -948,12 +995,12 @@ def art_gallery(
     appid: str,
     provider: str = "steam",
     api_key: str = "",
-    kinds=FETCH_KINDS,
-    names=(),
+    kinds: Iterable[str] = FETCH_KINDS,
+    names: Iterable[str] = (),
     igdb_id: str = "",
     vndb_id: str = "",
     game_id: str = "",
-) -> dict:
+) -> dict[str, object]:
     """Candidate images for the chooser, with no download and no cache write.
 
     Returns {"provider": effective source, "groups": {kind: [item]},
@@ -967,7 +1014,7 @@ def art_gallery(
     assets, falls to SteamGridDB like the fetch chain does. A chosen
     IGDB or VNDB source that cannot resolve reports its own error.
     """
-    result = {
+    result: dict[str, object] = {
         "provider": "",
         "groups": {},
         "igdb_id": "",
@@ -1002,17 +1049,18 @@ def normalize_name(text: str) -> str:
     return " ".join("".join(char if char.isalnum() else " " for char in folded.casefold()).split())
 
 
-def search_sgdb(name: str, api_key: str) -> list[dict]:
+def search_sgdb(name: str, api_key: str) -> list[dict[str, object]]:
     """SteamGridDB games matching a name: [{"id", "name"}], best first."""
     term = urllib.parse.quote(str(name or "").strip())
     if not term or not (api_key or "").strip():
         return []
     data = _get_json(SEARCH_URL.format(term=term), api_key)
-    rows = data.get("data", []) if isinstance(data, dict) else []
-    out: list[dict] = []
-    for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, dict):
+    rows_obj: object = data.get("data", []) if isinstance(data, dict) else []
+    out: list[dict[str, object]] = []
+    for raw_row in cast("list[object]", rows_obj) if isinstance(rows_obj, list) else []:
+        if not isinstance(raw_row, dict):
             continue
+        row = cast("dict[str, object]", raw_row)
         game_id = row.get("id")
         label = str(row.get("name") or "").strip()
         if game_id is None or not label:
@@ -1023,11 +1071,11 @@ def search_sgdb(name: str, api_key: str) -> list[dict]:
 
 def fetch_by_name(
     appid: str,
-    names,
+    names: Iterable[str],
     api_key: str,
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
-) -> dict:
+) -> dict[str, object]:
     """Download a local game's art by name, trying each name in order.
 
     An exact (normalized) name wins automatically. Otherwise the first
@@ -1037,7 +1085,13 @@ def fetch_by_name(
     "no-art".
     """
     gid = _art_key(appid)
-    result = {"art": {}, "game_id": "", "name": "", "error": "", "candidates": []}
+    result: dict[str, object] = {
+        "art": {},
+        "game_id": "",
+        "name": "",
+        "error": "",
+        "candidates": [],
+    }
     names = [str(name).strip() for name in names if str(name or "").strip()]
     if not (api_key or "").strip():
         result["error"] = "no-key"
@@ -1070,7 +1124,7 @@ def fetch_by_name(
     return result
 
 
-def _empty_result() -> dict:
+def _empty_result() -> dict[str, object]:
     """The shape `fetch_best` returns for every game kind."""
     return {
         "art": {},
@@ -1085,18 +1139,20 @@ def _empty_result() -> dict:
     }
 
 
-def _resolve_sgdb_game(api_key: str, names) -> tuple[str, str, list[dict]]:
+def _resolve_sgdb_game(
+    api_key: str, names: Iterable[str]
+) -> tuple[str, str, list[dict[str, object]]]:
     """(game_id, name, candidates) for the first exact name match.
 
     The candidates of the first name that found anything come back when
     no name matched exactly, so the dialog can ask.
     """
-    candidates: list[dict] = []
+    candidates: list[dict[str, object]] = []
     for name in names:
         rows = search_sgdb(name, api_key)
-        exact = [row for row in rows if normalize_name(row["name"]) == normalize_name(name)]
+        exact = [row for row in rows if normalize_name(str(row["name"])) == normalize_name(name)]
         if exact:
-            return exact[0]["id"], exact[0]["name"], []
+            return str(exact[0]["id"]), str(exact[0]["name"]), []
         if rows and not candidates:
             candidates = [dict(row, provider="sgdb") for row in rows[:10]]
     return "", "", candidates
@@ -1111,9 +1167,9 @@ def _igdb_title(label: str) -> str:
     return _IGDB_YEAR.sub("", str(label or ""))
 
 
-def _resolve_igdb_game(names) -> tuple[str, str, list[dict]]:
+def _resolve_igdb_game(names: Iterable[str]) -> tuple[str, str, list[dict[str, object]]]:
     """(game_id, label, candidates) for the first exact IGDB title match."""
-    candidates: list[dict] = []
+    candidates: list[dict[str, object]] = []
     for name in names:
         rows = igdbmod.search(name)
         exact = [
@@ -1128,7 +1184,9 @@ def _resolve_igdb_game(names) -> tuple[str, str, list[dict]]:
     return "", "", candidates
 
 
-def _igdb_lookup(gid: str, igdb_id: str, names) -> tuple[str, list[dict], str]:
+def _igdb_lookup(
+    gid: str, igdb_id: str, names: Iterable[str]
+) -> tuple[str, list[dict[str, object]], str]:
     """(game_id, candidates, error) for an IGDB art fetch.
 
     The stored ``[metadata] igdb_id`` and the dialog draft win, then the
@@ -1151,14 +1209,16 @@ def _igdb_lookup(gid: str, igdb_id: str, names) -> tuple[str, list[dict], str]:
     return "", candidates, ("no-match" if candidates else "not-found")
 
 
-def _vndb_title_match(row: dict, name: str) -> bool:
+def _vndb_title_match(row: Mapping[str, object], name: str) -> bool:
     """True when the title or the alternative title equals `name`."""
     wanted = normalize_name(name)
     titles = (row.get("title"), row.get("alt"))
-    return any(normalize_name(title) == wanted for title in titles if title)
+    return any(normalize_name(str(title)) == wanted for title in titles if title)
 
 
-def _vndb_lookup(gid: str, vndb_id: str, names) -> tuple[str, list[dict], str]:
+def _vndb_lookup(
+    gid: str, vndb_id: str, names: Iterable[str]
+) -> tuple[str, list[dict[str, object]], str]:
     """(visual novel id, candidates, error) for a VNDB art fetch.
 
     The stored ``[metadata] vndb_id`` and the dialog draft win, then the
@@ -1172,7 +1232,7 @@ def _vndb_lookup(gid: str, vndb_id: str, names) -> tuple[str, list[dict], str]:
     names = [str(name).strip() for name in names if str(name or "").strip()]
     if not names:
         return "", [], "no-vndb-id"
-    candidates: list[dict] = []
+    candidates: list[dict[str, object]] = []
     for name in names:
         rows = vndbmod.search(name)
         exact = [row for row in rows if _vndb_title_match(row, name)]
@@ -1194,12 +1254,12 @@ def fetch_best(
     appid: str,
     provider: str = "steam",
     api_key: str = "",
-    kinds=FETCH_KINDS,
+    kinds: Iterable[str] = FETCH_KINDS,
     force: bool = False,
-    names=(),
+    names: Iterable[str] = (),
     igdb_id: str = "",
     vndb_id: str = "",
-) -> dict:
+) -> dict[str, object]:
     """Download a game's art with the chosen provider first.
 
     Returns {"art": {kind: Path}, "provider": "steam"|"sgdb"|"igdb"|"vndb",
@@ -1228,14 +1288,14 @@ def fetch_best(
 
 def _fetch_named(
     gid: str,
-    names,
+    names: Iterable[str],
     api_key: str,
-    kinds,
+    kinds: Iterable[str],
     force: bool,
     provider: str = "",
     igdb_id: str = "",
     vndb_id: str = "",
-) -> dict:
+) -> dict[str, object]:
     """`fetch_best` for a game without a Steam AppID.
 
     IGDB and VNDB run only when chosen: each resolves a stored, drafted
@@ -1258,7 +1318,7 @@ def _fetch_named(
         if resolved:
             result[id_key] = resolved
             art, error = fetch(gid, remaining, force, resolved)
-            result["art"].update(art)
+            cast("dict[str, Path]", result["art"]).update(art)
             remaining = [kind for kind in remaining if kind not in art]
             if art:
                 result["provider"] = provider
@@ -1272,7 +1332,7 @@ def _fetch_named(
         looked = _empty_result()
         looked["game_id"] = stored_sgdb_id(gid)
     result.update(
-        art={**result["art"], **looked["art"]},
+        art={**cast("dict[str, Path]", result["art"]), **cast("dict[str, Path]", looked["art"])},
         game_id=looked["game_id"],
         name=looked["name"],
         candidates=result["candidates"] or looked["candidates"],
@@ -1284,7 +1344,7 @@ def _fetch_named(
 
 
 def _provider_numeric_lookup(
-    result: dict, gid: str, provider: str, igdb_id: str, vndb_id: str
+    result: dict[str, object], gid: str, provider: str, igdb_id: str, vndb_id: str
 ) -> tuple[str, bool]:
     """Resolve the chosen title provider for a Steam AppID.
 
@@ -1308,7 +1368,7 @@ def _provider_numeric_lookup(
 
 
 def _resolve_chosen_numeric(
-    result: dict, gid: str, provider: str, igdb_id: str, vndb_id: str
+    result: dict[str, object], gid: str, provider: str, igdb_id: str, vndb_id: str
 ) -> tuple[str, str, bool]:
     """(igdb_id, vndb_id, pending) for a chosen title provider."""
     if provider not in _PROVIDER_CHOICE:
@@ -1323,11 +1383,11 @@ def _fetch_numeric(
     gid: str,
     provider: str,
     api_key: str,
-    kinds,
+    kinds: Iterable[str],
     force: bool,
     igdb_id: str = "",
     vndb_id: str = "",
-) -> dict:
+) -> dict[str, object]:
     """`fetch_best` for a real Steam AppID."""
     result = _empty_result()
     if "icon" in kinds:
@@ -1349,7 +1409,7 @@ def _fetch_numeric(
             source, gid, missing, info, api_key, force and first, igdb_id, vndb_id
         )
         first = False
-        result["art"].update(art)
+        cast("dict[str, Path]", result["art"]).update(art)
         missing = [item for item in missing if item not in art]
         if art and not result["provider"]:
             result["provider"] = source
@@ -1363,8 +1423,8 @@ def _fetch_numeric(
 def _fetch_from(
     source: str,
     gid: str,
-    kinds,
-    info: dict | None,
+    kinds: Iterable[str],
+    info: Mapping[str, object] | None,
     api_key: str,
     force: bool,
     igdb_id: str = "",
@@ -1389,15 +1449,15 @@ def fetch_missing(appid: str, api_key: str) -> Path | None:
     cached = cached_path(str(appid), "cover")
     if cached is not None:
         return cached
-    art = fetch_best(str(appid), "sgdb", api_key, ("cover",))["art"]
+    art = cast("dict[str, Path]", fetch_best(str(appid), "sgdb", api_key, ("cover",))["art"])
     return art.get("cover")
 
 
-def _entry_shape(entry: dict) -> str:
+def _entry_shape(entry: Mapping[str, object]) -> str:
     """square / portrait / landscape for a SteamGridDB asset entry."""
     try:
-        width = int(entry.get("width") or 0)
-        height = int(entry.get("height") or 0)
+        width = int(cast("int | float | str", entry.get("width") or 0))
+        height = int(cast("int | float | str", entry.get("height") or 0))
     except (TypeError, ValueError):
         return ""
     if not width or not height:

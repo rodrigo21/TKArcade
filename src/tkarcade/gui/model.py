@@ -726,7 +726,7 @@ class GameListModel(QAbstractTableModel):
         return cfgmod.normalize_steam_appid(gcfg.metadata.steam_appid) if gcfg is not None else ""
 
     @staticmethod
-    def _art_source(appid: str, draft: str = "", gcfg=None) -> str:
+    def _art_source(appid: str, draft: str = "", gcfg: cfgmod.GameConfig | None = None) -> str:
         """Artwork Source AppID: the dialog draft when given, else the config."""
         value = str(draft or "").strip()
         if value:
@@ -774,7 +774,7 @@ class GameListModel(QAbstractTableModel):
             return None
 
     @staticmethod
-    def _local_exe(appid: str, gcfg=None) -> str:
+    def _local_exe(appid: str, gcfg: cfgmod.GameConfig | None = None) -> str:
         """Executable whose embedded icon fills a local game's icon slot."""
         if not str(appid).startswith("local-"):
             return ""
@@ -2524,7 +2524,7 @@ class GameListModel(QAbstractTableModel):
     def _fetch_one(self, appid, api_key: str, provider: str, target: str) -> None:
         return artwork_service.fetch_one(self, appid, api_key, provider, target)
 
-    def _refresh_protondb(self, appid, target: str) -> None:
+    def _refresh_protondb(self, appid: str, target: str) -> None:
         return status_service.refresh_protondb(self, appid, target)
 
     @Slot(str, str, str, str)

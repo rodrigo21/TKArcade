@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Artwork fetch/store/gallery actions for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,13 @@ model as host (signals and busy flags stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from .model import GameListModel
 
 import logging
 import os
@@ -27,7 +36,7 @@ log = logging.getLogger("tkarcade.kirigami")
 WEAK_ICON_SIDE = 128
 
 
-def fetch_on_save(host, appid: str, needed: bool) -> None:
+def fetch_on_save(host: GameListModel, appid: str, needed: bool) -> None:
     """Fill missing art after every save; new games also get metadata.
 
     The pass is cache-aware, so a game with all its art costs no
@@ -39,7 +48,7 @@ def fetch_on_save(host, appid: str, needed: bool) -> None:
     fetch_async(host, [appid], enrich=needed)
 
 
-def store_artwork(host, appid: str, kind: str, src: str) -> str:
+def store_artwork(host: GameListModel, appid: str, kind: str, src: str) -> str:
     """Store an image file (or the icon of a `.exe`) as a manual slot.
 
     A missing game or file answers here; the read, decode and encode
@@ -64,7 +73,7 @@ def store_artwork(host, appid: str, kind: str, src: str) -> str:
     return ""
 
 
-def store_artwork_worker(host, appid: str, kind: str, path: Path) -> None:
+def store_artwork_worker(host: GameListModel, appid: str, kind: str, path: Path) -> None:
     """Read, convert and store one picked artwork file (worker only)."""
     token = ""
     try:
@@ -94,7 +103,7 @@ def store_artwork_worker(host, appid: str, kind: str, path: Path) -> None:
     host.artworkStored.emit(str(appid), kind, token)
 
 
-def store_artwork_url(host, appid: str, kind: str, url: str) -> str:
+def store_artwork_url(host: GameListModel, appid: str, kind: str, url: str) -> str:
     """Download an image from a pasted URL into a manual slot.
 
     Validation is synchronous (the token comes back at once); the
@@ -116,7 +125,7 @@ def store_artwork_url(host, appid: str, kind: str, url: str) -> str:
     return ""
 
 
-def store_url_worker(host, appid: str, kind: str, link: str) -> None:
+def store_url_worker(host: GameListModel, appid: str, kind: str, link: str) -> None:
     """Fetch, convert and store one pasted URL (worker only)."""
     token = ""
     try:
@@ -143,7 +152,7 @@ def store_url_worker(host, appid: str, kind: str, link: str) -> None:
     host.artworkStored.emit(str(appid), kind, token)
 
 
-def reencode_artwork(host) -> None:
+def reencode_artwork(host: GameListModel) -> None:
     """Re-encode every stored artwork file, off-thread.
 
     One pass under the current format/quality. The summary arrives
@@ -156,7 +165,7 @@ def reencode_artwork(host) -> None:
     threading.Thread(target=reencode_worker, args=(host,), daemon=True).start()
 
 
-def reencode_worker(host) -> None:
+def reencode_worker(host: GameListModel) -> None:
     try:
         converted, skipped, failed, _mapping = artio.reencode_all()
         summary = (
@@ -172,7 +181,7 @@ def reencode_worker(host) -> None:
     host.artworkReencoded.emit(summary)
 
 
-def reencode_downloads(host, art) -> None:
+def reencode_downloads(host: GameListModel, art: Mapping[str, Path] | None) -> None:
     """Rewrite freshly downloaded kinds in the configured format."""
     for kind, path in dict(art or {}).items():
         try:
@@ -206,7 +215,7 @@ def icon_is_weak(target: str) -> bool:
     return max(size.width(), size.height()) < WEAK_ICON_SIDE
 
 
-def upgrade_weak_icon(host, target: str, api_key: str) -> None:
+def upgrade_weak_icon(host: GameListModel, target: str, api_key: str) -> None:
     """Try SteamGridDB over a tiny official client icon.
 
     `fetch_sgdb` writes only when it has an icon to write: a game
@@ -224,7 +233,7 @@ def upgrade_weak_icon(host, target: str, api_key: str) -> None:
         reencode_downloads(host, art)
 
 
-def convert_exe_icons(host) -> None:
+def convert_exe_icons(host: GameListModel) -> None:
     """Rewrite cached executable icons in the configured format."""
     for appid in cfgmod.list_appids():
         if not str(appid).startswith("local-"):
@@ -244,7 +253,7 @@ def convert_exe_icons(host) -> None:
             log.warning("exe icon conversion(%s) failed: %s", appid, e)
 
 
-def icon_upgrade_targets(host) -> set[str]:
+def icon_upgrade_targets(host: GameListModel) -> set[str]:
     """Cache slots the one-time icon upgrade looks at."""
     targets: set[str] = set()
     for appid in cfgmod.list_appids():
@@ -261,7 +270,7 @@ def icon_upgrade_targets(host) -> set[str]:
     return targets
 
 
-def upgrade_weak_icons_once(host, api_key: str) -> None:
+def upgrade_weak_icons_once(host: GameListModel, api_key: str) -> None:
     """One pass over the cached official icons, once per cache.
 
     The marker lives in the cache; deleting it runs the pass again.
@@ -290,7 +299,7 @@ def upgrade_weak_icons_once(host, api_key: str) -> None:
         log.debug("icon upgrade marker failed: %s", e)
 
 
-def clear_artwork(host, appid: str, kind: str) -> bool:
+def clear_artwork(host: GameListModel, appid: str, kind: str) -> bool:
     """Empty one slot: manual file, downloaded copy and config path.
 
     The kind stays hidden — Steam's own art and the exec icon too —
@@ -310,7 +319,7 @@ def clear_artwork(host, appid: str, kind: str) -> bool:
     return True
 
 
-def artwork_path(host, appid: str, kind: str) -> str:
+def artwork_path(host: GameListModel, appid: str, kind: str) -> str:
     """Stored config path for a manual artwork slot ('' when none)."""
     try:
         art = cfgmod.load(appid).artwork
@@ -321,7 +330,7 @@ def artwork_path(host, appid: str, kind: str) -> str:
         return ""
 
 
-def effective_artwork(host, appid: str, kind: str, source: str = "") -> str:
+def effective_artwork(host: GameListModel, appid: str, kind: str, source: str = "") -> str:
     """Path the views actually use for one kind ('' when none).
 
     Follows `artwork.resolve`: the game's manual slot, the Artwork
@@ -337,7 +346,7 @@ def effective_artwork(host, appid: str, kind: str, source: str = "") -> str:
         return ""
 
 
-def artwork_preview(host, appid: str, kind: str, source: str = "") -> str:
+def artwork_preview(host: GameListModel, appid: str, kind: str, source: str = "") -> str:
     """`file://` URL of the art the views use, versioned by its mtime.
 
     QML caches an image by URL, so a file Fetch or Clear replaced
@@ -355,7 +364,7 @@ def artwork_preview(host, appid: str, kind: str, source: str = "") -> str:
         return ""
 
 
-def artwork_origin(host, appid: str, kind: str, source: str = "") -> str:
+def artwork_origin(host: GameListModel, appid: str, kind: str, source: str = "") -> str:
     """Token naming where one kind's art comes from ("" when empty).
 
     `manual`, `steam`, `exe`, `cache:<provider>` (`cache:steam`,
@@ -372,7 +381,7 @@ def artwork_origin(host, appid: str, kind: str, source: str = "") -> str:
     return art_origin(host, appid, kind, origin, source)
 
 
-def art_origin(host, appid: str, kind: str, origin: str, source: str) -> str:
+def art_origin(host: GameListModel, appid: str, kind: str, origin: str, source: str) -> str:
     """Origin token for a resolved kind (see `artworkOrigin`)."""
     if origin in ("manual", "steam", "exe"):
         return origin
@@ -392,7 +401,7 @@ def art_origin(host, appid: str, kind: str, origin: str, source: str) -> str:
     return f"cache:{provider}" if provider in artmod.PROVIDERS else "cache"
 
 
-def artwork_provider(host, appid: str, source: str = "") -> str:
+def artwork_provider(host: GameListModel, appid: str, source: str = "") -> str:
     """Provider of the downloaded art: "steam", "sgdb" or "".
 
     Read from the cache sidecar, preferring the Artwork Source AppID.
@@ -411,7 +420,7 @@ def art_provider(source_appid: str, appid: str) -> str:
     return ""
 
 
-def artwork_panel(host, appid: str, source: str = "") -> dict:
+def artwork_panel(host: GameListModel, appid: str, source: str = "") -> dict[str, str]:
     """Every art slot in one pass (the dialog asks on each edit).
 
     One config load and four `artwork.resolve()` calls replace the eight
@@ -452,7 +461,7 @@ def artwork_panel(host, appid: str, source: str = "") -> dict:
     return out
 
 
-def artwork_status(host, appid: str, source: str = "") -> str:
+def artwork_status(host: GameListModel, appid: str, source: str = "") -> str:
     """Where a game's three images come from: a token for the dialog.
 
     "own" (all three present), "partial" (some missing), "none", or
@@ -477,7 +486,7 @@ def artwork_status(host, appid: str, source: str = "") -> str:
     return "partial" if own else "none"
 
 
-def clear_fetched_artwork(host, appid: str, source: str = "") -> str:
+def clear_fetched_artwork(host: GameListModel, appid: str, source: str = "") -> str:
     """Delete the downloaded art this game points at ("no-game" if empty).
 
     With an Artwork Source AppID the cache belongs to that AppID, so
@@ -499,7 +508,7 @@ def clear_fetched_artwork(host, appid: str, source: str = "") -> str:
     return "done"
 
 
-def art_target(host, appid: str, source: str = "") -> tuple[str, tuple]:
+def art_target(host: GameListModel, appid: str, source: str = "") -> tuple[str, tuple[str, ...]]:
     """(fetch target, name queries) for a game, or ("", ()) when none.
 
     The typed Artwork Source AppID wins; otherwise a Steam game uses
@@ -526,7 +535,9 @@ def owns_art_target(appid: str, source: str = "") -> bool:
         return False
 
 
-def store_art_identity(host, appid: str, result: dict, owns_target: bool) -> None:
+def store_art_identity(
+    host: GameListModel, appid: str, result: Mapping[str, object], owns_target: bool
+) -> None:
     """Write the resolved IGDB/VNDB id and tell the open dialog.
 
     A source AppID's identity belongs to that AppID, not this game.
@@ -546,7 +557,7 @@ def store_art_identity(host, appid: str, result: dict, owns_target: bool) -> Non
 
 
 def fetch_artwork(
-    host,
+    host: GameListModel,
     appid: str,
     provider: str = "",
     source: str = "",
@@ -602,12 +613,12 @@ def fetch_artwork(
 
 
 def artwork_gallery_worker(
-    host,
+    host: GameListModel,
     appid: str,
     target: str,
     provider: str,
     api_key: str,
-    names,
+    names: Iterable[str],
     draft_id: str,
     draft_vndb: str = "",
     game_id: str = "",
@@ -624,13 +635,14 @@ def artwork_gallery_worker(
             vndb_id=draft_vndb,
             game_id=game_id,
         )
-        choices = result.get("candidates") or []
+        choices = cast("list[dict[str, object]]", result.get("candidates") or [])
         if choices:
             # A title search needs a human pick before the images.
             host.artworkChoices.emit(appid, choices)
             host.artworkFetched.emit(appid, "choose", result.get("provider") or provider)
             return
-        groups = {kind: rows for kind, rows in (result.get("groups") or {}).items() if rows}
+        groups_obj = cast("Mapping[str, list[dict[str, object]]]", result.get("groups") or {})
+        groups = {kind: rows for kind, rows in groups_obj.items() if rows}
         if groups:
             host.artworkGallery.emit(
                 appid,
@@ -650,14 +662,14 @@ def artwork_gallery_worker(
 
 
 def download_artwork_choices(
-    host,
+    host: GameListModel,
     appid: str,
     provider: str = "",
     source: str = "",
     igdb_id: str = "",
     vndb_id: str = "",
     game_id: str = "",
-    picks=None,
+    picks: Iterable[object] | None = None,
 ) -> str:
     """Download the gallery's chosen images, then fill the missing kinds.
 
@@ -671,7 +683,9 @@ def download_artwork_choices(
     """
     if not appid:
         return "no-game"
-    selections = [pick for pick in (picks or []) if isinstance(pick, dict)]
+    selections = [
+        cast("dict[str, object]", pick) for pick in (picks or []) if isinstance(pick, dict)
+    ]
     if not selections:
         return "no-art"
     try:
@@ -707,7 +721,9 @@ def download_artwork_choices(
     return ""
 
 
-def store_gallery_picks(target: str, picks, provider: str) -> tuple[dict, set[str]]:
+def store_gallery_picks(
+    target: str, picks: Iterable[Mapping[str, object]], provider: str
+) -> tuple[dict[str, Path], set[str]]:
     """Store the chosen candidate URLs: (paths by kind, offered kinds).
 
     A pick with an empty URL is a kind the chooser offered and the
@@ -715,7 +731,7 @@ def store_gallery_picks(target: str, picks, provider: str) -> tuple[dict, set[st
     and nothing is written. A URL already stored for another kind is
     copied instead of downloaded twice (the banner as background).
     """
-    stored: dict = {}
+    stored: dict[str, Path] = {}
     offered: set[str] = set()
     by_url: dict[str, Path] = {}
     for pick in picks:
@@ -739,17 +755,17 @@ def store_gallery_picks(target: str, picks, provider: str) -> tuple[dict, set[st
 
 
 def fill_gallery_kinds(
-    host,
+    host: GameListModel,
     appid: str,
     target: str,
     provider: str,
     api_key: str,
-    names,
+    names: Iterable[str],
     igdb_id: str,
     vndb_id: str,
     fill: list[str],
     owns_target: bool,
-) -> tuple[dict, str]:
+) -> tuple[dict[str, Path], str]:
     """Fill the kinds the source lacks: (paths, error token)."""
     result = artmod.fetch_best(
         target,
@@ -762,26 +778,26 @@ def fill_gallery_kinds(
         vndb_id=vndb_id,
     )
     store_art_identity(host, appid, result, owns_target)
-    return result.get("art") or {}, result.get("error") or ""
+    return cast("dict[str, Path]", result.get("art") or {}), str(result.get("error") or "")
 
 
 def artwork_download_worker(
-    host,
+    host: GameListModel,
     appid: str,
     target: str,
     provider: str,
     api_key: str,
-    names,
+    names: Iterable[str],
     igdb_id: str,
     vndb_id: str,
     game_id: str,
     owns_target: bool,
-    picks,
+    picks: Iterable[Mapping[str, object]],
 ) -> None:
     """Download one gallery confirmation and report the outcome."""
     status = "network"
     provider_used = provider
-    stored: dict = {}
+    stored: dict[str, Path] = {}
     error = ""
     offered: set[str] = set()
     try:
@@ -800,7 +816,7 @@ def artwork_download_worker(
             for kind in artmod.FETCH_KINDS
             if kind not in offered and artmod.cached_path(target, kind) is None
         ]
-        filled: dict = {}
+        filled: dict[str, Path] = {}
         if fill:
             filled, error = fill_gallery_kinds(
                 host,
@@ -834,7 +850,7 @@ def artwork_download_worker(
         pass
 
 
-def fetch_missing(host) -> None:
+def fetch_missing(host: GameListModel) -> None:
     """Refresh stale ProtonDB tiers, release dates and missing artwork off-thread.
 
     Only explicit UI entry calls this (never refresh() itself), so
@@ -845,7 +861,9 @@ def fetch_missing(host) -> None:
     )
 
 
-def fetch_async(host, appids=None, enrich: bool = False) -> None:
+def fetch_async(
+    host: GameListModel, appids: Iterable[str] | None = None, enrich: bool = False
+) -> None:
     """Start the stale-data fetch off-thread: every game, or a subset.
 
     ``enrich`` also writes the store metadata of a Steam id; only the
@@ -856,7 +874,9 @@ def fetch_async(host, appids=None, enrich: bool = False) -> None:
     threading.Thread(target=fetch_worker, args=(host, appids, enrich), daemon=True).start()
 
 
-def fetch_worker(host, appids=None, enrich: bool = False) -> None:
+def fetch_worker(
+    host: GameListModel, appids: Iterable[str] | None = None, enrich: bool = False
+) -> None:
     try:
         prefs = cfgmod.load_preferences()
         api_key = prefs.sgdb_api_key.strip()
@@ -875,7 +895,7 @@ def fetch_worker(host, appids=None, enrich: bool = False) -> None:
         pass
 
 
-def fetch_game(host, appid: str, api_key: str, default: str, enrich: bool) -> None:
+def fetch_game(host: GameListModel, appid: str, api_key: str, default: str, enrich: bool) -> None:
     """Refresh one game's stale tier, release date and art (worker only)."""
     if not steammod.is_steam_id(appid):
         target = host._steam_target(appid)
@@ -904,7 +924,7 @@ def fetch_game(host, appid: str, api_key: str, default: str, enrich: bool) -> No
         metadata_service.enrich_steam(host, appid)
 
 
-def fetch_one(host, appid, api_key: str, provider: str, target: str) -> None:
+def fetch_one(host: GameListModel, appid: str, api_key: str, provider: str, target: str) -> None:
     """Refresh ProtonDB, the release date (and art) for one Steam appid."""
     host._refresh_protondb(appid, target)
     try:
@@ -917,28 +937,30 @@ def fetch_one(host, appid, api_key: str, provider: str, target: str) -> None:
     fetch_steam_art(host, target, api_key, provider)
 
 
-def fetch_steam_art(host, target: str, api_key: str, provider: str) -> None:
+def fetch_steam_art(host: GameListModel, target: str, api_key: str, provider: str) -> None:
     """Download whatever art kinds are missing for one Steam AppID."""
     numeric = steammod.steam_appid(target)
     if not numeric:
         return
     try:
         art = artmod.fetch_best(numeric, provider, api_key)
-        reencode_downloads(host, art.get("art"))
+        reencode_downloads(host, cast("dict[str, Path]", art.get("art") or {}))
     except Exception as e:
         log.warning("artwork fetch(%s) failed: %s", target, e)
 
 
-def fetch_local(host, appid: str, names, api_key: str, provider: str) -> None:
+def fetch_local(
+    host: GameListModel, appid: str, names: Iterable[str], api_key: str, provider: str
+) -> None:
     """Download a local game's art by name (exact match only, no UI)."""
     try:
         art = artmod.fetch_best(appid, provider, api_key, names=tuple(names))
-        reencode_downloads(host, art.get("art"))
+        reencode_downloads(host, cast("dict[str, Path]", art.get("art") or {}))
     except Exception as e:
         log.warning("artwork name fetch(%s) failed: %s", appid, e)
 
 
-def artwork_format_description(host, choice: str, quality: int) -> str:
+def artwork_format_description(host: GameListModel, choice: str, quality: int) -> str:
     """What the storage setting actually writes (AVIF, Quality 85…)."""
     return artio.describe(
         cfgmod.normalize_artwork_format(choice),
