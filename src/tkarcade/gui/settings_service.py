@@ -213,6 +213,7 @@ def load_prefs(host: GameListModel) -> dict[str, object]:
         "showPreview": bool(prefs.show_preview),
         "libraryBackdrop": bool(prefs.library_backdrop),
         "backgroundPreview": bool(prefs.background_preview),
+        "infoPanel": bool(prefs.info_panel),
         "backdropVisibility": int(prefs.backdrop_visibility),
         "backdropBold": bool(prefs.backdrop_bold),
         "libraryView": str(prefs.library_view),
@@ -271,6 +272,7 @@ def save_prefs(host: GameListModel, values: Mapping[str, object] | None) -> bool
         prefs.show_preview = bool(get("showPreview", prefs.show_preview))
         prefs.library_backdrop = bool(get("libraryBackdrop", prefs.library_backdrop))
         prefs.background_preview = bool(get("backgroundPreview", prefs.background_preview))
+        prefs.info_panel = bool(get("infoPanel", prefs.info_panel))
         prefs.backdrop_visibility = cfgmod.clean_backdrop_visibility(
             get("backdropVisibility", prefs.backdrop_visibility)
         )

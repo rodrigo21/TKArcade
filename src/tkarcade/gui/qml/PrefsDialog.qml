@@ -239,10 +239,10 @@ Window {
                                 Layout.fillWidth: true
                                 Controls.CheckBox {
                                     objectName: "prefsBackgroundPreview"
-                                    text: qsTr("Background Preview on Hover")
+                                    text: qsTr("Background Art in the Info Panel")
                                     checked: prefsDialog.values.backgroundPreview ?? false
                                     onClicked: prefsDialog.setPref("backgroundPreview", checked)
-                                    Controls.ToolTip.text: qsTr("Shows the Background Art in a Tooltip When the Pointer Rests on a Game.")
+                                    Controls.ToolTip.text: qsTr("Shows the Selected Game's Background Art Inside the Info Panel.")
                                     Controls.ToolTip.visible: hovered
                                 }
                                 Controls.CheckBox {

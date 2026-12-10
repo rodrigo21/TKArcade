@@ -495,3 +495,25 @@ expected).
   `/tmp/tkarcade-qml-fail-*.log` path with the full output.
 - Single case:
   `pytest "tests/kirigami_qml_cases.py::<name>" -o python_files="*.py"`.
+- Kirigami header actions overflow silently: when the title area
+  plus the actions row exceed the header width, the actions row is
+  dropped whole (`visible: false`, no overflow affordance with a
+  custom `titleDelegate`). Any toolbar change can tip it over. The
+  icons row therefore lives inside our own title row, whose width
+  math subtracts the row's measured `implicitWidth` (via a
+  `Binding`, like the issues checkbox) instead of Kirigami's
+  actions machinery. A session without a resolvable icon theme
+  (remote Wayland) also blanks every glyph while the buttons stay
+  clickable; `kirigami_app._ensure_icon_theme` probes once at
+  startup and only then adds the standard search path / fallback
+  theme names, leaving healthy sessions untouched.
+- `Kirigami.OverlaySheet` emits binding-loop warnings
+  (`implicitHeight` against its own `y`, and `shortHeaderMargins`
+  in its close button) merely by being instantiated with a
+  header. Instantiate it lazily behind a `Loader` (with
+  `anchors.fill: parent`, or it positions against a 0×0 box),
+  size it from the content's `Layout.preferredWidth/Height`, and
+  expect the `shortHeaderMargins` loop on open — it is in
+  `OFFSCREEN_NOISE` for the tests. Right-docking overrides
+  `x`/`y`/`height` explicitly, which also breaks the template's
+  implicit-height cycle.

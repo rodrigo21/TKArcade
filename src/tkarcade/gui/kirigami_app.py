@@ -31,6 +31,28 @@ def qml_url(name: str = "main.qml") -> str:
     return QUrl.fromLocalFile(str(Path(__file__).parent / "qml" / name)).toString()
 
 
+def _ensure_icon_theme() -> None:
+    """Make theme icons resolvable when the session provides none.
+
+    A remote Wayland session (waypipe) may run without a platform
+    theme, leaving every toolbar glyph blank while the buttons stay
+    clickable. Probe once: when nothing resolves, add the standard
+    search path and fall back to a shipped theme name. A healthy
+    desktop session probes true immediately and is left untouched.
+    """
+    from PySide6.QtGui import QIcon
+
+    if QIcon.hasThemeIcon("media-playback-start"):
+        return
+    paths = QIcon.themeSearchPaths()
+    if "/usr/share/icons" not in paths:
+        QIcon.setThemeSearchPaths([*paths, "/usr/share/icons"])
+    for name in ("breeze", "Adwaita", "hicolor"):
+        QIcon.setThemeName(name)
+        if QIcon.hasThemeIcon("media-playback-start"):
+            return
+
+
 def build_engine(
     name: str = "main.qml",
 ) -> tuple[QQmlApplicationEngine, GameListModel, GameFilterModel]:
@@ -47,6 +69,8 @@ def build_engine(
 
     from .filter import GameFilterModel
     from .model import GameListModel
+
+    _ensure_icon_theme()
 
     engine = QQmlApplicationEngine()
     model = GameListModel(engine)

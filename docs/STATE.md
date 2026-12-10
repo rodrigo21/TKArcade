@@ -7,13 +7,17 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.4.0 is tagged and pushed; the tree is clean.
+- Branch: `overlay-sheet-proto`; not landed yet. `main` holds
+  v1.4.0 released and pushed; the tree is clean there.
 - Released: `v1.4.0` (2026-12-09), signed tag and public GitHub
   release with the stable package and `TKArcade-1.4.0.AppImage`;
   display checks
   were waived for this release (last full pass 2026-12-02; still
   owed). `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
-- Landed: one hundred and ninety-five batches. The latest: the
+- Landed: one hundred and ninety-six batches. The latest: the game
+  info panel (right-docked sheet, `[ui] info_panel`, hover preview
+  retired) plus the toolbar icons fix (icon-theme repair at
+  startup, icons row moved into the title row). Before it: the
   v1.4.0 release package (stable PKGBUILD at 1.4.0). Before it:
   strict
   pyright everywhere (wave C7: config, model, settings_service and

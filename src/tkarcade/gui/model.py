@@ -413,6 +413,7 @@ class GameListModel(QAbstractTableModel):
     def _count_total(self) -> int:
         return len(self._rows)
 
+    @Slot(str, result=int)
     def rowForId(self, appid: str) -> int:
         """Source row of an AppID (-1 when it is not in the model)."""
         return self._row_by_id.get(str(appid), -1)

@@ -591,6 +591,9 @@ class Preferences:
     # asked for.
     library_backdrop: bool = False
     background_preview: bool = False
+    # Game info panel (toolbar toggle): new-game info without opening
+    # the settings dialog. Contains its own background art gate above.
+    info_panel: bool = False
     # How strongly the backdrop art shows through its theme dim: percent
     # of the picture (10-60), not the dim.
     backdrop_visibility: int = 30
@@ -2021,6 +2024,7 @@ def load_preferences() -> Preferences:
     out.show_preview = _as_bool(ui.get("show_preview", False), False)
     out.library_backdrop = _as_bool(ui.get("library_backdrop", False), False)
     out.background_preview = _as_bool(ui.get("background_preview", False), False)
+    out.info_panel = _as_bool(ui.get("info_panel", False), False)
     out.backdrop_visibility = clean_backdrop_visibility(ui.get("backdrop_visibility", 30))
     out.backdrop_bold = _as_bool(ui.get("backdrop_bold", False), False)
     view = str(ui.get("library_view", "list") or "list")
@@ -2313,6 +2317,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "show_preview": bool(prefs.show_preview),
             "library_backdrop": bool(prefs.library_backdrop),
             "background_preview": bool(prefs.background_preview),
+            "info_panel": bool(prefs.info_panel),
             "backdrop_visibility": clean_backdrop_visibility(prefs.backdrop_visibility),
             "backdrop_bold": bool(prefs.backdrop_bold),
             "library_view": prefs.library_view

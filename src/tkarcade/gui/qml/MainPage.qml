@@ -54,8 +54,9 @@ Kirigami.Page {
         // the actions row keeps and the gaps between the row's items.
         // Everything below works from this one number, so the row can never
         // grow past its slot (which wraps the actions row out of the header).
-        property real available: gamesPage.width - gamesPage.titleReserve - 6 * Kirigami.Units.smallSpacing
+        property real available: gamesPage.width - iconsWidth - gamesPage.titleReserve - 10 * Kirigami.Units.smallSpacing
         property real fixedWidth: buttonsWidth + issuesWidth + tagWidth
+        property real iconsWidth: 0
         // The 120 floor yields only when the row would overrun its slot:
         // a narrow field beats Kirigami pushing the actions row away.
         property int filterWidth: Math.max(120, Math.min(gamesPage.titleFilterWant, available - fixedWidth))
@@ -161,11 +162,217 @@ Kirigami.Page {
         }
         Item {
             objectName: "toolbarSpacerB"
-            // Larger twin (see spacerA): with buttons+filter+title all
-            // fixed, the icons toolbar keeps a constant ~235px room.
-            // Zeroed on tiny pages with its twin.
+            // Larger twin (see spacerA). Zeroed on tiny pages with
+            // its twin.
             implicitWidth: Math.max(0, titleRow.slack - titleRow.spacerAWidth)
         }
+        Binding {
+            target: titleRow
+            property: "iconsWidth"
+            value: iconsRow.implicitWidth
+        }
+
+        RowLayout {
+        id: iconsRow
+        objectName: "toolbarIcons"
+        Layout.minimumWidth: implicitWidth
+        spacing: 0
+        Component.onCompleted: {
+            // titleDelegate scope hides ids from the page: publish
+            // for popups that anchor on these items.
+            gamesPage.viewArrowItem = viewArrow
+            gamesPage.toolbarIconsItem = iconsRow
+        }
+        Controls.ToolButton {
+            id: viewButton
+            objectName: "viewButton"
+            icon.name: gamesPage.viewIcon()
+            Accessible.name: qsTr("Switch Library View")
+            onClicked: gamesPage.cycleView()
+        }
+        Controls.ToolButton {
+            id: viewArrow
+            objectName: "viewArrow"
+            text: "▼"
+            Accessible.name: qsTr("View Options")
+            // Deferred past the release: opening synchronously
+            // lets the same release dismiss the popup instantly.
+            onClicked: Qt.callLater(viewOptions.open)
+        }
+        Controls.ToolButton {
+            objectName: "columnsButton"
+            icon.name: gameModel.iconName(["view-column", "view-split-left-right", "configure"])
+            Accessible.name: qsTr("Configure Columns")
+            onClicked: gamesPage.openDialog(columnsDialog)
+        }
+        Controls.ToolButton {
+            objectName: "infoPanelButton"
+            icon.name: gameModel.iconName(["dialog-information", "view-info", "help-about"])
+            checkable: true
+            checked: gamesPage.infoPanel
+            Accessible.name: qsTr("Game Info Panel")
+            onClicked: {
+                gamesPage.infoPanel = checked
+                gameModel.savePrefs({infoPanel: checked})
+                if (!checked && infoSheetLoader.item) {
+                    infoSheetLoader.item.close()
+                }
+            }
+        }
+        Controls.ToolSeparator {
+            orientation: Qt.Vertical
+        }
+        Controls.ToolButton {
+            objectName: "defaultsButton"
+            icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
+            Accessible.name: qsTr("Profiles")
+            onClicked: gamesPage.openDefaultsSettings()
+        }
+        Controls.ToolButton {
+            objectName: "prefsButton"
+            icon.name: gameModel.iconName(["preferences-system", "configure", "settings-configure"])
+            Accessible.name: qsTr("Preferences")
+            onClicked: {
+                prefsDialog.load()
+                prefsDialog.open()
+            }
+        }
+        Controls.ToolSeparator {
+            orientation: Qt.Vertical
+        }
+        Controls.ToolButton {
+            objectName: "hamburgerButton"
+            icon.name: gameModel.iconName(["overflow-menu", "application-menu"])
+            Accessible.name: qsTr("More Actions")
+            // Test-facing state: tests never wrap the Menu in
+            // Python (docs/QML-NOTES.md), so the popup reports
+            // itself and its entries here.
+            readonly property bool menuOpen: hamburgerMenu.visible
+            readonly property var menuEntryTexts: {
+                var texts = []
+                for (var i = 0; i < hamburgerMenu.count; ++i) {
+                    var entry = hamburgerMenu.itemAt(i)
+                    texts.push(entry ? entry.text : "")
+                }
+                return texts
+            }
+            // Same release-dismiss race as above.
+            onClicked: Qt.callLater(hamburgerMenu.popup)
+            Controls.Menu {
+                            id: hamburgerMenu
+                            objectName: "hamburgerMenu"
+                            // Library first: whole-library data and
+                            // the launch history, then the per-game
+                            // tools, the maintenance entries and the
+                            // app entries.
+                            Controls.MenuItem {
+                                objectName: "menuImport"
+                                text: qsTr("Import...")
+                                onTriggered: importDialog.open()
+                            }
+                            Controls.MenuItem {
+                                objectName: "menuExport"
+                                text: qsTr("Export...")
+                                onTriggered: {
+                                    gamesPage.exportAppids = []
+                                    exportArtworkCheck.checked = false
+                                    exportDialog.open(Controls.ApplicationWindow.window)
+                                }
+                            }
+                            Controls.MenuItem {
+                                objectName: "menuHistory"
+                                text: qsTr("History...")
+                                onTriggered: gamesPage.openHistory()
+                            }
+                            Controls.MenuSeparator {
+                            }
+                            // Widgets Tools menu, same order: Validate
+                            // Game leads the tool entries.
+                            Controls.MenuItem {
+                                objectName: "menuValidate"
+                                text: qsTr("Validate Game")
+                                onTriggered: {
+                                    if (gamesPage.selectedIds.length === 0) {
+                                        gamesPage.notify(qsTr("Select a Game First."))
+                                        return
+                                    }
+                                    gamesPage.openValidateDialog(gamesPage.selectedIds[0])
+                                }
+                            }
+                            Controls.MenuItem {
+                                objectName: "menuValidateAll"
+                                text: qsTr("Validate All Games")
+                                onTriggered: gamesPage.openValidateAllDialog()
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Open Ludusavi...")
+                                onTriggered: {
+                                    var msg = gameModel.openLudusavi()
+                                    if (msg !== "") {
+                                        gamesPage.notify(msg)
+                                    }
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Open Logs Folder")
+                                onTriggered: {
+                                    if (!gameModel.openPath(gameModel.logsDir())) {
+                                        gamesPage.notify(qsTr("Could Not Open the Logs Folder."))
+                                    }
+                                }
+                            }
+                            Controls.MenuSeparator {
+                            }
+                            // Library maintenance: whole-library edits,
+                            // not per-game tools.
+                            Controls.MenuItem {
+                                text: qsTr("Clean Up Leftovers...")
+                                onTriggered: {
+                                    var rows = gamesPage.freshRows(
+                                        gameModel.orphanedLeftovers())
+                                    if (rows.length === 0) {
+                                        gamesPage.notify(qsTr("No Leftovers Found."))
+                                        return
+                                    }
+                                    cleanupDialog.rows = rows
+                                    gamesPage.openDialog(cleanupDialog)
+                                }
+                            }
+                            Controls.MenuItem {
+                                objectName: "menuRemoveUninstalled"
+                                text: qsTr("Remove Uninstalled Games...")
+                                onTriggered: {
+                                    var ids = gameModel.uninstalledGames()
+                                    if (ids.length === 0) {
+                                        gamesPage.notify(qsTr("No Uninstalled Games Found."))
+                                        return
+                                    }
+                                    removeMissingDialog.targets = ids
+                                    gamesPage.openDialog(removeMissingDialog)
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Reload")
+                                onTriggered: {
+                                    gameModel.reload()
+                                    gamesPage.ensureSelection()
+                                }
+                            }
+                            Controls.MenuSeparator {
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("About...")
+                                onTriggered: aboutDialog.open()
+                            }
+                            Controls.MenuSeparator {
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Quit")
+                                onTriggered: Qt.quit()
+                            }
+                        }
+        }
+    }
     }
     // Flush against the window toolbar, like plasma-systemmonitor.
     topPadding: 0
@@ -202,6 +409,9 @@ Kirigami.Page {
     // the Preferences dialog, which announces a successful save.
     property bool libraryBackdrop: false
     property bool backgroundPreview: false
+    // Info panel toggle ([ui] info_panel); the sheet itself is
+    // GameInfoSheet.qml, opened from the Game column/card click.
+    property bool infoPanel: false
     // Percent of the picture that shows through the theme dim.
     property int backdropVisibility: 30
     property bool backdropBold: false
@@ -237,12 +447,13 @@ Kirigami.Page {
     // filter and view icons still fit. Window-based (not page-based):
     // a collapsed drawer must not flip narrow windows back to text.
     property bool compactToolbar: (Controls.ApplicationWindow.window?.width ?? 0) < 1600
-    // Title-row geometry (single source of truth). The reserve keeps
-    // room for the icons toolbar at any size (+handle room in overlay,
-    // where the drawer button joins the header); the filter clamps to
-    // [600, 1200] with a fit cap so the corner never overflows. The cap
-    // itself lives on the title row, which can measure the buttons.
-    property int titleReserve: (gamesPage.appDrawer && gamesPage.appDrawer.modal && !gamesPage.appDrawer.collapsible) ? 282 : 234
+    // Title-row geometry (single source of truth). The icons row
+    // lives inside the title row and its measured width comes out
+    // of `available` there; this reserve is only the drawer handle
+    // room in overlay mode, where the drawer button joins the
+    // header. The filter clamps with a fit cap so the corner never
+    // overflows.
+    property int titleReserve: (gamesPage.appDrawer && gamesPage.appDrawer.modal && !gamesPage.appDrawer.collapsible) ? 48 : 0
     property int titleFilterWant: Math.min(1200, Math.max(300, gamesPage.width * 0.5))
 
     onViewModeChanged: {
@@ -326,6 +537,16 @@ Kirigami.Page {
         return "view-list-details"
     }
 
+    Shortcut {
+        objectName: "infoPanelEscape"
+        sequence: "Esc"
+        context: Qt.ApplicationShortcut
+        // ApplicationShortcut: fires regardless of which item has focus.
+        // The sheet template's CloseOnEscape does not reach a
+        // Loader-hosted sheet, so the page takes Escape itself.
+        enabled: infoSheetLoader.item !== null && infoSheetLoader.item.opened
+        onActivated: infoSheetLoader.item.close()
+    }
     Shortcut {
         objectName: "viewShortcutList"
         sequence: "Ctrl+1"
@@ -611,6 +832,62 @@ Kirigami.Page {
         gameModel.play(selectedIds[0])
     }
 
+    // Game whose info panel is open; the panel's Tags/Categories
+    // rows assign against it (single-game bulk-picker scope).
+    property string infoPanelGid: ""
+
+    function openInfoPanel(gid) {
+        if (!infoPanel || gid === "") {
+            return
+        }
+        infoPanelGid = gid
+        // Lazy: the sheet (and its template bindings) only exist
+        // once the panel is actually used.
+        infoSheetLoader.active = true
+        infoSheetLoader.item.gameId = gid
+        infoSheetLoader.item.open()
+    }
+
+    function refreshInfoPanel() {
+        if (infoSheetLoader.item) {
+            infoSheetLoader.item.refresh()
+        }
+    }
+
+    function openPanelCategories() {
+        var cats = gameModel.allCategories()
+        var counts = gameModel.categoryPresence([infoPanelGid])
+        var rows = []
+        for (var i = 0; i < cats.length; i++) {
+            rows.push({
+                "name": cats[i],
+                "state": counts[cats[i]] > 0 ? 2 : 0
+            })
+        }
+        panelCatsDialog.hint = qsTr("Check the Categories for This Game. New Ones Go in the Field Below.")
+        panelCatsDialog.catRows = rows
+        panelCatsDialog.newCategories = ""
+        gamesPage.openDialog(panelCatsDialog)
+    }
+
+    function openPanelTags() {
+        var tags = gameModel.allTags()
+        var counts = gameModel.tagPresence([infoPanelGid])
+        var colors = gameModel.tagColors()
+        var rows = []
+        for (var i = 0; i < tags.length; i++) {
+            rows.push({
+                "name": tags[i],
+                "state": counts[tags[i]] > 0 ? 2 : 0,
+                "color": colors[tags[i]] || ""
+            })
+        }
+        panelTagsDialog.hint = qsTr("Check the Tags for This Game. New Ones Go in the Field Below.")
+        panelTagsDialog.catRows = rows
+        panelTagsDialog.newCategories = ""
+        gamesPage.openDialog(panelTagsDialog)
+    }
+
     function openSettingsForSelection() {
         if (selectedIds.length === 0) {
             gamesPage.notify(qsTr("Select a Game First."))
@@ -815,6 +1092,7 @@ Kirigami.Page {
         var prefs = gameModel.loadPrefs()
         libraryBackdrop = prefs.libraryBackdrop ?? false
         backgroundPreview = prefs.backgroundPreview ?? false
+        infoPanel = prefs.infoPanel ?? false
         backdropVisibility = prefs.backdropVisibility ?? 30
         backdropBold = prefs.backdropBold ?? false
         viewMode = prefs.libraryView ?? "list"
@@ -1390,201 +1668,6 @@ Kirigami.Page {
     }
     // View controls only: toolbarActionAlignment pins them right at any
     // window width; buttons + filter live in the title row.
-    actions: [
-        Kirigami.Action {
-            displayHint: KL.DisplayHint.KeepVisible
-            displayComponent: RowLayout {
-                id: iconsRow
-                objectName: "toolbarIcons"
-                Layout.minimumWidth: implicitWidth
-                spacing: 0
-                Component.onCompleted: {
-                    // displayComponent scope hides ids: publish for popups.
-                    gamesPage.viewArrowItem = viewArrow
-                    gamesPage.toolbarIconsItem = iconsRow
-                }
-                Controls.ToolButton {
-                    id: viewButton
-                    objectName: "viewButton"
-                    icon.name: gamesPage.viewIcon()
-                    display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Switch Library View")
-                    onClicked: gamesPage.cycleView()
-                }
-                Controls.ToolButton {
-                    id: viewArrow
-                    objectName: "viewArrow"
-                    text: "▼"
-                    Accessible.name: qsTr("View Options")
-                    // Deferred past the release: opening synchronously
-                    // lets the same release dismiss the popup instantly.
-                    onClicked: Qt.callLater(viewOptions.open)
-                }
-                Controls.ToolButton {
-                    objectName: "columnsButton"
-                    icon.name: gameModel.iconName(["view-column", "view-split-left-right", "configure"])
-                    display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Configure Columns")
-                    onClicked: gamesPage.openDialog(columnsDialog)
-                }
-                Controls.ToolSeparator {
-                    orientation: Qt.Vertical
-                }
-                Controls.ToolButton {
-                    objectName: "defaultsButton"
-                    icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
-                    display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Profiles")
-                    onClicked: gamesPage.openDefaultsSettings()
-                }
-                Controls.ToolButton {
-                    objectName: "prefsButton"
-                    icon.name: gameModel.iconName(["preferences-system", "configure", "settings-configure"])
-                    display: Controls.AbstractButton.IconOnly
-                    Accessible.name: qsTr("Preferences")
-                    onClicked: {
-                        prefsDialog.load()
-                        prefsDialog.open()
-                    }
-                }
-                Controls.ToolSeparator {
-                    orientation: Qt.Vertical
-                }
-                Controls.ToolButton {
-                    objectName: "hamburgerButton"
-                    icon.name: gameModel.iconName(["overflow-menu", "application-menu"])
-                    Accessible.name: qsTr("More Actions")
-                    // Test-facing state: tests never wrap the Menu in
-                    // Python (docs/QML-NOTES.md), so the popup reports
-                    // itself and its entries here.
-                    readonly property bool menuOpen: hamburgerMenu.visible
-                    readonly property var menuEntryTexts: {
-                        var texts = []
-                        for (var i = 0; i < hamburgerMenu.count; ++i) {
-                            var entry = hamburgerMenu.itemAt(i)
-                            texts.push(entry ? entry.text : "")
-                        }
-                        return texts
-                    }
-                    // Same release-dismiss race as above.
-                    onClicked: Qt.callLater(hamburgerMenu.popup)
-                    Controls.Menu {
-                                    id: hamburgerMenu
-                                    objectName: "hamburgerMenu"
-                                    // Library first: whole-library data and
-                                    // the launch history, then the per-game
-                                    // tools, the maintenance entries and the
-                                    // app entries.
-                                    Controls.MenuItem {
-                                        objectName: "menuImport"
-                                        text: qsTr("Import...")
-                                        onTriggered: importDialog.open()
-                                    }
-                                    Controls.MenuItem {
-                                        objectName: "menuExport"
-                                        text: qsTr("Export...")
-                                        onTriggered: {
-                                            gamesPage.exportAppids = []
-                                            exportArtworkCheck.checked = false
-                                            exportDialog.open(Controls.ApplicationWindow.window)
-                                        }
-                                    }
-                                    Controls.MenuItem {
-                                        objectName: "menuHistory"
-                                        text: qsTr("History...")
-                                        onTriggered: gamesPage.openHistory()
-                                    }
-                                    Controls.MenuSeparator {
-                                    }
-                                    // Widgets Tools menu, same order: Validate
-                                    // Game leads the tool entries.
-                                    Controls.MenuItem {
-                                        objectName: "menuValidate"
-                                        text: qsTr("Validate Game")
-                                        onTriggered: {
-                                            if (gamesPage.selectedIds.length === 0) {
-                                                gamesPage.notify(qsTr("Select a Game First."))
-                                                return
-                                            }
-                                            gamesPage.openValidateDialog(gamesPage.selectedIds[0])
-                                        }
-                                    }
-                                    Controls.MenuItem {
-                                        objectName: "menuValidateAll"
-                                        text: qsTr("Validate All Games")
-                                        onTriggered: gamesPage.openValidateAllDialog()
-                                    }
-                                    Controls.MenuItem {
-                                        text: qsTr("Open Ludusavi...")
-                                        onTriggered: {
-                                            var msg = gameModel.openLudusavi()
-                                            if (msg !== "") {
-                                                gamesPage.notify(msg)
-                                            }
-                                        }
-                                    }
-                                    Controls.MenuItem {
-                                        text: qsTr("Open Logs Folder")
-                                        onTriggered: {
-                                            if (!gameModel.openPath(gameModel.logsDir())) {
-                                                gamesPage.notify(qsTr("Could Not Open the Logs Folder."))
-                                            }
-                                        }
-                                    }
-                                    Controls.MenuSeparator {
-                                    }
-                                    // Library maintenance: whole-library edits,
-                                    // not per-game tools.
-                                    Controls.MenuItem {
-                                        text: qsTr("Clean Up Leftovers...")
-                                        onTriggered: {
-                                            var rows = gamesPage.freshRows(
-                                                gameModel.orphanedLeftovers())
-                                            if (rows.length === 0) {
-                                                gamesPage.notify(qsTr("No Leftovers Found."))
-                                                return
-                                            }
-                                            cleanupDialog.rows = rows
-                                            gamesPage.openDialog(cleanupDialog)
-                                        }
-                                    }
-                                    Controls.MenuItem {
-                                        objectName: "menuRemoveUninstalled"
-                                        text: qsTr("Remove Uninstalled Games...")
-                                        onTriggered: {
-                                            var ids = gameModel.uninstalledGames()
-                                            if (ids.length === 0) {
-                                                gamesPage.notify(qsTr("No Uninstalled Games Found."))
-                                                return
-                                            }
-                                            removeMissingDialog.targets = ids
-                                            gamesPage.openDialog(removeMissingDialog)
-                                        }
-                                    }
-                                    Controls.MenuItem {
-                                        text: qsTr("Reload")
-                                        onTriggered: {
-                                            gameModel.reload()
-                                            gamesPage.ensureSelection()
-                                        }
-                                    }
-                                    Controls.MenuSeparator {
-                                    }
-                                    Controls.MenuItem {
-                                        text: qsTr("About...")
-                                        onTriggered: aboutDialog.open()
-                                    }
-                                    Controls.MenuSeparator {
-                                    }
-                                    Controls.MenuItem {
-                                        text: qsTr("Quit")
-                                        onTriggered: Qt.quit()
-                                    }
-                                }
-                }
-            }
-        }
-    ]
 
     // Tags never reach the sidebar: this popup is the only tag filter.
     // Rows are rebuilt when it opens and while it is open after a refresh;
@@ -2561,22 +2644,14 @@ Kirigami.Page {
                     id: nameCell
                     visible: logical === 1
                     anchors.fill: parent
-                    // Set by the badge hover handlers: the preview tooltip
-                    // stays out of the way while one of them is open.
-                    property bool badgeHovered: false
                     // The running frame overhangs into the gutter column,
                     // whose delegate is a sibling painted later: raise this
                     // cell while it shows, or the frame reads as a bracket.
                     z: (model?.gameRunning ?? false) ? 1 : 0
-                    // The row preview hangs off the whole name cell, not
-                    // an overlay: a full-size item with its own handler
-                    // painted above would swallow hover from the badges.
-                    HoverHandler {
-                        id: rowPreviewHover
-                    }
                     RowClickHandler {
                         page: gamesPage
                         gid: model?.gameId ?? ""
+                        opensInfo: true
                     }
                     // Running frame: one outline from before the number to
                     // the end of the name column. The gutter is 36px wide,
@@ -2593,27 +2668,6 @@ Kirigami.Page {
                         color: "transparent"
                         border.width: 2
                         border.color: Kirigami.Theme.positiveTextColor
-                    }
-                    // Loaded only in the name column: one preview per row,
-                    // not one per cell. It sits below the row content so
-                    // the badges keep the hover.
-                    Loader {
-                        objectName: "rowBackgroundPreviewLoader"
-                        z: -1
-                        active: logical === 1
-                        anchors.fill: parent
-                        sourceComponent: Component {
-                            Item {
-                                BackgroundPreviewTip {
-                                    objectName: "rowBackgroundTip"
-                                    gameId: model?.gameId ?? ""
-                                    label: model?.gameName ?? ""
-                                    previewEnabled: gamesPage.backgroundPreview
-                                    visible: rowPreviewHover.hovered && gamesPage.backgroundPreview
-                                        && !nameCell.badgeHovered
-                                }
-                            }
-                        }
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -2679,7 +2733,6 @@ Kirigami.Page {
                             }
                             HoverHandler {
                                 id: statusBadgeHover
-                                onHoveredChanged: nameCell.badgeHovered = hovered
                             }
                             Controls.ToolTip {
                                 objectName: "statusBadgeTip"
@@ -2721,7 +2774,6 @@ Kirigami.Page {
                             }
                             HoverHandler {
                                 id: issueBadgeHover
-                                onHoveredChanged: nameCell.badgeHovered = hovered
                             }
                             Controls.ToolTip {
                                 objectName: "issueBadgeTip"
@@ -3081,11 +3133,13 @@ Kirigami.Page {
             width: gamesPage.cardWidth
             height: gamesPage.cardHeight
             cardWidth: gamesPage.cardWidth
-            previewEnabled: gamesPage.backgroundPreview
             boldText: gamesPage.boldLibraryText
             selected: gamesPage.selectedIds.indexOf(gameId) >= 0
             onPlayRequested: (gid) => gameModel.play(gid)
-            onRowTapped: (gid, mods) => gamesPage.tapGame(gid, mods)
+            onRowTapped: (gid, mods) => {
+                gamesPage.tapGame(gid, mods)
+                gamesPage.openInfoPanel(gid)
+            }
             onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
             onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)
             onTerminateRequested: (gid) => gameModel.terminate(gid)
@@ -3131,6 +3185,20 @@ Kirigami.Page {
                 }
                 return base
             }
+        }
+    }
+
+    Loader {
+        id: infoSheetLoader
+        objectName: "gameInfoSheetLoader"
+        // The sheet positions itself against its parent's size, so
+        // the loader must span the page even at 0x0 content.
+        anchors.fill: parent
+        active: false
+        asynchronous: false
+        sourceComponent: GameInfoSheet {
+            page: gamesPage
+            showBackground: gamesPage.backgroundPreview
         }
     }
 
@@ -3580,6 +3648,34 @@ Kirigami.Page {
             }
             overwriteDialog.close()
             cloneDialog.close()
+        }
+    }
+
+    // Single-game counterparts of the bulk pickers, opened from
+    // the info panel's Tags/Categories rows.
+    CategoryPicker {
+        id: panelCatsDialog
+        objectName: "panelCatsDialog"
+        title: qsTr("Categories")
+        onPicked: function(rows) {
+            gamesPage.notify(gameModel.applyCategories([gamesPage.infoPanelGid], rows))
+            gamesPage.refreshInfoPanel()
+        }
+    }
+
+    CategoryPicker {
+        id: panelTagsDialog
+        objectName: "panelTagsDialog"
+        title: qsTr("Tags")
+        searchable: true
+        showColors: true
+        filterPlaceholder: qsTr("Filter Tags")
+        filterObjectName: "panelTagFilter"
+        rowPrefix: "panelTagPick_"
+        addObjectName: "panelTagAdd"
+        onPicked: function(rows) {
+            gamesPage.notify(gameModel.applyTags([gamesPage.infoPanelGid], rows))
+            gamesPage.refreshInfoPanel()
         }
     }
 

@@ -3,6 +3,23 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Added
+- Game info panel: with the toolbar toggle on, clicking a game's
+  name (or its card) opens a right-side panel with its background
+  art, play statistics, install and prefix paths, artwork status
+  and links, plus Play and Configure actions — no need to open the
+  settings dialog to glance at a game.
+
+### Changed
+- The hover background preview is replaced by the info panel; the
+  `[ui] background_preview` preference now gates the art inside the
+  panel instead of a tooltip. The toolbar icons row now lives in
+  the title row so it cannot be silently dropped by header
+  overflow, and sessions without a resolvable icon theme (remote
+  Wayland) get a fallback theme at startup instead of blank icons.
+
 ## [1.4.0] - 2026-12-09
 
 ### Highlights

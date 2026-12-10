@@ -283,9 +283,14 @@ issues, and both reports offer **Copy Report**. The CLI equivalent is
 Preferences → Library can draw the selected game's background art behind
 every view (`[ui] library_backdrop`), with Visibility (`[ui]
 backdrop_visibility`, 10–60%, off by default) and **Bold Library Text**
-(`[ui] backdrop_bold`). **Background Preview on Hover** (`[ui]
-background_preview`, off by default) shows the same art in a delayed
-tooltip.
+(`[ui] backdrop_bold`).
+
+The **info panel** (`[ui] info_panel`, off by default, toggled from
+the toolbar) opens at the right edge when you click a game's name
+(or its card): wide art, play statistics, install/prefix paths,
+artwork status and links, with Play and Configure in the footer.
+**Background Art in the Info Panel** (`[ui] background_preview`, off
+by default) gates the art inside the panel.
 
 Both use the manual background, its cache, then the banner, and neither
 downloads anything. The backdrop keeps the whole picture: a sharp,
@@ -562,8 +567,8 @@ Preferences has five tabs:
 
 - **General** — interface Language (asks for a restart when changed) and
   **Show Launch Command Preview**.
-- **Library** — Background Preview on Hover, Background Behind the
-  Library with Visibility, and Bold Library Text.
+- **Library** — Background Art in the Info Panel, Background Behind
+  the Library with Visibility, and Bold Library Text.
 - **Artwork** — Artwork Source, Hide Explicit Artwork, API Keys
   (SteamGridDB, IGDB), Stored Images (Format, Quality, Re-encode).
 - **Runtime** — Prefix, Wine & Proton defaults, Graphics Layers

@@ -75,7 +75,7 @@ def test_main_qml_loads_with_model(qgui_app, xdg_env):
     gc.collect()
     engine.load(QUrl(qml_url()))
     assert len(engine.rootObjects()) == 1
-    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
 
     root = engine.rootObjects()[0]
@@ -2169,9 +2169,9 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
-def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
-    """The display prefs draw the background art and its hover tooltip."""
-    from PySide6.QtCore import QObject, QPointF
+def test_library_backdrop_and_info_panel(qgui_app, xdg_env):
+    """The display prefs draw the backdrop and the info panel art."""
+    from PySide6.QtCore import QObject, QPointF, Qt
     from PySide6.QtGui import QImage
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QTest
@@ -2184,7 +2184,20 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     cfg.general.name = "Doom"
     cfg.general.custom_executable = "/bin/true"
     cfg.runtime.type = "native"
+    cfg.metadata.description = "Rip and tear."
+    cfg.metadata.developer = "id Software"
+    cfg.metadata.genre = "FPS"
+    cfg.metadata.date = "1993-12-10"
+    cfg.metadata.status = "not_played"
+    cfg.metadata.region = "eu"
+    cfg.metadata.links = [{"name": "Wiki", "url": "https://example.org/doom"}]
     C.save(cfg)
+    for kind in ("banner", "cover"):
+        kind_path = artwork.grid_path("local-doom", kind)
+        kind_path.parent.mkdir(parents=True, exist_ok=True)
+        kind_pic = QImage(460, 215, QImage.Format.Format_ARGB32)
+        kind_pic.fill(0xFFAA5522)
+        assert kind_pic.save(str(kind_path))
     wide = artwork.grid_path("local-doom", "background")
     wide.parent.mkdir(parents=True, exist_ok=True)
     picture = QImage(960, 310, QImage.Format_ARGB32)
@@ -2193,6 +2206,7 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     prefs = C.load_preferences()
     prefs.library_backdrop = True
     prefs.background_preview = True
+    prefs.info_panel = True
     prefs.backdrop_visibility = 45
     prefs.backdrop_bold = True
     C.save_preferences(prefs)
@@ -2220,15 +2234,42 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     card = next(c for c in _delegate_rows(layout) if c.property("gameId") == "local-doom")
     played = card.findChild(QQuickItem, "cardPlayed")
     assert played is not None and played.property("font").bold()
-    tip = card.findChild(QObject, "cardBackgroundTip")
-    assert tip is not None
-    assert tip.property("visible") is False
     centre = QPointF(card.property("width") / 2, card.property("height") / 2)
-    QTest.mouseMove(win, card.mapToScene(centre).toPoint())
-    assert _wait_for(lambda: tip.property("visible") is True), "hover tooltip did not show"
-    preview = tip.findChild(QQuickItem, "backgroundPreviewImage")
+    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, card.mapToScene(centre).toPoint())
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is not None
+    assert _wait_for(lambda: bool(sheet.property("opened"))), "info panel did not open"
+    assert sheet.property("gameId") == "local-doom"
+    preview = sheet.findChild(QQuickItem, "gameInfoBackground")
     assert preview is not None
     assert str(wide) in preview.property("source").toString()
+    # The gallery thumbs and the Details-tab metadata ride along.
+    desc = sheet.findChild(QQuickItem, "gameInfoDescription")
+    assert desc is not None
+    assert _wait_for(lambda: desc.property("text") == "Rip and tear.")
+    cover = sheet.findChild(QQuickItem, "gameInfoCover")
+    assert cover is not None
+    # Seeded after the panel opened: the async load settles shortly.
+    assert _wait_for(lambda: cover.parent().property("visible") is True)
+    assert str(artwork.grid_path("local-doom", "cover")) in cover.property("source").toString()
+    # Clicking a thumb opens the centered viewer on that art.
+    from PySide6.QtCore import Qt as _Qt
+
+    c = cover.mapToScene(QPointF(cover.property("width") / 2, cover.property("height") / 2))
+    QTest.mouseClick(win, _Qt.LeftButton, _Qt.NoModifier, c.toPoint())
+    viewer = win.findChild(QObject, "gameInfoViewer")
+    assert viewer is not None
+    assert _wait_for(lambda: bool(viewer.property("opened"))), "viewer did not open"
+    vimg = viewer.findChild(QQuickItem, "gameInfoViewerImage")
+    assert vimg is not None
+    assert str(artwork.grid_path("local-doom", "cover")) in vimg.property("source").toString()
+    QTest.keyClick(win, _Qt.Key.Key_Escape)
+    assert _wait_for(lambda: not viewer.property("opened")), "viewer did not close on Escape"
+    subtitle = sheet.findChild(QQuickItem, "gameInfoSubtitle")
+    assert subtitle is not None and "Not Played" in subtitle.property("text")
+    sheet.close()
+    assert _wait_for(lambda: not sheet.property("opened"))
+    QTest.qWait(500)  # the exit fade swallows clicks (docs/QML-NOTES.md)
 
     page.setProperty("viewMode", "list")
     qgui_app.processEvents()
@@ -2237,11 +2278,31 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     assert name_cell is not None
     name_label = name_cell.findChild(QQuickItem, "gameNameCell")
     assert name_label is not None and name_label.property("font").bold()
-    row_tip = name_cell.findChild(QObject, "rowBackgroundTip")
-    assert row_tip is not None
     centre = QPointF(name_cell.property("width") / 2, name_cell.property("height") / 2)
-    QTest.mouseMove(win, name_cell.mapToScene(centre).toPoint())
-    assert _wait_for(lambda: row_tip.property("visible") is True), "row tooltip missing"
+    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, name_cell.mapToScene(centre).toPoint())
+    assert _wait_for(lambda: bool(sheet.property("opened"))), (
+        "info panel did not reopen from the list"
+    )
+    # Tags row opens the single-game tag picker.
+    tags_btn = sheet.findChild(QQuickItem, "gameInfoTags")
+    assert tags_btn is not None and tags_btn.property("visible") is True
+    from PySide6.QtCore import QMetaObject
+
+    # The button may sit below the sheet's fold; invoke the same
+    # slot its onClicked calls.
+    assert QMetaObject.invokeMethod(page, "openPanelTags")
+    tags_dialog = win.findChild(QObject, "panelTagsDialog")
+    assert tags_dialog is not None
+    assert _wait_for(lambda: tags_dialog.property("visible") is True), (
+        "panel tags picker did not open"
+    )
+    tags_dialog.close()
+    assert _wait_for(lambda: tags_dialog.property("visible") is False)
+    QTest.qWait(300)
+    # Escape closes the panel itself.
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    assert _wait_for(lambda: not sheet.property("opened")), "Escape did not close the panel"
+    QTest.qWait(300)
 
     # Off returns the plain page: the checkbox is the only switch.
     prefs.library_backdrop = False
@@ -2265,7 +2326,8 @@ def test_library_backdrop_and_hover_preview(qgui_app, xdg_env):
     name_cell = _table_delegate(table, _proxy, 0, 1)
     label = name_cell.findChild(QQuickItem, "gameNameCell")
     assert label is not None and label.property("font").bold() is True
-    real = [w for w in warnings if "graphics scene" not in w]
+    # OFFSCREEN_NOISE also covers the sheet template's binding loop.
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
     assert real == []
     win.close()
     engine.deleteLater()

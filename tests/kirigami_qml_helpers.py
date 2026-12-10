@@ -2,7 +2,12 @@
 
 import PySide6.QtQuickControls2  # noqa: F401 (registers QQC2 wrappers)
 
-OFFSCREEN_NOISE = ("was not placed in the graphics scene",)
+OFFSCREEN_NOISE = (
+    "was not placed in the graphics scene",
+    # Kirigami OverlaySheet template: its close-button margins loop
+    # whenever a sheet with a header opens (upstream noise).
+    'Binding loop detected for property "shortHeaderMargins"',
+)
 
 # Settings TabBar order (GameSettings.qml) and the scroll body behind each
 # tab. Named here so a reshuffle updates one table, not a dozen indices.

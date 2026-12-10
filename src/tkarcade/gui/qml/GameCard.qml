@@ -28,7 +28,6 @@ Kirigami.Card {
     required property string gameStatusFg
     property bool selected: false
     // Preferences → Library: the hover tooltip shows the background art.
-    property bool previewEnabled: false
     // Preferences → Library: the footer text sits on the backdrop art.
     property bool boldText: false
 
@@ -242,19 +241,6 @@ Kirigami.Card {
             text: gameCard.statusLabel(gameCard.gameStatus)
             color: gameCard.gameStatusFg
         }
-    }
-
-    // Hover preview of the wide background art (tooltip, delayed), when
-    // Preferences enables it. The card itself still owns the clicks.
-    HoverHandler {
-        id: cardHover
-    }
-    BackgroundPreviewTip {
-        objectName: "cardBackgroundTip"
-        gameId: gameCard.gameId
-        label: gameCard.gameName
-        previewEnabled: gameCard.previewEnabled
-        visible: cardHover.hovered && gameCard.previewEnabled
     }
 
     showClickFeedback: true
