@@ -57,7 +57,7 @@ from . import (
 log = logging.getLogger("tkarcade.kirigami")
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
 
 #: Solid status badge colors (background, text). The text is always black:
@@ -921,7 +921,7 @@ class GameListModel(QAbstractTableModel):
     def saveGame(self, appid: str, values) -> str:
         return library_service.save_game(self, appid, values)
 
-    def _follow_name_id(self, appid: str, cfg, old_name: str) -> str:
+    def _follow_name_id(self, appid: str, cfg: cfgmod.GameConfig, old_name: str) -> str:
         return editor_service.follow_name_id(self, appid, cfg, old_name)
 
     def _fetch_on_save(self, appid: str, needed: bool) -> None:
@@ -932,7 +932,7 @@ class GameListModel(QAbstractTableModel):
         return library_service.new_local_game(data)
 
     @staticmethod
-    def _load_or_new(appid: str):
+    def _load_or_new(appid: str) -> cfgmod.GameConfig | None:
         return editor_service.load_or_new(appid)
 
     @staticmethod
@@ -944,7 +944,9 @@ class GameListModel(QAbstractTableModel):
         return library_service.apply_store(cfg, data)
 
     @staticmethod
-    def _apply_map(cfg, data: dict, previous_name: str = "") -> None:
+    def _apply_map(
+        cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: str = ""
+    ) -> None:
         return editor_service.apply_map(cfg, data, previous_name)
 
     @Slot(result=bool)
@@ -1306,7 +1308,7 @@ class GameListModel(QAbstractTableModel):
         return runtime_service.deletable_prefix(target)
 
     @staticmethod
-    def _steam_proton(cfg) -> object:
+    def _steam_proton(cfg: cfgmod.GameConfig) -> runtimes.ProtonInstall | None:
         """The Proton install a Steam game launches with (None = unresolved).
 
         An explicit ``[runtime] tool`` wins; otherwise Steam's own compat
@@ -1319,7 +1321,7 @@ class GameListModel(QAbstractTableModel):
             return None
         return runtimes.find_proton(tool)
 
-    def _wine_env(self, cfg) -> tuple[Path, str, runtimes.ProtonInstall | None]:
+    def _wine_env(self, cfg: cfgmod.GameConfig) -> tuple[Path, str, runtimes.ProtonInstall | None]:
         return runtime_service.wine_env(self, cfg)
 
     @Slot(str, result="QVariantMap")
@@ -1972,7 +1974,7 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return ""
 
-    def _draft_cfg(self, appid: str, values: dict[str, object] | None) -> cfgmod.GameConfig:
+    def _draft_cfg(self, appid: str, values: Mapping[str, object] | None) -> cfgmod.GameConfig:
         """Config for the dialog's unsaved state (raises on a load failure)."""
         if appid and cfgmod.game_file(appid).is_file():
             cfg = cfgmod.load(appid)

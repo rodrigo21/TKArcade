@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Library editing for the GUI: form maps, save, clone, reset, remove.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,13 @@ model as host (QML-facing signals and dialog state stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from .model import GameListModel
 
 import logging
 import os
@@ -31,7 +40,7 @@ def validate_local_game(name: str, exe: str) -> str:
     return ""
 
 
-def game_to_map(cfg, appid: str, warning: str = "") -> dict:
+def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[str, object]:
     """Settings form fields for a config (games, factory, defaults)."""
     g = cfg.general
     return {
@@ -134,7 +143,7 @@ def game_to_map(cfg, appid: str, warning: str = "") -> dict:
     }
 
 
-def load_defaults(host) -> dict:
+def load_defaults(host: GameListModel) -> dict[str, object]:
     """Global defaults template for the settings UI."""
     try:
         return game_to_map(cfgmod.load_defaults(), "")
@@ -143,14 +152,14 @@ def load_defaults(host) -> dict:
         return {}
 
 
-def factory_game(host, appid: str) -> dict:
+def factory_game(host: GameListModel, appid: str) -> dict[str, object]:
     """Built-in factory fields (defaults editor Reset, unsaved until Save)."""
     cfg = cfgmod.GameConfig()
     cfg.general.appid = appid
     return game_to_map(cfg, appid)
 
 
-def keep_local_identity(cfg, live) -> None:
+def keep_local_identity(cfg: cfgmod.GameConfig, live: cfgmod.GameConfig) -> None:
     """Keep what identifies and launches a local game across a Reset."""
     cfg.general.name = live.general.name
     cfg.general.custom_executable = live.general.custom_executable
@@ -161,7 +170,7 @@ def keep_local_identity(cfg, live) -> None:
     cfg.runtime.prefix_name = live.runtime.prefix_name
 
 
-def template_game(host, appid: str) -> dict:
+def template_game(host: GameListModel, appid: str) -> dict[str, object]:
     """The user's Global Defaults template as fields for one game.
 
     Widgets parity (_on_reset): Reset applies defaults.toml, never the
@@ -180,7 +189,7 @@ def template_game(host, appid: str) -> dict:
     return game_to_map(cfg, appid)
 
 
-def rename_game_id(host, old: str, new: str) -> dict:
+def rename_game_id(host: GameListModel, old: str, new: str) -> dict[str, object]:
     """Manual ID change for a local game; answers {id, error}."""
     state = host.shortcutState(old)
     err = cfgmod.rename_game_id(old, new)
@@ -191,9 +200,9 @@ def rename_game_id(host, old: str, new: str) -> dict:
     return {"id": new.strip(), "error": ""}
 
 
-def save_game(host, appid: str, values) -> str:
+def save_game(host: GameListModel, appid: str, values: Mapping[str, object] | None) -> str:
     """Persist the General-section fields. Returns the id, or ''."""
-    data = dict(values or {})
+    data: dict[str, object] = dict(values or {})
     # The form says whether the ID lock may be overridden by a name
     # edit; the marker never reaches the config.
     auto_id = bool(data.pop("_auto_id", True))
@@ -239,7 +248,7 @@ def save_game(host, appid: str, values) -> str:
     return appid
 
 
-def new_local_game(data: dict):
+def new_local_game(data: dict[str, object]) -> cfgmod.GameConfig | None:
     """Defaults config for a brand-new local game, or None when invalid."""
     err = validate_local_game(str(data.get("name", "")), str(data.get("custom_executable", "")))
     if err:
@@ -269,7 +278,7 @@ def apply_store(cfg: cfgmod.GameConfig, data: dict[str, object]) -> None:
         cfg.store.target = str(data.get("store_target", "")).strip()
 
 
-def save_defaults(host, values) -> bool:
+def save_defaults(host: GameListModel, values: Mapping[str, object] | None) -> bool:
     """Persist the global defaults template."""
     try:
         cfg = cfgmod.load_defaults()
@@ -281,7 +290,7 @@ def save_defaults(host, values) -> bool:
     return True
 
 
-def diff_defaults(host, appid: str, values) -> str:
+def diff_defaults(host: GameListModel, appid: str, values: Mapping[str, object] | None) -> str:
     """Unified diff of dialog state vs Global Defaults ('' when same)."""
     try:
         return cfgmod.diff_vs_defaults(host._draft_cfg(appid, values))
@@ -289,7 +298,7 @@ def diff_defaults(host, appid: str, values) -> str:
         return f"(Diff Unavailable: {e})"
 
 
-def clone_targets(host, exclude: str) -> list:
+def clone_targets(host: GameListModel, exclude: str) -> list[list[str]]:
     """Configured games except one: [[appid, name]], by name."""
     try:
         names = host._all_names()
@@ -299,7 +308,7 @@ def clone_targets(host, exclude: str) -> list:
     return sorted(rows, key=lambda r: r[1].lower())
 
 
-def clone_game_to(host, src: str, dest: str, force: bool) -> str:
+def clone_game_to(host: GameListModel, src: str, dest: str, force: bool) -> str:
     """Clone live config plus profiles; '' on success, else a message."""
 
     m = re.search(r"\[(.+)\]\s*$", dest or "")
@@ -322,7 +331,7 @@ def clone_game_to(host, src: str, dest: str, force: bool) -> str:
     return msg
 
 
-def reset_games(host, appids) -> str:
+def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
     """Reset live configs to the Global Defaults template (keeps profiles)."""
     ids = [str(a) for a in appids or []]
     if not ids:
@@ -342,9 +351,9 @@ def reset_games(host, appids) -> str:
     return f"Reset {count} Game(s) to the Global Defaults Template."
 
 
-def remove_games(host, appids: list) -> str:
+def remove_games(host: GameListModel, appids: Iterable[str]) -> str:
     """Delete configs; returns '' or joined errors. Refreshes the list."""
-    errors = []
+    errors: list[str] = []
     host._removed_prefixes = {}
     host._removed_names = {}
     for appid in [str(a) for a in appids]:

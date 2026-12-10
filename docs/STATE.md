@@ -11,7 +11,9 @@ commit; run `/handoff` only when stopping mid-task.
 - Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
   with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
   `v1.3.0` keep their releases.
-- Landed: one hundred and ninety-one batches. The latest: strict
+- Landed: one hundred and ninety-two batches. The latest: strict
+  pyright wave C5 (runtime_service and library_service join).
+  Before it: strict
   pyright wave C4 (metadata_service and editor_service join).
   Before it: strict
   pyright wave C3b (library_import, cleanup_service, status_service
@@ -135,7 +137,7 @@ commit; run `/handoff` only when stopping mid-task.
   cleanup- and editor-service batches, and pyright reports 0 errors
   on the widened leaf set (all 62 modules), the split model
   tests pass (227) and the QML driver passes all 213 cases from the
-  split files, and strict pyright is clean on forty-five modules;
+  split files, and strict pyright is clean on forty-seven modules;
   the 1.3.2 diff ran 964;
   both 1.3.2 `makepkg` `check()` runs passed the same suite; the AppImage
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The

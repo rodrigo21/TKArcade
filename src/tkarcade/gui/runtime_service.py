@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Runtime archives and version management for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -5,6 +7,14 @@ model as host (archive signals and busy flags stay on the model).
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from .. import presets as presetsmod
+    from .model import GameListModel
 
 import io
 import logging
@@ -15,7 +25,7 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from .. import config as cfgmod
 from .. import graphics as graphicsmod
@@ -52,14 +62,14 @@ def wine_version(path: str) -> str:
     return text
 
 
-def wine_version_rows(host) -> list:
+def wine_version_rows(host: GameListModel) -> list[dict[str, object]]:
     """Wine manager rows: PATH first, then the configured entries."""
     try:
         prefs = cfgmod.load_preferences()
     except Exception:
         return []
     path = runtimes.wine_path()
-    rows = [
+    rows: list[dict[str, object]] = [
         {
             "name": "",
             "path": path,
@@ -69,20 +79,23 @@ def wine_version_rows(host) -> list:
         }
     ]
     default = str(prefs.wine_default or "").strip().casefold()
-    rows += [
-        {
-            "name": entry.name,
-            "path": entry.path,
-            "version": wine_version(entry.path) if entry.ok else "",
-            "ok": entry.ok,
-            "default": entry.name.casefold() == default,
-        }
-        for entry in runtimes.wine_versions(prefs.wine_versions)
-    ]
+    rows += cast(
+        "list[dict[str, object]]",
+        [
+            {
+                "name": entry.name,
+                "path": entry.path,
+                "version": wine_version(entry.path) if entry.ok else "",
+                "ok": entry.ok,
+                "default": entry.name.casefold() == default,
+            }
+            for entry in runtimes.wine_versions(prefs.wine_versions)
+        ],
+    )
     return rows
 
 
-def add_wine_version(host, path: str) -> str:
+def add_wine_version(host: GameListModel, path: str) -> str:
     """Append a Wine binary to the managed list ("" = saved)."""
     resolved = runtimes.wine_executable(str(path or "").strip())
     if not resolved:
@@ -102,7 +115,7 @@ def add_wine_version(host, path: str) -> str:
     return ""
 
 
-def remove_wine_version(host, name: str) -> str:
+def remove_wine_version(host: GameListModel, name: str) -> str:
     """Drop one entry ("" = saved); the default falls back to PATH."""
     wanted = str(name or "").strip().casefold()
     try:
@@ -120,7 +133,7 @@ def remove_wine_version(host, name: str) -> str:
     return ""
 
 
-def rename_wine_version(host, name: str, new_name: str) -> str:
+def rename_wine_version(host: GameListModel, name: str, new_name: str) -> str:
     """Rename one entry and every game that selects it ("" = saved)."""
     old = str(name or "").strip()
     clean = re.sub(r"[=:]", "-", str(new_name or "").strip()).strip()
@@ -160,7 +173,7 @@ def rename_wine_in_games(old: str, new: str) -> None:
         cfgmod.save(cfg)
 
 
-def set_wine_default(host, name: str) -> str:
+def set_wine_default(host: GameListModel, name: str) -> str:
     """Mark one entry as the default ("" = Wine from PATH)."""
     wanted = str(name or "").strip()
     try:
@@ -176,7 +189,7 @@ def set_wine_default(host, name: str) -> str:
     return ""
 
 
-def runtime_options(host, appid: str) -> dict:
+def runtime_options(host: GameListModel, appid: str) -> dict[str, object]:
     """Global runtime choices and discovered Proton installs for the dialog."""
     prefs = cfgmod.load_preferences()
     protons = runtimes.proton_installs()
@@ -210,7 +223,7 @@ def runtime_options(host, appid: str) -> dict:
     }
 
 
-def proton_version_rows(host) -> list:
+def proton_version_rows(host: GameListModel) -> list[dict[str, object]]:
     """Proton manager rows: discovered builds, system first."""
     try:
         prefs = cfgmod.load_preferences()
@@ -228,7 +241,7 @@ def proton_version_rows(host) -> list:
     ]
 
 
-def set_proton_default(host, name: str) -> str:
+def set_proton_default(host: GameListModel, name: str) -> str:
     """Mark one discovered build as the preselected one ("" = the first)."""
     wanted = str(name or "").strip()
     if wanted:
@@ -244,7 +257,7 @@ def set_proton_default(host, name: str) -> str:
     return ""
 
 
-def open_proton_manager(host) -> str:
+def open_proton_manager(host: GameListModel) -> str:
     """Open ProtonPlus, else ProtonUp-Qt, detached from the GUI."""
     for exe in ("protonplus", "protonup-qt"):
         found = shutil.which(exe)
@@ -264,7 +277,7 @@ def open_proton_manager(host) -> str:
     return "ProtonPlus or ProtonUp-Qt Was Not Found."
 
 
-def proton_flavor(host, appid: str) -> tuple[bool, str]:
+def proton_flavor(host: GameListModel, appid: str) -> tuple[bool, str]:
     """(known, flavor) of the Proton the game would launch with.
 
     ``known`` is False only when the mapping cannot be read (Steam
@@ -295,7 +308,7 @@ def proton_flavor(host, appid: str) -> tuple[bool, str]:
     return (True, protonmod.flavor(install.name))
 
 
-def graphics_state(host, appid: str) -> dict:
+def graphics_state(host: GameListModel, appid: str) -> dict[str, object]:
     """Installed layers (marker) and the installed versions per layer."""
     kick_archive_sync(
         host,
@@ -309,9 +322,9 @@ def graphics_state(host, appid: str) -> dict:
             prefix = target.wineprefix if target is not None else None
         except Exception:
             prefix = None
-    available = {}
-    versions = {}
-    defaults = {}
+    available: dict[str, str] = {}
+    versions: dict[str, list[str]] = {}
+    defaults: dict[str, str] = {}
     for kind in ("dxvk", "vkd3d"):
         found = runtimes.graphics_versions(kind)
         versions[kind] = [v.name for v in found]
@@ -329,7 +342,7 @@ def graphics_state(host, appid: str) -> dict:
     }
 
 
-def remove_graphics(host, appid: str) -> str:
+def remove_graphics(host: GameListModel, appid: str) -> str:
     """Delete the graphics files TKArcade copied into the prefix ('' = ok)."""
     if not appid:
         return "Choose a Game First."
@@ -348,7 +361,7 @@ def remove_graphics(host, appid: str) -> str:
     return warnings[0] if warnings else ""
 
 
-def runtime_archive_dirs(host) -> dict:
+def runtime_archive_dirs(host: GameListModel) -> dict[str, str]:
     """Where downloads land and where dropped archives are picked up."""
     return {
         "managed": os.fspath(xdg.runtimes_dir()),
@@ -356,7 +369,7 @@ def runtime_archive_dirs(host) -> dict:
     }
 
 
-def runtime_versions(host, kind: str) -> list:
+def runtime_versions(host: GameListModel, kind: str) -> list[dict[str, object]]:
     """Managed versions of one layer with their recorded source."""
     if kind not in runtimes.GRAPHICS_DLLS:
         return []
@@ -365,7 +378,7 @@ def runtime_versions(host, kind: str) -> list:
     managed = xdg.runtimes_dir() / kind
     system_roots = {path.resolve() for path in runtimes.system_graphics_roots(kind)}
     known = archivesmod.sources()
-    out = []
+    out: list[dict[str, object]] = []
     for version in runtimes.graphics_versions(kind):
         source = known.get(f"{kind}/{version.name}", {})
         root = version.root.resolve()
@@ -387,7 +400,7 @@ def runtime_versions(host, kind: str) -> list:
     return out
 
 
-def graphics_source(host, kind: str) -> str:
+def graphics_source(host: GameListModel, kind: str) -> str:
     """Stored source id for a layer (preset id or custom:owner/repo)."""
     try:
         prefs = cfgmod.load_preferences()
@@ -396,7 +409,7 @@ def graphics_source(host, kind: str) -> str:
     return str(prefs.dxvk_source if kind == "dxvk" else prefs.vkd3d_source)
 
 
-def set_graphics_source(host, kind: str, source: str, repo: str = "") -> str:
+def set_graphics_source(host: GameListModel, kind: str, source: str, repo: str = "") -> str:
     """Store the manager's source picker ("" = saved)."""
     if kind not in runtimes.GRAPHICS_DLLS:
         return "Unknown Runtime Layer."
@@ -415,7 +428,7 @@ def set_graphics_source(host, kind: str, source: str, repo: str = "") -> str:
     return ""
 
 
-def set_graphics_default(host, kind: str, name: str) -> str:
+def set_graphics_default(host: GameListModel, kind: str, name: str) -> str:
     """Mark one installed version as the layer default ("" = newest)."""
     if kind not in runtimes.GRAPHICS_DLLS:
         return "Unknown Runtime Layer."
@@ -436,22 +449,22 @@ def set_graphics_default(host, kind: str, name: str) -> str:
     return ""
 
 
-def graphics_folders(host, kind: str) -> list:
+def graphics_folders(host: GameListModel, kind: str) -> list[str]:
     """Extra version roots registered for a layer."""
     return cfgmod.external_dirs(kind)
 
 
-def add_graphics_folder(host, kind: str, path: str) -> str:
+def add_graphics_folder(host: GameListModel, kind: str, path: str) -> str:
     """Register a directory holding versions TKArcade did not install."""
     return cfgmod.add_external_dir(kind, path)
 
 
-def remove_graphics_folder(host, kind: str, path: str) -> str:
+def remove_graphics_folder(host: GameListModel, kind: str, path: str) -> str:
     """Forget a registered root; the files stay where they are."""
     return cfgmod.remove_external_dir(kind, path)
 
 
-def runtime_repo(host, kind: str) -> str:
+def runtime_repo(host: GameListModel, kind: str) -> str:
     """GitHub owner/repo behind the layer's source picker ("" = official)."""
     try:
         prefs = cfgmod.load_preferences()
@@ -461,7 +474,7 @@ def runtime_repo(host, kind: str) -> str:
     return runtimes.graphics_repo(source)
 
 
-def fetch_runtime_releases(host, kind: str) -> None:
+def fetch_runtime_releases(host: GameListModel, kind: str) -> None:
     """List installable releases for a layer off the GUI thread."""
     if kind not in runtimes.GRAPHICS_DLLS:
         host.runtimeReleases.emit(str(kind), [], "Unknown Runtime Layer.")
@@ -470,7 +483,7 @@ def fetch_runtime_releases(host, kind: str) -> None:
     threading.Thread(target=releases_worker, args=(host, kind, repo), daemon=True).start()
 
 
-def releases_worker(host, kind: str, repo: str) -> None:
+def releases_worker(host: GameListModel, kind: str, repo: str) -> None:
     try:
         rows = [
             {
@@ -489,7 +502,7 @@ def releases_worker(host, kind: str, repo: str) -> None:
     host.runtimeReleases.emit(kind, rows, message)
 
 
-def begin_archive(host, kind: str) -> bool:
+def begin_archive(host: GameListModel, kind: str) -> bool:
     """Claim the per-layer install slot (False = one is already running)."""
     with host._archive_lock:
         if kind in host._archive_busy:
@@ -498,12 +511,16 @@ def begin_archive(host, kind: str) -> bool:
     return True
 
 
-def run_archive(host, kind: str, work) -> None:
+def run_archive(
+    host: GameListModel, kind: str, work: Callable[[Callable[[str], None]], str]
+) -> None:
     """Run one install worker off the GUI thread."""
     threading.Thread(target=archive_worker, args=(host, kind, work), daemon=True).start()
 
 
-def archive_worker(host, kind: str, work) -> None:
+def archive_worker(
+    host: GameListModel, kind: str, work: Callable[[Callable[[str], None]], str]
+) -> None:
     try:
         with host._archive_work_lock:
             message = work(lambda text: host.archiveProgress.emit(kind, text))
@@ -516,7 +533,7 @@ def archive_worker(host, kind: str, work) -> None:
         host.archivesChanged.emit()
 
 
-def download_latest_graphics(host, kind: str) -> None:
+def download_latest_graphics(host: GameListModel, kind: str) -> None:
     """Download and install the latest release off the GUI thread."""
     if kind not in runtimes.GRAPHICS_DLLS:
         host.archiveFinished.emit(str(kind), "Unknown Runtime Layer.")
@@ -528,14 +545,17 @@ def download_latest_graphics(host, kind: str) -> None:
     run_archive(host, kind, lambda say: archivesmod.download_latest(kind, progress=say, repo=repo))
 
 
-def install_runtime_release(host, kind: str, asset) -> None:
+def install_runtime_release(host: GameListModel, kind: str, asset: object) -> None:
     """Install one release the manager listed."""
     if kind not in runtimes.GRAPHICS_DLLS:
         host.archiveFinished.emit(str(kind), "Unknown Runtime Layer.")
         return
-    release = (
-        {key: asset.get(key, "") for key in ("name", "url", "size", "digest", "tag")}
-        if hasattr(asset, "get")
+    release: dict[str, object] = (
+        {
+            key: cast("dict[str, object]", asset).get(key, "")
+            for key in ("name", "url", "size", "digest", "tag")
+        }
+        if isinstance(asset, dict)
         else {}
     )
     if not str(release.get("url") or ""):
@@ -551,7 +571,7 @@ def install_runtime_release(host, kind: str, asset) -> None:
     )
 
 
-def install_runtime_from_url(host, kind: str, url: str) -> None:
+def install_runtime_from_url(host: GameListModel, kind: str, url: str) -> None:
     """Install a layer from an archive URL the user pasted."""
     text = str(url or "").strip()
     if kind not in runtimes.GRAPHICS_DLLS:
@@ -565,7 +585,7 @@ def install_runtime_from_url(host, kind: str, url: str) -> None:
     run_archive(host, kind, lambda say: archivesmod.install_from_url(kind, text, progress=say))
 
 
-def install_runtime_from_file(host, kind: str, path: str) -> None:
+def install_runtime_from_file(host: GameListModel, kind: str, path: str) -> None:
     """Install a layer from an archive already on disk; no network."""
     text = str(path or "").strip()
     if kind not in runtimes.GRAPHICS_DLLS:
@@ -585,7 +605,7 @@ def install_runtime_from_file(host, kind: str, path: str) -> None:
         return
     host.archiveProgress.emit(kind, f"Installing {archive.name}…")
 
-    def work(_say) -> str:
+    def work(_say: Callable[[str], None]) -> str:
         try:
             archivesmod.extract_archive(archive, kind)
         except archivesmod.ArchiveError as e:
@@ -595,7 +615,7 @@ def install_runtime_from_file(host, kind: str, path: str) -> None:
     run_archive(host, kind, work)
 
 
-def remove_runtime_version(host, kind: str, name: str) -> str:
+def remove_runtime_version(host: GameListModel, kind: str, name: str) -> str:
     """Delete one managed version; "" on success, else a message."""
     message = archivesmod.remove_version(kind, name)
     if not message:
@@ -604,7 +624,7 @@ def remove_runtime_version(host, kind: str, name: str) -> str:
     return message
 
 
-def kick_archive_sync(host) -> None:
+def kick_archive_sync(host: GameListModel) -> None:
     """Extract pending cache archives in the background (once at a time)."""
     try:
         pending = any(
@@ -624,7 +644,7 @@ def kick_archive_sync(host) -> None:
     threading.Thread(target=sync_archive_worker, args=(host,), daemon=True).start()
 
 
-def sync_archive_worker(host) -> None:
+def sync_archive_worker(host: GameListModel) -> None:
     try:
         with host._archive_work_lock:
             changed = archivesmod.sync_archives(
@@ -658,7 +678,7 @@ def pin_prefix_name(cfg: cfgmod.GameConfig, previous_name: str = "") -> None:
         cfg.runtime.prefix_name = stem
 
 
-def ensure_prefix(host, appid: str, target: str = "") -> str:
+def ensure_prefix(host: GameListModel, appid: str, target: str = "") -> str:
     """Create a prefix dir: the dialog's target, else the saved one."""
     if target.strip():
         chosen = Path(target.strip()).expanduser()
@@ -681,7 +701,7 @@ def ensure_prefix(host, appid: str, target: str = "") -> str:
     return ""
 
 
-def clear_custom_prefix(host, appid: str) -> str:
+def clear_custom_prefix(host: GameListModel, appid: str) -> str:
     """Delete the game's prefix dir (guarded).
 
     The guards run here; the tree goes in a worker and the result
@@ -710,7 +730,7 @@ def clear_custom_prefix(host, appid: str) -> str:
     return ""
 
 
-def clear_prefix_worker(host, appid: str, target: str) -> None:
+def clear_prefix_worker(host: GameListModel, appid: str, target: str) -> None:
     """Delete one guarded prefix off the GUI thread and report back."""
     try:
         shutil.rmtree(target)
@@ -721,7 +741,9 @@ def clear_prefix_worker(host, appid: str, target: str) -> None:
     host.prefixCleared.emit(appid, f"Cleared {target}.")
 
 
-def prefix_to_clear(host, appid: str, cfg) -> tuple[Path | None, str]:
+def prefix_to_clear(
+    host: GameListModel, appid: str, cfg: cfgmod.GameConfig
+) -> tuple[Path | None, str]:
     """The dir Clear deletes: Steam's custom one, or the local prefix.
 
     A local prefix is a subfolder of the base: only it is deleted,
@@ -762,7 +784,7 @@ def deletable_prefix(target: Path) -> bool:
         return False
 
 
-def prefix_dir(host, appid: str) -> str:
+def prefix_dir(host: GameListModel, appid: str) -> str:
     """Effective prefix: Steam's compatdata (or custom), or the local WINEPREFIX."""
     try:
         cfg = cfgmod.load(appid)
@@ -792,7 +814,7 @@ def prefix_users(prefs: cfgmod.Preferences) -> dict[str, list[str]]:
     return usage
 
 
-def prefix_users_cached(host, prefs: cfgmod.Preferences) -> dict[str, list[str]]:
+def prefix_users_cached(host: GameListModel, prefs: cfgmod.Preferences) -> dict[str, list[str]]:
     """`_prefix_users` for the per-keystroke prefix hint, cached."""
     key = os.fspath(prefs.prefix_base)
     if host._prefix_users_cache is not None and host._prefix_users_cache[0] == key:
@@ -803,8 +825,13 @@ def prefix_users_cached(host, prefs: cfgmod.Preferences) -> dict[str, list[str]]
 
 
 def prefix_name_state(
-    host, appid: str, name: str, path: str = "", game_name: str = "", exact: bool = False
-) -> dict:
+    host: GameListModel,
+    appid: str,
+    name: str,
+    path: str = "",
+    game_name: str = "",
+    exact: bool = False,
+) -> dict[str, object]:
     """Resolved prefix for the name and dir fields, plus sharing info.
 
     A Steam game's field is its compatdata dir itself (empty = Steam's
@@ -843,7 +870,7 @@ def prefix_name_state(
     }
 
 
-def prefix_choices(host, appid: str, base: str = "") -> list:
+def prefix_choices(host: GameListModel, appid: str, base: str = "") -> list[dict[str, object]]:
     """Existing Wine prefixes under the base, with the games using each.
 
     `base` is the game's own `[runtime] prefix` when set; the
@@ -853,7 +880,7 @@ def prefix_choices(host, appid: str, base: str = "") -> list:
     root = base.strip() or prefs.prefix_base
     usage = prefix_users(prefs)
     names = host._all_names()
-    out = []
+    out: list[dict[str, object]] = []
     for path in xdg.iter_prefixes(root):
         users = usage.get(os.fspath(path), [])
         out.append(
@@ -867,7 +894,7 @@ def prefix_choices(host, appid: str, base: str = "") -> list:
     return out
 
 
-def resolved_prefix(host, appid: str) -> Path | None:
+def resolved_prefix(host: GameListModel, appid: str) -> Path | None:
     """Prefix owned by a game, excluding Steam's compatdata (Steam's)."""
     appid = str(appid)
     try:
@@ -890,9 +917,9 @@ def resolved_prefix(host, appid: str) -> Path | None:
     return resolved if resolved.is_dir() else None
 
 
-def live_prefixes(host) -> set[str]:
+def live_prefixes(host: GameListModel) -> set[str]:
     """Prefixes still referenced by configured games (shared = keep)."""
-    out = set()
+    out: set[str] = set()
     for appid in cfgmod.list_appids():
         prefix = resolved_prefix(host, appid)
         if prefix is not None:
@@ -900,7 +927,7 @@ def live_prefixes(host) -> set[str]:
     return out
 
 
-def owned_prefix_target(host, appid: str, live_prefixes: set[str]) -> str:
+def owned_prefix_target(host: GameListModel, appid: str, live_prefixes: set[str]) -> str:
     """The removed game's prefix when it can be deleted, else ''."""
     prefix = host._removed_prefixes.pop(appid, "")
     if not prefix:
@@ -914,7 +941,9 @@ def owned_prefix_target(host, appid: str, live_prefixes: set[str]) -> str:
     return prefix
 
 
-def clean_prefixes_worker(host, touched: set[str], prefixes: list[tuple[str, str]]) -> None:
+def clean_prefixes_worker(
+    host: GameListModel, touched: set[str], prefixes: list[tuple[str, str]]
+) -> None:
     """Delete queued prefixes off the GUI thread and report the count."""
     for appid, prefix in prefixes:
         try:
@@ -927,7 +956,7 @@ def clean_prefixes_worker(host, touched: set[str], prefixes: list[tuple[str, str
     host.leftoversCleaned.emit(len(touched))
 
 
-def dep_prefix_entry(cfg) -> dict:
+def dep_prefix_entry(cfg: cfgmod.GameConfig) -> dict[str, object]:
     """Custom prefix line: no prefix, or the wrapper's own path check."""
     prefix = str(cfg.general.custom_prefix or "").strip()
     if not prefix:
@@ -938,7 +967,7 @@ def dep_prefix_entry(cfg) -> dict:
     return {"key": "custom_prefix", **_dep_binary(parts[0], True, "fail")}
 
 
-def wine_tools(host) -> list:
+def wine_tools(host: GameListModel) -> list[list[str]]:
     """[[tool, version]] installed Proton builds."""
     from .. import proton as protonmod
 
@@ -948,7 +977,7 @@ def wine_tools(host) -> list:
         return []
 
 
-def apply_wine_version(host, appid: str, tool: str) -> str:
+def apply_wine_version(host: GameListModel, appid: str, tool: str) -> str:
     """Point Steam's compat mapping at a tool. '' on success, else why."""
     numeric = steammod.steam_appid(appid)
     if not numeric:
@@ -959,7 +988,7 @@ def apply_wine_version(host, appid: str, tool: str) -> str:
     if host.steamRunning():
         return "Quit Steam First: It Rewrites config.vdf on Exit."
     try:
-        import vdf
+        import vdf  # pyright: ignore[reportMissingTypeStubs]
     except ImportError:
         return "The vdf Module Is Missing."
     for root in steammod.steam_roots():
@@ -968,14 +997,15 @@ def apply_wine_version(host, appid: str, tool: str) -> str:
             continue
         try:
             with open(path, encoding="utf-8") as handle:
-                data = vdf.load(handle)
+                data: Any = vdf.load(handle)  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
             node = data["InstallConfigStore"]["Software"]["Valve"]["Steam"]
             mapping = node.setdefault("CompatToolMapping", {})
             mapping[numeric] = {"name": tool}
             backup = path.with_suffix(".vdf.tkarcade-bak")
             backup.write_bytes(path.read_bytes())
             buffer = io.StringIO()
-            vdf.dump(data, buffer, pretty=True)
+            vdf_dump: Any = vdf.dump  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+            vdf_dump(data, buffer, pretty=True)
             # Dump to memory first: a failing dump must never truncate
             # Steam's config.vdf.
             cfgmod.write_atomic(path, buffer.getvalue())
@@ -996,7 +1026,9 @@ def apply_wine_version(host, appid: str, tool: str) -> str:
     return "No Steam config.vdf Found."
 
 
-def wine_env(host, cfg) -> tuple[Path, str, runtimes.ProtonInstall | None]:
+def wine_env(
+    host: GameListModel, cfg: cfgmod.GameConfig
+) -> tuple[Path, str, runtimes.ProtonInstall | None]:
     """(prefix dir, wine binary, Proton install) for a local game."""
     prefs = cfgmod.load_preferences()
     target = cfgmod.prefix_target(cfg.general.appid, cfg, prefs)
@@ -1006,7 +1038,7 @@ def wine_env(host, cfg) -> tuple[Path, str, runtimes.ProtonInstall | None]:
     return prefix, wine, proton
 
 
-def steam_runtime_state(host, name: str) -> dict:
+def steam_runtime_state(host: GameListModel, name: str) -> dict[str, object]:
     """A Steam Linux Runtime's label, dir and whether umu already has it.
 
     A missing runtime is only a hint: umu downloads it on the first launch
@@ -1023,7 +1055,7 @@ def steam_runtime_state(host, name: str) -> dict:
     }
 
 
-def installed_verbs(host, appid: str, verbs: str = "") -> dict:
+def installed_verbs(host: GameListModel, appid: str, verbs: str = "") -> dict[str, object]:
     """Verbs in the prefix's winetricks.log, plus the draft's pending ones.
 
     ``verbs`` is the dialog's field text: what it names and the log
@@ -1047,7 +1079,7 @@ def installed_verbs(host, appid: str, verbs: str = "") -> dict:
     return {"installed": installed, "pending": [v for v in wanted if v not in installed]}
 
 
-def open_winetricks_gui(host, appid: str) -> str:
+def open_winetricks_gui(host: GameListModel, appid: str) -> str:
     """Open protontricks/winetricks interactively. '' = started, else why."""
 
     try:
@@ -1087,7 +1119,7 @@ def open_winetricks_gui(host, appid: str) -> str:
     return spawn_verb_tool(host, appid, argv, env)
 
 
-def spawn_verb_tool(host, appid: str, argv: list[str], env: dict[str, str]) -> str:
+def spawn_verb_tool(host: GameListModel, appid: str, argv: list[str], env: dict[str, str]) -> str:
     """Start the tool with its output in a per-game log ('' = started)."""
 
     # protontricks reports "app could not be found" on stdout and
@@ -1119,7 +1151,7 @@ def spawn_verb_tool(host, appid: str, argv: list[str], env: dict[str, str]) -> s
     return ""
 
 
-def wait_verb_tool(host, proc, log_path: str = "") -> None:
+def wait_verb_tool(host: GameListModel, proc: subprocess.Popen[bytes], log_path: str = "") -> None:
     """Report the tool's exit so the dialog re-reads the log and errors."""
     try:
         code = proc.wait()
@@ -1132,7 +1164,7 @@ def wait_verb_tool(host, proc, log_path: str = "") -> None:
         pass
 
 
-def request_verb_catalog(host) -> None:
+def request_verb_catalog(host: GameListModel) -> None:
     """Publish `winetricks list-all`; the first call pays its ~2s."""
     if wtmod.catalog_ready():
         host.verbCatalogReady.emit(wtmod.list_all())
@@ -1140,7 +1172,7 @@ def request_verb_catalog(host) -> None:
     threading.Thread(target=catalog_worker, args=(host,), daemon=True).start()
 
 
-def catalog_worker(host) -> None:
+def catalog_worker(host: GameListModel) -> None:
     try:
         rows = wtmod.list_all()
     except Exception as e:  # never break the dialog on a probe
@@ -1152,8 +1184,8 @@ def catalog_worker(host) -> None:
         pass
 
 
-def preset_label(name, preset) -> str:
-    tags = []
+def preset_label(name: str, preset: presetsmod.Preset) -> str:
+    tags: list[str] = []
     try:
         if preset.drivers:
             tags.append("/".join(preset.drivers))
@@ -1164,7 +1196,7 @@ def preset_label(name, preset) -> str:
     return f"{name} [{'/'.join(tags)}]" if tags else name
 
 
-def env_preset_labels(host) -> list:
+def env_preset_labels(host: GameListModel) -> list[str]:
     """Preset chooser labels, with driver/proton tags."""
     from .. import presets as presetsmod
 
@@ -1175,7 +1207,7 @@ def env_preset_labels(host) -> list:
         return []
 
 
-def env_preset_name(host, label: str) -> str:
+def env_preset_name(host: GameListModel, label: str) -> str:
     """Preset key for a chooser label, or ''."""
     from .. import presets as presetsmod
 
@@ -1187,7 +1219,7 @@ def env_preset_name(host, label: str) -> str:
         return ""
 
 
-def env_preset_mismatch(host, name: str, appid: str) -> str:
+def env_preset_mismatch(host: GameListModel, name: str, appid: str) -> str:
     """Why a preset may not apply here, or '' when it fits."""
     from .. import presets as presetsmod
 
@@ -1199,9 +1231,9 @@ def env_preset_mismatch(host, name: str, appid: str) -> str:
             from .. import gpu as gpumod
 
             try:
-                vendors = gpumod.detect_vendors()
+                vendors: set[str] = gpumod.detect_vendors()
             except Exception:
-                vendors = []
+                vendors = set()
             if vendors and not (set(preset.drivers) & set(vendors)):
                 return "/".join(preset.drivers) + " GPUs"
         if preset.proton and appid:
@@ -1213,15 +1245,19 @@ def env_preset_mismatch(host, name: str, appid: str) -> str:
     return ""
 
 
-def apply_env_preset(host, rows, name: str) -> dict:
+def apply_env_preset(
+    host: GameListModel, rows: Iterable[object] | None, name: str
+) -> dict[str, object]:
     """Merge missing preset entries. Returns {rows, added}."""
     from .. import presets as presetsmod
 
-    clean = [
-        {"key": str(row["key"]).strip(), "value": str(row.get("value", ""))}
-        for row in rows or []
-        if isinstance(row, dict) and str(row.get("key", "")).strip()
-    ]
+    clean: list[dict[str, str]] = []
+    for raw_row in rows or []:
+        if not isinstance(raw_row, dict):
+            continue
+        row = cast("dict[str, object]", raw_row)
+        if str(row.get("key", "")).strip():
+            clean.append({"key": str(row["key"]).strip(), "value": str(row.get("value", ""))})
     env = {r["key"]: r["value"] for r in clean}
     try:
         added = presetsmod.apply_preset(env, name)
@@ -1231,7 +1267,7 @@ def apply_env_preset(host, rows, name: str) -> dict:
     return {"rows": [{"key": k, "value": v} for k, v in env.items()], "added": len(added)}
 
 
-def tool_available(host, binary: str) -> bool:
+def tool_available(host: GameListModel, binary: str) -> bool:
     """Whether a helper binary exists on PATH (disables its toggle)."""
     try:
         return shutil.which(binary or "") is not None
@@ -1239,7 +1275,7 @@ def tool_available(host, binary: str) -> bool:
         return False
 
 
-def gamescope_presets(host) -> list:
+def gamescope_presets(host: GameListModel) -> list[str]:
     """Starter Gamescope option sets, by name."""
     from ..backends import overlay as ovmod
 
@@ -1249,7 +1285,7 @@ def gamescope_presets(host) -> list:
         return []
 
 
-def gamescope_preset(host, name: str) -> str:
+def gamescope_preset(host: GameListModel, name: str) -> str:
     """Args for a starter preset, or ''."""
     from ..backends import overlay as ovmod
 
@@ -1259,9 +1295,9 @@ def gamescope_preset(host, name: str) -> str:
         return ""
 
 
-def dep_tool_entries(cfg) -> list[dict]:
+def dep_tool_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
     """Tool lines in the widgets order, missing binaries included."""
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     feral = bool(cfg.gamemode.feral_gamemode)
     cachy = bool(cfg.gamemode.cachyos_game_performance)
     if not cachy:  # the wheels are mutually exclusive: hide the sidelined one
@@ -1283,7 +1319,7 @@ def _split_args(text: str) -> list[str]:
         return text.split()
 
 
-def _dep_binary(name: str, enabled: bool, note: str = "") -> dict:
+def _dep_binary(name: str, enabled: bool, note: str = "") -> dict[str, object]:
     """Widgets _binary_status: a missing binary only warns when enabled.
 
     `note` is "fail" for the custom-prefix probe, where a missing
@@ -1300,7 +1336,7 @@ def _dep_binary(name: str, enabled: bool, note: str = "") -> dict:
     return {"kind": "note", "msg": "binary-absent", "args": [name]}
 
 
-def _ludusavi_status(cfg) -> dict:
+def _ludusavi_status(cfg: cfgmod.GameConfig) -> dict[str, object]:
     """Flatpak Ludusavi cannot see Wine/Proton prefixes: always warn."""
     exe = shutil.which("ludusavi")
     if exe and "flatpak" in exe:

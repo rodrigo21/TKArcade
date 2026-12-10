@@ -2123,7 +2123,7 @@ def parse_wine_versions(text: object) -> list[tuple[str, str]]:
     return out
 
 
-def format_wine_versions(pairs) -> str:
+def format_wine_versions(pairs: Iterable[tuple[str, str]]) -> str:
     """(name, path) pairs -> the stored ``[ui] wine_versions`` string."""
     return os.pathsep.join(f"{name}={path}" for name, path in pairs)
 
@@ -2132,7 +2132,7 @@ def clean_wine_versions(text: object) -> str:
     return format_wine_versions(parse_wine_versions(text))
 
 
-def wine_entry_name(path: object, taken=()) -> str:
+def wine_entry_name(path: object, taken: Iterable[str] = ()) -> str:
     """A stable, unique label for a Wine binary.
 
     ``/opt/wine-cachyos/bin/wine`` -> ``wine-cachyos``; a bare command keeps
