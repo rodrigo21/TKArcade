@@ -13,7 +13,9 @@ commit; run `/handoff` only when stopping mid-task.
   display checks
   were waived for this release (last full pass 2026-12-02; still
   owed). `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
-- Landed: one hundred and ninety-six batches. The latest: the game
+- Landed: one hundred and ninety-seven batches. The latest: the
+  search-field Escape behaviour (clear first, then drop focus).
+  Before it: the game
   info panel (right-docked sheet, `[ui] info_panel`, hover preview
   retired) plus the toolbar icons fix (icon-theme repair at
   startup, icons row moved into the title row). Before it: the
