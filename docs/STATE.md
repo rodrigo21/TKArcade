@@ -7,8 +7,7 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `overlay-sheet-proto`; not landed yet. `main` holds
-  v1.4.0 released and pushed; the tree is clean there.
+- Branch: `main`; v1.4.0 released, info panel landed and pushed.
 - Released: `v1.4.0` (2026-12-09), signed tag and public GitHub
   release with the stable package and `TKArcade-1.4.0.AppImage`;
   display checks
