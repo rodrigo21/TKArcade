@@ -10,8 +10,10 @@ commit; run `/handoff` only when stopping mid-task.
 - Branch: `main`; v1.5.0 tagged and pushed; the tree is clean.
 - Released: `v1.5.0` (2026-12-10), signed tag and public GitHub
   release with the stable package and `TKArcade-1.5.0.AppImage`;
-  display checks were waived again (last full pass 2026-12-02; still
-  owed). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
+  the full real-display pass ran clean on 2026-12-10 (all 11 items;
+  backdrop blur verified on the installed build, memory on a copied
+  47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
+  their releases.
 - Landed: two hundred batches. The latest: the v1.5.0 release
   package (stable PKGBUILD at 1.5.0). Before it: the
   Help window (F1, shortcut reference). Before it: keyboard
@@ -165,15 +167,12 @@ commit; run `/handoff` only when stopping mid-task.
   reports `1.3.2` and the package carries the `itch-bin` optdepend. The
   itch reader resolves an archive-only installer to its Unity exe with
   the Wine runtime, and the maintainer confirmed that row and Ctrl+F on
-  the real display. The remaining interactive display items (tray
-  placement, drag/resize, audio, blur, VNDB release, long combos, views
-  and memory) are still owed. Ruff and formatting clean. Venv refreshed
+  the real display. The full interactive pass ran clean on
+  2026-12-10. Ruff and formatting clean. Venv refreshed
   after the merge and release. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: finish the remaining interactive runbook items (tray placement,
-  drag/resize, audio, blur, VNDB release, long combos, views and memory).
-  The archive-only Add Game row and Ctrl+F were confirmed on the real
-  display. The Default carrying Runtime/Graphics/Audio stays a
+- Next: the full real-display pass ran clean on 2026-12-10 (all 11
+  items). The Default carrying Runtime/Graphics/Audio stays a
   `TODO.md` item. Playnite is parked for 3.0, only if another operating
   system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the

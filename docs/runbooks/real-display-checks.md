@@ -1,11 +1,16 @@
 # Real-display checks
 
-Status: the last full pass was 2026-12-02 on Plasma Wayland. The
+Status: the last full pass was 2026-12-10 on Plasma Wayland (remote
+900p session over waypipe), items 1–11 all ok, with two environment
+notes: item 7 was verified on the installed 1.5.0 (the venv profile's
+software scenegraph does not draw `MultiEffect`), and item 11 ran on
+the maintainer's real 47-game library copied to a throwaway profile
+(RSS flat across List/Cards switches), not a 500-game profile. The
 descriptions were refreshed on 2026-12-08 for the six-tab game dialog,
-Search Data, the current tray menu and the itch.io origin; a fresh full
-pass is still owed. The two failures of the first pass (stacked Launch
-rows, shell ignoring the language) are fixed. Items 7–11 were added on
-that date. Runbook for the items offscreen tests cannot verdict.
+Search Data, the current tray menu and the itch.io origin. The two
+failures of the first pass (stacked Launch rows, shell ignoring the
+language) are fixed. Items 7–11 were added on that date. Runbook for
+the items offscreen tests cannot verdict.
 
 The QML suite asserts geometry, state and dispatch on `QT_QPA_PLATFORM=
 offscreen`. That cannot answer "does the tray menu appear under the
@@ -300,7 +305,8 @@ Preparo: the real library (500+ games) or a populated profile.
 2. Switch to Cards; note RSS after the grid settles.
 3. Change Cards per Row; switch back to List; RSS must not keep
    growing per switch.
-4. Hover/select a few games; the backdrop preview does not leak.
+4. Select a few games and open the info panel on some; neither
+   the backdrop nor the panel leaks.
 
 Accept: Cards stays close to List (benchmark offscreen: ~285 MB List,
 ~307 MB Cards with 12 delegates), no runaway growth when switching.
@@ -313,17 +319,17 @@ Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
 
 | # | Item | Date | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Tray menu | 2026-12-02 | ok | Native `QMenu` under the icon |
-| 2 | Settings layout | 2026-12-02 | ok | Launch tab stacked labels (fixed); re-checked in en and pt_BR, at the default and minimum width |
-| 3 | Table and header | 2026-12-02 | ok | Drag/reorder/sort, resize, autofit, persistence after restart |
-| 4 | Category/Artwork | 2026-12-02 | ok | Seeded cover and banner render; filter applies |
-| 5 | pt_BR in situ | 2026-12-02 | ok | The shell installed no catalog at all (fixed); clean on the second run |
-| 6 | Audio sink picker | 2026-12-02 | ok | Descriptions listed, node name saved |
-| 7 | Backdrop blur | 2026-12-02 | ok | Blurred fill behind the sharp art, 500-game profile |
-| 8 | VNDB Release Cover | 2026-12-02 | ok | Real VN with a release pick |
-| 9 | Long combos | 2026-12-02 | ok | Wine/Proton/DXVK/vkd3d/language/release |
-| 10 | Views, bold and locks | 2026-12-02 | ok | Banner, cards, bold, popup, restart, identity |
-| 11 | Memory, 500 games | 2026-12-02 | ok | 500-game profile; List/Cards stable |
+| 1 | Tray menu | 2026-12-10 | ok | Native `QMenu` under the icon, keyboard navigation and Quit clean |
+| 2 | Settings layout | 2026-12-10 | ok | Six tabs, one-line rows, resize and scrolling lists clean |
+| 3 | Table and header | 2026-12-10 | ok | Drag/reorder/sort, resize, autofit; order/widths/hidden verified in preferences.toml and after relaunch |
+| 4 | Category/Artwork | 2026-12-10 | ok | Sidebar sections, manager/editor, seeded art renders, dialog sizing |
+| 5 | pt_BR in situ | 2026-12-10 | ok | Main window, settings, dialogs and tray menu clean, no clipping |
+| 6 | Audio sink picker | 2026-12-10 | ok | Descriptions listed, node name saved |
+| 7 | Backdrop blur | 2026-12-10 | ok | Verified on the installed 1.5.0; the venv profile's software scenegraph does not draw `MultiEffect` |
+| 8 | VNDB Release Cover | 2026-12-10 | ok | Real VN (v61860) with picked release r147760 on a copied profile |
+| 9 | Long combos | 2026-12-10 | ok | Wine/Proton/DXVK/vkd3d/language/release popups fit and scroll |
+| 10 | Views, bold and locks | 2026-12-10 | ok | Banner, cards, bold, popup, restart persistence, identity padlocks |
+| 11 | Memory, 47 games (real profile copy) | 2026-12-10 | ok | RSS flat across List/Cards/switch-back/select (828 MB venv build); 500-game volume not re-measured |
 
 Fill Result with `ok` or `failed`; a failure gets its own `TODO.md` item
 (or branch) with the screenshot attached. When the pass is clean, remove

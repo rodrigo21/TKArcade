@@ -8,8 +8,7 @@ and git, standing decisions in `docs/POLICIES.md`, and hard-won
 QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 `docs/README.md`. The order:
 
-1. The release pass and the real-display checks when the maintainer
-   opens a release.
+1. The release pass when the maintainer opens a release.
 2. Epic and GOG as origins in 2.0: each store origin gets its own ID
    prefix (`epic-`, `gog-`) and records `[store] kind/id`; itch lands
    that origin foundation first.
@@ -25,10 +24,6 @@ Next release, only when the maintainer opens the subject:
   confirm `icoextract` and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
-- [ ] **Real-display checks.** The last full pass was 2026-12-02; it
-  was not repeated for v1.0.0, v1.1.0 or v1.2.0. Run every item in
-  `docs/runbooks/real-display-checks.md` before the next release, and
-  only when the window, display or theme changes.
 
 ## Recurring
 
