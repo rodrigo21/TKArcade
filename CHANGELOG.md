@@ -3,7 +3,13 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-09
+
+### Highlights
+- Per-game links: provider pages (Steam store, VNDB, IGDB) are
+  added by Download Metadata without touching manual links, and
+  rows can be added, edited, removed and opened in the browser
+  from the game dialog's Details tab.
 
 ### Added
 - Per-game links in the game dialog's Details tab: provider pages
@@ -17,6 +23,12 @@ Breaking config changes are called out explicitly under `Changed`.
 - Resetting an itch.io game to the Global Defaults template keeps its
   identity (name, executable, runtime and prefix); the local-family
   guard only matched `local-` IDs, so the itch values reverted.
+
+### Changed
+- Internal maintenance only: the GUI model is split into themed
+  services, pyright strict gates every module, the test suites are
+  split by theme, and CI enforces a coverage floor. No behaviour
+  change for users.
 
 ## [1.3.2] - 2026-12-08
 
