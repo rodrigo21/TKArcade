@@ -386,6 +386,11 @@ Kirigami.Page {
                             Controls.MenuSeparator {
                             }
                             Controls.MenuItem {
+                                objectName: "menuHelp"
+                                text: qsTr("Help...")
+                                onTriggered: helpDialog.open()
+                            }
+                            Controls.MenuItem {
                                 text: qsTr("About...")
                                 onTriggered: aboutDialog.open()
                             }
@@ -590,6 +595,12 @@ Kirigami.Page {
         enabled: infoSheetLoader.item !== null && infoSheetLoader.item.opened
             && !infoSheetLoader.item.viewerOpen
         onActivated: infoSheetLoader.item.close()
+    }
+    Shortcut {
+        objectName: "helpShortcut"
+        sequence: "F1"
+        context: Qt.ApplicationShortcut
+        onActivated: helpDialog.open()
     }
     Shortcut {
         objectName: "viewShortcutList"
@@ -3893,6 +3904,10 @@ Kirigami.Page {
 
     ShortcutDialog {
         id: shortcutDialog
+    }
+
+    HelpDialog {
+        id: helpDialog
     }
 
     AboutDialog {

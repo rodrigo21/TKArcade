@@ -225,6 +225,20 @@ Ctrl+1/Ctrl+2 switch views; Ctrl+F focuses the filter, F5 reloads and
 Ctrl+, opens Preferences. The view, list art, column count and sort order
 are remembered.
 
+### Keyboard shortcuts
+
+F1 opens Help, which lists every shortcut. The essentials:
+
+- **Enter** plays the selected game (asks first); **Ctrl+Enter** or
+  **Ctrl+E** opens its settings; **Shift+Enter** or **Space** opens
+  the info panel; **Delete** removes; **F2** changes the game ID
+  (local games); **Ctrl+R** reloads.
+- In the filter field, **Esc** clears the text first and drops focus
+  on the empty field; **Down**/**Enter** hand focus to the list.
+- In the info panel, **Up/Down** walk the games, **Tab** moves
+  between clickable rows (Enter/Space activates), and **Esc** closes
+  the artwork viewer first, then the panel.
+
 The default table shows Release Date, Origin, Platform, Played, Last
 Played and Installed after the game name; Runtime, Wine, ProtonDB, Game
 ID, Install Dir and Tags start hidden. Drag headers to reorder,

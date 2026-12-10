@@ -4566,3 +4566,54 @@ def test_library_enter_shortcuts(qgui_app, xdg_env, monkeypatch):
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()
+
+
+def test_help_dialog(qgui_app, xdg_env):
+    """F1 opens the Help window; Escape closes it."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-alpha"
+    cfg.general.name = "Alpha"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    assert page is not None
+    help_dialog = win.findChild(QObject, "helpDialog")
+    assert help_dialog is not None
+    assert help_dialog.property("visible") is False
+
+    QTest.keyClick(win, Qt.Key.Key_F1)
+    assert _wait_for(lambda: help_dialog.property("visible") is True), "F1 did not open Help"
+    texts = [
+        item.property("text")
+        for item in help_dialog.findChildren(QQuickItem)
+        if item.property("text")
+    ]
+    joined = "\n".join(str(t) for t in texts)
+    assert "keeps Steam, itch.io and local games" in joined
+    # Shortcut rows are Repeater delegates (lazy offscreen): the
+    # source tables are the contract.
+    keys = [row[0] for row in help_dialog.property("libraryShortcuts").toVariant()]
+    assert "Ctrl+F" in keys and "Shift+Enter or Space" in keys and "F1" in keys
+    panel_keys = [row[0] for row in help_dialog.property("panelShortcuts").toVariant()]
+    assert "Tab / Shift+Tab" in panel_keys
+    close_btn = help_dialog.findChild(QObject, "helpClose")
+    assert close_btn is not None
+    docs_btn = help_dialog.findChild(QObject, "helpDocs")
+    assert docs_btn is not None
+
+    QTest.keyClick(help_dialog, Qt.Key.Key_Escape)
+    assert _wait_for(lambda: help_dialog.property("visible") is False), "Escape did not close Help"
+    QTest.qWait(200)
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()

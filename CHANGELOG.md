@@ -6,6 +6,8 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Help window (F1 or the hamburger menu) explaining the program,
+  mouse use and every keyboard shortcut.
 - Game info panel: with the toolbar toggle on, clicking a game's
   name (or its card) opens a right-side panel with its background
   art, play statistics, install and prefix paths, artwork status

@@ -517,3 +517,9 @@ expected).
   `OFFSCREEN_NOISE` for the tests. Right-docking overrides
   `x`/`y`/`height` explicitly, which also breaks the template's
   implicit-height cycle.
+- `kf.kirigami.layouts: Could not create delegate for ToolBarLayout`
+  plus `Object or context destroyed during incubation` appears
+  sporadically during use (view switches, drawer toggles) and is
+  not reproducible offscreen: it is the upstream incubation abort
+  when a delegate is destroyed mid-creation. Harmless — the
+  delegate is recreated; only revisit if it gains a pattern.
