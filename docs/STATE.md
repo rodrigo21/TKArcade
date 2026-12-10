@@ -180,11 +180,12 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.3.2 is installed (it replaced
-  1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The 1.4.0
-  build artifacts sit in `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.4.0-1` and `tkarcade-git` `1.4.0.r1.gdb767fc-1`, built
-  2026-12-09, neither installed yet). The v1.4.0 AppImage is
+- Local: the stable package `tkarcade` 1.4.0 is installed (it replaced
+  1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The
+  1.4.0 build artifacts sit in
+  `/home/rodrigo/Curioso/Packages/makepkg/Packages`
+  (`tkarcade` `1.4.0-1` installed and `tkarcade-git`
+  `1.4.0.r1.gdb767fc-1` not installed). The v1.4.0 AppImage is
   `packaging/appimage/dist/TKArcade-1.4.0.AppImage` (reports `1.4.0`);
   the v1.4.0 GitHub release is public with the package
   (`tkarcade-1.4.0-1-any.pkg.tar.zst`) and the AppImage.
