@@ -2824,6 +2824,17 @@ def test_library_shortcuts(qgui_app, xdg_env):
     QTest.keyClick(win, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     focus = win.property("activeFocusItem")
     assert focus is not None and focus.objectName() == "searchField"
+    # Escape: first press clears the text (focus stays), second drops it.
+    search_field = focus
+    for ch in "doom":
+        QTest.keyClick(win, getattr(Qt.Key, f"Key_{ch.upper()}"))
+    assert search_field.property("text") == "doom"
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    assert search_field.property("text") == ""
+    assert win.property("activeFocusItem") is search_field
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    qgui_app.processEvents()
+    assert win.property("activeFocusItem") is not search_field
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

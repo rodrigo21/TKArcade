@@ -124,6 +124,16 @@ Kirigami.Page {
             implicitWidth: titleRow.filterWidth
             placeholderText: qsTr("Filter by Name or ID…")
             onTextChanged: gameFilter.textQuery = text
+            // Esc clears the text first (filter empties); a second
+            // press on the empty field drops focus back to the page.
+            Keys.onEscapePressed: (event) => {
+                if (text !== "") {
+                    text = ""
+                } else {
+                    focus = false
+                }
+                event.accepted = true
+            }
         }
         Controls.ToolButton {
             id: tagFilterButton
