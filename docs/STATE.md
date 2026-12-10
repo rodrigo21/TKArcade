@@ -8,10 +8,10 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`; v1.5.0 tagged and pushed; the tree is clean.
-- Released: `v1.5.0` (2026-12-10), signed tag; the stable package
-  and the AppImage follow in the build pass. Display checks were
-  waived again (last full pass 2026-12-02; still owed). `v1.4.0`,
-  `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
+- Released: `v1.5.0` (2026-12-10), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.5.0.AppImage`;
+  display checks were waived again (last full pass 2026-12-02; still
+  owed). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
 - Landed: two hundred batches. The latest: the v1.5.0 release
   package (stable PKGBUILD at 1.5.0). Before it: the
   Help window (F1, shortcut reference). Before it: keyboard
@@ -191,13 +191,13 @@ commit; run `/handoff` only when stopping mid-task.
   `tests/test_i18n.py` must stay green.
 - Local: the stable package `tkarcade` 1.4.0 is installed (it replaced
   1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The
-  1.4.0 build artifacts sit in
+  1.5.0 build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.4.0-1` installed and `tkarcade-git`
-  `1.4.0.r1.gdb767fc-1` not installed). The v1.4.0 AppImage is
-  `packaging/appimage/dist/TKArcade-1.4.0.AppImage` (reports `1.4.0`);
-  the v1.4.0 GitHub release is public with the package
-  (`tkarcade-1.4.0-1-any.pkg.tar.zst`) and the AppImage.
+  (`tkarcade` `1.5.0-1` and `tkarcade-git`
+  `1.5.0.r1.g16d4bb5-1`, built 2026-12-10, neither installed yet). The
+  v1.5.0 AppImage is `packaging/appimage/dist/TKArcade-1.5.0.AppImage`
+  (reports `1.5.0`); the v1.5.0 GitHub release is public with the
+  package (`tkarcade-1.5.0-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
