@@ -7,13 +7,13 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.4.0 released, info panel landed and pushed.
-- Released: `v1.4.0` (2026-12-09), signed tag and public GitHub
-  release with the stable package and `TKArcade-1.4.0.AppImage`;
-  display checks
-  were waived for this release (last full pass 2026-12-02; still
-  owed). `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
-- Landed: one hundred and ninety-nine batches. The latest: the
+- Branch: `main`; v1.5.0 tagged and pushed; the tree is clean.
+- Released: `v1.5.0` (2026-12-10), signed tag; the stable package
+  and the AppImage follow in the build pass. Display checks were
+  waived again (last full pass 2026-12-02; still owed). `v1.4.0`,
+  `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
+- Landed: two hundred batches. The latest: the v1.5.0 release
+  package (stable PKGBUILD at 1.5.0). Before it: the
   Help window (F1, shortcut reference). Before it: keyboard
   navigation and shortcuts (focus handoff after search
   and panel, panel/viewer keys, cards arrows, Enter/Ctrl+Enter/
