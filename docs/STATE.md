@@ -7,11 +7,14 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.3.2 is released and pushed; the tree is clean.
-- Released: `v1.3.2` (2026-12-08), signed tag and public GitHub release
-  with the stable package and `TKArcade-1.3.2.AppImage`; `v1.3.1` and
-  `v1.3.0` keep their releases.
-- Landed: one hundred and ninety-four batches. The latest: strict
+- Branch: `main`; v1.4.0 is tagged and pushed; the tree is clean.
+- Released: `v1.4.0` (2026-12-09), signed tag; the stable package and
+  the AppImage follow in the maintainer's build pass. Display checks
+  were waived for this release (last full pass 2026-12-02; still
+  owed). `v1.3.2`, `v1.3.1` and `v1.3.0` keep their releases.
+- Landed: one hundred and ninety-five batches. The latest: the
+  v1.4.0 release package (stable PKGBUILD at 1.4.0). Before it:
+  strict
   pyright everywhere (wave C7: config, model, settings_service and
   the twelve already-clean modules join; all 62 included modules
   are strict now. The earlier count overstated by two: model and
