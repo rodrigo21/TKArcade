@@ -1,3 +1,4 @@
+# pyright: strict
 """Per-game TOML config model + XDG load/save (stdlib only).
 
 Snapshot semantics: each games/<appid>.toml stores the game's complete
@@ -22,10 +23,11 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    import tarfile
+    from collections.abc import Iterable, Mapping
 from urllib.parse import urlparse
 
 from . import xdg
@@ -168,7 +170,7 @@ class GeneralConfig:
     menu_timeout: int = 0  # auto-launch countdown in seconds (0 = wait forever)
     custom_prefix: str = ""  # e.g. "zink-run", innermost command wrapper
     profile: str = ""  # global profile last applied (provenance only)
-    categories: list[str] = field(default_factory=list)  # tags, multiple per game
+    categories: list[str] = field(default_factory=list[str])  # tags, multiple per game
     launch_args: str = ""  # extra args appended to the game command
     launch_cwd: str = ""  # working-directory override ("" = exe folder for local games)
     installed_at: str = ""  # ISO instant of the first save ("" = old config, use file birth)
@@ -245,7 +247,7 @@ class MetadataConfig:
     publisher: str = ""
     genre: str = ""  # free-form, comma-separated for several
     series: str = ""
-    age_ratings: list[str] = field(default_factory=list)  # AGE_RATINGS values
+    age_ratings: list[str] = field(default_factory=list[str])  # AGE_RATINGS values
     region: str = ""  # eu|jp|us|world ("" = unset)
     status: str = ""  # one of GAME_STATUSES ("" = unset)
     # CSV of LOCKABLE_FIELDS a download must never replace, in canonical
@@ -281,12 +283,13 @@ def clean_links(value: object) -> list[dict[str, str]]:
     Entries without a usable url are dropped and later duplicates of a
     url lose, so a provider page never lands twice.
     """
-    rows: list[dict] = []
+    rows: list[dict[str, str]] = []
     seen: set[str] = set()
-    items = value if isinstance(value, (list, tuple)) else []
-    for item in items:
-        if not isinstance(item, dict):
+    items: list[object] = cast("list[object]", value) if isinstance(value, (list, tuple)) else []
+    for raw_item in items:
+        if not isinstance(raw_item, dict):
             continue
+        item = cast("dict[str, object]", raw_item)
         url = str(item.get("url", "") or "").strip()
         if not url or url in seen:
             continue
@@ -301,7 +304,7 @@ def normalize_locked_fields(value: object) -> str:
     if isinstance(value, str):
         names = value.split(",")
     elif isinstance(value, (list, tuple)):
-        names = [str(name) for name in value]
+        names = [str(name) for name in cast("list[object]", value)]
     else:
         names = []
     wanted = {str(name).strip().lower() for name in names}
@@ -319,7 +322,7 @@ def normalize_edit_unlocked(value: object) -> str:
     if isinstance(value, str):
         names = value.split(",")
     elif isinstance(value, (list, tuple)):
-        names = [str(name) for name in value]
+        names = [str(name) for name in cast("list[object]", value)]
     else:
         names = []
     wanted = {str(name).strip().lower() for name in names}
@@ -360,15 +363,15 @@ def normalize_igdb_id(value: object) -> str:
 
 @dataclass
 class EnvConfig:
-    vars: dict[str, str] = field(default_factory=dict)
+    vars: dict[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass
 class PrePostConfig:
     pre_command: str = ""
-    pre_args: list[str] = field(default_factory=list)
+    pre_args: list[str] = field(default_factory=list[str])
     post_command: str = ""
-    post_args: list[str] = field(default_factory=list)
+    post_args: list[str] = field(default_factory=list[str])
     timeout: int = 60
     run_in_shell: bool = False
 
@@ -473,7 +476,7 @@ class RuntimeConfig:
     type: str = ""  # "" (not set)|proton|native|wine|umu
     # Proton only: wipe this game's own compatdata/<appid> prefix before launch.
     fresh_prefix: bool = False
-    winetricks_verbs: list[str] = field(default_factory=list)
+    winetricks_verbs: list[str] = field(default_factory=list[str])
     prefix: str = ""  # Steam compatdata dir / local base ("" = Steam default / prefix_base)
     # Local wine/umu only: ``prefix`` is the WINEPREFIX itself, not a base.
     # Imported games point at a prefix another launcher owns, so the path
@@ -616,7 +619,7 @@ class Preferences:
     column_widths: str = ""  # fitted widths, e.g. "1=210,2=90"
     column_layout_version: int = 0  # 0 = layout saved before the defaults
     # Library tag filter: selected names and the AND (all) / OR (any) mode.
-    tag_filter: list[str] = field(default_factory=list)
+    tag_filter: list[str] = field(default_factory=list[str])
     tag_match_any: bool = False
     # Library sort: role name and direction, restored with the view.
     sort_role: str = "gameName"
@@ -686,7 +689,7 @@ class GameConfig:
     artwork: ArtworkConfig = field(default_factory=ArtworkConfig)
     # Unknown keys preserved per section for forward-compat round-trip:
     # {section: {key: value}}. Written back verbatim on save.
-    extra: dict[str, dict[str, object]] = field(default_factory=dict)
+    extra: dict[str, dict[str, object]] = field(default_factory=dict[str, dict[str, object]])
 
     @property
     def appid(self) -> str:
@@ -801,24 +804,24 @@ def metadata_date_valid(value: str) -> bool:
     return True
 
 
-def _to_toml_value(obj) -> dict:
-    d = asdict(obj)
+def _to_toml_value(obj: object) -> dict[str, object]:
+    d: dict[str, object] = cast("dict[str, object]", asdict(cast("Any", obj)))
     d.pop("extra", None)
     return d
 
 
-def to_toml_dict(cfg: GameConfig) -> dict:
+def to_toml_dict(cfg: GameConfig) -> dict[str, dict[str, object]]:
     general = _to_toml_value(cfg.general)
     general["gameid"] = general.pop("appid", "")
     metadata = _to_toml_value(cfg.metadata)
     metadata["genre"] = normalize_genre(metadata.get("genre", ""))
     metadata["tags"] = normalize_tags(metadata.get("tags", []))
     metadata["links"] = clean_links(metadata.get("links", []))
-    data = {
+    data: dict[str, dict[str, object]] = {
         "general": {"config_version": CONFIG_VERSION, **general},
         "store": _to_toml_value(cfg.store),
         "metadata": metadata,
-        "env": {"vars": dict(cfg.env.vars)},
+        "env": {"vars": cast("dict[str, object]", dict(cfg.env.vars))},
         "pre_post": _to_toml_value(cfg.pre_post),
         "gamemode": _to_toml_value(cfg.gamemode),
         "gamescope": _to_toml_value(cfg.gamescope),
@@ -838,10 +841,11 @@ def to_toml_dict(cfg: GameConfig) -> dict:
         "artwork": _to_toml_value(cfg.artwork),
     }
     for section, keys in cfg.extra.items():
-        if section in data and isinstance(data[section], dict):
+        body = data.get(section)
+        if body is not None:
             for k, v in keys.items():
-                if k not in data[section]:
-                    data[section][k] = v
+                if k not in body:
+                    body[k] = v
         else:
             data[section] = dict(keys)
     return data
@@ -884,14 +888,17 @@ def _fmt_value(v: object) -> str:
     if isinstance(v, (int, float)):
         return str(v)
     if isinstance(v, list):
-        return "[" + ", ".join(_fmt_value(x) for x in v) + "]"
+        return "[" + ", ".join(_fmt_value(x) for x in cast("list[object]", v)) + "]"
     if isinstance(v, dict):
-        items = ", ".join(f'"{_escape_str(str(k))}" = {_fmt_value(v2)}' for k, v2 in v.items())
+        items = ", ".join(
+            f'"{_escape_str(str(k))}" = {_fmt_value(v2)}'
+            for k, v2 in cast("dict[str, object]", v).items()
+        )
         return "{ " + items + " }"
     return '"' + _escape_str(str(v)) + '"'
 
 
-def _render_toml(data: dict) -> str:
+def _render_toml(data: Mapping[str, Mapping[str, object]]) -> str:
     """Minimal TOML writer (avoid extra deps)."""
     lines: list[str] = []
     for section, body in data.items():
@@ -1046,7 +1053,7 @@ def list_global_profiles() -> list[str]:
     ]
 
 
-def _profile_only(data: dict) -> dict:
+def _profile_only(data: dict[str, Any]) -> dict[str, Any]:
     """Trim a config mapping to what a global profile may carry.
 
     Applied on save and on load, so a hand-edited file cannot inject an
@@ -1056,15 +1063,17 @@ def _profile_only(data: dict) -> dict:
         data.pop(section, None)
     general = data.get("general")
     if isinstance(general, dict):
+        general = cast("dict[str, Any]", general)
         for key in _PROFILE_DROP_GENERAL:
             general.pop(key, None)
     runtime = data.get("runtime")
     if isinstance(runtime, dict):
+        runtime = cast("dict[str, Any]", runtime)
         for key in _PROFILE_DROP_RUNTIME:
             runtime.pop(key, None)
     ludusavi = data.get("ludusavi")
     if isinstance(ludusavi, dict):
-        ludusavi.pop("name_override", None)
+        cast("dict[str, Any]", ludusavi).pop("name_override", None)
     return data
 
 
@@ -1147,15 +1156,15 @@ def rename_global_profile(old: str, new: str) -> str:
     return ""
 
 
-def _field_get(cfg: GameConfig, section: str, attr: str):
+def _field_get(cfg: GameConfig, section: str, attr: str) -> Any:
     return getattr(getattr(cfg, section), attr)
 
 
-def _field_set(cfg: GameConfig, section: str, attr: str, value) -> None:
+def _field_set(cfg: GameConfig, section: str, attr: str, value: object) -> None:
     setattr(getattr(cfg, section), attr, copy.deepcopy(value))
 
 
-def profile_group_fields(groups) -> list[str]:
+def profile_group_fields(groups: Iterable[str]) -> list[str]:
     """The 'section.attr' keys belonging to the selected groups."""
     selected = {str(group).strip().casefold() for group in groups or ()}
     unknown = selected - set(PROFILE_GROUPS)
@@ -1164,9 +1173,9 @@ def profile_group_fields(groups) -> list[str]:
     return [f"{section}.{attr}" for group, section, attr in _PROFILE_FIELDS if group in selected]
 
 
-def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict]:
+def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict[str, object]]:
     """Every shareable field with the game and profile values."""
-    out = []
+    out: list[dict[str, object]] = []
     for group, section, attr in _PROFILE_FIELDS:
         current = _field_get(cfg, section, attr)
         wanted = _field_get(profile, section, attr)
@@ -1235,7 +1244,7 @@ def clone_game(src_appid: str, dest_appid: str) -> None:
     save(cfg)
 
 
-def _read_toml(path: Path) -> dict:
+def _read_toml(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
     try:
@@ -1247,7 +1256,7 @@ def _read_toml(path: Path) -> dict:
     except OSError as e:
         log.warning("ignoring unreadable TOML %s: %s", path, e)
         return {}
-    return data if isinstance(data, dict) else {}
+    return data
 
 
 def toml_error(path: Path) -> str | None:
@@ -1355,7 +1364,7 @@ _TEMPLATE_DROP_GENERAL = (
 )
 
 
-def _template_only(data: dict) -> dict:
+def _template_only(data: dict[str, Any]) -> dict[str, Any]:
     """Drop the per-game keys from a defaults.toml mapping, in place.
 
     Applied on save (they are never written) and on load (a hand-edited or
@@ -1363,6 +1372,7 @@ def _template_only(data: dict) -> dict:
     """
     general = data.get("general")
     if isinstance(general, dict):
+        general = cast("dict[str, Any]", general)
         for key in _TEMPLATE_DROP_GENERAL:
             general.pop(key, None)
     for section in _TEMPLATE_DROP_SECTIONS:
@@ -1371,11 +1381,11 @@ def _template_only(data: dict) -> dict:
     # would rename every new game's lookup.
     ludusavi = data.get("ludusavi")
     if isinstance(ludusavi, dict):
-        ludusavi.pop("name_override", None)
+        cast("dict[str, Any]", ludusavi).pop("name_override", None)
     return data
 
 
-def defaults_dict() -> dict:
+def defaults_dict() -> dict[str, Any]:
     return _read_toml(xdg.defaults_file())
 
 
@@ -1623,10 +1633,10 @@ def _section_known_keys(section: str) -> set[str]:
     return SECTION_KEYS.get(section, set())
 
 
-def _ensure_version(data: dict) -> None:
+def _ensure_version(data: dict[str, Any]) -> None:
     """Reject configs newer than this build (loud, never silent)."""
-    general = data.get("general", {})
-    version = general.get("config_version", 0) if isinstance(general, dict) else 0
+    general = _section(data, "general")
+    version = general.get("config_version", 0)
     try:
         version = int(version)
     except (TypeError, ValueError):
@@ -1643,36 +1653,38 @@ def needs_newer_app(path: Path) -> bool:
     """
     try:
         with path.open("rb") as f:
-            data = tomllib.load(f)
+            raw_data: Any = tomllib.load(f)
     except (OSError, tomllib.TOMLDecodeError):
         return False
-    general = data.get("general", {}) if isinstance(data, dict) else {}
-    if not isinstance(general, dict):
-        return False
+    data: dict[str, Any] = cast("dict[str, Any]", raw_data) if isinstance(raw_data, dict) else {}
+    general = _section(data, "general")
     try:
         return int(general.get("config_version", 0)) > CONFIG_VERSION
     except (TypeError, ValueError):
         return False
 
 
-def _collect_extra(data: dict, extra: dict) -> None:
+def _collect_extra(data: dict[str, Any], extra: dict[str, dict[str, object]]) -> None:
     for section, body in data.items():
         if not isinstance(body, dict):
             continue
         if section == "ludusavi":
             continue  # handled by _load_ludusavi
+        body_map = cast("dict[str, Any]", body)
         if section in SECTION_KEYS:
-            rest = {k: v for k, v in body.items() if k not in _section_known_keys(section)}
+            rest: dict[str, object] = {
+                str(k): v for k, v in body_map.items() if k not in _section_known_keys(section)
+            }
         else:
-            rest = dict(body)
+            rest = cast("dict[str, object]", dict(body_map))
         if rest:
             extra.setdefault(section, {}).update(rest)
 
 
-def _section(data: dict, name: str) -> dict:
+def _section(data: dict[str, Any], name: str) -> dict[str, Any]:
     """Return a section mapping; wrong-shaped values become {} (fresh)."""
     body = data.get(name, {})
-    return body if isinstance(body, dict) else {}
+    return cast("dict[str, Any]", body) if isinstance(body, dict) else {}
 
 
 def _as_int(value: object, default: int) -> int:
@@ -1698,14 +1710,14 @@ def _as_bool(value: object, default: bool) -> bool:
 
 
 def _str_list(value: object) -> list[str]:
-    return [str(x) for x in value] if isinstance(value, (list, tuple)) else []
+    return [str(x) for x in cast("list[object]", value)] if isinstance(value, (list, tuple)) else []
 
 
 def normalize_categories(values: object) -> list[str]:
     """Trim, drop empties and dedupe category tags case-insensitively."""
     out: list[str] = []
     seen: set[str] = set()
-    for value in values if isinstance(values, (list, tuple)) else []:
+    for value in cast("list[object]", values) if isinstance(values, (list, tuple)) else []:
         tag = str(value).strip()
         key = tag.lower()
         if tag and key not in seen:
@@ -1735,7 +1747,7 @@ def normalize_tags(values: object) -> list[str]:
     """Canonical tag list: title case, deduped case-insensitively, sorted."""
     out: list[str] = []
     seen: set[str] = set()
-    for value in values if isinstance(values, (list, tuple)) else []:
+    for value in cast("list[object]", values) if isinstance(values, (list, tuple)) else []:
         tag = normalize_tag_name(value)
         key = tag.lower()
         if tag and key not in seen:
@@ -1769,9 +1781,7 @@ def categories_file() -> Path:
 def load_categories() -> list[Category]:
     """Categories created so far (they outlive their game tags)."""
     data = _read_toml(categories_file())
-    table = data.get("categories", {}) if isinstance(data, dict) else {}
-    if not isinstance(table, dict):
-        return []
+    table = _section(data, "categories")
     out: list[Category] = []
     seen: set[str] = set()
     for raw_name, raw_icon in table.items():
@@ -1808,8 +1818,8 @@ def tags_file() -> Path:
 def load_tags() -> list[str]:
     """Tags created so far (they outlive the games that carried them)."""
     data = _read_toml(tags_file())
-    table = data.get("tags", {}) if isinstance(data, dict) else {}
-    names = table.get("names", []) if isinstance(table, dict) else []
+    table = _section(data, "tags")
+    names = table.get("names", [])
     return normalize_tags(_str_list(names))
 
 
@@ -1828,10 +1838,10 @@ def normalize_color(value: object) -> str:
 def load_tag_colors() -> dict[str, str]:
     """Color per stored tag name, as written in `[tags] colors`."""
     data = _read_toml(tags_file())
-    table = data.get("tags", {}) if isinstance(data, dict) else {}
-    colors = table.get("colors", {}) if isinstance(table, dict) else {}
-    if not isinstance(colors, dict):
-        return {}
+    raw_colors = _section(data, "tags").get("colors")
+    colors: dict[str, Any] = (
+        cast("dict[str, Any]", raw_colors) if isinstance(raw_colors, dict) else {}
+    )
     out: dict[str, str] = {}
     for name, value in colors.items():
         color = normalize_color(value)
@@ -1877,7 +1887,7 @@ class ConfigVersionError(Exception):
 CONFIG_VERSION = 1
 
 
-def _build(data: dict, cfg: GameConfig) -> GameConfig:
+def _build(data: dict[str, Any], cfg: GameConfig) -> GameConfig:
     _ensure_version(data)
     _collect_extra(data, cfg.extra)
 
@@ -1912,8 +1922,8 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
         raw_ratings = [part.strip() for part in raw_ratings.split(",")]
     elif not isinstance(raw_ratings, (list, tuple)):
         raw_ratings = []
-    ratings = []
-    for value in raw_ratings:
+    ratings: list[str] = []
+    for value in cast("list[object]", raw_ratings):
         rating = str(value).strip()
         if rating in AGE_RATINGS and rating not in ratings:
             ratings.append(rating)
@@ -1933,7 +1943,9 @@ def _build(data: dict, cfg: GameConfig) -> GameConfig:
     cfg.metadata.links = clean_links(md.get("links", []))
     raw_vars = _section(data, "env").get("vars", {})
     cfg.env.vars = (
-        {str(k): str(v) for k, v in raw_vars.items()} if isinstance(raw_vars, dict) else {}
+        {str(k): str(v) for k, v in cast("dict[str, object]", raw_vars).items()}
+        if isinstance(raw_vars, dict)
+        else {}
     )
     p = _section(data, "pre_post")
     cfg.pre_post.pre_command = str(p.get("pre_command", ""))
@@ -2005,9 +2017,7 @@ def load_preferences() -> Preferences:
     """Load program preferences (all defaults when the file is missing)."""
     out = Preferences()
     data = _read_toml(xdg.preferences_file())
-    ui = data.get("ui", {}) if isinstance(data, dict) else {}
-    if not isinstance(ui, dict):
-        return out
+    ui = _section(data, "ui")
     out.show_preview = _as_bool(ui.get("show_preview", False), False)
     out.library_backdrop = _as_bool(ui.get("library_backdrop", False), False)
     out.background_preview = _as_bool(ui.get("background_preview", False), False)
@@ -2092,7 +2102,7 @@ def clean_backdrop_visibility(value: object) -> int:
         return 30
 
 
-def _load_graphics_prefs(ui: dict, out: Preferences) -> None:
+def _load_graphics_prefs(ui: dict[str, Any], out: Preferences) -> None:
     """Defaults, source picker and the one-way directory migration."""
     out.dxvk_default = str(ui.get("dxvk_default", "") or "").strip()
     out.vkd3d_default = str(ui.get("vkd3d_default", "") or "").strip()
@@ -2195,13 +2205,14 @@ def external_dirs(kind: str) -> list[str]:
     if kind not in ("dxvk", "vkd3d"):
         return []
     try:
-        data = json.loads(_external_file().read_text(encoding="utf-8"))
+        data: Any = json.loads(_external_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    raw = data.get(kind) if isinstance(data, dict) else None
+    data_map = cast("dict[str, object]", data) if isinstance(data, dict) else None
+    raw = data_map.get(kind) if data_map is not None else None
     if not isinstance(raw, list):
         return []
-    return [str(item).strip() for item in raw if str(item).strip()]
+    return [str(item).strip() for item in cast("list[object]", raw) if str(item).strip()]
 
 
 def _write_external(data: dict[str, list[str]]) -> None:
@@ -2333,7 +2344,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "sort_descending": bool(prefs.sort_descending),
             "tray_quick_launch": bool(prefs.tray_quick_launch),
             "tray_quick_count": _clamp_quick_count(prefs.tray_quick_count),
-            "language": prefs.language if isinstance(prefs.language, str) else "system",
+            "language": prefs.language,
             "main_window_size": _clean_window_size(prefs.main_window_size),
             "main_window_maximized": bool(prefs.main_window_maximized),
             "prefix_base": str(prefs.prefix_base or "").strip(),
@@ -2384,18 +2395,21 @@ def load_effective(appid: str) -> GameConfig:
         return cfg
 
 
-def _load_ludusavi(raw: dict, extra: dict) -> LudusaviConfig:
+def _load_ludusavi(raw: object, extra: dict[str, dict[str, object]]) -> LudusaviConfig:
     """Load ludusavi section (current keys only; unknown kept in extra[])."""
     out = LudusaviConfig()
     if not isinstance(raw, dict):
         return out
+    raw = cast("dict[str, Any]", raw)
     out.enable = _as_bool(raw.get("enable", False), False)
     out.restore = _as_bool(raw.get("restore", True), True)
     out.backup = _as_bool(raw.get("backup", True), True)
     out.use_gui = _as_bool(raw.get("use_gui", True), True)
     out.name_override = str(raw.get("name_override", ""))
 
-    rest = {k: v for k, v in raw.items() if k not in _section_known_keys("ludusavi")}
+    rest: dict[str, object] = {
+        str(k): v for k, v in raw.items() if k not in _section_known_keys("ludusavi")
+    }
     if rest:
         extra.setdefault("ludusavi", {}).update(rest)
     return out
@@ -2583,7 +2597,8 @@ def import_tksteamlaunch() -> tuple[list[str], list[str]]:
         wanted += [p for p in sorted(games.glob("*.toml")) if p.is_file()]
     if not wanted:
         raise ValueError("no TKSteamLaunch configs found")
-    imported, skipped = [], []
+    imported: list[str] = []
+    skipped: list[str] = []
     for path in wanted:
         rel = path.relative_to(src)
         dest = xdg.app_config_dir() / rel
@@ -2825,7 +2840,7 @@ def export_configs(
     return dest
 
 
-def _add_configs(tar, selected: set[str] | None = None) -> None:
+def _add_configs(tar: tarfile.TarFile, selected: set[str] | None = None) -> None:
     """Add defaults, preferences, category/tag stores and games."""
     for path, arcname in (
         (xdg.defaults_file(), "defaults.toml"),
@@ -2842,7 +2857,7 @@ def _add_configs(tar, selected: set[str] | None = None) -> None:
                 tar.add(path, arcname=f"games/{path.name}")
 
 
-def _add_artwork(tar, selected: set[str] | None = None) -> None:
+def _add_artwork(tar: tarfile.TarFile, selected: set[str] | None = None) -> None:
     """Add the selected (or every) configured game's art under cache/."""
     from . import artwork as artmod
 
@@ -2880,7 +2895,7 @@ def _cache_member_name(name: str) -> str:
 _IMPORT_GLOBAL_FILES = ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml")
 
 
-def _import_config_member(member) -> bool:
+def _import_config_member(member: tarfile.TarInfo) -> bool:
     """Whether a tar member is one of the config files an import restores."""
     if not member.isfile():
         return False
@@ -2890,7 +2905,7 @@ def _import_config_member(member) -> bool:
     return name.startswith("games/") and name.endswith(".toml") and "/" not in name[len("games/") :]
 
 
-def _keep_global_stores(members, base: Path) -> None:
+def _keep_global_stores(members: Iterable[tarfile.TarInfo], base: Path) -> None:
     """Back up the local global stores an import is about to replace."""
     for member in members:
         if not member.isfile() or member.name not in _IMPORT_GLOBAL_FILES:
@@ -2918,8 +2933,8 @@ def import_configs(src: str | Path) -> list[str]:
     except (tarfile.TarError, OSError) as e:
         raise ValueError(f"invalid archive: {e}") from e
     with tar:
-        members = []
-        cache_members = []
+        members: list[tarfile.TarInfo] = []
+        cache_members: list[tarfile.TarInfo] = []
         for member in tar.getmembers():
             name = member.name
             cached = _cache_member_name(name)

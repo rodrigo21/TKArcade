@@ -11,6 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from .model import GameListModel
 
 import logging
@@ -82,7 +84,7 @@ def dmodes_worker(host: GameListModel, provider: str, output: str) -> None:
 
 
 def dep_draft(
-    host: GameListModel, appid: str, values: dict[str, object] | None
+    host: GameListModel, appid: str, values: Mapping[str, object] | None
 ) -> cfgmod.GameConfig | None:
     """Config for the dialog (unsaved) state, or None on any failure."""
     try:
@@ -139,7 +141,7 @@ def dep_steam_entry(host: GameListModel, appid: str, check_steam: bool) -> dict[
 
 
 def dependency_status(
-    host: GameListModel, appid: str, values: dict[str, object] | None, check_steam: bool = False
+    host: GameListModel, appid: str, values: Mapping[str, object] | None, check_steam: bool = False
 ) -> list[dict[str, object]]:
     """Widgets Dependency Status lines for the dialog (unsaved) state.
 

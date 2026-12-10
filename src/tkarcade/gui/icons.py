@@ -1,3 +1,4 @@
+# pyright: strict
 """Bundled application icons for the GUI (QtGui only, never QtWidgets).
 
 Same two styles the packaged icons ship (normal + monochrome tray

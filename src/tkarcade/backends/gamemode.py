@@ -1,3 +1,4 @@
+# pyright: strict
 """gamemode (Feral) + CachyOS game-performance prefix builders."""
 
 from __future__ import annotations

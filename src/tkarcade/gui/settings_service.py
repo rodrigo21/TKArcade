@@ -1,3 +1,5 @@
+# pyright: strict
+# pyright: reportPrivateUsage=false
 """Global profiles and preference persistence for the GUI.
 
 Split from model.py: the GameListModel slots delegate here with the
@@ -11,7 +13,9 @@ import threading
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
+
+    from .model import GameListModel
 
 from .. import config as cfgmod
 from .. import steam as steammod
@@ -19,7 +23,7 @@ from .. import steam as steammod
 log = logging.getLogger("tkarcade.kirigami")
 
 
-def global_profiles(host) -> list:
+def global_profiles(host: GameListModel) -> list[str]:
     """Profile names for the selector: Default first."""
     try:
         names = cfgmod.list_global_profiles()
@@ -29,7 +33,7 @@ def global_profiles(host) -> list:
     return ["Default"] + names
 
 
-def load_profile_editor(host, name: str) -> dict:
+def load_profile_editor(host: GameListModel, name: str) -> dict[str, object]:
     """Form fields for a global profile (Default is defaults.toml)."""
     name = str(name or "").strip()
     if not name or name.casefold() == "default":
@@ -50,7 +54,9 @@ def load_profile_editor(host, name: str) -> dict:
     return host._game_to_map(cfg, "")
 
 
-def save_profile_editor(host, name, values) -> bool:
+def save_profile_editor(
+    host: GameListModel, name: str, values: Mapping[str, object] | None
+) -> bool:
     """Persist a global profile, or the Default template."""
     name = str(name or "").strip()
     if not name or name.casefold() == "default":
@@ -65,7 +71,7 @@ def save_profile_editor(host, name, values) -> bool:
     return True
 
 
-def global_profile_exists(host, name: str) -> bool:
+def global_profile_exists(host: GameListModel, name: str) -> bool:
     try:
         wanted = str(name or "").strip()
         return wanted != "" and wanted in cfgmod.list_global_profiles()
@@ -73,7 +79,7 @@ def global_profile_exists(host, name: str) -> bool:
         return False
 
 
-def game_profile(host, appid: str) -> str:
+def game_profile(host: GameListModel, appid: str) -> str:
     """The profile last applied to a game (provenance marker)."""
     try:
         return cfgmod.load(appid).general.profile
@@ -81,7 +87,7 @@ def game_profile(host, appid: str) -> str:
         return ""
 
 
-def profile_diff(host, appid: str, profile: str) -> list:
+def profile_diff(host: GameListModel, appid: str, profile: str) -> list[dict[str, object]]:
     """Shareable fields with the game and profile values."""
     try:
         cfg = cfgmod.load(appid)
@@ -100,14 +106,16 @@ def profile_diff(host, appid: str, profile: str) -> list:
         return []
 
 
-def profile_group_fields(host, groups) -> list:
+def profile_group_fields(host: GameListModel, groups: Iterable[str]) -> list[str]:
     try:
         return cfgmod.profile_group_fields(groups)
     except Exception:
         return []
 
 
-def apply_profile_to_games(host, appids, profile, keys) -> str:
+def apply_profile_to_games(
+    host: GameListModel, appids: Iterable[str] | None, profile: str, keys: Iterable[str] | None
+) -> str:
     """Copy the chosen fields from a profile into the given games."""
     name = str(profile or "").strip() or "Default"
     try:
@@ -119,7 +127,7 @@ def apply_profile_to_games(host, appids, profile, keys) -> str:
     except Exception as e:
         log.warning("applyProfileToGames(%s) failed: %s", name, e)
         return "Could Not Read the Profile."
-    loaded = []
+    loaded: list[cfgmod.GameConfig] = []
     for appid in [str(a) for a in appids or []]:
         try:
             cfg = cfgmod.load(appid)
@@ -141,11 +149,11 @@ def apply_profile_to_games(host, appids, profile, keys) -> str:
     return f"Applied Profile '{name}' to {len(loaded)} Game(s)."
 
 
-def rename_global_profile(host, old: str, new: str) -> bool:
+def rename_global_profile(host: GameListModel, old: str, new: str) -> bool:
     return cfgmod.rename_global_profile(old, new) == ""
 
 
-def delete_global_profile(host, name: str) -> bool:
+def delete_global_profile(host: GameListModel, name: str) -> bool:
     name = str(name or "").strip()
     if not name or name.casefold() == "default":
         return False
@@ -158,7 +166,7 @@ def delete_global_profile(host, name: str) -> bool:
 
 
 def import_library_profile(
-    host, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+    host: GameListModel, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
 ) -> str:
     """Import with a global profile applied to the new games."""
     report, _created = host._library_import_report(
@@ -169,7 +177,7 @@ def import_library_profile(
 
 
 def start_library_import_profile(
-    host, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
+    host: GameListModel, source: str, keys: Iterable[str], profile: str, groups: Iterable[str]
 ) -> None:
     """Import with a profile on a worker; finished via the signal."""
     source = str(source or "")
@@ -183,7 +191,7 @@ def start_library_import_profile(
     ).start()
 
 
-def import_profile(profile: str):
+def import_profile(profile: str) -> tuple[cfgmod.GameConfig | None, str]:
     """(config, name) for the import profile; Default means no overlay."""
     name = str(profile or "").strip()
     if not name or name.casefold() == "default":
@@ -195,7 +203,7 @@ def import_profile(profile: str):
         return None, ""
 
 
-def load_prefs(host) -> dict:
+def load_prefs(host: GameListModel) -> dict[str, object]:
     """App preferences for the QML form."""
     try:
         prefs = cfgmod.load_preferences()
@@ -237,7 +245,7 @@ def load_prefs(host) -> dict:
     }
 
 
-def save_library_view(host, view: str, list_art: str, columns: int) -> bool:
+def save_library_view(host: GameListModel, view: str, list_art: str, columns: int) -> bool:
     """Persist the library view state as it changes (not a dialog)."""
     try:
         prefs = cfgmod.load_preferences()
@@ -251,14 +259,15 @@ def save_library_view(host, view: str, list_art: str, columns: int) -> bool:
         return False
 
 
-def save_prefs(host, values) -> bool:
+def save_prefs(host: GameListModel, values: Mapping[str, object] | None) -> bool:
     """Persist app preferences from the QML form."""
     try:
         prefs = cfgmod.load_preferences()
     except Exception:
         return False
     try:
-        get = values.get if hasattr(values, "get") else lambda k, d=None: d
+        source: Mapping[str, object] = values or {}
+        get = source.get
         prefs.show_preview = bool(get("showPreview", prefs.show_preview))
         prefs.library_backdrop = bool(get("libraryBackdrop", prefs.library_backdrop))
         prefs.background_preview = bool(get("backgroundPreview", prefs.background_preview))
@@ -316,7 +325,7 @@ def save_prefs(host, values) -> bool:
     return True
 
 
-def drawer_mode(host) -> str:
+def drawer_mode(host: GameListModel) -> str:
     """Persisted Kirigami drawer mode (overlay|collapsible)."""
     try:
         return cfgmod.load_preferences().drawer_mode
@@ -324,7 +333,7 @@ def drawer_mode(host) -> str:
         return "collapsible"
 
 
-def save_drawer_mode(host, mode: str) -> None:
+def save_drawer_mode(host: GameListModel, mode: str) -> None:
     """Persist the drawer mode (best effort, never raises)."""
     try:
         prefs = cfgmod.load_preferences()
@@ -337,7 +346,7 @@ def save_drawer_mode(host, mode: str) -> None:
         log.warning("saveDrawerMode failed: %s", e)
 
 
-def drawer_collapsed(host) -> bool:
+def drawer_collapsed(host: GameListModel) -> bool:
     """Persisted collapsible-drawer state (open by default is False)."""
     try:
         return bool(cfgmod.load_preferences().drawer_collapsed)
@@ -345,7 +354,7 @@ def drawer_collapsed(host) -> bool:
         return True
 
 
-def save_drawer_collapsed(host, collapsed: bool) -> None:
+def save_drawer_collapsed(host: GameListModel, collapsed: bool) -> None:
     """Persist the collapsible-drawer state (best effort)."""
     try:
         prefs = cfgmod.load_preferences()
@@ -358,7 +367,7 @@ def save_drawer_collapsed(host, collapsed: bool) -> None:
         log.warning("saveDrawerCollapsed failed: %s", e)
 
 
-def drawer_width(host) -> int:
+def drawer_width(host: GameListModel) -> int:
     """Persisted sidebar width in grid units (0 = the built-in default)."""
     try:
         return cfgmod.clamp_drawer_width(cfgmod.load_preferences().drawer_width)
@@ -366,7 +375,7 @@ def drawer_width(host) -> int:
         return 0
 
 
-def save_drawer_width(host, units: int) -> None:
+def save_drawer_width(host: GameListModel, units: int) -> None:
     """Persist a dragged sidebar width (best effort)."""
     try:
         prefs = cfgmod.load_preferences()

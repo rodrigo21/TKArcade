@@ -1,3 +1,4 @@
+# pyright: strict
 """linux-rt-upscaler (real-time SRCNN upscaler) wrapper."""
 
 from __future__ import annotations

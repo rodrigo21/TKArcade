@@ -1,3 +1,4 @@
+# pyright: strict
 """Game artwork: official Steam assets first, then SteamGridDB, then IGDB.
 
 Official art comes from Steam's public CDN and needs no key at all: the

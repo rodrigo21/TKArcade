@@ -116,8 +116,8 @@ ignore = ["SIM105"]
 max-complexity = 9
 
 [tool.pyright]
-# Basic-mode gate over every module; strict per file via
-# `# pyright: strict` directives, widened module by module.
+# Strict-mode gate over every included module; each file carries a
+# `# pyright: strict` directive.
 include = [
   "src/tkarcade/__init__.py",
   "src/tkarcade/artwork.py",

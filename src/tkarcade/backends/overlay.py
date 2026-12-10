@@ -1,3 +1,4 @@
+# pyright: strict
 """gamescope / mangohud prefix builders."""
 
 from __future__ import annotations

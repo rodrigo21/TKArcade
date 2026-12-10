@@ -1,3 +1,4 @@
+# pyright: strict
 """TKArcade - Steam and local game launch wrapper (GPLv3)."""
 
 from __future__ import annotations

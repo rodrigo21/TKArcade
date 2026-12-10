@@ -1,3 +1,4 @@
+# pyright: strict
 """Per-game audio output with restore on exit (stdlib only).
 
 Routes new audio streams to a chosen sink for the session: the default

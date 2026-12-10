@@ -1,3 +1,4 @@
+# pyright: strict
 """Per-game network isolation through unprivileged namespaces (stdlib only).
 
 `unshare -Urn` gives the game a user namespace (so no root is needed) and
