@@ -40,6 +40,8 @@ Kirigami.OverlaySheet {
     // Art URLs resolved in refresh(): slot calls in bindings are
     // not reactive, so visibility/sources bind to these instead.
     property string bannerUrl: ""
+    readonly property bool viewerOpen: viewer.opened
+    property string viewerKind: ""
     property string coverUrl: ""
     property string backgroundUrl: ""
 
@@ -51,6 +53,7 @@ Kirigami.OverlaySheet {
     height: parent !== null ? parent.height - Kirigami.Units.smallSpacing * 2 : implicitHeight
 
     onGameIdChanged: sheet.refresh()
+    onClosed: if (page) page.restoreListFocus()
     onOpened: {
         sheet.refresh()
         // The content grows during refresh (rows, sections), after
@@ -219,8 +222,28 @@ Kirigami.OverlaySheet {
     }
 
     function openArtwork(kind) {
+        viewerKind = kind
         viewerImage.source = gameModel.artworkPreview(gameId, kind, "")
         viewer.open()
+    }
+
+    function cycleArtwork(dir) {
+        var kinds = []
+        if (bannerUrl !== "") {
+            kinds.push("banner")
+        }
+        if (coverUrl !== "") {
+            kinds.push("cover")
+        }
+        if (showBackground && backgroundUrl !== "") {
+            kinds.push("background")
+        }
+        if (kinds.length === 0) {
+            return
+        }
+        var idx = kinds.indexOf(viewerKind)
+        var next = kinds[((idx < 0 ? 0 : idx) + dir + kinds.length) % kinds.length]
+        openArtwork(next)
     }
 
     // One label/value row for the Details and Play sections.
@@ -239,11 +262,19 @@ Kirigami.OverlaySheet {
 
             readonly property bool actionable: modelData.length > 2 && modelData[2] !== ""
 
+            function runRowAction() {
+                if (modelData[2] === "path") {
+                    gameModel.openPath(modelData[3])
+                } else if (modelData[2] === "protondb") {
+                    gameModel.openProtonDB(sheet.gameId, "")
+                }
+            }
+
             Rectangle {
                 anchors.fill: parent
                 radius: Kirigami.Units.smallSpacing
                 color: Kirigami.Theme.highlightColor
-                opacity: actionable && rowHover.hovered ? 0.12 : 0
+                opacity: actionable && (rowHover.hovered || rowMouse.activeFocus) ? 0.12 : 0
             }
             HoverHandler {
                 id: rowHover
@@ -274,16 +305,15 @@ Kirigami.OverlaySheet {
                 }
             }
             MouseArea {
+                id: rowMouse
                 anchors.fill: parent
                 enabled: actionable
+                activeFocusOnTab: actionable
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if (modelData[2] === "path") {
-                        gameModel.openPath(modelData[3])
-                    } else if (modelData[2] === "protondb") {
-                        gameModel.openProtonDB(sheet.gameId, "")
-                    }
-                }
+                onClicked: runRowAction()
+                Keys.onReturnPressed: runRowAction()
+                Keys.onEnterPressed: runRowAction()
+                Keys.onSpacePressed: runRowAction()
             }
         }
     }
@@ -352,8 +382,12 @@ Kirigami.OverlaySheet {
                 }
                 MouseArea {
                     anchors.fill: parent
+                    activeFocusOnTab: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: sheet.openArtwork("banner")
+                    Keys.onReturnPressed: sheet.openArtwork("banner")
+                    Keys.onEnterPressed: sheet.openArtwork("banner")
+                    Keys.onSpacePressed: sheet.openArtwork("banner")
                 }
             }
 
@@ -385,8 +419,12 @@ Kirigami.OverlaySheet {
                 }
                 MouseArea {
                     anchors.fill: parent
+                    activeFocusOnTab: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: sheet.openArtwork("cover")
+                    Keys.onReturnPressed: sheet.openArtwork("cover")
+                    Keys.onEnterPressed: sheet.openArtwork("cover")
+                    Keys.onSpacePressed: sheet.openArtwork("cover")
                 }
             }
 
@@ -418,8 +456,12 @@ Kirigami.OverlaySheet {
                 }
                 MouseArea {
                     anchors.fill: parent
+                    activeFocusOnTab: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: sheet.openArtwork("background")
+                    Keys.onReturnPressed: sheet.openArtwork("background")
+                    Keys.onEnterPressed: sheet.openArtwork("background")
+                    Keys.onSpacePressed: sheet.openArtwork("background")
                 }
             }
         }
@@ -481,7 +523,7 @@ Kirigami.OverlaySheet {
                         anchors.fill: parent
                         radius: Kirigami.Units.smallSpacing
                         color: Kirigami.Theme.highlightColor
-                        opacity: tagsMouse.containsMouse ? 0.12 : 0
+                        opacity: tagsMouse.containsMouse || tagsMouse.activeFocus ? 0.12 : 0
                     }
                     RowLayout {
                         id: tagsRow
@@ -509,8 +551,12 @@ Kirigami.OverlaySheet {
                         id: tagsMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        activeFocusOnTab: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: if (sheet.page) sheet.page.openPanelTags()
+                        Keys.onReturnPressed: if (sheet.page) sheet.page.openPanelTags()
+                        Keys.onEnterPressed: if (sheet.page) sheet.page.openPanelTags()
+                        Keys.onSpacePressed: if (sheet.page) sheet.page.openPanelTags()
                     }
                 }
                 Item {
@@ -523,7 +569,7 @@ Kirigami.OverlaySheet {
                         anchors.fill: parent
                         radius: Kirigami.Units.smallSpacing
                         color: Kirigami.Theme.highlightColor
-                        opacity: categoriesMouse.containsMouse ? 0.12 : 0
+                        opacity: categoriesMouse.containsMouse || categoriesMouse.activeFocus ? 0.12 : 0
                     }
                     RowLayout {
                         id: categoriesRow
@@ -551,8 +597,12 @@ Kirigami.OverlaySheet {
                         id: categoriesMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        activeFocusOnTab: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: if (sheet.page) sheet.page.openPanelCategories()
+                        Keys.onReturnPressed: if (sheet.page) sheet.page.openPanelCategories()
+                        Keys.onEnterPressed: if (sheet.page) sheet.page.openPanelCategories()
+                        Keys.onSpacePressed: if (sheet.page) sheet.page.openPanelCategories()
                     }
                 }
 
@@ -635,6 +685,19 @@ Kirigami.OverlaySheet {
             Controls.Overlay.overlay ? Controls.Overlay.overlay.width * 0.9 : viewerImage.implicitWidth + padding * 2)
         implicitHeight: Math.min(viewerImage.implicitHeight + padding * 2,
             Controls.Overlay.overlay ? Controls.Overlay.overlay.height * 0.85 : viewerImage.implicitHeight + padding * 2)
+
+        Shortcut {
+            sequence: "Left"
+            context: Qt.WindowShortcut
+            enabled: viewer.opened
+            onActivated: sheet.cycleArtwork(-1)
+        }
+        Shortcut {
+            sequence: "Right"
+            context: Qt.WindowShortcut
+            enabled: viewer.opened
+            onActivated: sheet.cycleArtwork(1)
+        }
 
         Image {
             id: viewerImage

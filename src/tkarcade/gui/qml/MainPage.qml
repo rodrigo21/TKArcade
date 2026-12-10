@@ -26,6 +26,14 @@ Kirigami.Page {
         } else if (event.matches(StandardKey.SelectAll)) {
             event.accepted = true
             gamesPage.selectAllGames()
+        } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
+            event.accepted = true
+            if (gamesPage.primarySelected !== "") {
+                gamesPage.openGameSettings(gamesPage.primarySelected)
+            }
+        } else if (event.key === Qt.Key_R && (event.modifiers & Qt.ControlModifier)) {
+            event.accepted = true
+            gameModel.reload()
         }
     }
     title: qsTr("Games")
@@ -131,8 +139,15 @@ Kirigami.Page {
                     text = ""
                 } else {
                     focus = false
+                    gameTable.forceActiveFocus()
                 }
                 event.accepted = true
+            }
+            Keys.onReturnPressed: {
+                gameTable.forceActiveFocus()
+            }
+            Keys.onDownPressed: {
+                gameTable.forceActiveFocus()
             }
         }
         Controls.ToolButton {
@@ -547,6 +562,24 @@ Kirigami.Page {
         return "view-list-details"
     }
 
+    // With the panel open (modal), Up/Down walk the games and the
+    // sheet follows the selection; the table never sees the keys.
+    Shortcut {
+        objectName: "infoPanelPrev"
+        sequence: "Up"
+        context: Qt.ApplicationShortcut
+        enabled: infoSheetLoader.item !== null && infoSheetLoader.item.opened
+            && !infoSheetLoader.item.viewerOpen
+        onActivated: gamesPage.moveInfoPanelSelection(-1)
+    }
+    Shortcut {
+        objectName: "infoPanelNext"
+        sequence: "Down"
+        context: Qt.ApplicationShortcut
+        enabled: infoSheetLoader.item !== null && infoSheetLoader.item.opened
+            && !infoSheetLoader.item.viewerOpen
+        onActivated: gamesPage.moveInfoPanelSelection(1)
+    }
     Shortcut {
         objectName: "infoPanelEscape"
         sequence: "Esc"
@@ -555,6 +588,7 @@ Kirigami.Page {
         // The sheet template's CloseOnEscape does not reach a
         // Loader-hosted sheet, so the page takes Escape itself.
         enabled: infoSheetLoader.item !== null && infoSheetLoader.item.opened
+            && !infoSheetLoader.item.viewerOpen
         onActivated: infoSheetLoader.item.close()
     }
     Shortcut {
@@ -842,6 +876,23 @@ Kirigami.Page {
         gameModel.play(selectedIds[0])
     }
 
+    // Enter key path: launching asks first (mouse double-click and
+    // the Play button stay instant).
+    property string playConfirmGid: ""
+
+    function playSelectedConfirmed() {
+        if (selectedIds.length === 0) {
+            gamesPage.notify(qsTr("Select a Game First."))
+            return
+        }
+        if (primaryRunning) {
+            gamesPage.notify(qsTr("Already Running: %1").arg(primaryRunningName))
+            return
+        }
+        playConfirmGid = selectedIds[0]
+        gamesPage.openDialog(playConfirmDialog)
+    }
+
     // Game whose info panel is open; the panel's Tags/Categories
     // rows assign against it (single-game bulk-picker scope).
     property string infoPanelGid: ""
@@ -860,6 +911,25 @@ Kirigami.Page {
 
     function refreshInfoPanel() {
         if (infoSheetLoader.item) {
+            infoSheetLoader.item.refresh()
+        }
+    }
+
+    // Closing the panel (Esc, X, footer actions, toggle) must hand
+    // keyboard focus back to the library view, or arrows die there.
+    function restoreListFocus() {
+        if (viewMode === "cards") {
+            cardGrid.forceActiveFocus()
+        } else {
+            gameTable.forceActiveFocus()
+        }
+    }
+
+    function moveInfoPanelSelection(delta) {
+        moveTableSelection(delta)
+        infoPanelGid = primarySelected
+        if (infoSheetLoader.item) {
+            infoSheetLoader.item.gameId = infoPanelGid
             infoSheetLoader.item.refresh()
         }
     }
@@ -2907,7 +2977,27 @@ Kirigami.Page {
             // The Keys type has no home/end/page signals, so these arrive
             // through the generic handler.
             Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Home) {
+                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                        && gamesPage.primarySelected !== "") {
+                    event.accepted = true
+                    if (event.modifiers & Qt.ControlModifier) {
+                        gamesPage.openGameSettings(gamesPage.primarySelected)
+                    } else if (event.modifiers & Qt.ShiftModifier) {
+                        gamesPage.openInfoPanel(gamesPage.primarySelected)
+                    } else {
+                        gamesPage.playSelectedConfirmed()
+                    }
+                } else if (event.key === Qt.Key_Space && gamesPage.primarySelected !== "") {
+                    event.accepted = true
+                    gamesPage.openInfoPanel(gamesPage.primarySelected)
+                } else if (event.key === Qt.Key_Delete && gamesPage.selectedIds.length > 0) {
+                    event.accepted = true
+                    gamesPage.openRemoveDialog()
+                } else if (event.key === Qt.Key_F2 && gamesPage.primarySelected !== ""
+                           && !gameModel.contextActions(gamesPage.primarySelected).is_steam) {
+                    event.accepted = true
+                    gamesPage.openIdRename(gamesPage.primarySelected)
+                } else if (event.key === Qt.Key_Home) {
                     event.accepted = true
                     gamesPage.tableSelectAndReveal(0)
                 } else if (event.key === Qt.Key_End) {
@@ -3123,8 +3213,45 @@ Kirigami.Page {
         anchors.fill: parent
         visible: gamesPage.viewMode === "cards"
         clip: true
+        // Keyboard parity with the table: arrows move the shared
+        // selection (the grid's own currentIndex stays unused),
+        // Enter/Space open the info panel like a name-cell click.
+        Keys.onPressed: (event) => {
+            var delta = 0
+            if (event.key === Qt.Key_Right) {
+                delta = 1
+            } else if (event.key === Qt.Key_Left) {
+                delta = -1
+            } else if (event.key === Qt.Key_Down) {
+                delta = gamesPage.cardColumns
+            } else if (event.key === Qt.Key_Up) {
+                delta = -gamesPage.cardColumns
+            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                        && gamesPage.primarySelected !== "") {
+                event.accepted = true
+                if (event.modifiers & Qt.ControlModifier) {
+                    gamesPage.openGameSettings(gamesPage.primarySelected)
+                } else if (event.modifiers & Qt.ShiftModifier) {
+                    gamesPage.openInfoPanel(gamesPage.primarySelected)
+                } else {
+                    gamesPage.playSelectedConfirmed()
+                }
+                return
+            } else if (event.key === Qt.Key_Space && gamesPage.primarySelected !== "") {
+                event.accepted = true
+                gamesPage.openInfoPanel(gamesPage.primarySelected)
+                return
+            }
+            if (delta !== 0) {
+                event.accepted = true
+                gamesPage.moveTableSelection(delta)
+            }
+        }
         model: gameFilter
         flow: GridView.LeftToRight
+        // We own the arrow keys (Keys.onPressed above); the grid's
+        // built-in navigation would fight over the selection.
+        keyNavigationEnabled: false
         leftMargin: Kirigami.Units.largeSpacing
         topMargin: Kirigami.Units.largeSpacing
         bottomMargin: Kirigami.Units.largeSpacing
@@ -3277,6 +3404,19 @@ Kirigami.Page {
 
     function settingsOpen() {
         return gameSettings.visible
+    }
+
+    ConfirmDialog {
+        id: playConfirmDialog
+        objectName: "playConfirmDialog"
+        title: qsTr("Play Game")
+        question: qsTr("Play %1 Now?").arg(
+            gameModel.gameNames([gamesPage.playConfirmGid])[0] ?? gamesPage.playConfirmGid)
+        acceptText: qsTr("Play")
+        onAccepted: {
+            playConfirmDialog.close()
+            gameModel.play(gamesPage.playConfirmGid)
+        }
     }
 
     ConfirmDialog {

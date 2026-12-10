@@ -2835,6 +2835,9 @@ def test_library_shortcuts(qgui_app, xdg_env):
     QTest.keyClick(win, Qt.Key.Key_Escape)
     qgui_app.processEvents()
     assert win.property("activeFocusItem") is not search_field
+    # Focus lands back on the table: arrows navigate again.
+    focus = win.property("activeFocusItem")
+    assert focus is not None and focus.objectName() == "gameTable"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -4318,6 +4321,247 @@ def test_prefs_proton_manager(qgui_app, xdg_env, fake_bin, monkeypatch):
     _click(mwin, "dialogCancel")
     assert _wait_for(lambda: mwin.property("visible") is False), "manager stayed open"
     real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_info_panel_keyboard(qgui_app, xdg_env):
+    """Panel keys: Down walks games, viewer arrows cycle art, Esc layers."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtGui import QImage
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import artwork as artmod
+    from tkarcade import config as C
+
+    prefs = C.Preferences()
+    prefs.info_panel = True
+    prefs.background_preview = True
+    C.save_preferences(prefs)
+    for i, name in enumerate(("Alpha", "Beta", "Gamma")):
+        cfg = C.GameConfig()
+        cfg.general.appid = f"local-g{i}"
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    for kind in ("banner", "cover", "background"):
+        path = artmod.grid_path("local-g0", kind)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pic = QImage(460, 215, QImage.Format.Format_ARGB32)
+        pic.fill(0xFF336699)
+        assert pic.save(str(path))
+
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    table = win.findChild(QQuickItem, "gameTable")
+    cell = _table_delegate(table, proxy, 0, 1)
+    assert cell is not None
+    _click_item(cell)
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is not None
+    assert _wait_for(lambda: bool(sheet.property("opened")))
+    assert sheet.property("gameId") == "local-g0"
+
+    # Down walks to the next game and the panel follows.
+    QTest.keyClick(win, Qt.Key.Key_Down)
+    assert _wait_for(lambda: sheet.property("gameId") == "local-g1")
+    assert _page_selected_ids(page) == ["local-g1"]
+
+    # Open the viewer on the cover thumb (now game 1: no art there,
+    # so go back to game 0 first through its thumb exists only there).
+    QTest.keyClick(win, Qt.Key.Key_Up)
+    assert _wait_for(lambda: sheet.property("gameId") == "local-g0")
+    cover = sheet.findChild(QQuickItem, "gameInfoCover")
+    assert cover is not None
+    from kirigami_qml_helpers import _click_item as _ci
+
+    _ci(cover)
+    viewer = win.findChild(QObject, "gameInfoViewer")
+    assert viewer is not None
+    assert _wait_for(lambda: bool(viewer.property("opened"))), "viewer did not open"
+    vimg = viewer.findChild(QQuickItem, "gameInfoViewerImage")
+    src_cover = vimg.property("source").toString()
+    assert "local-g0.png" in src_cover
+    # Right cycles to the next art (background), Left back to cover.
+    QTest.keyClick(win, Qt.Key.Key_Right)
+    assert _wait_for(lambda: "background" in vimg.property("source").toString())
+    QTest.keyClick(win, Qt.Key.Key_Left)
+    assert _wait_for(
+        lambda: str(artmod.grid_path("local-g0", "cover")) in vimg.property("source").toString()
+    )
+    # Escape closes only the viewer; the panel stays open.
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    assert _wait_for(lambda: not viewer.property("opened")), "viewer did not close on Escape"
+    assert sheet.property("opened") is True
+    QTest.qWait(300)
+    # Escape again closes the panel and hands focus to the table.
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    assert _wait_for(lambda: not sheet.property("opened")), "panel did not close on Escape"
+    focus = win.property("activeFocusItem")
+    assert focus is not None and focus.objectName() == "gameTable"
+    # Arrows navigate the list again.
+    QTest.keyClick(win, Qt.Key.Key_Down)
+    QTest.qWait(120)
+    assert _page_selected_ids(page) == ["local-g1"]
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_cards_keyboard_navigation(qgui_app, xdg_env):
+    """Cards: arrows move the selection, Return opens the info panel."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    prefs = C.Preferences()
+    prefs.info_panel = True
+    C.save_preferences(prefs)
+    for i in range(8):
+        cfg = C.GameConfig()
+        cfg.general.appid = f"local-c{i}"
+        cfg.general.name = f"Card {i}"
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.setProperty("viewMode", "cards")
+    qgui_app.processEvents()
+    layout = win.findChild(QQuickItem, "cardLayout")
+    _settle_cards(qgui_app, layout)
+    first = next(c for c in _delegate_rows(layout) if c.property("gameId") == "local-c0")
+    _click_item(first)
+    assert _page_selected_ids(page) == ["local-c0"]
+    # The grid owns the keys once a card click handed it focus.
+    from PySide6.QtCore import QMetaObject
+
+    assert QMetaObject.invokeMethod(page, "restoreListFocus")
+    QTest.keyClick(win, Qt.Key.Key_Right)
+    assert _wait_for(lambda: _page_selected_ids(page) == ["local-c1"])
+    cols = int(page.property("cardColumns"))
+    QTest.keyClick(win, Qt.Key.Key_Down)
+    QTest.qWait(300)
+    _tbl = win.findChild(QQuickItem, "gameTable")
+    assert _wait_for(lambda: _page_selected_ids(page) == [f"local-c{1 + cols}"])
+    QTest.keyClick(win, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is not None
+    assert _wait_for(lambda: bool(sheet.property("opened"))), "Return did not open the panel"
+    assert sheet.property("gameId") == f"local-c{1 + cols}"
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_library_enter_shortcuts(qgui_app, xdg_env, monkeypatch):
+    """Enter asks before playing; Ctrl+Enter edits; Shift+Enter panels."""
+    from PySide6.QtCore import QObject, Qt, QUrl
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickItem, QQuickWindow
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.kirigami_app import qml_url
+    from tkarcade.gui.model import GameListModel
+
+    prefs = C.Preferences()
+    prefs.info_panel = True
+    C.save_preferences(prefs)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-alpha"
+    cfg.general.name = "Alpha"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
+    model = GameListModel(engine)
+    engine.rootContext().setContextProperty("gameModel", model)
+    game_filter = GameFilterModel(engine)
+    game_filter.setSourceModel(model)
+    engine.rootContext().setContextProperty("gameFilter", game_filter)
+    engine.rootContext().setContextProperty("TKARCADE_DEBUG_CLICKS", "")
+    engine.rootContext().setContextProperty("TKARCADE_DEBUG_GEOMETRY", "")
+    engine.load(QUrl(qml_url()))
+    assert len(engine.rootObjects()) == 1
+    played = []
+    monkeypatch.setattr(model, "play", lambda gid: played.append(gid) or True)
+    win = engine.rootObjects()[0]
+    assert isinstance(win, QQuickWindow)
+    win.setProperty("width", 1280)
+    win.setProperty("height", 720)
+    win.show()
+    qgui_app.processEvents()
+    table = win.findChild(QQuickItem, "gameTable")
+    assert table is not None
+    table.forceActiveFocus()
+    qgui_app.processEvents()
+    assert win.property("activeFocusItem") is table
+    page = win.findChild(QObject, "gamesPage")
+    assert page.property("primarySelected") == "local-alpha"
+
+    # Enter asks first; cancelling must not play.
+    QTest.keyClick(win, Qt.Key.Key_Return)
+    confirm = win.findChild(QObject, "playConfirmDialog")
+    assert confirm is not None
+    assert _wait_for(lambda: confirm.property("visible") is True), "play confirm did not open"
+    assert played == []
+    QTest.keyClick(confirm, Qt.Key.Key_Escape)
+    assert _wait_for(lambda: confirm.property("visible") is False)
+    assert played == []
+
+    # Accepting plays the selected game.
+    table.forceActiveFocus()
+    qgui_app.processEvents()
+    QTest.keyClick(win, Qt.Key.Key_Return)
+    assert _wait_for(lambda: confirm.property("visible") is True)
+    _click(confirm, "confirmOk")
+    assert _wait_for(lambda: played == ["local-alpha"])
+
+    # Ctrl+Enter opens the settings; Ctrl+E aliases it.
+    table.forceActiveFocus()
+    QTest.keyClick(win, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    swin = _settings_window(qgui_app)
+    assert swin is not None
+    swin.close()
+    qgui_app.processEvents()
+    table.forceActiveFocus()
+    QTest.keyClick(win, Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
+    swin = _settings_window(qgui_app)
+    assert swin is not None
+    swin.close()
+    qgui_app.processEvents()
+
+    # Shift+Enter opens the info panel.
+    table.forceActiveFocus()
+    QTest.keyClick(win, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is not None
+    assert _wait_for(lambda: bool(sheet.property("opened"))), "Shift+Enter did not open the panel"
+
+    # F2 opens Change Game ID for a local game.
+    table.forceActiveFocus()
+    QTest.keyClick(win, Qt.Key.Key_F2)
+    rename = win.findChild(QObject, "gameIdRenameDialog")
+    assert rename is not None
+    assert _wait_for(lambda: rename.property("visible") is True), "F2 did not open rename"
+
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
     assert real == []
     win.close()
     engine.deleteLater()
