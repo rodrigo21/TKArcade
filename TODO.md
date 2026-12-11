@@ -20,8 +20,9 @@ QML/toolkit rules in `docs/QML-NOTES.md`. The document map is
 Next release, only when the maintainer opens the subject:
 
 - [ ] Release pass: group the `Unreleased` entries, update the `-git`
-  PKGBUILD, `diff -r` against TKSteamLaunch, check package versions,
-  confirm `icoextract` and `pefile` ship in the AppImage bundle and run
+  PKGBUILD, check package versions (including the vendored
+  `pyproject-appimage` against its AUR upstream), confirm `icoextract`
+  and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
 
@@ -70,6 +71,10 @@ Post-1.0; no behaviour change.
 
 ## 2.0
 
+- [ ] **Drop the TKSteamLaunch config import.** Remove
+  `config.import_tksteamlaunch`, its GUI action, QML case, tests and
+  i18n strings once that project is archived. **BREAKING**: no
+  one-click import of `~/.config/tksteamlaunch` remains.
 - [ ] **Epic and GOG game sources.** The Add Game dialog picks the source
   (Steam, itch.io, Local); a new store needs its own scan and a decision
   record. A store game gets an `epic-`/`gog-` ID and `[store]` metadata,

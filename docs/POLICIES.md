@@ -22,9 +22,9 @@ Standing decisions that shape every change. `AGENTS.md` links here.
 - New third-party deps need GPLv3-compatible licenses (MIT/BSD/
   Apache-2.0/PSF/LGPL). External tools via subprocess, never linked.
 - Third-party recipes under `packaging/arch/` (linux-rt-upscaler*,
-  pyproject-appimage) are synced copies from TKSteamLaunch: check
-  drift with `diff -r` against it before tagging, copy the winner
-  in a commit of its own.
+  pyproject-appimage) live in this repo. `pyproject-appimage` is a
+  vendored copy of the AUR recipe (upstream Codeberg): check its
+  version at release time; the upscaler recipes are maintained here.
 - The venv is the build under test: refresh it after each commit and
   after each merge. Never install TKArcade on the system (`makepkg -i`,
   `pacman -U`, writes under `/usr`): package builds belong to the

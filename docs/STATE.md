@@ -22,7 +22,7 @@ commit; run `/handoff` only when stopping mid-task.
   audit (the PySide6 6.12 floor, the GPL license under
   `/usr/share/licenses`, the unused `qt6-tools` makedepend dropped, the
   icoextract floor matched to Arch's 0.3.0, and the upscaler recipe at
-  1.1.7.post5 synced from TKSteamLaunch). Before it: the v1.5.1
+  1.1.7.post5). Before it: the v1.5.1
   release package (stable PKGBUILD at 1.5.1). Before it: the library
   backdrop decodes at display size (memory). Before it: the
   v1.5.0 release package (stable PKGBUILD at 1.5.0). Before it: the
