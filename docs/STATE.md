@@ -7,7 +7,8 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.5.1 tagged and pushed; the tree is clean.
+- Branch: `main`; v1.5.1 tagged and pushed; only the `-git` `pkgver`
+  churn is dirty.
 - Released: `v1.5.1` (2026-12-10), signed tag and public GitHub
   release with the stable package and `TKArcade-1.5.1.AppImage`.
   `v1.5.0` (2026-12-10),
@@ -158,8 +159,11 @@ commit; run `/handoff` only when stopping mid-task.
   (4 passed) and `tests/test_docs.py` + `tests/test_packaging.py`
   (10 passed); ruff and formatting clean. The upscaler tarball sha and
   its top-level directory match the recipe, and `makepkg --printsrcinfo`
-  parses all three changed recipes. No package build ran (maintainer's
-  step). The itch source-filter and reset-identity cases, the
+  parses all three changed recipes. All three packages built with
+  `makepkg`: `tkarcade` 1.5.1-1 and `tkarcade-git` 1.5.1.r4.g368d097-1
+  (967 tests each; the stable package carries `pyside6>=6.12` and
+  `/usr/share/licenses/tkarcade/LICENSE`) and `linux-rt-upscaler`
+  1.1.7.post5-1. The itch source-filter and reset-identity cases, the
   links cases and the role cases pass, with `scripts/check.sh
   --changed` and `--qml` (967 passed each) on the links diff,
   `--changed` (236 passed) on the role-table batch and (290 passed)
@@ -185,9 +189,9 @@ commit; run `/handoff` only when stopping mid-task.
   2026-12-10. Ruff and formatting clean. Venv refreshed
   after the merge and release. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: the upscaler recipe now points at 1.1.7.post5 (tag-only
-  upstream: the latest GitHub release page is post3), so rebuilding
-  that local package is owed by the maintainer. The full real-display
+- Next: nothing blocking. The rebuilt `linux-rt-upscaler` 1.1.7.post5 is
+  built but not installed (the installed upscaler is
+  `linux-rt-upscaler-git` 1.1.4.r8). The full real-display
   pass ran clean on 2026-12-10 (all 11 items). The Default carrying
   Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
   3.0, only if another operating system is supported; Epic/GOG is 2.0.
@@ -206,10 +210,12 @@ commit; run `/handoff` only when stopping mid-task.
   `tests/test_i18n.py` must stay green.
 - Local: the stable package `tkarcade` 1.5.1 is installed (it replaced
   1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git`
-  package). The 1.5.1 build artifacts sit in
+  package), reinstalled from the packaging-audit build, so it carries
+  `/usr/share/licenses/tkarcade/LICENSE`. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.5.1-1` installed and `tkarcade-git`
-  `1.5.1.r1.gb33ad3c-1` not installed). The
+  (`tkarcade` `1.5.1-1` installed, `tkarcade-git`
+  `1.5.1.r4.g368d097-1` not installed, and `linux-rt-upscaler`
+  `1.1.7.post5-1` built but not installed). The
   v1.5.1 AppImage is `packaging/appimage/dist/TKArcade-1.5.1.AppImage`
   (reports `1.5.1`); the v1.5.1 GitHub release is public with the
   package (`tkarcade-1.5.1-1-any.pkg.tar.zst`) and the AppImage.
