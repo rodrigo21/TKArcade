@@ -7,8 +7,8 @@ pkgdesc='Minimal Steam launch wrapper'
 arch=('any')
 url='https://github.com/rodrigo21/TKArcade'
 license=('GPL-3.0-or-later')
-depends=('hicolor-icon-theme' 'python' 'pyside6' 'python-vdf' 'python-jeepney' 'python-yaml' 'kirigami' 'icoextract')
-makedepends=('python-build' 'python-installer' 'python-hatchling' 'python-uv-dynamic-versioning' 'qt6-tools')
+depends=('hicolor-icon-theme' 'python' 'pyside6>=6.12' 'python-vdf' 'python-jeepney' 'python-yaml' 'kirigami' 'icoextract')
+makedepends=('python-build' 'python-installer' 'python-hatchling' 'python-uv-dynamic-versioning')
 checkdepends=('python-pytest')
 optdepends=('gamemode: Feral GameMode support'
             'gamescope: Gamescope session support'
@@ -48,4 +48,5 @@ package() {
         install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/scalable/actions/$(basename "$icon")"
     done
     install -Dm644 packaging/man/tkarcade.1 "$pkgdir/usr/share/man/man1/tkarcade.1"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

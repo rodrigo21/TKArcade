@@ -17,7 +17,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and two batches. The latest: the v1.5.1
+- Landed: two hundred and three batches. The latest: the packaging
+  audit (the PySide6 6.12 floor, the GPL license under
+  `/usr/share/licenses`, the unused `qt6-tools` makedepend dropped, the
+  icoextract floor matched to Arch's 0.3.0, and the upscaler recipe at
+  1.1.7.post5 synced from TKSteamLaunch). Before it: the v1.5.1
   release package (stable PKGBUILD at 1.5.1). Before it: the library
   backdrop decodes at display size (memory). Before it: the
   v1.5.0 release package (stable PKGBUILD at 1.5.0). Before it: the
@@ -150,7 +154,12 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the itch source-filter and reset-identity cases, the
+- Verified: the packaging audit ran `scripts/check.sh --changed`
+  (4 passed) and `tests/test_docs.py` + `tests/test_packaging.py`
+  (10 passed); ruff and formatting clean. The upscaler tarball sha and
+  its top-level directory match the recipe, and `makepkg --printsrcinfo`
+  parses all three changed recipes. No package build ran (maintainer's
+  step). The itch source-filter and reset-identity cases, the
   links cases and the role cases pass, with `scripts/check.sh
   --changed` and `--qml` (967 passed each) on the links diff,
   `--changed` (236 passed) on the role-table batch and (290 passed)
@@ -176,10 +185,12 @@ commit; run `/handoff` only when stopping mid-task.
   2026-12-10. Ruff and formatting clean. Venv refreshed
   after the merge and release. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: the full real-display pass ran clean on 2026-12-10 (all 11
-  items). The Default carrying Runtime/Graphics/Audio stays a
-  `TODO.md` item. Playnite is parked for 3.0, only if another operating
-  system is supported; Epic/GOG is 2.0.
+- Next: the upscaler recipe now points at 1.1.7.post5 (tag-only
+  upstream: the latest GitHub release page is post3), so rebuilding
+  that local package is owed by the maintainer. The full real-display
+  pass ran clean on 2026-12-10 (all 11 items). The Default carrying
+  Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
+  3.0, only if another operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. Tag display polish is manual order only
   now, if use shows the need (chips dropped, colors landed).
