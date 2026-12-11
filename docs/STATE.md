@@ -189,9 +189,8 @@ commit; run `/handoff` only when stopping mid-task.
   2026-12-10. Ruff and formatting clean. Venv refreshed
   after the merge and release. Hosted CI covers lint plus the non-GUI
   suite on 3.12 and 3.14.
-- Next: nothing blocking. The rebuilt `linux-rt-upscaler` 1.1.7.post5 is
-  built but not installed (the installed upscaler is
-  `linux-rt-upscaler-git` 1.1.4.r8). The full real-display
+- Next: nothing blocking. The `linux-rt-upscaler` 1.1.7.post5 build
+  replaced the installed `-git` 1.1.4.r8. The full real-display
   pass ran clean on 2026-12-10 (all 11 items). The Default carrying
   Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
   3.0, only if another operating system is supported; Epic/GOG is 2.0.
@@ -213,9 +212,8 @@ commit; run `/handoff` only when stopping mid-task.
   package), reinstalled from the packaging-audit build, so it carries
   `/usr/share/licenses/tkarcade/LICENSE`. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.5.1-1` installed, `tkarcade-git`
-  `1.5.1.r4.g368d097-1` not installed, and `linux-rt-upscaler`
-  `1.1.7.post5-1` built but not installed). The
+  (`tkarcade` `1.5.1-1` and `linux-rt-upscaler` `1.1.7.post5-1`
+  installed; `tkarcade-git` `1.5.1.r4.g368d097-1` not installed). The
   v1.5.1 AppImage is `packaging/appimage/dist/TKArcade-1.5.1.AppImage`
   (reports `1.5.1`); the v1.5.1 GitHub release is public with the
   package (`tkarcade-1.5.1-1-any.pkg.tar.zst`) and the AppImage.
