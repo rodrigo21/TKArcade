@@ -8,8 +8,9 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`; v1.5.1 tagged and pushed; the tree is clean.
-- Released: `v1.5.1` (2026-12-10), signed tag; the stable package
-  and the AppImage follow in the build pass. `v1.5.0` (2026-12-10),
+- Released: `v1.5.1` (2026-12-10), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.5.1.AppImage`.
+  `v1.5.0` (2026-12-10),
   signed tag and public GitHub release with the stable package and
   `TKArcade-1.5.0.AppImage`;
   the full real-display pass ran clean on 2026-12-10 (all 11 items;
@@ -192,15 +193,15 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.4.0 is installed (it replaced
-  1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git` package). The
-  1.5.0 build artifacts sit in
+- Local: the stable package `tkarcade` 1.5.0 is installed (it replaced
+  1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git`
+  package). The 1.5.1 build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.5.0-1` and `tkarcade-git`
-  `1.5.0.r1.g16d4bb5-1`, built 2026-12-10, neither installed yet). The
-  v1.5.0 AppImage is `packaging/appimage/dist/TKArcade-1.5.0.AppImage`
-  (reports `1.5.0`); the v1.5.0 GitHub release is public with the
-  package (`tkarcade-1.5.0-1-any.pkg.tar.zst`) and the AppImage.
+  (`tkarcade` `1.5.1-1` and `tkarcade-git`
+  `1.5.1.r1.gb33ad3c-1`, built 2026-12-10, neither installed yet). The
+  v1.5.1 AppImage is `packaging/appimage/dist/TKArcade-1.5.1.AppImage`
+  (reports `1.5.1`); the v1.5.1 GitHub release is public with the
+  package (`tkarcade-1.5.1-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
