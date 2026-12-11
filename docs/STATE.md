@@ -7,14 +7,17 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.5.0 tagged and pushed; the tree is clean.
-- Released: `v1.5.0` (2026-12-10), signed tag and public GitHub
-  release with the stable package and `TKArcade-1.5.0.AppImage`;
+- Branch: `main`; v1.5.1 tagged and pushed; the tree is clean.
+- Released: `v1.5.1` (2026-12-10), signed tag; the stable package
+  and the AppImage follow in the build pass. `v1.5.0` (2026-12-10),
+  signed tag and public GitHub release with the stable package and
+  `TKArcade-1.5.0.AppImage`;
   the full real-display pass ran clean on 2026-12-10 (all 11 items;
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and one batches. The latest: the library
+- Landed: two hundred and two batches. The latest: the v1.5.1
+  release package (stable PKGBUILD at 1.5.1). Before it: the library
   backdrop decodes at display size (memory). Before it: the
   v1.5.0 release package (stable PKGBUILD at 1.5.0). Before it: the
   Help window (F1, shortcut reference). Before it: keyboard
