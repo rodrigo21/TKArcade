@@ -14,8 +14,9 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred batches. The latest: the v1.5.0 release
-  package (stable PKGBUILD at 1.5.0). Before it: the
+- Landed: two hundred and one batches. The latest: the library
+  backdrop decodes at display size (memory). Before it: the
+  v1.5.0 release package (stable PKGBUILD at 1.5.0). Before it: the
   Help window (F1, shortcut reference). Before it: keyboard
   navigation and shortcuts (focus handoff after search
   and panel, panel/viewer keys, cards arrows, Enter/Ctrl+Enter/

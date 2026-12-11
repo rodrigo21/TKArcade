@@ -2321,6 +2321,11 @@ Kirigami.Page {
         anchors.fill: parent
         visible: gamesPage.backdropUrl !== ""
         source: gamesPage.backdropUrl
+        // Decode at display size, not the art's natural resolution:
+        // a 1920px-wide background costs several full-size textures
+        // (sharp copy plus the blurred fill's FBOs) for no visible
+        // gain beyond the window's own pixel width.
+        sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         enabled: false
