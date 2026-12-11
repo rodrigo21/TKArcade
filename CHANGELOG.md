@@ -3,6 +3,13 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [1.5.1] - 2026-12-10
+
+### Changed
+- The library backdrop now decodes the wide art at display size
+  instead of its natural resolution, cutting the texture memory
+  the backdrop holds while looking identical.
+
 ## [1.5.0] - 2026-12-10
 
 ### Highlights
