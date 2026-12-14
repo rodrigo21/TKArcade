@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import tomllib
 import unicodedata
 from dataclasses import asdict, dataclass, field
@@ -604,6 +605,9 @@ class Preferences:
     list_art: str = "icon"  # icon|banner
     card_columns: int = 4  # 2..6
     show_dependency_status: bool = False
+    # Removed game configs sit in the trash for this many days (0 = delete
+    # at once); restoring is manual from the Removed Games dialog.
+    trash_days: int = 30
     tray_enable: bool = False
     tray_icon: str = "normal"  # normal|mono
     minimize_to_tray: bool = False
@@ -952,6 +956,223 @@ def game_file(appid: str) -> Path:
     """Config path for an AppID. The stem is sanitized so crafted AppIDs
     (e.g. from manual GUI input) cannot escape games_dir()."""
     return xdg.games_dir() / f"{xdg.safe_stem(appid)}.toml"
+
+
+# --- Removed-game trash and pre-import backups --------------------------
+
+#: Days a removed game's config stays restorable (0 = delete immediately).
+TRASH_DAYS_DEFAULT = 30
+TRASH_DAYS_MAX = 3650
+#: Automatic pre-import backups kept in the state dir.
+IMPORT_BACKUPS_KEEP = 10
+
+
+def clamp_trash_days(value: object) -> int:
+    """Trash retention in days, clamped to 0-3650 (default 30)."""
+    try:
+        return min(TRASH_DAYS_MAX, max(0, int(value)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return TRASH_DAYS_DEFAULT
+
+
+def trash_dir() -> Path:
+    return xdg.app_state_dir() / "trash"
+
+
+def import_backups_dir() -> Path:
+    return xdg.app_state_dir() / "backups"
+
+
+def _trash_stamp(path: Path) -> int | None:
+    m = re.match(r"^(\d+)-.+\.toml$", path.name)
+    return int(m.group(1)) if m else None
+
+
+def trash_game(appid: str, days: int | None = None) -> None:
+    """Remove a game config: move it to the trash, or delete when off."""
+    path = game_file(appid)
+    if not path.exists():
+        return
+    if days is None:
+        days = clamp_trash_days(load_preferences().trash_days)
+    if days <= 0:
+        path.unlink(missing_ok=True)
+        return
+    d = trash_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = int(time.time())
+    base = f"{stamp}-{xdg.safe_stem(appid)}"
+    dest = d / f"{base}.toml"
+    n = 1
+    while dest.exists():
+        dest = d / f"{base}-{n}.toml"
+        n += 1
+    try:
+        os.replace(path, dest)
+    except OSError:
+        shutil.move(os.fspath(path), os.fspath(dest))
+
+
+def purge_expired_trash(days: int | None = None) -> int:
+    """Delete trash entries older than the retention window."""
+    d = trash_dir()
+    if not d.is_dir():
+        return 0
+    if days is None:
+        try:
+            days = clamp_trash_days(load_preferences().trash_days)
+        except Exception:
+            days = TRASH_DAYS_DEFAULT
+    cutoff = int(time.time()) - max(0, days) * 86400
+    removed = 0
+    for path in list(d.glob("*.toml")):
+        stamp = _trash_stamp(path)
+        if stamp is None:
+            continue
+        if days <= 0 or stamp <= cutoff:
+            try:
+                path.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
+def trashed_games() -> list[dict[str, object]]:
+    """Rows for the Removed Games dialog (expired entries purged first)."""
+    purge_expired_trash()
+    try:
+        days = clamp_trash_days(load_preferences().trash_days)
+    except Exception:
+        days = TRASH_DAYS_DEFAULT
+    rows: list[tuple[int, dict[str, object]]] = []
+    d = trash_dir()
+    if not d.is_dir():
+        return []
+    for path in d.glob("*.toml"):
+        stamp = _trash_stamp(path)
+        if stamp is None:
+            continue
+        data = _read_toml(path)
+        raw_general = data.get("general")
+        general = cast("dict[str, Any]", raw_general) if isinstance(raw_general, dict) else {}
+        appid = str(general.get("gameid", "") or "").strip()
+        if not appid:
+            continue
+        name = str(general.get("name", "") or "").strip() or appid
+        removed = datetime.datetime.fromtimestamp(stamp).astimezone()
+        left = 0
+        if days > 0:
+            remaining = stamp + days * 86400 - int(time.time())
+            left = max(0, (remaining + 86399) // 86400)
+        rows.append(
+            (
+                stamp,
+                {
+                    "file": path.name,
+                    "appid": appid,
+                    "name": name,
+                    "removed": removed.strftime("%Y-%m-%d %H:%M"),
+                    "days_left": left,
+                },
+            )
+        )
+    rows.sort(key=lambda item: item[0], reverse=True)
+    return [row for _stamp, row in rows]
+
+
+def restore_trashed_game(file: str) -> str:
+    """Move one trashed config back; '' on success, else a message."""
+    name = str(file or "")
+    if not name or Path(name).name != name or not name.endswith(".toml"):
+        return "Invalid Trash Entry."
+    path = trash_dir() / name
+    if not path.is_file():
+        return "That Removed Game Is No Longer in the Trash."
+    data = _read_toml(path)
+    raw_general = data.get("general")
+    general = cast("dict[str, Any]", raw_general) if isinstance(raw_general, dict) else {}
+    appid = str(general.get("gameid", "") or "").strip()
+    if not appid:
+        return "That Trash Entry Has No Game ID."
+    target = game_file(appid)
+    if target.exists():
+        return "A Game With This ID Already Exists."
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(path, target)
+        except OSError:
+            shutil.move(os.fspath(path), os.fspath(target))
+    except OSError as e:
+        return f"Could Not Restore the Game: {e}"
+    return ""
+
+
+def empty_trash() -> int:
+    d = trash_dir()
+    if not d.is_dir():
+        return 0
+    count = 0
+    for path in d.glob("*.toml"):
+        if _trash_stamp(path) is None:
+            continue
+        try:
+            path.unlink()
+            count += 1
+        except OSError:
+            pass
+    return count
+
+
+def import_backups() -> list[Path]:
+    d = import_backups_dir()
+    if not d.is_dir():
+        return []
+    return sorted((p for p in d.glob("import-*.tar.gz") if p.is_file()), key=lambda p: p.name)
+
+
+def import_backup_info() -> tuple[int, int]:
+    """(count, total bytes) of the automatic pre-import backups."""
+    files = import_backups()
+    total = 0
+    for path in files:
+        try:
+            total += path.stat().st_size
+        except OSError:
+            continue
+    return len(files), total
+
+
+def clear_import_backups() -> int:
+    count = 0
+    for path in import_backups():
+        try:
+            path.unlink()
+            count += 1
+        except OSError:
+            pass
+    return count
+
+
+def _backup_before_import() -> Path:
+    """Write a config tarball before an import overwrites the tree."""
+    d = import_backups_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    dest = d / f"import-{stamp}.tar.gz"
+    n = 1
+    while dest.exists():
+        dest = d / f"import-{stamp}-{n}.tar.gz"
+        n += 1
+    export_configs(dest)
+    files = import_backups()
+    for old in files[:-IMPORT_BACKUPS_KEEP]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return dest
 
 
 # --- Global profiles ----------------------------------------------------
@@ -2073,6 +2294,7 @@ def load_preferences() -> Preferences:
     except (TypeError, ValueError):
         out.card_columns = 4
     out.show_dependency_status = _as_bool(ui.get("show_dependency_status", False), False)
+    out.trash_days = clamp_trash_days(ui.get("trash_days", 30))
     out.tray_enable = _as_bool(ui.get("tray_enable", False), False)
     out.tray_icon = str(ui.get("tray_icon", "normal") or "normal")
     if out.tray_icon not in ("normal", "mono"):
@@ -2363,6 +2585,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "list_art": prefs.list_art if prefs.list_art in ("icon", "banner") else "icon",
             "card_columns": max(2, min(6, int(prefs.card_columns))),
             "show_dependency_status": bool(prefs.show_dependency_status),
+            "trash_days": clamp_trash_days(prefs.trash_days),
             "tray_enable": bool(prefs.tray_enable),
             "tray_icon": prefs.tray_icon if prefs.tray_icon in ("normal", "mono") else "normal",
             "minimize_to_tray": bool(prefs.minimize_to_tray),
@@ -2961,6 +3184,14 @@ def _keep_global_stores(members: Iterable[tarfile.TarInfo], base: Path) -> None:
             shutil.copyfile(target, target.with_name(target.name + ".bak"))
 
 
+def _require_import_backup() -> None:
+    """Refuse the import when its safety backup cannot be written."""
+    try:
+        _backup_before_import()
+    except Exception as e:
+        raise ValueError(f"could not write the pre-import backup: {e}") from e
+
+
 def import_configs(src: str | Path) -> list[str]:
     """Restore an export tarball. Only known TOML files accepted.
 
@@ -2993,6 +3224,7 @@ def import_configs(src: str | Path) -> list[str]:
                 members.append(member)
         if not members:
             raise ValueError("archive contains no TKArcade configs")
+        _require_import_backup()
         _keep_global_stores(members, base)
         tar.extractall(path=base, members=members, filter="data")
         if cache_members:

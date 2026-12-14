@@ -222,6 +222,7 @@ def load_prefs(host: GameListModel) -> dict[str, object]:
         "listArt": str(prefs.list_art),
         "cardColumns": int(prefs.card_columns),
         "showDependencyStatus": bool(prefs.show_dependency_status),
+        "trashDays": int(prefs.trash_days),
         "trayEnable": bool(prefs.tray_enable),
         "trayIcon": str(prefs.tray_icon),
         "minimizeToTray": bool(prefs.minimize_to_tray),
@@ -282,6 +283,7 @@ def save_prefs(host: GameListModel, values: Mapping[str, object] | None) -> bool
         prefs.show_dependency_status = bool(
             get("showDependencyStatus", prefs.show_dependency_status)
         )
+        prefs.trash_days = cfgmod.clamp_trash_days(get("trashDays", prefs.trash_days))
         prefs.tray_enable = bool(get("trayEnable", prefs.tray_enable))
         prefs.tray_icon = str(get("trayIcon", prefs.tray_icon))
         prefs.minimize_to_tray = bool(get("minimizeToTray", prefs.minimize_to_tray))

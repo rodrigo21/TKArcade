@@ -406,6 +406,18 @@ Kirigami.Page {
                                 }
                             }
                             Controls.MenuItem {
+                                objectName: "menuRemovedGames"
+                                text: qsTr("Restore Removed Games...")
+                                onTriggered: {
+                                    trashDialog.reload()
+                                    if (trashDialog.rows.length === 0) {
+                                        gamesPage.notify(qsTr("No Removed Games in the Trash."))
+                                        return
+                                    }
+                                    gamesPage.openDialog(trashDialog)
+                                }
+                            }
+                            Controls.MenuItem {
                                 objectName: "menuRemoveUninstalled"
                                 text: qsTr("Remove Uninstalled Games...")
                                 onTriggered: {
@@ -968,6 +980,13 @@ Kirigami.Page {
         }
         pendingInfoGid = gid
         infoPanelTimer.restart()
+    }
+
+    function refreshTrashDialog() {
+        trashDialog.reload()
+        if (trashDialog.rows.length === 0) {
+            trashDialog.close()
+        }
     }
 
     function cancelInfoPanel() {
@@ -3607,6 +3626,101 @@ Kirigami.Page {
         onAccepted: {
             removeMissingDialog.close()
             gamesPage.removeTargets(targets)
+        }
+    }
+
+    DialogWindow {
+        id: trashDialog
+        objectName: "trashDialog"
+        title: qsTr("Removed Games")
+        width: Kirigami.Units.gridUnit * 38
+        acceptVisible: false
+        rejectText: qsTr("Close")
+        property var rows: []
+
+        function reload() {
+            // JSON round-trip: a raw result list is a QVariantList, which
+            // the Repeater does not expose as a JS array (QML-NOTES).
+            rows = gamesPage.freshRows(gameModel.trashedGames())
+        }
+
+        function summary(row) {
+            return qsTr("Removed %1 · %2 Day(s) Left").arg(row.removed).arg(row.days_left)
+        }
+
+        ColumnLayout {
+            objectName: "trashList"
+            Layout.fillWidth: true
+            Controls.Label {
+                objectName: "trashEmpty"
+                Layout.fillWidth: true
+                visible: trashDialog.rows.length === 0
+                wrapMode: Text.WordWrap
+                text: qsTr("No Removed Games in the Trash.")
+            }
+            Repeater {
+                objectName: "trashRepeater"
+                model: trashDialog.rows
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.bold: true
+                            text: modelData.name + " (" + modelData.appid + ")"
+                        }
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            text: trashDialog.summary(modelData)
+                        }
+                    }
+                    Controls.Button {
+                        objectName: "trashRestore" + index
+                        text: qsTr("Restore")
+                        onClicked: {
+                            var msg = gameModel.restoreTrashedGame(modelData.file)
+                            if (msg !== "") {
+                                gamesPage.notify(msg)
+                            }
+                            gamesPage.refreshTrashDialog()
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Controls.Button {
+                    objectName: "trashEmptyButton"
+                    text: qsTr("Empty Trash")
+                    enabled: trashDialog.rows.length > 0
+                    onClicked: emptyTrashConfirm.open(trashDialog)
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
+        }
+    }
+
+    ConfirmDialog {
+        id: emptyTrashConfirm
+        objectName: "emptyTrashConfirm"
+        title: qsTr("Empty Trash")
+        question: qsTr("Delete Every Removed Game Config? This Cannot Be Undone.")
+        acceptText: qsTr("Delete")
+        onAccepted: {
+            var n = gameModel.emptyTrash()
+            gamesPage.notify(qsTr("Deleted %1 Removed Game(s).").arg(n))
+            trashDialog.reload()
+            emptyTrashConfirm.close()
         }
     }
 

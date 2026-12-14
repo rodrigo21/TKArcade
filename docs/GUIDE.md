@@ -275,6 +275,13 @@ uses the cached icon.
 Global defaults, preferences, categories and tags travel too, so the
 selection imports cleanly.
 
+**Remove Game** moves the config to the Trash instead of deleting it:
+the hamburger menu's **Restore Removed Games…** lists what was removed,
+how many days remain, and offers **Restore** (refused when a game with
+the same ID exists again) and **Empty Trash**. Entries expire after the
+days set in Preferences → Library; 0 deletes immediately. Prefixes,
+artwork and logs still go through the leftover cleanup separately.
+
 Open actions follow origin and runtime: local games open the executable's
 folder (or `launch_cwd`), only Wine/UMU games offer a prefix, and Steam
 adds ProtonDB and its shader cache. Double-click plays; middle-click opens
@@ -574,6 +581,11 @@ such as `(1993)` stay in the name. The import list shows each entry's
 exact source title, so a game is picked by its full
 `Name [version] (TAG)`.
 
+Every config import first writes an automatic backup of the current
+configs under `$XDG_STATE_HOME/tkarcade/backups/` (the newest ten are
+kept); Preferences → Library shows their count and size and can clear
+them.
+
 Nothing is written to the other launcher's files, and the import
 downloads no artwork or metadata. Paths are compared as text, never
 stat'ed: a game on a disconnected external drive is listed disabled with
@@ -587,7 +599,9 @@ Preferences has five tabs:
 - **General** — interface Language (asks for a restart when changed) and
   **Show Launch Command Preview**.
 - **Library** — Background Art in the Info Panel, Background Behind
-  the Library with Visibility, and Bold Library Text.
+  the Library with Visibility, Bold Library Text, Keep Removed Games
+  (Days, default 30; 0 deletes at once) and Import Backups (count, size
+  and Clear).
 - **Artwork** — Artwork Source, Hide Explicit Artwork, API Keys
   (SteamGridDB, IGDB), Stored Images (Format, Quality, Re-encode).
 - **Runtime** — Prefix, Wine & Proton defaults, Graphics Layers
@@ -636,6 +650,10 @@ GUI manager.
   picker and the library tag filter.
 - `$XDG_CONFIG_HOME/tkarcade/categories.toml` — categories and icons.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
+- `$XDG_STATE_HOME/tkarcade/trash/` — configs of removed games waiting
+  for Restore (expired after the Preferences Library days).
+- `$XDG_STATE_HOME/tkarcade/backups/` — automatic pre-import backups
+  (newest ten).
 - `$XDG_CACHE_HOME/tkarcade/` — artwork, provider and ProtonDB caches.
 - `$XDG_DATA_HOME/tkarcade/prefixes/<origin>/<name>/` — managed Windows
   prefixes (`local/` today).

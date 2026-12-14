@@ -384,6 +384,11 @@ class GameListModel(QAbstractTableModel):
         self._batch_cancel = False
         self._batch_gen = 0
         self._batch_rows: dict[int, dict[str, object]] = {}
+        # Expired removed-game configs disappear on startup.
+        try:
+            cfgmod.purge_expired_trash()
+        except Exception as e:
+            log.debug("trash purge failed: %s", e)
         # Resolve the image writers before any worker queries them.
         artio.preload()
         self.backgroundDone.connect(self.refresh, Qt.ConnectionType.QueuedConnection)
@@ -2489,6 +2494,49 @@ class GameListModel(QAbstractTableModel):
     @Slot(list, bool, result=int)
     def cleanLeftovers(self, appids: Iterable[str], delete_prefixes: bool = False) -> int:
         return cleanup_service.clean_leftovers(self, appids, delete_prefixes)
+
+    @Slot(result=list)
+    def trashedGames(self) -> list[dict[str, object]]:
+        try:
+            return cfgmod.trashed_games()
+        except Exception as e:
+            log.warning("trashedGames failed: %s", e)
+            return []
+
+    @Slot(str, result=str)
+    def restoreTrashedGame(self, file: str) -> str:
+        try:
+            msg = cfgmod.restore_trashed_game(file)
+        except Exception as e:
+            log.warning("restoreTrashedGame(%s) failed: %s", file, e)
+            msg = "Could Not Restore the Game."
+        if msg == "":
+            self.refresh()
+        return msg
+
+    @Slot(result=int)
+    def emptyTrash(self) -> int:
+        try:
+            return cfgmod.empty_trash()
+        except Exception as e:
+            log.warning("emptyTrash failed: %s", e)
+            return 0
+
+    @Slot(result="QVariantMap")
+    def importBackupInfo(self) -> dict[str, object]:
+        try:
+            count, total = cfgmod.import_backup_info()
+        except Exception:
+            count, total = 0, 0
+        return {"count": count, "bytes": total}
+
+    @Slot(result=int)
+    def clearImportBackups(self) -> int:
+        try:
+            return cfgmod.clear_import_backups()
+        except Exception as e:
+            log.warning("clearImportBackups failed: %s", e)
+            return 0
 
     prefixCleared = Signal(str, str)
     #: (appid, final message) after a shader-cache delete.

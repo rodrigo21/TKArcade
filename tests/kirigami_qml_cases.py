@@ -2148,6 +2148,10 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     QTest.qWait(200)
     scroller = swin.findChild(QQuickItem, "prefsLibraryScroll")
     assert scroller.property("contentHeight") > 0
+    days = swin.findChild(QQuickItem, "prefsTrashDays")
+    assert days is not None and days.property("to") == 3650
+    assert swin.findChild(QQuickItem, "prefsImportBackupsInfo") is not None
+    assert swin.findChild(QQuickItem, "prefsImportBackupsClear") is not None
     # The section forms keep their label column at every allowed width
     # (WidgetsFormLayout pins wideMode), so the window minimum must fit
     # them: shrink to the minimum and check that no row runs past the edge.
@@ -3388,6 +3392,54 @@ def test_header_global_defaults_button(qgui_app, xdg_env):
     assert real == []
     win.close()
     _engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_trash_dialog_restores_a_removed_game(qgui_app, xdg_env):
+    """The hamburger lists trashed configs and Restore puts one back."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-keeper"
+    cfg.general.name = "Keeper"
+    C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    source = proxy.sourceModel()
+    assert source.removeGames(["local-keeper"]) == ""
+    assert not C.game_file("local-keeper").exists()
+    entry = win.findChild(QObject, "menuRemovedGames")
+    assert entry is not None
+    _fire(entry)
+    dlg = _modal_window(qgui_app, ("Removed Games",))
+    QTest.qWait(120)
+    qlist = dlg.findChild(QObject, "trashList")
+    button = next(
+        (
+            child
+            for row in qlist.childItems()
+            for child in row.childItems()
+            if child.objectName() == "trashRestore0"
+        ),
+        None,
+    )
+    assert button is not None
+    _click_item(button)
+    assert _wait_for(lambda: C.game_file("local-keeper").is_file())
+    assert C.load("local-keeper").general.name == "Keeper"
+    QTest.qWait(120)
+    assert _wait_for(lambda: dlg.isVisible() is False), "trash dialog kept open"
+    # Nothing left to restore: the menu reports instead of opening.
+    _fire(entry)
+    qgui_app.processEvents()
+    assert "No Removed Games in the Trash." in page.property("notice")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
     qgui_app.processEvents()
 
 

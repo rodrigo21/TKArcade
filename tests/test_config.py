@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tkarcade import config as C
 
 
@@ -1575,6 +1577,92 @@ def test_import_keeps_a_copy_of_the_local_global_stores(xdg_env, tmp_path):
     backup = xdgmod.preferences_file().with_name("preferences.toml.bak")
     assert '"system"' in backup.read_text(encoding="utf-8")
     assert C.load_preferences().language == "pt_BR"
+
+
+def test_trash_keeps_and_restores_removed_config(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-gone"
+    cfg.general.name = "Gone Game"
+    C.save(cfg)
+    C.trash_game("local-gone")
+    assert not C.game_file("local-gone").exists()
+    rows = C.trashed_games()
+    assert len(rows) == 1
+    assert rows[0]["appid"] == "local-gone" and rows[0]["name"] == "Gone Game"
+    assert rows[0]["days_left"] == 30
+    assert C.restore_trashed_game(str(rows[0]["file"])) == ""
+    assert C.load("local-gone").general.name == "Gone Game"
+    assert C.trashed_games() == []
+
+
+def test_trash_collision_zero_days_and_expiry(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-keep"
+    cfg.general.name = "Keep"
+    C.save(cfg)
+    C.trash_game("local-keep")
+    entry = C.trashed_games()[0]
+    C.save(cfg)
+    assert C.restore_trashed_game(str(entry["file"])).startswith("A Game With This ID")
+    C.save(cfg)
+    C.trash_game("local-keep", 0)
+    assert not C.game_file("local-keep").exists()
+    assert C.empty_trash() == 1
+    assert C.trashed_games() == []
+    # An old timestamp expires on purge.
+    cfg2 = C.GameConfig()
+    cfg2.general.appid = "local-old"
+    cfg2.general.name = "Old"
+    C.save(cfg2)
+    C.trash_game("local-old")
+    files = list(C.trash_dir().glob("*-local-old.toml"))
+    assert len(files) == 1
+    files[0].rename(C.trash_dir() / f"1-{files[0].name.split('-', 1)[1]}")
+    assert C.purge_expired_trash(30) == 1
+    assert C.trashed_games() == []
+
+
+def test_trash_days_preference_clamps(xdg_env):
+    prefs = C.load_preferences()
+    prefs.trash_days = 7
+    C.save_preferences(prefs)
+    assert C.load_preferences().trash_days == 7
+    assert C.clamp_trash_days(-5) == 0
+    assert C.clamp_trash_days(99999) == 3650
+    assert C.clamp_trash_days("junk") == 30
+
+
+def test_import_writes_rotating_backup_and_can_clear(xdg_env, tmp_path):
+    import tarfile
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-src"
+    cfg.general.name = "Source"
+    C.save(cfg)
+    archive = tmp_path / "export.tar.gz"
+    C.export_configs(archive)
+    prefs = C.load_preferences()
+    prefs.language = "pt_BR"
+    C.save_preferences(prefs)
+    C.import_configs(archive)
+    count, total = C.import_backup_info()
+    assert count == 1 and total > 0
+    backup = C.import_backups()[0]
+    with tarfile.open(backup, "r:gz") as tar:
+        names = tar.getnames()
+    assert "preferences.toml" in names and "games/local-src.toml" in names
+    # Rotation keeps the newest 10.
+    for _ in range(12):
+        C.import_configs(archive)
+    assert len(C.import_backups()) == C.IMPORT_BACKUPS_KEEP
+    # An invalid archive creates no backup.
+    bad = tmp_path / "bad.tar.gz"
+    bad.write_bytes(b"not a tar")
+    with pytest.raises(ValueError):
+        C.import_configs(bad)
+    assert len(C.import_backups()) == C.IMPORT_BACKUPS_KEEP
+    assert C.clear_import_backups() == C.IMPORT_BACKUPS_KEEP
+    assert C.import_backup_info() == (0, 0)
 
 
 def test_update_mutates_a_fresh_read(xdg_env):

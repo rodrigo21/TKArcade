@@ -70,6 +70,22 @@ Post-1.0; no behaviour change.
 - [ ] **itch collections as categories.** Map the database
   `collections` into `[general] categories` when a game is added.
 
+## Library
+
+- [ ] **Saved filters / smart views.** Named sidebar filters combined
+  from the existing status/tags/origin/runtime filters (never played,
+  no prefix, and so on); the sidebar rework below decides where they
+  sit.
+- [ ] **Steam collections as categories.** Read Steam's
+  `sharedconfig.vdf` collections and map them into
+  `[general] categories` (distinct from the itch collections item
+  above).
+- [ ] **Recent section in the sidebar.** Games with sessions sorted by
+  last played, hidden when there is no history; deferred until the
+  sidebar rework.
+- [ ] **Re-analyze the sidebar.** It carries many sections today; decide
+  what groups, collapses or moves elsewhere before adding more entries.
+
 ## 2.0
 
 - [ ] **Drop the TKSteamLaunch config import.** Remove

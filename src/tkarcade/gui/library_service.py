@@ -357,6 +357,10 @@ def remove_games(host: GameListModel, appids: Iterable[str]) -> str:
     if any(running.read(appid) for appid in ids):
         return "Close the Game First."
     errors: list[str] = []
+    try:
+        days = cfgmod.clamp_trash_days(cfgmod.load_preferences().trash_days)
+    except Exception:
+        days = cfgmod.TRASH_DAYS_DEFAULT
     host._removed_prefixes = {}
     host._removed_names = {}
     for appid in ids:
@@ -372,7 +376,7 @@ def remove_games(host: GameListModel, appids: Iterable[str]) -> str:
         except Exception as e:
             log.warning("prefix capture(%s) failed: %s", appid, e)
         try:
-            cfgmod.game_file(appid).unlink(missing_ok=True)
+            cfgmod.trash_game(appid, days)
         except Exception as e:
             errors.append(f"{appid}: {e}")
         host._remove_all_shortcuts(appid)

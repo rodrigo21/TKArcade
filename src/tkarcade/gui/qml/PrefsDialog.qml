@@ -29,6 +29,7 @@ Window {
     color: Kirigami.Theme.backgroundColor
 
     property var values: ({})
+    property var backupInfo: ({"count": 0, "bytes": 0})
     property var page: null
     property var langCodes: []
     // The page re-reads display preferences after a successful save: the
@@ -103,6 +104,8 @@ Window {
         reencodeStatus = ""
         quickSpin.value = values.trayQuickCount ?? 5
         qualitySpin.value = values.artworkQuality ?? 85
+        trashDaysSpin.value = values.trashDays ?? 30
+        backupInfo = gameModel.importBackupInfo()
         var opts = gameModel.languageOptions()
         langCodes = []
         var labels = []
@@ -281,6 +284,34 @@ Window {
                                     onClicked: prefsDialog.setPref("backdropBold", checked)
                                     Controls.ToolTip.text: qsTr("Uses a Heavier Font in the List and Cards.")
                                     Controls.ToolTip.visible: hovered
+                                }
+                                Controls.SpinBox {
+                                    id: trashDaysSpin
+                                    objectName: "prefsTrashDays"
+                                    from: 0
+                                    to: 3650
+                                    onValueModified: prefsDialog.setPref("trashDays", value)
+                                    Controls.ToolTip.text: qsTr("How Long Removed Games Stay Restorable. 0 Deletes Immediately.")
+                                    Controls.ToolTip.visible: hovered
+                                    KirigamiLayouts.FormData.label: qsTr("Keep Removed Games (Days):")
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    KirigamiLayouts.FormData.label: qsTr("Import Backups:")
+                                    Controls.Label {
+                                        objectName: "prefsImportBackupsInfo"
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: qsTr("%1 Backup(s) · %2 MB").arg(
+                                            prefsDialog.backupInfo.count ?? 0).arg(
+                                            ((prefsDialog.backupInfo.bytes ?? 0) / 1048576).toFixed(1))
+                                    }
+                                    Controls.Button {
+                                        objectName: "prefsImportBackupsClear"
+                                        text: qsTr("Clear")
+                                        enabled: (prefsDialog.backupInfo.count ?? 0) > 0
+                                        onClicked: clearBackupsConfirm.open(prefsDialog)
+                                    }
                                 }
                             }
                         }
@@ -803,6 +834,21 @@ Window {
             var fresh = gameModel.loadPrefs()
             prefsDialog.setPref("wineVersions", fresh.wineVersions ?? "")
             prefsDialog.setPref("wineDefault", fresh.wineDefault ?? "")
+        }
+    }
+
+    ConfirmDialog {
+        id: clearBackupsConfirm
+        title: qsTr("Clear Import Backups")
+        question: qsTr("Delete Every Automatic Pre-Import Backup? This Cannot Be Undone.")
+        acceptText: qsTr("Clear")
+        onAccepted: {
+            var n = gameModel.clearImportBackups()
+            prefsDialog.backupInfo = gameModel.importBackupInfo()
+            if (page !== null) {
+                page.notify(qsTr("Cleared %1 Backup(s).").arg(n))
+            }
+            clearBackupsConfirm.close()
         }
     }
 

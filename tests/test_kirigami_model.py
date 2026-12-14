@@ -36,6 +36,26 @@ def test_remove_games_refuses_a_running_game(qgui_app, xdg_env):
     assert not C.game_file("local-live").exists()
 
 
+def test_removed_game_goes_to_trash_and_restores(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-trash"
+    cfg.general.name = "Trash Me"
+    C.save(cfg)
+    model = GameListModel()
+    assert model.removeGames(["local-trash"]) == ""
+    assert not C.game_file("local-trash").exists()
+    rows = model.trashedGames()
+    assert len(rows) == 1 and rows[0]["appid"] == "local-trash"
+    assert model.restoreTrashedGame(str(rows[0]["file"])) == ""
+    assert C.load("local-trash").general.name == "Trash Me"
+    assert model.trashedGames() == []
+    assert model.removeGames(["local-trash"]) == ""
+    assert model.emptyTrash() == 1
+    assert model.trashedGames() == []
+
+
 def test_save_game_keeps_link_rows(qgui_app, xdg_env):
     """The form map's links persist cleaned; a map without the key keeps them."""
     from tkarcade.gui.model import GameListModel

@@ -20,7 +20,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and nine batches. The latest: Categories,
+- Landed: two hundred and ten batches. The latest: the data-safety
+  batch (30-day Removed Games trash with Restore/Empty Trash and a
+  Preferences days setting; automatic pre-import backups with count,
+  size and Clear in Preferences; TODO gained the Library items:
+  saved filters, Steam collections, Recent and the sidebar rework).
+  Before it: Categories,
   Age Ratings and Region in named global profiles (profile editor
   opens on Details, Apply Profile Details group, Lutris/Faugus
   import; Default skips them, Tags stay per game). Before it:
@@ -178,7 +183,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the profile details change ran `scripts/check.sh --qml`
+- Verified: the data-safety batch ran `scripts/check.sh --qml`
+  (984 passed) with trash, restore, expiry, import-backup rotation and
+  QML dialog/prefs cases; ruff/format clean, pyright 0 errors. No real
+  display check ran. The profile details change ran `scripts/check.sh --qml`
   (979 passed) with new config, model and QML cases; ruff/format clean,
   pyright 0 errors. No offscreen screenshot or real display check ran.
   The v1.5.2 release ran the full QML suite on its tag

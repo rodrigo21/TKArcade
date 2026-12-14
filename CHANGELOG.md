@@ -6,6 +6,13 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Removed games go to a Trash for 30 days (Preferences → Library
+  sets the days; 0 deletes at once). Restore Removed Games... in the
+  hamburger lists them with the days left, restores a config (refused
+  when the ID exists again) and empties the trash.
+- Every config import writes an automatic pre-import backup tarball
+  and keeps the newest ten. Preferences → Library shows the count and
+  size and clears them.
 - Named global profiles also carry Categories, Age Ratings and
   Region: the profile editor opens on Details and shows those
   fields (Tags and the other Information fields stay per game),
