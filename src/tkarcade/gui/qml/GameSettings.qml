@@ -5468,6 +5468,45 @@ Window {
                     }
                 }
             }
+            RowLayout {
+                objectName: "settingsSteamLaunchActions"
+                Layout.fillWidth: true
+                visible: !gameSettings.defaultsMode
+                    && gameSettings.editAppid.indexOf("steam-") === 0
+                Controls.Button {
+                    objectName: "settingsSteamInstall"
+                    text: qsTr("Install in Steam")
+                    onClicked: {
+                        var current = gameModel.steamLaunchOptions(gameSettings.editAppid)
+                        steamOptionsConfirm.action = "install"
+                        steamOptionsConfirm.title = qsTr("Install in Steam")
+                        steamOptionsConfirm.question = qsTr("Set the Steam Launch Options to tkarcade %command%?")
+                        steamOptionsConfirm.detail = qsTr("Current: %1").arg(
+                            current !== "" ? current : qsTr("(none)"))
+                            + "\n" + qsTr("Quit Steam First; a Backup of localconfig.vdf Is Kept.")
+                        steamOptionsConfirm.acceptText = qsTr("Install")
+                        steamOptionsConfirm.open(gameSettings)
+                    }
+                }
+                Controls.Button {
+                    objectName: "settingsSteamRemove"
+                    text: qsTr("Remove from Steam")
+                    onClicked: {
+                        var current = gameModel.steamLaunchOptions(gameSettings.editAppid)
+                        steamOptionsConfirm.action = "remove"
+                        steamOptionsConfirm.title = qsTr("Remove from Steam")
+                        steamOptionsConfirm.question = qsTr("Remove tkarcade from the Steam Launch Options?")
+                        steamOptionsConfirm.detail = qsTr("Current: %1").arg(
+                            current !== "" ? current : qsTr("(none)"))
+                            + "\n" + qsTr("Only Exactly tkarcade %command% Is Removed.")
+                        steamOptionsConfirm.acceptText = qsTr("Remove")
+                        steamOptionsConfirm.open(gameSettings)
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
         }
         SectionBox {
             id: previewBox
@@ -5919,6 +5958,21 @@ Window {
         objectName: "settingsConfirm"
         onAccepted: gameSettings.acceptConfirm()
         onSaved: gameSettings.acceptConfirmSave()
+    }
+
+    ConfirmDialog {
+        id: steamOptionsConfirm
+        objectName: "settingsSteamOptionsConfirm"
+        property string action: "install"
+        onAccepted: {
+            var msg = steamOptionsConfirm.action === "install"
+                ? gameModel.installSteamLaunchOptions(gameSettings.editAppid)
+                : gameModel.removeSteamLaunchOptions(gameSettings.editAppid)
+            if (msg !== "" && gameSettings.page !== null) {
+                gameSettings.page.notify(msg)
+            }
+            steamOptionsConfirm.close()
+        }
     }
 
     // Same checkable list as the library's Set Categories: OK writes the

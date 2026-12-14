@@ -252,10 +252,14 @@ games.
 ### Actions
 
 Right-click a game for Edit/Copy/Open/Preview Launch/Validate/Clone/
-Remove; multi-select works for Remove and Reset and shows only
-multi-game actions. **Preview Launch…** shows the exact final command,
-extra environment and warnings without launching anything. Copy Game
-ID copies the canonical ID; Steam games also offer Copy Steam AppID.
+Set Runtime/Remove; multi-select works for Remove and Reset and shows
+only multi-game actions. **Preview Launch…** shows the exact final
+command, extra environment and warnings without launching anything.
+**Set Runtime…** applies the runtime to a selection of only Steam or
+only local/itch games: Steam takes Proton/Native plus the Steam
+Runtime choice (the compat tool stays in Steam's manager); local games
+take Native/UMU/Wine plus the Wine/Proton tool. Copy Game ID copies
+the canonical ID; Steam games also offer Copy Steam AppID.
 
 A game that exits non-zero within 15 seconds raises a notification
 with the likely cause (hook, executable, prefix/runtime, display,
@@ -349,6 +353,14 @@ unlocks them all. Age ratings show CERO/ClassInd/ESRB/PEGI first and the
 other boards behind a divider.
 
 The icon beside **Information** opens **Search Data**.
+
+For a Steam game, the **Dependency Status** footer also carries
+**Install in Steam** and **Remove from Steam** buttons: they write
+`tkarcade %command%` into every profile's `localconfig.vdf` (Steam
+must be closed; the confirmation shows the current options), keep a
+copy of each file under `$XDG_STATE_HOME/tkarcade/backups/steam/`,
+and Remove only clears the value when it is exactly
+`tkarcade %command%`.
 
 ### Search Data
 

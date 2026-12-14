@@ -1309,6 +1309,62 @@ class GameListModel(QAbstractTableModel):
     def applyWineVersion(self, appid: str, tool: str) -> str:
         return runtime_service.apply_wine_version(self, appid, tool)
 
+    @Slot(list, result=str)
+    def runtimeBulkKind(self, appids: Iterable[str]) -> str:
+        return runtime_service.runtime_bulk_kind(self, appids)
+
+    @Slot(list, str, str, str, result=str)
+    def applyRuntimeToGames(
+        self, appids: Iterable[str], runtime_type: str, tool: str = "", steam_runtime: str = ""
+    ) -> str:
+        return runtime_service.apply_runtime_bulk(self, appids, runtime_type, tool, steam_runtime)
+
+    @Slot(str, result=str)
+    def steamLaunchOptions(self, appid: str) -> str:
+        try:
+            return steammod.raw_launch_options(appid)
+        except Exception:
+            return ""
+
+    @Slot(str, result=str)
+    def installSteamLaunchOptions(self, appid: str) -> str:
+        if self.steamRunning():
+            return "Quit Steam First: It Rewrites localconfig.vdf on Exit."
+        try:
+            ok, detail = steammod.set_launch_options(appid, steammod.TKARCADE_LAUNCH_OPTIONS)
+        except Exception as e:
+            log.warning("installSteamLaunchOptions(%s) failed: %s", appid, e)
+            return f"Could Not Update Steam Launch Options: {e}"
+        if not ok:
+            return detail
+        self._steam_status.pop(appid, None)
+        self.refresh()
+        return f"Steam Launch Options Set. Backup: {detail}"
+
+    @Slot(str, result=str)
+    def removeSteamLaunchOptions(self, appid: str) -> str:
+        if self.steamRunning():
+            return "Quit Steam First: It Rewrites localconfig.vdf on Exit."
+        try:
+            status, options = steammod.launch_options_status(appid)
+        except Exception as e:
+            log.warning("removeSteamLaunchOptions(%s) probe failed: %s", appid, e)
+            return "Could Not Read Steam Launch Options."
+        if status != "ok":
+            return "Steam Launch Options Lack tkarcade; Nothing Removed."
+        if options.strip() != steammod.TKARCADE_LAUNCH_OPTIONS:
+            return "Steam Launch Options Differ from tkarcade %command%; Nothing Removed."
+        try:
+            ok, detail = steammod.set_launch_options(appid, "")
+        except Exception as e:
+            log.warning("removeSteamLaunchOptions(%s) failed: %s", appid, e)
+            return f"Could Not Update Steam Launch Options: {e}"
+        if not ok:
+            return detail
+        self._steam_status.pop(appid, None)
+        self.refresh()
+        return f"Steam Launch Options Removed. Backup: {detail}"
+
     @Slot(str, str, result=str)
     def ensurePrefix(self, appid: str, target: str = "") -> str:
         return runtime_service.ensure_prefix(self, appid, target)

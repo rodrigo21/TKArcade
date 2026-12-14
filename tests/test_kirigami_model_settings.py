@@ -1089,6 +1089,62 @@ def test_profile_details_group_for_model(xdg_env):
     assert saved.metadata.region == "jp"
 
 
+def test_bulk_runtime_and_steam_launch_options(qgui_app, xdg_env, tmp_path, monkeypatch):
+    from tkarcade import config as C
+    from tkarcade import steam as S
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    steam_cfg = C.GameConfig()
+    steam_cfg.general.appid = "steam-570"
+    steam_cfg.runtime.type = "proton"
+    C.save(steam_cfg)
+    model = GameListModel()
+    assert model.runtimeBulkKind(["local-a", "local-b"]) == "local"
+    assert model.runtimeBulkKind(["steam-570"]) == "steam"
+    assert model.runtimeBulkKind(["local-a", "steam-570"]) == "mixed"
+    assert "Only Steam or Only Local" in model.applyRuntimeToGames(
+        ["local-a", "steam-570"], "native"
+    )
+    report = model.applyRuntimeToGames(["local-a", "local-b"], "wine", "/opt/wine/bin/wine")
+    assert "2 Game(s)" in report
+    saved = C.load("local-a")
+    assert saved.runtime.type == "wine" and saved.runtime.tool == "/opt/wine/bin/wine"
+    report = model.applyRuntimeToGames(["steam-570"], "native", steam_runtime="soldier")
+    assert "1 Game(s)" in report
+    saved = C.load("steam-570")
+    assert saved.runtime.type == "native" and saved.runtime.steam_runtime == "soldier"
+
+    # Steam Launch Options write/backup/remove against a fake userdata tree.
+    root = tmp_path / "steam-root"
+    localconfig = root / "userdata" / "12345" / "config" / "localconfig.vdf"
+    localconfig.parent.mkdir(parents=True)
+    localconfig.write_text(
+        '"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n'
+        '\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n'
+        '\t\t\t\t\t"570"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LaunchOptions" "old"\n'
+        "\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    monkeypatch.setattr(model, "steamRunning", lambda: True)
+    assert "Quit Steam" in model.installSteamLaunchOptions("steam-570")
+    monkeypatch.setattr(model, "steamRunning", lambda: False)
+    assert model.steamLaunchOptions("steam-570") == "old"
+    msg = model.installSteamLaunchOptions("steam-570")
+    assert "Steam Launch Options Set" in msg
+    assert model.steamLaunchOptions("steam-570") == S.TKARCADE_LAUNCH_OPTIONS
+    backups = list((C.xdg.app_state_dir() / "backups" / "steam").rglob("*localconfig.vdf"))
+    assert backups and '"old"' in backups[0].read_text(encoding="utf-8")
+    msg = model.removeSteamLaunchOptions("steam-570")
+    assert "Removed" in msg
+    assert model.steamLaunchOptions("steam-570") == ""
+
+
 def test_profile_apply_skips_runtime_for_steam(qgui_app, xdg_env):
     """A Steam game never takes a local runtime from a profile."""
     from tkarcade import config as C

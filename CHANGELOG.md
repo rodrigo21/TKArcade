@@ -6,6 +6,14 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Set Runtime…** in the game context menu sets runtime.type and
+  the tool (local/itch) or runtime.type and steam_runtime (Steam) on
+  a selection of one origin; a mixed selection hides the entry.
+- **Install in Steam** and **Remove from Steam** in the Dependency
+  Status footer write `tkarcade %command%` into every profile's
+  `localconfig.vdf` with Steam closed, a confirmation showing the
+  current options, a backup under `state/backups/steam/`, and a Remove
+  that only clears the exact value.
 - A game that exits non-zero within 15 seconds shows a notification
   with the likely cause and points to View Logs and Copy Diagnostics.
   The Played column tooltip carries the last failure exit code.

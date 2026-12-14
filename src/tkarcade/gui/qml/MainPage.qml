@@ -2268,6 +2268,14 @@ Kirigami.Page {
         }
         Controls.MenuItem {
             height: visible ? implicitHeight : 0
+            objectName: "menuSetRuntime"
+            visible: gamesPage.selectedIds.length > 0
+                && gameModel.runtimeBulkKind(gamesPage.selectedIds) !== "mixed"
+            text: qsTr("Set Runtime…")
+            onTriggered: runtimeBulkDialog.openFor(gamesPage.selectedIds.slice())
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuChangeId"
             visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
             text: qsTr("Change Game ID…")
@@ -3640,6 +3648,92 @@ Kirigami.Page {
         onAccepted: {
             removeMissingDialog.close()
             gamesPage.removeTargets(targets)
+        }
+    }
+
+    DialogWindow {
+        id: runtimeBulkDialog
+        objectName: "runtimeBulkDialog"
+        title: qsTr("Set Runtime")
+        width: Kirigami.Units.gridUnit * 34
+        acceptText: qsTr("Apply")
+        property var ids: []
+        property string kind: "local"
+        readonly property bool steamKind: kind === "steam"
+        readonly property string runtimeValue: bulkRuntimeBox.currentValue
+            || (steamKind ? "proton" : "native")
+
+        function openFor(appids) {
+            ids = (appids || []).slice()
+            kind = gameModel.runtimeBulkKind(ids)
+            bulkRuntimeBox.currentIndex = 0
+            bulkSteamRuntimeBox.currentIndex = 0
+            bulkToolField.text = ""
+            open(Controls.ApplicationWindow.window)
+        }
+
+        onAccepted: {
+            var msg = gameModel.applyRuntimeToGames(
+                runtimeBulkDialog.ids,
+                runtimeBulkDialog.runtimeValue,
+                bulkToolField.text,
+                bulkSteamRuntimeBox.currentValue || "")
+            gamesPage.notify(msg)
+            runtimeBulkDialog.close()
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: runtimeBulkDialog.steamKind
+                ? qsTr("Applies to %1 Steam Game(s); the Compat Tool Stays in Steam's Manager.").arg(
+                    runtimeBulkDialog.ids.length)
+                : qsTr("Applies to %1 Local Game(s); Prefix, Graphics and Audio Stay per Game.").arg(
+                    runtimeBulkDialog.ids.length)
+        }
+        WidgetsFormLayout {
+            Layout.fillWidth: true
+            AppComboBox {
+                id: bulkRuntimeBox
+                objectName: "bulkRuntimeType"
+                Layout.fillWidth: true
+                textRole: "text"
+                valueRole: "data"
+                model: runtimeBulkDialog.steamKind
+                    ? [{"text": qsTr("Proton"), "data": "proton"},
+                       {"text": qsTr("Native (Steam Runtime)"), "data": "native"}]
+                    : [{"text": qsTr("Native"), "data": "native"},
+                       {"text": qsTr("UMU"), "data": "umu"},
+                       {"text": qsTr("Wine"), "data": "wine"}]
+                KL.FormData.label: qsTr("Runtime:")
+            }
+            AppComboBox {
+                id: bulkSteamRuntimeBox
+                objectName: "bulkSteamRuntime"
+                Layout.fillWidth: true
+                visible: runtimeBulkDialog.steamKind
+                    && runtimeBulkDialog.runtimeValue === "native"
+                textRole: "text"
+                valueRole: "data"
+                model: [
+                    {"text": qsTr("Not Set"), "data": ""},
+                    {"text": qsTr("Steam Linux Runtime 1.0 (scout)"), "data": "scout"},
+                    {"text": qsTr("Steam Linux Runtime 2.0 (soldier)"), "data": "soldier"},
+                    {"text": qsTr("Steam Linux Runtime 3.0 (sniper)"), "data": "sniper"},
+                    {"text": qsTr("Steam Linux Runtime 4.0"), "data": "steamrt4"}
+                ]
+                KL.FormData.label: qsTr("Steam Runtime:")
+            }
+            Controls.TextField {
+                id: bulkToolField
+                objectName: "bulkRuntimeTool"
+                Layout.fillWidth: true
+                visible: !runtimeBulkDialog.steamKind
+                    && (runtimeBulkDialog.runtimeValue === "wine"
+                        || runtimeBulkDialog.runtimeValue === "umu")
+                placeholderText: qsTr("Wine Build or Proton Name (Empty = Default)")
+                KL.FormData.label: qsTr("Tool:")
+            }
         }
     }
 

@@ -1524,6 +1524,65 @@ def test_context_menu_opens_for_row(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_set_runtime_bulk_dialog_and_steam_actions(qgui_app, xdg_env):
+    """Set Runtime applies to a selection; Steam games show the launch actions."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    local = C.GameConfig()
+    local.general.appid = "local-sr"
+    local.general.name = "SR"
+    local.general.custom_executable = "/bin/true"
+    local.runtime.type = "native"
+    C.save(local)
+    steam = C.GameConfig()
+    steam.general.appid = "steam-570"
+    steam.general.name = "Dota"
+    steam.runtime.type = "proton"
+    C.save(steam)
+    prefs = C.load_preferences()
+    prefs.show_dependency_status = True
+    C.save_preferences(prefs)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-sr")
+    page.openGameMenu("local-sr")
+    qgui_app.processEvents()
+    entry = win.findChild(QObject, "menuSetRuntime")
+    assert entry is not None and entry.property("visible") is True
+    _fire(entry)
+    dlg = _modal_window(qgui_app, ("Set Runtime",))
+    QTest.qWait(120)
+    runtime = dlg.findChild(QQuickItem, "bulkRuntimeType")
+    assert runtime is not None
+    runtime.setProperty("currentIndex", 2)  # Wine
+    tool = dlg.findChild(QQuickItem, "bulkRuntimeTool")
+    assert tool is not None and tool.property("visible") is True
+    tool.setProperty("text", "/opt/wine/bin/wine")
+    QTest.qWait(60)
+    _click(dlg, "dialogOk")
+    assert _wait_for(lambda: C.load("local-sr").runtime.type == "wine")
+    saved = C.load("local-sr")
+    assert saved.runtime.tool == "/opt/wine/bin/wine"
+
+    page.openGameSettings("steam-570")
+    swin = _settings_window(qgui_app)
+    QTest.qWait(120)
+    install = swin.findChild(QQuickItem, "settingsSteamInstall")
+    remove = swin.findChild(QQuickItem, "settingsSteamRemove")
+    assert install is not None and remove is not None
+    assert install.isVisible() is True and remove.isVisible() is True
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_launch_preview_dialog_and_diagnostics(qgui_app, xdg_env):
     """Preview Launch shows the built command; Copy Diagnostics copies text."""
     from PySide6.QtCore import QObject
@@ -1588,6 +1647,7 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Edit Settings",
         "Apply Profile…",
         "Clone Settings To...",
+        "Set Runtime…",
         "Change Game ID…",
         "Set Categories…",
         "Set Tags…",

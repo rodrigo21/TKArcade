@@ -1014,6 +1014,86 @@ def wine_tools(host: GameListModel) -> list[list[str]]:
         return []
 
 
+def runtime_bulk_kind(host: GameListModel, appids: Iterable[str] | None) -> str:
+    """'steam', 'local' or 'mixed' for a selection ('' when empty)."""
+    ids = [str(a) for a in appids or [] if str(a)]
+    if not ids:
+        return ""
+    origins = {steammod.origin(a) for a in ids}
+    if origins == {"steam"}:
+        return "steam"
+    if "steam" in origins:
+        return "mixed"
+    return "local"
+
+
+def _set_runtime_fields(
+    cfg: cfgmod.GameConfig, kind: str, runtime_type: str, tool: str, steam_runtime: str
+) -> bool:
+    changed = False
+    if cfg.runtime.type != runtime_type:
+        cfg.runtime.type = runtime_type
+        changed = True
+    if kind == "steam":
+        value = steam_runtime if runtime_type == "native" else ""
+        if cfg.runtime.steam_runtime != value:
+            cfg.runtime.steam_runtime = value
+            changed = True
+    else:
+        value = tool.strip() if runtime_type in ("wine", "umu") else ""
+        if cfg.runtime.tool != value:
+            cfg.runtime.tool = value
+            changed = True
+    return changed
+
+
+def apply_runtime_bulk(
+    host: GameListModel,
+    appids: Iterable[str] | None,
+    runtime_type: str,
+    tool: str = "",
+    steam_runtime: str = "",
+) -> str:
+    """Set runtime.type/tool (local) or type/steam_runtime (Steam) on a selection."""
+    import functools
+
+    ids = [str(a) for a in appids or [] if str(a)]
+    kind = runtime_bulk_kind(host, ids)
+    if not ids:
+        return "Select at Least One Game."
+    if kind == "mixed":
+        return "Select Only Steam or Only Local Games."
+    rtype = cfgmod.normalize_runtime(runtime_type)
+    allowed = ("proton", "native") if kind == "steam" else ("native", "umu", "wine")
+    if rtype not in allowed:
+        return (
+            "Steam Games Take Proton or Native."
+            if kind == "steam"
+            else ("Local Games Take Native, UMU or Wine.")
+        )
+    steam_code = steam_runtime.strip().lower()
+    if steam_code not in ("", "scout", "soldier", "sniper", "steamrt4"):
+        steam_code = ""
+    mutate = functools.partial(
+        _set_runtime_fields,
+        kind=kind,
+        runtime_type=rtype,
+        tool=str(tool or ""),
+        steam_runtime=steam_code,
+    )
+    done = 0
+    for appid in ids:
+        try:
+            cfgmod.update(appid, mutate)
+            done += 1
+        except Exception as e:
+            log.warning("applyRuntimeBulk(%s) failed: %s", appid, e)
+    host.refresh()
+    if done == 0:
+        return "Could Not Set the Runtime."
+    return f"Runtime Set on {done} Game(s)."
+
+
 def apply_wine_version(host: GameListModel, appid: str, tool: str) -> str:
     """Point Steam's compat mapping at a tool. '' on success, else why."""
     numeric = steammod.steam_appid(appid)

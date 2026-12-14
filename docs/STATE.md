@@ -20,7 +20,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and eleven batches. The latest: the
+- Landed: two hundred and twelve batches. The latest: the
+  Steam/runtime batch (Set Runtime… for single-origin selections;
+  Install in Steam / Remove from Steam writing LaunchOptions with
+  backup, confirmation and exact-value removal). Before it: the
   launch-diagnostics batch (Copy Diagnostics in the hamburger, a
   quick-exit hint notification and last failure code in the Played
   tooltip, Preview Launch in the context menu, and post-hook
@@ -187,7 +190,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the launch-diagnostics batch ran `scripts/check.sh --qml`
+- Verified: the Steam/runtime batch ran `scripts/check.sh --qml`
+  (988 passed) with bulk runtime, Steam LaunchOptions write/backup/
+  remove and QML dialog/button cases; ruff/format clean, pyright 0
+  errors. No real display check ran. The launch-diagnostics batch ran `scripts/check.sh --qml`
   (987 passed) with preview, diagnostics, quick-failure hint, post-hook
   env and QML dialog cases; ruff/format clean, pyright 0 errors. No
   real display check ran. The data-safety batch ran `scripts/check.sh --qml`

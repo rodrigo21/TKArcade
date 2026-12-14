@@ -473,6 +473,134 @@ def launch_options_status(appid: str) -> tuple[str, str]:
     return "unknown", ""
 
 
+#: The property a launch options entry uses to run TKArcade.
+TKARCADE_LAUNCH_OPTIONS = "tkarcade %command%"
+
+
+def _steam_apps_node(data: object) -> dict[str, object] | None:
+    """The Apps mapping of a loaded localconfig.vdf (created when absent)."""
+    node: object = data
+    for key in ("UserLocalConfigStore", "Software", "Valve", "Steam"):
+        if not isinstance(node, dict):
+            return None
+        node = cast("dict[str, object]", node).setdefault(key, {})
+    if not isinstance(node, dict):
+        return None
+    steam_node = cast("dict[str, object]", node)
+    apps = steam_node.get("Apps")
+    if not isinstance(apps, dict):
+        apps = steam_node.get("apps")
+    if not isinstance(apps, dict):
+        apps = {}
+        steam_node["Apps"] = apps
+    return cast("dict[str, object]", apps)
+
+
+def _localconfig_files() -> list[tuple[Path, str]]:
+    files: list[tuple[Path, str]] = []
+    for root in steam_roots():
+        userdir = root / "userdata"
+        try:
+            profiles = [p for p in userdir.iterdir() if p.is_dir()]
+        except OSError:
+            continue
+        for profile in profiles:
+            localconfig = profile / "config" / "localconfig.vdf"
+            if localconfig.is_file():
+                files.append((localconfig, profile.name))
+    return files
+
+
+def _write_launch_options_file(
+    path: Path, profile_name: str, numeric: str, value: str, backup_dir: Path
+) -> bool:
+    """Update one localconfig.vdf; False when the file has no Steam node."""
+    import io
+
+    import vdf  # pyright: ignore[reportMissingTypeStubs]
+
+    original = path.read_bytes()
+    with path.open(encoding="utf-8") as handle:
+        loaded: object = cast(
+            "object",
+            vdf.load(handle),  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+        )
+    data = loaded
+    apps = _steam_apps_node(data)
+    if apps is None:
+        return False
+    entry = apps.get(numeric)
+    if not isinstance(entry, dict):
+        entry = {}
+        apps[numeric] = entry
+    if value:
+        cast("dict[str, object]", entry)["LaunchOptions"] = value
+    else:
+        cast("dict[str, object]", entry).pop("LaunchOptions", None)
+    buffer = io.StringIO()
+    dump: object = vdf.dump  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+    cast("Callable[..., object]", dump)(data, buffer, pretty=True)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    (backup_dir / f"{profile_name}-{path.name}").write_bytes(original)
+    from . import config as cfgmod
+
+    cfgmod.write_atomic(path, buffer.getvalue())
+    return True
+
+
+def raw_launch_options(appid: str) -> str:
+    """The raw LaunchOptions text for a Steam game ('' when absent)."""
+    if not steam_appid(appid):
+        return ""
+    for path, _profile in _localconfig_files():
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        options = _launch_options_from_text(text, appid)
+        if options is not None:
+            return options
+    return ""
+
+
+def set_launch_options(appid: str, value: str) -> tuple[bool, str]:
+    """Write LaunchOptions for a Steam game into every localconfig.vdf.
+
+    An empty ``value`` removes the key. Every touched file is copied to
+    ``$XDG_STATE_HOME/tkarcade/backups/steam/<timestamp>/`` first; the
+    new text is dumped to memory and written atomically, so a failing
+    dump never truncates Steam's file. Returns (ok, backup dir or error).
+    """
+    import time
+
+    numeric = steam_appid(appid)
+    if not numeric:
+        return False, "Launch Options Are for Steam Games Only."
+    import importlib.util
+
+    if importlib.util.find_spec("vdf") is None:
+        return False, "The vdf Module Is Missing."
+    from . import xdg
+
+    paths = _localconfig_files()
+    if not paths:
+        return False, "Steam Userdata Not Found."
+    backup_dir = (
+        xdg.app_state_dir() / "backups" / "steam" / time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    )
+    written = 0
+    for path, profile_name in paths:
+        try:
+            if _write_launch_options_file(path, profile_name, numeric, value, backup_dir):
+                written += 1
+        except Exception as e:
+            return False, f"Could Not Update {path}: {e}"
+    if written == 0:
+        return False, "No Steam Profile Config Was Updated."
+    _LAUNCH_OPTIONS_CACHE.clear()
+    return True, str(backup_dir)
+
+
 def _shortcuts_entries(path: Path) -> list[dict[str, object]]:
     try:
         import vdf  # type: ignore
