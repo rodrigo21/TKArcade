@@ -2236,8 +2236,9 @@ def test_library_backdrop_and_info_panel(qgui_app, xdg_env):
     assert played is not None and played.property("font").bold()
     centre = QPointF(card.property("width") / 2, card.property("height") / 2)
     QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, card.mapToScene(centre).toPoint())
+    # The sheet is lazy and appears only when the scheduled open fires.
+    assert _wait_for(lambda: win.findChild(QObject, "gameInfoSheet") is not None)
     sheet = win.findChild(QObject, "gameInfoSheet")
-    assert sheet is not None
     assert _wait_for(lambda: bool(sheet.property("opened"))), "info panel did not open"
     assert sheet.property("gameId") == "local-doom"
     preview = sheet.findChild(QQuickItem, "gameInfoBackground")
@@ -2327,6 +2328,100 @@ def test_library_backdrop_and_info_panel(qgui_app, xdg_env):
     label = name_cell.findChild(QQuickItem, "gameNameCell")
     assert label is not None and label.property("font").bold() is True
     # OFFSCREEN_NOISE also covers the sheet template's binding loop.
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_game_column_double_click_plays_without_panel(qgui_app, xdg_env, monkeypatch):
+    """Panel on: double-click plays (no sheet); single click opens it delayed."""
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    prefs = C.load_preferences()
+    prefs.info_panel = True
+    C.save_preferences(prefs)
+
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    played = []
+    monkeypatch.setattr(proxy.sourceModel(), "play", lambda gid: played.append(gid) or True)
+    page = win.findChild(QObject, "gamesPage")
+    table = win.findChild(QQuickItem, "gameTable")
+    cell = _table_delegate(table, proxy, 0, 1)
+    label = cell.findChild(QQuickItem, "gameNameCell")
+    assert label is not None
+    center = label.mapToScene(
+        QPointF(label.property("width") / 2, label.property("height") / 2)
+    ).toPoint()
+
+    QTest.mouseDClick(win, Qt.LeftButton, Qt.NoModifier, center)
+    qgui_app.processEvents()
+    assert played == ["local-doom"]
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is None or not sheet.property("opened")
+
+    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, center)
+    qgui_app.processEvents()
+    # Scheduled, not opened: the delay is what lets a double-click win.
+    assert page.property("pendingInfoGid") == "local-doom"
+    assert _wait_for(
+        lambda: (
+            (s := win.findChild(QObject, "gameInfoSheet")) is not None
+            and bool(s.property("opened"))
+        )
+    ), "info panel did not open"
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet.property("gameId") == "local-doom"
+    sheet.close()
+    assert _wait_for(lambda: not sheet.property("opened"))
+    QTest.qWait(500)  # the exit fade swallows clicks (docs/QML-NOTES.md)
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_toolbar_icon_buttons_have_tooltips(qgui_app, xdg_env):
+    """Every icon-only toolbar button names itself on hover."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    expected = {
+        "viewButton": "Switch Library View",
+        "viewArrow": "View Options",
+        "columnsButton": "Configure Columns",
+        "infoPanelButton": "Game Info Panel",
+        "defaultsButton": "Profiles",
+        "prefsButton": "Preferences",
+        "hamburgerButton": "More Actions",
+    }
+    for name, text in expected.items():
+        btn = win.findChild(QQuickItem, name)
+        assert btn is not None, name
+        from PySide6.QtCore import QObject
+
+        tip = btn.findChild(QObject, name + "Tip")
+        assert tip is not None and tip.property("text") == text, name
+        center = btn.mapToScene(
+            QPointF(btn.property("width") / 2, btn.property("height") / 2)
+        ).toPoint()
+        QTest.mouseMove(win, center)
+        assert _wait_for(lambda tip=tip: bool(tip.property("visible"))), name
+    QTest.mouseMove(win, QPointF(2, 2).toPoint())
     real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
     assert real == []
     win.close()
@@ -4361,8 +4456,9 @@ def test_info_panel_keyboard(qgui_app, xdg_env):
     cell = _table_delegate(table, proxy, 0, 1)
     assert cell is not None
     _click_item(cell)
+    # The sheet is lazy and appears only when the scheduled open fires.
+    assert _wait_for(lambda: win.findChild(QObject, "gameInfoSheet") is not None)
     sheet = win.findChild(QObject, "gameInfoSheet")
-    assert sheet is not None
     assert _wait_for(lambda: bool(sheet.property("opened")))
     assert sheet.property("gameId") == "local-g0"
 

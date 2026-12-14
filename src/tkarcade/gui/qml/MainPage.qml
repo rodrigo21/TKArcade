@@ -213,6 +213,12 @@ Kirigami.Page {
             objectName: "viewButton"
             icon.name: gamesPage.viewIcon()
             Accessible.name: qsTr("Switch Library View")
+            HoverHandler { id: viewButtonHover }
+            Controls.ToolTip {
+                objectName: "viewButtonTip"
+                text: qsTr("Switch Library View")
+                visible: viewButtonHover.hovered
+            }
             onClicked: gamesPage.cycleView()
         }
         Controls.ToolButton {
@@ -220,6 +226,12 @@ Kirigami.Page {
             objectName: "viewArrow"
             text: "▼"
             Accessible.name: qsTr("View Options")
+            HoverHandler { id: viewArrowHover }
+            Controls.ToolTip {
+                objectName: "viewArrowTip"
+                text: qsTr("View Options")
+                visible: viewArrowHover.hovered
+            }
             // Deferred past the release: opening synchronously
             // lets the same release dismiss the popup instantly.
             onClicked: Qt.callLater(viewOptions.open)
@@ -228,6 +240,12 @@ Kirigami.Page {
             objectName: "columnsButton"
             icon.name: gameModel.iconName(["view-column", "view-split-left-right", "configure"])
             Accessible.name: qsTr("Configure Columns")
+            HoverHandler { id: columnsButtonHover }
+            Controls.ToolTip {
+                objectName: "columnsButtonTip"
+                text: qsTr("Configure Columns")
+                visible: columnsButtonHover.hovered
+            }
             onClicked: gamesPage.openDialog(columnsDialog)
         }
         Controls.ToolButton {
@@ -236,6 +254,12 @@ Kirigami.Page {
             checkable: true
             checked: gamesPage.infoPanel
             Accessible.name: qsTr("Game Info Panel")
+            HoverHandler { id: infoPanelButtonHover }
+            Controls.ToolTip {
+                objectName: "infoPanelButtonTip"
+                text: qsTr("Game Info Panel")
+                visible: infoPanelButtonHover.hovered
+            }
             onClicked: {
                 gamesPage.infoPanel = checked
                 gameModel.savePrefs({infoPanel: checked})
@@ -251,12 +275,24 @@ Kirigami.Page {
             objectName: "defaultsButton"
             icon.name: gameModel.iconName(["bookmarks", "document-properties", "settings-configure"])
             Accessible.name: qsTr("Profiles")
+            HoverHandler { id: defaultsButtonHover }
+            Controls.ToolTip {
+                objectName: "defaultsButtonTip"
+                text: qsTr("Profiles")
+                visible: defaultsButtonHover.hovered
+            }
             onClicked: gamesPage.openDefaultsSettings()
         }
         Controls.ToolButton {
             objectName: "prefsButton"
             icon.name: gameModel.iconName(["preferences-system", "configure", "settings-configure"])
             Accessible.name: qsTr("Preferences")
+            HoverHandler { id: prefsButtonHover }
+            Controls.ToolTip {
+                objectName: "prefsButtonTip"
+                text: qsTr("Preferences")
+                visible: prefsButtonHover.hovered
+            }
             onClicked: {
                 prefsDialog.load()
                 prefsDialog.open()
@@ -269,6 +305,12 @@ Kirigami.Page {
             objectName: "hamburgerButton"
             icon.name: gameModel.iconName(["overflow-menu", "application-menu"])
             Accessible.name: qsTr("More Actions")
+            HoverHandler { id: hamburgerButtonHover }
+            Controls.ToolTip {
+                objectName: "hamburgerButtonTip"
+                text: qsTr("More Actions")
+                visible: hamburgerButtonHover.hovered
+            }
             // Test-facing state: tests never wrap the Menu in
             // Python (docs/QML-NOTES.md), so the popup reports
             // itself and its entries here.
@@ -907,6 +949,31 @@ Kirigami.Page {
     // Game whose info panel is open; the panel's Tags/Categories
     // rows assign against it (single-game bulk-picker scope).
     property string infoPanelGid: ""
+
+    // A Game-column click schedules the panel; a double-click (play)
+    // cancels it. Opening on the first click would put the modal
+    // sheet over the second press and swallow the double-click.
+    property string pendingInfoGid: ""
+
+    Timer {
+        id: infoPanelTimer
+        interval: 300
+        repeat: false
+        onTriggered: gamesPage.openInfoPanel(gamesPage.pendingInfoGid)
+    }
+
+    function scheduleInfoPanel(gid) {
+        if (!infoPanel || gid === "") {
+            return
+        }
+        pendingInfoGid = gid
+        infoPanelTimer.restart()
+    }
+
+    function cancelInfoPanel() {
+        infoPanelTimer.stop()
+        pendingInfoGid = ""
+    }
 
     function openInfoPanel(gid) {
         if (!infoPanel || gid === "") {
@@ -3291,7 +3358,7 @@ Kirigami.Page {
             onPlayRequested: (gid) => gameModel.play(gid)
             onRowTapped: (gid, mods) => {
                 gamesPage.tapGame(gid, mods)
-                gamesPage.openInfoPanel(gid)
+                gamesPage.scheduleInfoPanel(gid)
             }
             onMenuRequested: (gid) => gamesPage.openGameMenu(gid)
             onSettingsRequested: (gid) => gamesPage.openGameSettings(gid)

@@ -18,7 +18,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and five batches. The latest: the audit fixes
+- Landed: two hundred and six batches. The latest: the info-panel
+  click delay (a double-click on the Game column plays instead of
+  opening the sheet, and the panel opens after a beat) plus hover
+  tooltips on the icon-only toolbar buttons. Before it: the audit
+  fixes
   (Ludusavi `--force` without the GUI, running-game guards on the
   destructive actions, config writes that re-read before saving, a
   SIGTERM unwind before the game spawns, the night-light holder dying
@@ -163,7 +167,9 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the audit fixes ran `scripts/check.sh --changed` (976
+- Verified: the info-panel delay ran `scripts/check.sh --qml`
+  (976 passed, the two new QML cases included); ruff clean. No real
+  display check ran. The audit fixes ran `scripts/check.sh --changed` (976
   passed) and `--qml` (976 passed); ruff and formatting clean, pyright
   0 errors. No real launch ran. The Ludusavi fix ran `tests/test_backends.py` +
   `tests/test_launcher.py` (179 passed) and `scripts/check.sh

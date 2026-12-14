@@ -23,6 +23,13 @@ Breaking config changes are called out explicitly under `Changed`.
   launcher even when the launcher is killed.
 - The Wine Versions dialog probes `wine --version` in the background
   instead of freezing the window on the first open.
+- Double-clicking the Game column now starts the game even with
+  the info panel enabled: the panel opens after a short delay,
+  so the double-click wins. The panel itself arrives a beat
+  after a single click.
+- The icon-only toolbar buttons (view, columns, info panel,
+  profiles, preferences, more actions) now show a tooltip
+  naming the action on hover.
 
 ## [1.5.1] - 2026-12-10
 

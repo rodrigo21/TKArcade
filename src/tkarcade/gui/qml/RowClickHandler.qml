@@ -11,8 +11,9 @@ import QtQuick
 MouseArea {
     required property string gid
     required property var page
-    // The Game column (and cards): a click also opens the info panel
-    // when the preference allows it (MainPage.openInfoPanel guards).
+    // The Game column (and cards): a click also schedules the info
+    // panel when the preference allows it (MainPage.scheduleInfoPanel
+    // guards); a double-click cancels it and plays instead.
     property bool opensInfo: false
     anchors.fill: parent
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -30,12 +31,13 @@ MouseArea {
         } else {
             page.tapGame(gid, mouse.modifiers)
             if (opensInfo) {
-                page.openInfoPanel(gid)
+                page.scheduleInfoPanel(gid)
             }
         }
     }
     onDoubleClicked: (mouse) => {
         if (mouse.button === Qt.LeftButton && gid !== "") {
+            page.cancelInfoPanel()
             gameModel.play(gid)
         }
     }
