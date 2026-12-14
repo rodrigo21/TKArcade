@@ -1495,51 +1495,93 @@ def _prepare_launch(
     return None
 
 
-def _final_command(
-    appid: str, cfg: cfgmod.GameConfig, game_cmd: list[str], rc_file: str
+def _launch_problem(
+    appid: str,
+    code: int,
+    message: str,
+    game_cmd: list[str],
+    rc_file: str,
+    quiet: bool,
 ) -> tuple[int, list[str], dict[str, str], list[str]]:
-    """Build the launch argv/env. A non-zero code means "return it as-is"."""
+    """Report a failed launch build (unless quiet) and return its result tuple."""
+    if not quiet:
+        log.error("%s", message)
+        print(f"tkarcade: {message}", file=sys.stderr)
+        notify_backend.send("TKArcade: cannot launch", message, "critical")
+        write_global_log(appid, code, game_cmd)
+        _remove_wrap_rc_file(rc_file)
+    return code, [], {}, []
+
+
+def _final_command(
+    appid: str,
+    cfg: cfgmod.GameConfig,
+    game_cmd: list[str],
+    rc_file: str,
+    quiet: bool = False,
+) -> tuple[int, list[str], dict[str, str], list[str]]:
+    """Build the launch argv/env. A non-zero code means "return it as-is".
+
+    ``quiet`` skips the logs, notifications and global log entry: the
+    GUI Launch Preview reports the failure in its dialog, not as a failed
+    launch.
+    """
     runtime = effective_runtime(appid, cfg, game_cmd)
     if runtime and not cfgmod.normalize_runtime(cfg.runtime.type):
         log.info("runtime inferred from command: %s", runtime)
     problem = runtime_problem(appid, runtime)
     if problem:
-        log.error("%s", problem)
-        print(f"tkarcade: {problem}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", problem, "critical")
-        write_global_log(appid, 18, game_cmd)
-        _remove_wrap_rc_file(rc_file)
-        return 18, [], {}, []
+        return _launch_problem(appid, 18, problem, game_cmd, rc_file, quiet)
     try:
         final_cmd, extra_env, warnings = build_final_command(
             cfg, game_cmd, wrap_rc_file=rc_file, runtime_type=runtime
         )
     except (PrefixNotFoundError, RuntimeNotFoundError) as e:
-        log.error("%s", e)
-        print(f"tkarcade: {e}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", str(e), "critical")
-        write_global_log(appid, 14, game_cmd)
-        _remove_wrap_rc_file(rc_file)
-        return 14, [], {}, []
+        return _launch_problem(appid, 14, str(e), game_cmd, rc_file, quiet)
     except GameExecutableMissingError as e:
-        log.error("%s", e)
-        print(f"tkarcade: {e}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", str(e), "critical")
-        write_global_log(appid, 13, game_cmd)
-        _remove_wrap_rc_file(rc_file)
-        return 13, [], {}, []
+        return _launch_problem(appid, 13, str(e), game_cmd, rc_file, quiet)
     if cfg.network.block_internet and not net_backend.available():
         problem = (
             "block_internet requires unprivileged user namespaces "
             "(unshare -Urn); enable them or turn the option off"
         )
-        log.error("%s", problem)
-        print(f"tkarcade: {problem}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", problem, "critical")
-        write_global_log(appid, 14, game_cmd)
-        _remove_wrap_rc_file(rc_file)
-        return 14, [], {}, []
+        return _launch_problem(appid, 14, problem, game_cmd, rc_file, quiet)
     return 0, final_cmd, extra_env, warnings
+
+
+def preview_launch(appid: str, game_cmd: list[str] | None = None) -> dict[str, object]:
+    """Final argv, env and warnings for the GUI preview; never launches."""
+    resolved = steammod.resolve_appid(appid) or appid
+    try:
+        cfg = cfgmod.load_effective(resolved)
+    except Exception as e:
+        return {
+            "appid": resolved,
+            "name": "",
+            "code": 1,
+            "final": "",
+            "env": {},
+            "warnings": [f"config load failed: {e}"],
+        }
+    cmd = list(game_cmd or [])
+    wrap_active = bool(cfg.ludusavi.enable and (cfg.ludusavi.restore or cfg.ludusavi.backup))
+    rc_file = _new_wrap_rc_file(resolved) if wrap_active else ""
+    try:
+        code, final_cmd, extra_env, warnings = _final_command(
+            resolved, cfg, cmd, rc_file, quiet=True
+        )
+    except Exception as e:
+        code, final_cmd, extra_env, warnings = 1, [], {}, [f"preview failed: {e}"]
+    finally:
+        _remove_wrap_rc_file(rc_file)
+    return {
+        "appid": resolved,
+        "name": cfg.general.name,
+        "code": int(code),
+        "final": shlex.join(final_cmd) if final_cmd else "",
+        "env": extra_env,
+        "warnings": list(warnings),
+    }
 
 
 def _pre_hook(
@@ -1568,17 +1610,29 @@ def _pre_hook(
     return 12
 
 
-def _post_hook(appid: str, cfg: cfgmod.GameConfig, extra_env: dict[str, str]) -> None:
+def _post_hook(
+    appid: str,
+    cfg: cfgmod.GameConfig,
+    extra_env: dict[str, str],
+    exit_code: int | None = None,
+    duration: float | None = None,
+) -> None:
     """Run the post-exit hook (never aborts, only notifies)."""
     if not cfg.pre_post.post_command.strip():
         return
+    env = dict(extra_env)
+    env["TKARCADE_APPID"] = str(appid)
+    if exit_code is not None:
+        env["TKARCADE_EXIT_CODE"] = str(int(exit_code))
+    if duration is not None:
+        env["TKARCADE_DURATION"] = str(max(0, int(duration)))
     post_rc = pp_backend.run_hook(
         "post",
         cfg.pre_post.post_command,
         cfg.pre_post.post_args,
         timeout=cfg.pre_post.timeout,
         run_in_shell=cfg.pre_post.run_in_shell,
-        extra_env=extra_env,
+        extra_env=env,
     )
     if post_rc not in (-1, 0):
         notify_backend.send("TKArcade: post-exit hook failed", f"App {appid}, exit {post_rc}")
@@ -1641,6 +1695,26 @@ def _run_game_process(
     return False, game_rc
 
 
+QUICK_EXIT_SECONDS = 15
+
+
+def _quick_failure_hint(exit_code: int, seconds: float) -> str:
+    """Short likely-cause hint for a fast non-zero exit; '' when normal."""
+    if exit_code == 0 or seconds > QUICK_EXIT_SECONDS or exit_code < 0:
+        return ""
+    if exit_code in (129, 130, 143):  # user stop signals (SIGHUP/INT/TERM)
+        return ""
+    reasons = {
+        12: "pre-launch hook failed",
+        13: "game executable missing",
+        14: "prefix or runtime missing",
+        15: "display missing",
+        18: "runtime not set or invalid",
+    }
+    reason = reasons.get(exit_code, f"exit code {exit_code}")
+    return f"{reason} after {seconds:.1f}s; check View Logs and Copy Diagnostics."
+
+
 def _game_body(
     appid: str,
     cfg: cfgmod.GameConfig,
@@ -1664,7 +1738,7 @@ def _game_body(
             return game_rc
         # Game time only: the post-hook is launcher housekeeping.
         duration = time.monotonic() - start
-        _post_hook(appid, cfg, extra_env)
+        _post_hook(appid, cfg, extra_env, int(game_rc), duration)
         write_global_log(appid, int(game_rc), final_cmd, duration)
         if session_info is not None:
             name, icon = session_info
@@ -1673,6 +1747,16 @@ def _game_body(
                 f"Played {notify_backend.format_duration(duration)}",
                 icon=icon,
                 expire_ms=5000,
+            )
+        hint = _quick_failure_hint(int(game_rc), duration)
+        if hint:
+            log.warning("quick exit: %s", hint)
+            display = session_info[0] if session_info is not None else appid
+            notify_backend.send(
+                f"TKArcade: quick exit ({int(game_rc)})",
+                f"{display}: {hint}",
+                icon=(session_info[1] if session_info is not None else ""),
+                expire_ms=8000,
             )
         return int(game_rc)
     finally:

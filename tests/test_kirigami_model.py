@@ -20,6 +20,25 @@ from tkarcade import running
 from tkarcade import runtime_archives as archivesmod
 
 
+def test_diagnostics_text_and_launch_preview(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-diag"
+    cfg.general.name = "Diag"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    model = GameListModel()
+    text = model.diagnosticsText("local-diag")
+    assert text.startswith("TKArcade ")
+    assert "Tools:" in text
+    assert "Validate: ok" in text
+    preview = model.launchPreview("local-diag")
+    assert preview["code"] == 0
+    assert "/bin/true" in str(preview["final"])
+
+
 def test_remove_games_refuses_a_running_game(qgui_app, xdg_env):
     """Removing a live game would orphan its prefix for the cleanup pass."""
     from tkarcade.gui.model import GameListModel

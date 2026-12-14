@@ -19,6 +19,7 @@ def test_parse_new_and_old_lines(tmp_path):
     ]
     stats = H.summarize(sessions)
     assert stats["1"].runs == 2 and stats["1"].fails == 1
+    assert stats["1"].last_exit == 1
     assert stats["1"].total_dur == 125
     assert stats["2"].total_dur == 3661
     assert stats["2"].last == "2026-09-25T12:00:00"

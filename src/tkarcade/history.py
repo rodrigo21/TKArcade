@@ -32,6 +32,7 @@ class GameStats:
     runs: int = 0
     total_dur: int = 0
     fails: int = 0
+    last_exit: int = 0  # most recent non-zero exit code
 
 
 def parse_log(path: Path | str) -> list[Session]:
@@ -123,4 +124,5 @@ def summarize(sessions: list[Session]) -> dict[str, GameStats]:
         entry.total_dur += s.duration or 0
         if s.exit != 0:
             entry.fails += 1
+            entry.last_exit = s.exit
     return stats

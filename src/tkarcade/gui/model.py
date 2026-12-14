@@ -130,6 +130,8 @@ def _played_cells(st: histmod.GameStats | None) -> tuple[str, int, str, str, int
     except (ValueError, TypeError):
         last_secs = -1
     tip = f"{st.runs} sessions · last {last} · {st.fails} failures"
+    if st.last_exit:
+        tip += f" · last failure code {st.last_exit}"
     return format_duration(st.total_dur), st.total_dur, tip, last[:16], last_secs
 
 
@@ -2394,6 +2396,82 @@ class GameListModel(QAbstractTableModel):
             "name": self._display_name(appid),
             "issues": [i.removeprefix(prefix) for i in issues],
         }
+
+    @Slot(str, result=str)
+    def diagnosticsText(self, appid: str = "") -> str:
+        """Clipboard-friendly report: app, system, tools, logs and validate."""
+        import platform
+        import sys
+
+        from .. import __version__
+
+        appid = str(appid or "").strip()
+        desktop = " ".join(
+            p
+            for p in (
+                os.environ.get("XDG_CURRENT_DESKTOP", ""),
+                os.environ.get("DESKTOP_SESSION", ""),
+            )
+            if p
+        )
+        lines = [
+            f"TKArcade {__version__}",
+            f"OS: {platform.platform()}",
+            f"Python: {sys.version.split()[0]}",
+            f"Desktop: {desktop or 'unknown'} ({os.environ.get('XDG_SESSION_TYPE', '?')})",
+        ]
+        tools = (
+            "ludusavi",
+            "gamescope",
+            "mangohud",
+            "gamemoderun",
+            "protontricks",
+            "umu-run",
+            "wine",
+            "steam",
+        )
+        lines.append(
+            "Tools: " + ", ".join(f"{t}={'ok' if shutil.which(t) else 'missing'}" for t in tools)
+        )
+        if appid:
+            lines.append(f"Game: {appid} ({self._display_name(appid)})")
+            try:
+                report = self.validateReport(appid)
+                issues = [str(i) for i in cast("list[object]", report.get("issues") or [])]
+                lines.append("Validate: " + ("; ".join(issues) if issues else "ok"))
+            except Exception as e:
+                lines.append(f"Validate: failed to build ({e})")
+            try:
+                text = xdg.game_log_file(appid).read_text(encoding="utf-8", errors="replace")
+                tail = text.splitlines()[-15:]
+                lines.append(f"Game log ({len(tail)} last lines):")
+                lines.extend(tail)
+            except OSError:
+                lines.append("Game log: not found")
+        try:
+            text = xdg.log_file().read_text(encoding="utf-8", errors="replace")
+            tail = text.splitlines()[-20:]
+            lines.append(f"Launcher log ({len(tail)} last lines):")
+            lines.extend(tail)
+        except OSError:
+            lines.append("Launcher log: not found")
+        return "\n".join(lines)
+
+    @Slot(str, result="QVariantMap")
+    def launchPreview(self, appid: str) -> dict[str, object]:
+        """Final command/env/warnings for the Preview Launch dialog."""
+        try:
+            return launchermod.preview_launch(appid)
+        except Exception as e:
+            log.warning("launchPreview(%s) failed: %s", appid, e)
+            return {
+                "appid": appid,
+                "name": "",
+                "code": 1,
+                "final": "",
+                "env": {},
+                "warnings": [str(e)],
+            }
 
     @Slot(result="QVariantList")
     def validateAllReports(self) -> list[dict[str, object]]:

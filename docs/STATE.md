@@ -20,7 +20,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and ten batches. The latest: the data-safety
+- Landed: two hundred and eleven batches. The latest: the
+  launch-diagnostics batch (Copy Diagnostics in the hamburger, a
+  quick-exit hint notification and last failure code in the Played
+  tooltip, Preview Launch in the context menu, and post-hook
+  TKARCADE_APPID/EXIT_CODE/DURATION). Before it: the data-safety
   batch (30-day Removed Games trash with Restore/Empty Trash and a
   Preferences days setting; automatic pre-import backups with count,
   size and Clear in Preferences; TODO gained the Library items:
@@ -183,7 +187,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the data-safety batch ran `scripts/check.sh --qml`
+- Verified: the launch-diagnostics batch ran `scripts/check.sh --qml`
+  (987 passed) with preview, diagnostics, quick-failure hint, post-hook
+  env and QML dialog cases; ruff/format clean, pyright 0 errors. No
+  real display check ran. The data-safety batch ran `scripts/check.sh --qml`
   (984 passed) with trash, restore, expiry, import-backup rotation and
   QML dialog/prefs cases; ruff/format clean, pyright 0 errors. No real
   display check ran. The profile details change ran `scripts/check.sh --qml`

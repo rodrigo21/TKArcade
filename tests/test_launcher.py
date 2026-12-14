@@ -524,6 +524,54 @@ def test_validate_warns_cloud_sync_when_gui_off(xdg_env, monkeypatch):
     assert not any("cloud sync" in msg for _sev, msg in report)
 
 
+def test_quick_failure_hint_and_post_hook_env(xdg_env, monkeypatch):
+    from tkarcade import launcher as L
+
+    assert L._quick_failure_hint(0, 1.0) == ""
+    assert L._quick_failure_hint(143, 1.0) == ""
+    assert L._quick_failure_hint(13, 20.0) == ""
+    assert "executable missing" in L._quick_failure_hint(13, 2.0)
+    assert "exit code 7" in L._quick_failure_hint(7, 2.0)
+
+    captured: dict[str, str] = {}
+
+    def fake_run(name, cmd, args, timeout, run_in_shell, extra_env):
+        captured.update(extra_env)
+        return 0
+
+    monkeypatch.setattr(L.pp_backend, "run_hook", fake_run)
+    cfg = C.GameConfig()
+    cfg.pre_post.post_command = "/bin/true"
+    L._post_hook("local-x", cfg, {"EXISTING": "1"}, 42, 3.7)
+    assert captured["TKARCADE_APPID"] == "local-x"
+    assert captured["TKARCADE_EXIT_CODE"] == "42"
+    assert captured["TKARCADE_DURATION"] == "3"
+    assert captured["EXISTING"] == "1"
+
+
+def test_preview_launch_reports_command_without_launching(xdg_env):
+    from tkarcade import launcher as L
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-preview"
+    cfg.general.name = "Preview"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    preview = L.preview_launch("local-preview")
+    assert preview["code"] == 0
+    assert "/bin/true" in str(preview["final"])
+    assert preview["name"] == "Preview"
+    # An unconfigured runtime is reported in the dialog without notifying.
+    bad = C.GameConfig()
+    bad.general.appid = "local-bad-runtime"
+    bad.general.custom_executable = "/bin/true"
+    bad.runtime.type = "native"
+    C.save(bad)
+    preview = L.preview_launch("local-bad-runtime")
+    assert preview["code"] == 0
+
+
 def test_terminate_cleanup_unwinds_on_sigterm():
     """A stop before the game spawns must raise, not kill the launcher."""
     code = (

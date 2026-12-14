@@ -388,6 +388,13 @@ Kirigami.Page {
                                     }
                                 }
                             }
+                            Controls.MenuItem {
+                                objectName: "menuCopyDiagnostics"
+                                text: qsTr("Copy Diagnostics")
+                                onTriggered: gamesPage.notify(
+                                    gameModel.copyText(
+                                        gameModel.diagnosticsText(gamesPage.primarySelected)))
+                            }
                             Controls.MenuSeparator {
                             }
                             // Library maintenance: whole-library edits,
@@ -2389,6 +2396,13 @@ Kirigami.Page {
         }
         Controls.MenuItem {
             height: visible ? implicitHeight : 0
+            objectName: "menuPreviewLaunch"
+            visible: gamesPage.selectedIds.length <= 1
+            text: qsTr("Preview Launch…")
+            onTriggered: launchPreviewDialog.openFor(gamesPage.menuGid)
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuValidate"
             visible: gamesPage.selectedIds.length <= 1
             text: qsTr("Validate Game")
@@ -3626,6 +3640,70 @@ Kirigami.Page {
         onAccepted: {
             removeMissingDialog.close()
             gamesPage.removeTargets(targets)
+        }
+    }
+
+    DialogWindow {
+        id: launchPreviewDialog
+        objectName: "launchPreviewDialog"
+        title: qsTr("Launch Preview")
+        width: Kirigami.Units.gridUnit * 42
+        height: Kirigami.Units.gridUnit * 26
+        acceptVisible: false
+        rejectText: qsTr("Close")
+        bodyFillHeight: true
+        property string previewText: ""
+
+        function openFor(appid) {
+            var p = gameModel.launchPreview(appid)
+            var lines = []
+            var label = p.appid ?? appid
+            if ((p.name ?? "") !== "") {
+                label += " (" + p.name + ")"
+            }
+            lines.push("Game ID: " + label)
+            if ((p.code ?? 0) !== 0) {
+                lines.push("Unavailable (exit code " + p.code + "); Validate Game shows the reason.")
+            }
+            lines.push("Final: " + ((p.final ?? "") !== "" ? p.final : "(empty)"))
+            var env = p.env ?? ({})
+            var keys = Object.keys(env)
+            for (var i = 0; i < keys.length; i++) {
+                lines.push("Env: " + keys[i] + "=" + env[keys[i]])
+            }
+            var warns = p.warnings ?? []
+            for (var w = 0; w < warns.length; w++) {
+                lines.push("warn: " + warns[w])
+            }
+            previewText = lines.join("\n")
+            open(Controls.ApplicationWindow.window)
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Controls.Button {
+                objectName: "launchPreviewCopy"
+                text: qsTr("Copy")
+                onClicked: gamesPage.notify(
+                    gameModel.copyText(launchPreviewDialog.previewText))
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+        }
+        Controls.ScrollView {
+            objectName: "launchPreviewScroll"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
+            clip: true
+            Controls.TextArea {
+                objectName: "launchPreviewText"
+                readOnly: true
+                selectByMouse: true
+                wrapMode: Text.WordWrap
+                text: launchPreviewDialog.previewText
+            }
         }
     }
 

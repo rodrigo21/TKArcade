@@ -251,9 +251,18 @@ games.
 
 ### Actions
 
-Right-click a game for Edit/Copy/Open/Validate/Clone/Remove; multi-select
-works for Remove and Reset and shows only multi-game actions. Copy Game
+Right-click a game for Edit/Copy/Open/Preview Launch/Validate/Clone/
+Remove; multi-select works for Remove and Reset and shows only
+multi-game actions. **Preview Launch…** shows the exact final command,
+extra environment and warnings without launching anything. Copy Game
 ID copies the canonical ID; Steam games also offer Copy Steam AppID.
+
+A game that exits non-zero within 15 seconds raises a notification
+with the likely cause (hook, executable, prefix/runtime, display,
+runtime unset) and points to View Logs and Copy Diagnostics; the Played
+column tooltip shows the last failure code. The hamburger's **Copy
+Diagnostics** copies the version, OS/desktop, tool availability,
+selected-game validation and the last log lines.
 
 **View Logs…** opens the live viewer: Game (the wrapper log), Proton
 (only when `[debug] proton_log` is on) and Launcher (the global
@@ -486,7 +495,8 @@ is kept at 1024 px on its longest side.
   **Open** never creates one), DXVK/vkd3d layers and Proton debug
   switches.
 - **Commands** — environment variables, curated presets and pre/post
-  commands.
+  commands. The post command also receives `TKARCADE_APPID`,
+  `TKARCADE_EXIT_CODE` and `TKARCADE_DURATION` (seconds).
 - **Performance** — GameMode, MangoHud and the RT upscaler.
 - **Display** — Gamescope and monitor mode.
 - **System** — notifications, idle suspend, network, night light, audio

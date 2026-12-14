@@ -6,6 +6,16 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- A game that exits non-zero within 15 seconds shows a notification
+  with the likely cause and points to View Logs and Copy Diagnostics.
+  The Played column tooltip carries the last failure exit code.
+- **Preview Launch…** in the game context menu shows the final
+  command, extra environment and warnings without launching.
+- **Copy Diagnostics** in the hamburger copies the version,
+  OS/desktop, tool availability, selected-game validation and the
+  last log lines.
+- The post command receives `TKARCADE_APPID`, `TKARCADE_EXIT_CODE`
+  and `TKARCADE_DURATION`.
 - Removed games go to a Trash for 30 days (Preferences → Library
   sets the days; 0 deletes at once). Restore Removed Games... in the
   hamburger lists them with the days left, restores a config (refused

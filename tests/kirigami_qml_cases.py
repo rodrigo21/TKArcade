@@ -1524,6 +1524,48 @@ def test_context_menu_opens_for_row(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_launch_preview_dialog_and_diagnostics(qgui_app, xdg_env):
+    """Preview Launch shows the built command; Copy Diagnostics copies text."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-prev"
+    cfg.general.name = "Preview"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-prev")
+    page.openGameMenu("local-prev")
+    qgui_app.processEvents()
+    entry = win.findChild(QObject, "menuPreviewLaunch")
+    assert entry is not None
+    _fire(entry)
+    dlg = _modal_window(qgui_app, ("Launch Preview",))
+    QTest.qWait(120)
+    text = dlg.findChild(QObject, "launchPreviewText")
+    assert text is not None
+    body = text.property("text")
+    assert "Game ID: local-prev" in body
+    assert "Final:" in body and "/bin/true" in body
+    _click(dlg, "dialogCancel")
+    assert _wait_for(lambda: dlg.isVisible() is False), "preview stayed open"
+
+    _fire(win.findChild(QObject, "menuCopyDiagnostics"))
+    qgui_app.processEvents()
+    notice = page.property("notice")
+    assert "TKArcade " in notice or "Clipboard" in notice
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_context_menu_groups_in_order(qgui_app, xdg_env):
     """The menu keeps its groups in order with the destructive tail last."""
     from PySide6.QtCore import QObject
@@ -1552,6 +1594,7 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Reset to Global Defaults",
         "Copy",
         "Open",
+        "Preview Launch…",
         "Validate Game",
         "Download Metadata…",
         "Clear Shader Cache",
