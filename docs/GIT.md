@@ -64,10 +64,11 @@ session has the rules in context.
 
 ## 3. Land and push
 
-Landing is its own approval gate: the approved diff covers the branch
-commit, not the merge. With the branch committed and the venv refreshed,
-hand the changes to the maintainer and wait for their explicit approval
-before starting the steps below.
+The maintainer's approval of the diff covers the whole landing: the
+branch commit, the squash-merge, the branch delete, the venv refresh
+and the push run together (steps below). If anything diverges from the
+approved diff — scope change, failing check, unexpected dirty state —
+stop before pushing and report.
 
 1. `git switch main`.
 2. `git merge --squash <branch>` and commit the result as one commit.

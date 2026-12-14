@@ -20,12 +20,13 @@ plan (files, exact edits, verification, risks) and wait for approval.
 
 Commit only after the maintainer approves the implemented diff:
 implement in the working tree, run the verification, show the diff and
-stop. The approval covers that one commit. Never amend a commit that is
+stop. The approval covers that commit and its landing: branch commit,
+squash-merge into `main`, branch delete, venv refresh and push run
+under the same approval (`docs/GIT.md`). Never amend a commit that is
 already there; a design change before the commit is a working-tree
-change, not a history rewrite. Landing is a second gate: after the
-branch commit and the venv refresh, stop and wait for the maintainer's
-approval before squash-merging into `main` or pushing (`docs/GIT.md`).
-If the scope changes mid-task, stop and ask again.
+change, not a history rewrite. If anything diverges from the approved
+diff, stop before pushing and report. If the scope changes mid-task,
+stop and ask again.
 
 ## Work state
 
