@@ -2459,6 +2459,38 @@ class GameListModel(QAbstractTableModel):
             "issues": [i.removeprefix(prefix) for i in issues],
         }
 
+    @Slot(str, result="QVariantList")
+    def paletteSearch(self, query: str) -> list[dict[str, object]]:
+        """Command palette entries: action ids first, then matching games."""
+        actions = (
+            "preferences",
+            "add",
+            "import",
+            "validateAll",
+            "reload",
+            "viewList",
+            "viewCards",
+            "infoPanel",
+            "copyLaunch",
+            "copyDiagnostics",
+            "openLogs",
+        )
+        out: list[dict[str, object]] = [
+            {"kind": "action", "id": action, "label": "", "detail": ""} for action in actions
+        ]
+        q = str(query or "").strip().casefold()
+        games = 0
+        for row in self._rows:
+            appid = str(row[0])
+            name = str(row[1] or appid)
+            if q and q not in name.casefold() and q not in appid.casefold():
+                continue
+            out.append({"kind": "game", "id": appid, "label": name, "detail": appid})
+            games += 1
+            if games >= 30:
+                break
+        return out
+
     @Slot(str, result=str)
     def diagnosticsText(self, appid: str = "") -> str:
         """Clipboard-friendly report: app, system, tools, logs and validate."""

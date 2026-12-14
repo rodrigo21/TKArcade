@@ -20,6 +20,27 @@ from tkarcade import running
 from tkarcade import runtime_archives as archivesmod
 
 
+def test_palette_search_returns_actions_and_matching_games(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name in (("local-doom", "Doom"), ("local-other", "Other")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        C.save(cfg)
+    model = GameListModel()
+    rows = model.paletteSearch("doom")
+    kinds = [row["kind"] for row in rows]
+    assert kinds.count("action") >= 8
+    games = [row for row in rows if row["kind"] == "game"]
+    assert [row["id"] for row in games] == ["local-doom"]
+    assert {row["id"] for row in model.paletteSearch("") if row["kind"] == "action"} >= {
+        "preferences",
+        "copyDiagnostics",
+        "infoPanel",
+    }
+
+
 def test_diagnostics_text_and_launch_preview(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 

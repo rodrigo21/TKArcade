@@ -686,6 +686,15 @@ Kirigami.Page {
             prefsDialog.open()
         }
     }
+    Shortcut {
+        objectName: "commandPaletteShortcut"
+        sequence: "Ctrl+K"
+        onActivated: commandPalette.openPalette()
+    }
+
+    function openPalette() {
+        commandPalette.openPalette()
+    }
 
     function cycleView() {
         viewMode = viewMode === "list" ? "cards" : "list"
@@ -3803,6 +3812,217 @@ Kirigami.Page {
             Layout.fillWidth: true
             enabled: pubCheck.checked
             placeholderText: qsTr("Empty Clears the Value")
+        }
+    }
+
+    DialogWindow {
+        id: commandPalette
+        objectName: "commandPalette"
+        title: qsTr("Command Palette")
+        width: Kirigami.Units.gridUnit * 38
+        height: Kirigami.Units.gridUnit * 30
+        acceptVisible: false
+        rejectText: qsTr("Close")
+        bodyFillHeight: true
+        property var results: []
+        property int currentIndex: -1
+
+        function actionLabel(id) {
+            switch (id) {
+            case "preferences": return qsTr("Preferences")
+            case "add": return qsTr("Add Game")
+            case "import": return qsTr("Import…")
+            case "validateAll": return qsTr("Validate All Games")
+            case "reload": return qsTr("Reload Library")
+            case "viewList": return qsTr("List View")
+            case "viewCards": return qsTr("Cards View")
+            case "infoPanel": return qsTr("Toggle Info Panel")
+            case "copyLaunch": return qsTr("Copy Launch Options")
+            case "copyDiagnostics": return qsTr("Copy Diagnostics")
+            case "openLogs": return qsTr("Open Logs Folder")
+            }
+            return ""
+        }
+
+        function reload() {
+            var raw = gameModel.paletteSearch(paletteSearch.text)
+            var q = paletteSearch.text.trim().toLowerCase()
+            var out = []
+            for (var i = 0; i < raw.length; i++) {
+                var row = raw[i]
+                if (row.kind === "action") {
+                    var label = actionLabel(row.id)
+                    if (q === "" || label.toLowerCase().indexOf(q) >= 0) {
+                        out.push({"kind": "action", "id": row.id, "label": label, "detail": ""})
+                    }
+                } else {
+                    out.push(row)
+                }
+            }
+            results = out
+            currentIndex = out.length > 0 ? 0 : -1
+        }
+
+        function move(delta) {
+            if (results.length === 0) {
+                return
+            }
+            currentIndex = Math.max(0, Math.min(results.length - 1, currentIndex + delta))
+        }
+
+        function activateCurrent() {
+            activate(false)
+        }
+
+        function activateCurrentEdit() {
+            activate(true)
+        }
+
+        function activate(edit) {
+            if (currentIndex < 0 || currentIndex >= results.length) {
+                return
+            }
+            var row = results[currentIndex]
+            commandPalette.close()
+            if (row.kind === "game") {
+                if (edit) {
+                    gamesPage.openGameSettings(row.id)
+                } else {
+                    gameModel.play(row.id)
+                }
+                return
+            }
+            runAction(row.id)
+        }
+
+        function runAction(id) {
+            switch (id) {
+            case "preferences":
+                prefsDialog.load()
+                prefsDialog.open()
+                break
+            case "add":
+                addGameDialog.open()
+                break
+            case "import":
+                importDialog.open()
+                break
+            case "validateAll":
+                gamesPage.openValidateAllDialog()
+                break
+            case "reload":
+                gameModel.reload()
+                gamesPage.ensureSelection()
+                break
+            case "viewList":
+                gamesPage.viewMode = "list"
+                break
+            case "viewCards":
+                gamesPage.viewMode = "cards"
+                break
+            case "infoPanel":
+                gamesPage.infoPanel = !gamesPage.infoPanel
+                gameModel.savePrefs({infoPanel: gamesPage.infoPanel})
+                break
+            case "copyLaunch":
+                if (gamesPage.primarySelected !== "") {
+                    gamesPage.notify(gameModel.copyText("tkarcade %command%"))
+                }
+                break
+            case "copyDiagnostics":
+                gamesPage.notify(
+                    gameModel.copyText(gameModel.diagnosticsText(gamesPage.primarySelected)))
+                break
+            case "openLogs":
+                if (!gameModel.openPath(gameModel.logsDir())) {
+                    gamesPage.notify(qsTr("Could Not Open the Logs Folder."))
+                }
+                break
+            }
+        }
+
+        function openPalette() {
+            paletteSearch.text = ""
+            reload()
+            open(Controls.ApplicationWindow.window)
+            paletteSearch.forceActiveFocus()
+        }
+
+        onVisibleChanged: if (visible) paletteSearch.forceActiveFocus()
+
+        Controls.TextField {
+            id: paletteSearch
+            objectName: "paletteSearch"
+            Layout.fillWidth: true
+            placeholderText: qsTr("Search Games and Actions…")
+            onTextChanged: commandPalette.reload()
+            Keys.onEscapePressed: (event) => {
+                commandPalette.close()
+                event.accepted = true
+            }
+            Keys.onReturnPressed: (event) => {
+                commandPalette.activate((event.modifiers & Qt.ControlModifier) !== 0)
+                event.accepted = true
+            }
+            Keys.onDownPressed: (event) => {
+                commandPalette.move(1)
+                event.accepted = true
+            }
+            Keys.onUpPressed: (event) => {
+                commandPalette.move(-1)
+                event.accepted = true
+            }
+        }
+        Controls.Label {
+            objectName: "paletteEmpty"
+            Layout.fillWidth: true
+            visible: commandPalette.results.length === 0
+            text: qsTr("No Matches")
+        }
+        ListView {
+            objectName: "paletteList"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
+            clip: true
+            model: commandPalette.results
+            currentIndex: commandPalette.currentIndex
+            onCurrentIndexChanged: if (currentIndex >= 0 && count > 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                width: ListView.view ? ListView.view.width : 0
+                height: Kirigami.Units.gridUnit * 1.8
+                color: index === commandPalette.currentIndex
+                    ? Kirigami.Theme.highlightColor : "transparent"
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Kirigami.Units.smallSpacing
+                    anchors.rightMargin: Kirigami.Units.smallSpacing
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: modelData.label
+                        color: index === commandPalette.currentIndex
+                            ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    }
+                    Controls.Label {
+                        visible: (modelData.detail ?? "") !== ""
+                        opacity: 0.65
+                        elide: Text.ElideRight
+                        text: modelData.detail ?? ""
+                        color: index === commandPalette.currentIndex
+                            ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        commandPalette.currentIndex = index
+                        commandPalette.activate(false)
+                    }
+                }
+            }
         }
     }
 

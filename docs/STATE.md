@@ -20,7 +20,9 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirteen batches. The latest: the library
+- Landed: two hundred and fourteen batches. The latest: the command
+  palette (Ctrl+K; games play/Edit with Enter/Ctrl+Enter, library
+  actions run from the same list). Before it: the library
   batch (Local Folder artwork candidates copied into the manual slot,
   per-game prefix size walked on demand with a session cache and
   Refresh, and Bulk Edit for Status/Region/Age Ratings/Developer/
@@ -194,7 +196,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the library batch ran `scripts/check.sh --qml` (989
+- Verified: the command palette batch ran `scripts/check.sh --qml`
+  (990 passed) with palette search and QML palette cases; ruff/format
+  clean, pyright 0 errors. No real display check ran. The library
+  batch ran `scripts/check.sh --qml` (989
   passed) with bulk edit, prefix-size, local-folder art scanner/store
   and QML dialog cases; ruff/format clean, pyright 0 errors. No real
   display check ran. The Steam/runtime batch ran `scripts/check.sh --qml`

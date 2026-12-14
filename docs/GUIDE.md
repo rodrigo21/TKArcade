@@ -221,8 +221,8 @@ The view switcher offers:
   in the Game column; the art choice is in the view menu.
 - **Cards** — 2–6 per row, four by default; covers keep their 2:3 frame.
 
-Ctrl+1/Ctrl+2 switch views; Ctrl+F focuses the filter, F5 reloads and
-Ctrl+, opens Preferences. The view, list art, column count and sort order
+Ctrl+1/Ctrl+2 switch views; Ctrl+F focuses the filter, F5 reloads,
+Ctrl+, opens Preferences and Ctrl+K opens the **Command Palette**. The view, list art, column count and sort order
 are remembered.
 
 ### Keyboard shortcuts
@@ -270,6 +270,12 @@ runtime unset) and points to View Logs and Copy Diagnostics; the Played
 column tooltip shows the last failure code. The hamburger's **Copy
 Diagnostics** copies the version, OS/desktop, tool availability,
 selected-game validation and the last log lines.
+
+**Command Palette** (Ctrl+K) searches every game by name or ID (Enter
+plays it, Ctrl+Enter opens its settings) and the library actions:
+Preferences, Add Game, Import…, Validate All Games, Reload Library,
+List/Cards view, Toggle Info Panel, Copy Launch Options, Copy
+Diagnostics and Open Logs Folder; arrow keys move, Esc closes.
 
 **View Logs…** opens the live viewer: Game (the wrapper log), Proton
 (only when `[debug] proton_log` is on) and Launcher (the global

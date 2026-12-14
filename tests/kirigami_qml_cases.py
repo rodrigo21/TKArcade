@@ -1524,6 +1524,57 @@ def test_context_menu_opens_for_row(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_command_palette_searches_and_plays(qgui_app, xdg_env, monkeypatch):
+    """Ctrl+K opens the palette; a game row plays, an action row is listed."""
+    from PySide6.QtCore import QMetaObject, QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, name in (("local-doom", "Doom"), ("local-other", "Other")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    played = []
+    monkeypatch.setattr(proxy.sourceModel(), "play", lambda gid: played.append(gid) or True)
+    assert QMetaObject.invokeMethod(page, "openPalette")
+    dlg = _modal_window(qgui_app, ("Command Palette",))
+    QTest.qWait(120)
+    search = dlg.findChild(QQuickItem, "paletteSearch")
+    assert search is not None
+    search.setProperty("text", "doom")
+    QTest.qWait(80)
+    results = list(dlg.property("results").toVariant())
+    assert any(r["kind"] == "game" and r["id"] == "local-doom" for r in results)
+    assert not any(r["kind"] == "game" and r["id"] == "local-other" for r in results)
+    assert any(r["kind"] == "action" for r in results) is False
+    assert QMetaObject.invokeMethod(dlg, "activateCurrent")
+    assert played == ["local-doom"]
+    assert _wait_for(lambda: dlg.isVisible() is False)
+
+    assert QMetaObject.invokeMethod(page, "openPalette")
+    dlg = _modal_window(qgui_app, ("Command Palette",))
+    QTest.qWait(120)
+    search = dlg.findChild(QQuickItem, "paletteSearch")
+    search.setProperty("text", "pref")
+    QTest.qWait(80)
+    actions = [r for r in dlg.property("results").toVariant() if r["kind"] == "action"]
+    assert any(r["id"] == "preferences" and r["label"] == "Preferences" for r in actions)
+    _click(dlg, "dialogCancel")
+    assert _wait_for(lambda: dlg.isVisible() is False)
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_bulk_edit_dialog_applies_fields(qgui_app, xdg_env):
     """Bulk Edit sets only the checked fields on the selection."""
     from PySide6.QtCore import QObject

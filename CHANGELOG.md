@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Command Palette** (Ctrl+K): search games by name or ID (Enter
+  plays, Ctrl+Enter edits) and run library actions (Preferences, Add
+  Game, Import, Validate All, Reload, views, Info Panel toggle, Copy
+  Launch Options, Copy Diagnostics, Open Logs).
 - Fetch Artwork appends Local Folder candidates from a local game's
   folder (up to two subfolder levels): cover, banner/header,
   background/backdrop/hero, icon/logo and a single .ico; a pick is
