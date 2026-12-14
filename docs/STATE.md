@@ -9,8 +9,9 @@ commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`; v1.5.2 tagged and pushed; only the `-git` `pkgver`
   churn is dirty.
-- Released: `v1.5.2` (2026-12-14), signed tag pushed; release assets
-  follow. `v1.5.1` (2026-12-10), signed tag and public GitHub
+- Released: `v1.5.2` (2026-12-14), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.5.2.AppImage`.
+  `v1.5.1` (2026-12-10), signed tag and public GitHub
   release with the stable package and `TKArcade-1.5.1.AppImage`.
   `v1.5.0` (2026-12-10),
   signed tag and public GitHub release with the stable package and
@@ -173,7 +174,14 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the grouped context menu ran `scripts/check.sh --qml`
+- Verified: the v1.5.2 release ran the full QML suite on its tag
+  (976 passed) before the tag; the stable and `-git` packages built
+  (`tkarcade` 1.5.2-1 carries `pyside6>=6.12` and the license file),
+  the upscaler recipe built at 1.1.7.post6, and the AppImage built from
+  the tag reports `1.5.2` with `icoextract` and `pefile` inside. The
+  presets were re-audited against Mesa 26.1.2 and NVIDIA 595.99.02.
+  The real-display check and the real Ludusavi launch remain the
+  maintainer's step. The grouped context menu ran `scripts/check.sh --qml`
   (976 passed), including the order case, the submenus-closed check
   and the pt_BR catalog test; ruff clean. Two older QML cases that read
   `visible` on items inside the closed submenus now assert the page
@@ -241,13 +249,17 @@ commit; run `/handoff` only when stopping mid-task.
 - Local: the stable package `tkarcade` 1.5.1 is installed (it replaced
   1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git`
   package), reinstalled from the packaging-audit build, so it carries
-  `/usr/share/licenses/tkarcade/LICENSE`. The build artifacts sit in
+  `/usr/share/licenses/tkarcade/LICENSE`; the 1.5.2 package is built
+  but not installed yet. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
   (`tkarcade` `1.5.1-1` and `linux-rt-upscaler` `1.1.7.post5-1`
-  installed; `tkarcade-git` `1.5.1.r4.g368d097-1` not installed). The
-  v1.5.1 AppImage is `packaging/appimage/dist/TKArcade-1.5.1.AppImage`
-  (reports `1.5.1`); the v1.5.1 GitHub release is public with the
-  package (`tkarcade-1.5.1-1-any.pkg.tar.zst`) and the AppImage.
+  installed; `tkarcade` `1.5.2-1`, `tkarcade-git`
+  `1.5.2.r1.g4a8535e-1` and `linux-rt-upscaler` `1.1.7.post6-1` built,
+  not installed). The v1.5.2 AppImage is
+  `packaging/appimage/dist/TKArcade-1.5.2.AppImage` (reports `1.5.2`);
+  the build replaced the 1.5.1 AppImage in `dist` (the GitHub release
+  asset stays). The v1.5.2 GitHub release is public with the package
+  (`tkarcade-1.5.2-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
