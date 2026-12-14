@@ -957,7 +957,7 @@ def game_file(appid: str) -> Path:
 # --- Global profiles ----------------------------------------------------
 
 #: Settings a global profile may carry, in the order the apply dialog shows.
-PROFILE_GROUPS = ("commands", "performance", "system", "runtime", "graphics", "audio")
+PROFILE_GROUPS = ("commands", "performance", "system", "runtime", "graphics", "audio", "details")
 
 #: (group, section, attribute) applied by a profile, in dialog order.
 _PROFILE_FIELDS = (
@@ -1005,15 +1005,19 @@ _PROFILE_FIELDS = (
     ("graphics", "graphics", "vkd3d"),
     ("graphics", "graphics", "vkd3d_version"),
     ("audio", "audio", "sink"),
+    ("details", "general", "categories"),
+    ("details", "metadata", "age_ratings"),
+    ("details", "metadata", "region"),
 )
 
-_PROFILE_DROP_SECTIONS = ("store", "metadata", "artwork", "notes")
+_PROFILE_DROP_SECTIONS = ("store", "artwork", "notes")
+#: The only [metadata] keys a profile may carry.
+_PROFILE_KEEP_METADATA = ("age_ratings", "region")
 _PROFILE_DROP_GENERAL = (
     "gameid",
     "name",
     "custom_executable",
     "launch_cwd",
-    "categories",
     "active_profile",
     "profile",
     "installed_at",
@@ -1056,6 +1060,19 @@ def list_global_profiles() -> list[str]:
     ]
 
 
+def _trim_profile_metadata(data: dict[str, Any]) -> None:
+    """Keep only the shareable [metadata] keys (age ratings, region)."""
+    metadata = data.get("metadata")
+    if not isinstance(metadata, dict):
+        return
+    metadata = cast("dict[str, Any]", metadata)
+    for key in list(metadata):
+        if key not in _PROFILE_KEEP_METADATA:
+            metadata.pop(key, None)
+    if not metadata:
+        data.pop("metadata", None)
+
+
 def _profile_only(data: dict[str, Any]) -> dict[str, Any]:
     """Trim a config mapping to what a global profile may carry.
 
@@ -1064,6 +1081,7 @@ def _profile_only(data: dict[str, Any]) -> dict[str, Any]:
     """
     for section in _PROFILE_DROP_SECTIONS:
         data.pop(section, None)
+    _trim_profile_metadata(data)
     general = data.get("general")
     if isinstance(general, dict):
         general = cast("dict[str, Any]", general)
@@ -1194,11 +1212,30 @@ def profile_field_diff(cfg: GameConfig, profile: GameConfig) -> list[dict[str, o
     return out
 
 
+def profile_keys_for(profile_name: str, keys: Iterable[str]) -> list[str]:
+    """Filter 'section.attr' keys for one profile's apply.
+
+    The Default profile carries launch behaviour only: its Details
+    fields (age ratings, region) never apply, so applying Default
+    cannot clear a game's metadata.
+    """
+    wanted = {str(key).strip() for key in keys or ()}
+    if str(profile_name or "").strip().casefold() == "default":
+        wanted = {
+            key for key in wanted if not key.startswith("metadata.") and key != "general.categories"
+        }
+    return [
+        f"{section}.{attr}"
+        for _group, section, attr in _PROFILE_FIELDS
+        if f"{section}.{attr}" in wanted
+    ]
+
+
 def apply_profile_fields(
     cfg: GameConfig, profile: GameConfig, keys: Iterable[str], name: str = ""
 ) -> None:
     """Copy only the named fields from a profile; the environment merges."""
-    wanted = {str(key).strip() for key in keys or ()}
+    wanted = set(profile_keys_for(name, keys))
     applied = False
     for _group, section, attr in _PROFILE_FIELDS:
         key = f"{section}.{attr}"

@@ -3,6 +3,17 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Added
+- Named global profiles also carry Categories, Age Ratings and
+  Region: the profile editor opens on Details and shows those
+  fields (Tags and the other Information fields stay per game),
+  Apply Profile lists them under a new Details group (single-game
+  diff and multi-selection checkbox), and the Lutris/Faugus import
+  applies them. Default stays launch-only and never clears a game's
+  details.
+
 ## [1.5.2] - 2026-12-14
 
 ### Changed

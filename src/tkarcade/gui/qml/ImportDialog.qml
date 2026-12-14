@@ -48,7 +48,7 @@ Window {
     property bool libraryLoading: false
     property string libraryProfile: "Default"
     property var importProfiles: []
-    property var libraryGroups: ["commands", "performance", "system", "runtime", "graphics", "audio"]
+    property var libraryGroups: ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
     property string tarballPath: ""
     property string pickPurpose: ""
     property var page: null
@@ -71,7 +71,7 @@ Window {
         libraryLoading = true
         libraryProfile = "Default"
         importProfiles = gameModel.globalProfiles()
-        libraryGroups = ["commands", "performance", "system", "runtime", "graphics", "audio"]
+        libraryGroups = ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
         source = 3
         open()
         gameModel.startLibraryCandidates(kind)
@@ -433,6 +433,12 @@ Window {
                         text: qsTr("Audio")
                         checked: importDialog.groupChecked("audio")
                         onToggled: importDialog.toggleGroup("audio", checked)
+                    }
+                    Controls.CheckBox {
+                        objectName: "importGroupDetails"
+                        text: qsTr("Details")
+                        checked: importDialog.groupChecked("details")
+                        onToggled: importDialog.toggleGroup("details", checked)
                     }
                 }
                 Controls.ScrollView {

@@ -1047,6 +1047,48 @@ def test_profile_diff_and_field_apply(qgui_app, xdg_env):
     assert saved.general.profile == "Wine"
 
 
+def test_profile_details_group_for_model(xdg_env):
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-details"
+    cfg.general.categories = ["Retro"]
+    cfg.metadata.region = "us"
+    C.save(cfg)
+    profile = C.GameConfig()
+    profile.general.categories = ["Puzzle"]
+    profile.metadata.age_ratings = ["CERO Z"]
+    profile.metadata.region = "jp"
+    C.save_global_profile("Rated", profile)
+    model = GameListModel()
+    rows = {row["key"]: row for row in model.profileDiff("local-details", "Rated")}
+    assert rows["general.categories"]["changed"] is True
+    assert rows["metadata.region"]["changed"] is True
+    assert rows["metadata.age_ratings"]["changed"] is True
+    default_keys = {row["key"] for row in model.profileDiff("local-details", "Default")}
+    assert not any(
+        key.startswith("metadata.") or key == "general.categories" for key in default_keys
+    )
+    model.applyProfileToGames(
+        ["local-details"],
+        "Rated",
+        ["general.categories", "metadata.age_ratings", "metadata.region"],
+    )
+    saved = C.load("local-details")
+    assert saved.general.categories == ["Puzzle"]
+    assert saved.metadata.age_ratings == ["CERO Z"]
+    assert saved.metadata.region == "jp"
+    # Default never clears details, even if their keys are requested.
+    report = model.applyProfileToGames(
+        ["local-details"], "Default", ["general.categories", "metadata.region"]
+    )
+    assert "Applied" in report
+    saved = C.load("local-details")
+    assert saved.general.categories == ["Puzzle"]
+    assert saved.metadata.region == "jp"
+
+
 def test_profile_apply_skips_runtime_for_steam(qgui_app, xdg_env):
     """A Steam game never takes a local runtime from a profile."""
     from tkarcade import config as C

@@ -499,23 +499,28 @@ and the named global profiles. The selector at the top switches between
 them; **New…**, **Rename…** and **Delete** manage the named ones, and
 **Save** writes the profile on screen. Names keep spaces and Unicode.
 Default keeps the launch-behaviour fields only; a named profile also
-stores the runtime choice, the graphics layers and the audio sink, while
-its prefix and identity stay per game. With Native, the profile also
+stores the runtime choice, the graphics layers, the audio sink, and
+the Details fields: Categories, Age Ratings and Region. Its prefix and
+identity stay per game; Tags, the other Information fields, artwork
+and notes stay per game too. With Native, the profile also
 stores the Steam Runtime; its Wine/umu tool is the local tool, not
 Steam's compat tool.
 
 **Apply Profile…** (game window and context menu) copies the chosen
 settings into a game: one game gets a per-field comparison, several use
-the group checkboxes. Only changed fields start checked; the environment
-merges, and the game's prefix and identity are never touched. The last
-applied profile is recorded as provenance, not as a live link: editing a
-profile does not change games until it is applied again.
+the group checkboxes (Commands, Performance, System, Runtime, Graphics,
+Audio, Details). Only changed fields start checked; the environment
+merges, and the game's prefix and identity are never touched. A named
+profile's Details group carries Categories, Age Ratings and Region;
+Default skips it. The last applied profile is recorded as provenance, not as a live
+link: editing a profile does not change games until it is applied again.
 
 **Default** is the profile used as the base when a game is created or a
 profile is applied without choosing another one. **Reset to Global
 Defaults** applies it to an existing game (persists immediately, after
 confirmation). Default holds launch behaviour only: identity, runtime,
-graphics, audio, artwork and notes stay per game.
+graphics, audio, artwork and notes stay per game, and applying Default
+never changes a game's Categories, Age Ratings or Region.
 
 There are no per-game profiles. Imports no longer create `lutris`,
 `faugus` or `steamtinkerlaunch` snapshots; existing games stay untouched,

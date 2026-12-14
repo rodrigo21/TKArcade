@@ -15,6 +15,10 @@ def _sample_profile() -> C.GameConfig:
     cfg.general.active_profile = "old"
     cfg.general.profile = "Old"
     cfg.metadata.developer = "Someone"
+    cfg.metadata.description = "Hidden"
+    cfg.metadata.age_ratings = ["PEGI 18"]
+    cfg.metadata.region = "eu"
+    cfg.metadata.tags = ["Action"]
     cfg.store.kind = "lutris"
     cfg.store.id = "source"
     cfg.notes.text = "note"
@@ -42,9 +46,13 @@ def test_global_profile_roundtrip_drops_identity_and_prefix(xdg_env):
     assert loaded.general.appid == ""
     assert loaded.general.name == ""
     assert loaded.general.custom_executable == ""
-    assert loaded.general.categories == []
+    assert loaded.general.categories == ["RPG"]
     assert loaded.general.profile == ""
     assert loaded.metadata.developer == ""
+    assert loaded.metadata.description == ""
+    assert loaded.metadata.age_ratings == ["PEGI 18"]
+    assert loaded.metadata.region == "eu"
+    assert loaded.metadata.tags == []
     assert loaded.store.kind == ""
     assert loaded.notes.text == ""
     assert loaded.runtime.type == "wine"
@@ -129,6 +137,49 @@ def test_apply_profile_groups_merge_env_and_keep_game_fields(xdg_env):
     assert live.ludusavi.enable is True
     assert live.ludusavi.name_override == "Game saves"
     assert live.general.profile == "Wine"
+
+
+def test_profile_details_group_and_default_exclusion(xdg_env):
+    assert C.profile_group_fields(["details"]) == [
+        "general.categories",
+        "metadata.age_ratings",
+        "metadata.region",
+    ]
+    profile = _sample_profile()
+    profile.general.categories = ["Puzzle"]
+    live = C.GameConfig()
+    live.general.appid = "local-game"
+    live.general.categories = ["Retro"]
+    live.metadata.age_ratings = ["ESRB AO"]
+    live.metadata.region = "us"
+    C.apply_profile(live, profile, ["details"], name="Wine")
+    assert live.general.categories == ["Puzzle"]
+    assert live.metadata.age_ratings == ["PEGI 18"]
+    assert live.metadata.region == "eu"
+    assert live.general.profile == "Wine"
+    # Default carries launch behaviour only: applying it never clears details.
+    C.apply_profile(live, profile, ["details"], name="Default")
+    assert live.general.categories == ["Puzzle"]
+    assert live.metadata.age_ratings == ["PEGI 18"]
+    assert live.metadata.region == "eu"
+    assert C.profile_keys_for(
+        "Default", ["metadata.region", "general.categories", "audio.sink"]
+    ) == ["audio.sink"]
+
+
+def test_hand_edited_profile_drops_other_metadata(xdg_env):
+    from tkarcade import xdg as xdgmod
+
+    path = xdgmod.app_config_dir() / "profiles" / "Hand.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '[metadata]\ndeveloper = "X"\nregion = "jp"\nage_ratings = ["CERO Z"]\n',
+        encoding="utf-8",
+    )
+    loaded = C.load_global_profile("Hand")
+    assert loaded.metadata.developer == ""
+    assert loaded.metadata.region == "jp"
+    assert loaded.metadata.age_ratings == ["CERO Z"]
 
 
 def test_apply_profile_rejects_unknown_group(xdg_env):

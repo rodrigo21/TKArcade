@@ -1654,6 +1654,7 @@ def test_profile_editor_shows_steam_runtime_for_native(qgui_app, xdg_env):
     dlg = win.findChild(QObject, "gameSettings")
     dlg.openProfiles("Native")
     swin = _modal_window(qgui_app, ("Profiles — Native",))
+    swin.findChild(QQuickItem, "settingsTabs").setProperty("currentIndex", 1)
     runtime = swin.findChild(QQuickItem, "settingsRuntimeType")
     assert runtime.property("currentIndex") == 0
     sr = swin.findChild(QQuickItem, "settingsSteamRuntime")
@@ -1665,6 +1666,121 @@ def test_profile_editor_shows_steam_runtime_for_native(qgui_app, xdg_env):
     _modal_window(qgui_app, ("Profiles — Native",))
     model = engine.rootContext().contextProperty("gameModel")
     assert model.loadProfileEditor("Native")["runtime_steam_runtime"] == "scout"
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_profile_editor_shares_age_ratings_and_region(qgui_app, xdg_env):
+    """Named profiles edit Age Ratings and Region; Default hides them."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    profile = C.GameConfig()
+    profile.runtime.type = "wine"
+    profile.metadata.age_ratings = ["PEGI 18"]
+    profile.metadata.region = "eu"
+    C.save_global_profile("Story", profile)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    dlg.openProfiles("Story")
+    swin = _modal_window(qgui_app, ("Profiles — Story",))
+    QTest.qWait(120)
+    # The window opens on Details (first tab) now.
+    assert swin.findChild(QQuickItem, "settingsTabs").property("currentIndex") == 0
+    assert swin.findChild(QQuickItem, "settingsProfileDetailsNote").property("visible") is True
+    assert swin.findChild(QQuickItem, "settingsDeveloper").isVisible() is False
+    assert swin.findChild(QQuickItem, "settingsName").isVisible() is False
+    assert swin.findChild(QQuickItem, "settingsTags").isVisible() is False
+    assert swin.findChild(QQuickItem, "settingsMetadataFetch").isVisible() is False
+    cats = swin.findChild(QQuickItem, "settingsCats")
+    assert cats.isVisible() is True
+    cats.setProperty("text", "Puzzle")
+    assert swin.findChild(QQuickItem, "settingsAgeRating").isVisible() is True
+    assert swin.findChild(QQuickItem, "settingsAgeRating").property("text") == "PEGI 18"
+    region = swin.findChild(QQuickItem, "settingsRegion")
+    assert region.isVisible() is True
+    region.setProperty("currentIndex", 4)  # World
+    QTest.qWait(60)
+    dlg.save()
+    saved = C.load_global_profile("Story")
+    assert saved.general.categories == ["Puzzle"]
+    assert saved.metadata.age_ratings == ["PEGI 18"]
+    assert saved.metadata.region == "world"
+
+    dlg.openProfiles("Default")
+    swin = _modal_window(qgui_app, ("Profiles — Default",))
+    swin.findChild(QQuickItem, "settingsTabs").setProperty("currentIndex", 0)
+    QTest.qWait(120)
+    assert swin.findChild(QQuickItem, "settingsDefaultsDetailsNote").property("visible") is True
+    assert swin.findChild(QQuickItem, "settingsInformation").property("visible") is False
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_apply_profile_lists_details_but_not_for_default(qgui_app, xdg_env):
+    """Apply Profile offers Age Ratings and Region for named profiles only."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-details"
+    cfg.general.name = "Details Game"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    cfg.metadata.region = "us"
+    C.save(cfg)
+    profile = C.GameConfig()
+    profile.general.categories = ["Puzzle"]
+    profile.metadata.age_ratings = ["ESRB M"]
+    profile.metadata.region = "eu"
+    C.save_global_profile("Rated", profile)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-details")
+    swin = _settings_window(qgui_app)
+    _click(swin, "settingsApplyProfile")
+    awin = _modal_window(qgui_app, ("Apply Profile",))
+    QTest.qWait(200)
+    awin.setProperty("profileName", "Rated")
+    awin.load()
+    QTest.qWait(120)
+    rows = {row["key"]: row for row in awin.property("rows")}
+    assert rows["general.categories"]["changed"] is True
+    assert rows["metadata.age_ratings"]["changed"] is True
+    assert rows["metadata.region"]["profile"] == "eu"
+    checked = awin.property("checkedKeys").toVariant()
+    assert checked.get("general.categories") is True
+    assert checked.get("metadata.region") is True
+    assert checked.get("metadata.age_ratings") is True
+
+    awin.setProperty("profileName", "Default")
+    awin.load()
+    QTest.qWait(80)
+    keys = [row["key"] for row in awin.property("rows")]
+    assert not any(key.startswith("metadata.") or key == "general.categories" for key in keys)
+
+    awin.setProperty("profileName", "Rated")
+    awin.load()
+    QTest.qWait(80)
+    awin.accepted.emit()
+    assert _wait_for(lambda: C.load("local-details").metadata.region == "eu")
+    saved = C.load("local-details")
+    assert saved.general.categories == ["Puzzle"]
+    assert saved.metadata.age_ratings == ["ESRB M"]
+    assert saved.metadata.region == "eu"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()

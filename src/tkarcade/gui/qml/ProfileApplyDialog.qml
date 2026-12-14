@@ -76,7 +76,10 @@ DialogWindow {
         "graphics.dxvk_version": qsTr("DXVK Version"),
         "graphics.vkd3d": qsTr("D3D12 Layer"),
         "graphics.vkd3d_version": qsTr("vkd3d-proton Version"),
-        "audio.sink": qsTr("Output Sink")
+        "audio.sink": qsTr("Output Sink"),
+        "metadata.age_ratings": qsTr("Age Ratings"),
+        "metadata.region": qsTr("Region"),
+        "general.categories": qsTr("Categories")
     })
 
     function openFor(ids) {
@@ -86,7 +89,7 @@ DialogWindow {
         profileChoices = gameModel.globalProfiles()
         var marker = single ? (gameModel.gameProfile(appids[0]) || "") : ""
         profileName = profileChoices.indexOf(marker) >= 0 ? marker : "Default"
-        multiGroups = ["commands", "performance", "system", "runtime", "graphics", "audio"]
+        multiGroups = ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
         showUnchanged = false
         load()
         open(Controls.ApplicationWindow.window)
@@ -151,8 +154,12 @@ DialogWindow {
                 : group === "system" ? qsTr("System")
                     : group === "runtime" ? qsTr("Runtime")
                         : group === "graphics" ? qsTr("Graphics")
-                            : qsTr("Audio")
+                            : group === "details" ? qsTr("Details")
+                                : qsTr("Audio")
     }
+
+    readonly property bool isDefaultProfile: profileName.trim().toLowerCase() === ""
+        || profileName.trim().toLowerCase() === "default"
 
     function valueText(key, value) {
         if (key === "env.vars") {
@@ -162,7 +169,7 @@ DialogWindow {
         if (typeof value === "boolean")
             return value ? qsTr("On") : qsTr("Off")
         if (Array.isArray(value))
-            return value.join(" ")
+            return value.join(", ")
         return String(value === undefined || value === null ? "" : value)
     }
 
@@ -212,12 +219,13 @@ DialogWindow {
         visible: !profileApplyDialog.single
         spacing: Kirigami.Units.smallSpacing
         Repeater {
-            model: ["commands", "performance", "system", "runtime", "graphics", "audio"]
+            model: ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
             Controls.CheckBox {
                 required property string modelData
                 objectName: "profileApplyGroup-" + modelData
                 text: profileApplyDialog.groupLabel(modelData)
                 visible: !(profileApplyDialog.steamOnly && modelData === "runtime")
+                    && !(profileApplyDialog.isDefaultProfile && modelData === "details")
                 checked: profileApplyDialog.groupChecked(modelData)
                 onToggled: profileApplyDialog.toggleGroup(modelData, checked)
             }
@@ -275,7 +283,7 @@ DialogWindow {
                 ? applyVBar.width : 0)
             spacing: 0
             Repeater {
-                model: ["commands", "performance", "system", "runtime", "graphics", "audio"]
+                model: ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
                 ColumnLayout {
                     required property string modelData
                     required property int index

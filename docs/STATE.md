@@ -20,7 +20,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and eight batches. The latest: the v1.5.2
+- Landed: two hundred and nine batches. The latest: Categories,
+  Age Ratings and Region in named global profiles (profile editor
+  opens on Details, Apply Profile Details group, Lutris/Faugus
+  import; Default skips them, Tags stay per game). Before it:
+  the v1.5.2
   release package (stable PKGBUILD at 1.5.2, upscaler recipe at
   1.1.7.post6). Before it: the grouped
   game context menu (Copy and Open submenus, destructive
@@ -174,7 +178,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the v1.5.2 release ran the full QML suite on its tag
+- Verified: the profile details change ran `scripts/check.sh --qml`
+  (979 passed) with new config, model and QML cases; ruff/format clean,
+  pyright 0 errors. No offscreen screenshot or real display check ran.
+  The v1.5.2 release ran the full QML suite on its tag
   (976 passed) before the tag; the stable and `-git` packages built
   (`tkarcade` 1.5.2-1 carries `pyside6>=6.12` and the license file),
   the upscaler recipe built at 1.1.7.post6, and the AppImage built from

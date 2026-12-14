@@ -300,8 +300,8 @@ Window {
         lastLoaded = snapshot()
         refreshNewerFlag()
         errorText = ""
-        // Execution first: named profiles start at the runtime choice.
-        tabBar.currentIndex = 1
+        // Details first: the profile's shared Details fields are the opener.
+        tabBar.currentIndex = 0
         gameModel.watchDialogKeys(gameSettings)
         fitToScreen()
         visible = true
@@ -3292,19 +3292,32 @@ Window {
                             Layout.leftMargin: Kirigami.Units.largeSpacing * 2
                             Layout.rightMargin: Kirigami.Units.largeSpacing * 2
                             Layout.topMargin: Kirigami.Units.largeSpacing
-                            visible: defaultsMode
+                            visible: defaultsMode && !profileMode
                             wrapMode: Text.WordWrap
                             horizontalAlignment: Text.AlignHCenter
                             text: qsTr("Game Identity, Metadata and Notes Are Per Game; Set Them in the Game's Settings.")
                         }
+                        Controls.Label {
+                            objectName: "settingsProfileDetailsNote"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Kirigami.Units.largeSpacing * 2
+                            Layout.rightMargin: Kirigami.Units.largeSpacing * 2
+                            Layout.topMargin: Kirigami.Units.largeSpacing
+                            visible: profileMode
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("Only Categories, Age Ratings and Region Are Shared from Details; Other Information, Artwork and Notes Stay per Game.")
+                        }
                         SectionBox {
                             objectName: "settingsGameBox"
-                            title: qsTr("Game")
+                            title: profileMode ? qsTr("Categories") : qsTr("Game")
                             Layout.fillWidth: true
                             // Identity is per game: the template has no game.
-                            visible: !defaultsMode
+                            // A named profile still carries Categories.
+                            visible: !defaultsMode || profileMode
                             actions: Controls.Button {
                                 objectName: "settingsLockAll"
+                                visible: !profileMode
                                 // The global counterpart of the per-row
                                 // locks: same list, one click for all. A
                                 // Button with a fixed square: the style's
@@ -3473,6 +3486,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("ProtonDB:")
                                     Controls.Button {
                                         objectName: "settingsProtonDB"
@@ -3529,6 +3543,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Artwork:")
                                     // One banner, drawn whole: at this height
                                     // an icon or a cover crops or stretches,
@@ -3581,11 +3596,12 @@ Window {
                             Layout.fillWidth: true
                             // The Description field takes the space the other
                             // sections leave, so it stretches with the window.
-                            Layout.fillHeight: true
-                            fillHeight: true
-                            visible: !defaultsMode
+                            Layout.fillHeight: !profileMode
+                            fillHeight: !profileMode
+                            visible: !defaultsMode || profileMode
                             actions: Controls.Button {
                                 objectName: "settingsMetadataFetch"
+                                visible: !gameSettings.profileMode
                                 // Icon only, right beside the section title:
                                 // the accessible name and the tooltip carry
                                 // the action. A Button with a fixed square:
@@ -3616,6 +3632,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Developer:")
                                     Controls.TextField {
                                         id: developerField
@@ -3631,6 +3648,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Publisher:")
                                     Controls.TextField {
                                         id: publisherField
@@ -3646,6 +3664,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Genre:")
                                     Controls.TextField {
                                         id: genreField
@@ -3661,6 +3680,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Series:")
                                     Controls.TextField {
                                         id: seriesField
@@ -3676,6 +3696,7 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    visible: !gameSettings.defaultsMode
                                     KirigamiLayouts.FormData.label: qsTr("Tags:")
                                     Controls.Button {
                                         id: tagsButton
@@ -3713,6 +3734,7 @@ Window {
                                     }
                                     LockButton {
                                         key: "age_ratings"
+                                        visible: !gameSettings.defaultsMode
                                         locked: gameSettings.isLocked("age_ratings")
                                         onClicked: gameSettings.toggleLock("age_ratings")
                                     }
@@ -3736,6 +3758,7 @@ Window {
                                     }
                                     LockButton {
                                         key: "region"
+                                        visible: !gameSettings.defaultsMode
                                         locked: gameSettings.isLocked("region")
                                         onClicked: gameSettings.toggleLock("region")
                                     }
@@ -3747,6 +3770,7 @@ Window {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
+                                visible: !gameSettings.defaultsMode
                                 spacing: Kirigami.Units.largeSpacing
                                 Kirigami.Heading {
                                     id: descriptionLabel

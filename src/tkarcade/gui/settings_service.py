@@ -100,6 +100,8 @@ def profile_diff(host: GameListModel, appid: str, profile: str) -> list[dict[str
         rows = cfgmod.profile_field_diff(cfg, wanted)
         if steammod.is_steam_id(appid):
             rows = [row for row in rows if row["group"] != "runtime"]
+        if not name or name.casefold() == "default":
+            rows = [row for row in rows if row["group"] != "details"]
         return rows
     except Exception as e:
         log.warning("profileDiff(%s) failed: %s", appid, e)

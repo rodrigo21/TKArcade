@@ -3361,13 +3361,12 @@ def test_header_global_defaults_button(qgui_app, xdg_env):
     # the Launch behaviour, hides the executable/cwd/log rows and the
     # runtime sections, and the Game and Audio sections hide.
     assert dswin.findChild(QQuickItem, "settingsTabRuntime").property("enabled") is True
-    assert dswin.findChild(QQuickItem, "settingsCats").isVisible() is False
     tabs = dswin.findChild(QQuickItem, "settingsTabs")
-    # The template opens on Execution: Details only explains what stays
-    # with the game.
-    assert tabs.property("currentIndex") == TAB_RUNTIME
-    tabs.setProperty("currentIndex", TAB_GENERAL)
+    # Every profile window opens on Details (the first tab); for the
+    # template it only explains what stays with the game.
+    assert tabs.property("currentIndex") == TAB_GENERAL
     qgui_app.processEvents()
+    assert dswin.findChild(QQuickItem, "settingsCats").isVisible() is False
     assert dswin.findChild(QQuickItem, "settingsNotes").isVisible() is False
     assert dswin.findChild(QQuickItem, "settingsStatus").isVisible() is False
     assert dswin.findChild(QQuickItem, "settingsDefaultsDetailsNote").isVisible() is True
