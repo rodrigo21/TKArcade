@@ -3,6 +3,16 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- With the Ludusavi GUI off, restore and backup now run without
+  prompting (`--force-restore` / `--force-backup`). Without this,
+  `wrap` asked on the terminal, which a GUI or Steam launch cannot
+  answer, so backups silently never happened. When Ludusavi cloud
+  sync is configured, `--validate` warns that conflicts will not
+  prompt in this mode.
+
 ## [1.5.1] - 2026-12-10
 
 ### Changed

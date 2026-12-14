@@ -1,6 +1,7 @@
 """Backend unit tests with fake PATH binaries where needed."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -173,6 +174,39 @@ def test_ludusavi_wrap_shape(fake_bin):
     assert "--no-restore" in cmd and "--gui" in cmd
     assert cmd[-2:] == ["--", "/bin/true"]
     assert "sh" not in cmd  # no sentinel shim without rc_file
+
+
+def test_ludusavi_no_gui_forces_backup_and_restore(fake_bin):
+    fake_bin("ludusavi")
+    cmd, warnings = lu.wrap_command(
+        ["/bin/true"], enabled=True, restore=True, backup=True, use_gui=False
+    )
+    assert not warnings
+    assert "--gui" not in cmd
+    assert "--force-restore" in cmd and "--force-backup" in cmd
+    assert "--no-restore" not in cmd and "--no-backup" not in cmd
+
+
+def test_ludusavi_no_gui_skips_force_for_disabled_side(fake_bin):
+    fake_bin("ludusavi")
+    cmd, _warnings = lu.wrap_command(
+        ["/bin/true"], enabled=True, restore=False, backup=True, use_gui=False
+    )
+    assert "--force-backup" in cmd and "--force-restore" not in cmd
+    assert "--no-restore" in cmd and "--no-backup" not in cmd
+
+
+def test_ludusavi_cloud_sync_detection(xdg_env):
+    cfgdir = Path(os.environ["XDG_CONFIG_HOME"]) / "ludusavi"
+    cfgdir.mkdir(parents=True)
+    cfg = cfgdir / "config.yaml"
+    assert lu.cloud_sync_active() is False  # missing file
+    cfg.write_text("cloud:\n  remote: ~\n  synchronize: true\n")
+    assert lu.cloud_sync_active() is False
+    cfg.write_text('cloud:\n  remote: "myremote"\n  synchronize: true\n')
+    assert lu.cloud_sync_active() is True
+    cfg.write_text("backup:\n  remote: myremote\n")
+    assert lu.cloud_sync_active() is False
 
 
 def test_ludusavi_wrap_sentinel(fake_bin, tmp_path):

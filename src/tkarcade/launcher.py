@@ -858,6 +858,19 @@ def _tool_issues(appid: str, eff: cfgmod.GameConfig) -> list[tuple[str, str]]:
         issues.append(("warning", mh_issue))
     if eff.ludusavi.enable and not lu_backend.find()[0]:
         issues.append(("warning", f"{appid}: ludusavi not found (enabled)"))
+    if (
+        eff.ludusavi.enable
+        and not eff.ludusavi.use_gui
+        and (eff.ludusavi.backup or eff.ludusavi.restore)
+        and lu_backend.cloud_sync_active()
+    ):
+        issues.append(
+            (
+                "warning",
+                f"{appid}: ludusavi cloud sync is on; with the GUI off, "
+                "restore/backup conflicts will not prompt",
+            )
+        )
     return issues
 
 

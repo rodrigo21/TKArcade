@@ -17,6 +17,7 @@ import shutil
 import subprocess
 from typing import cast
 
+from .. import xdg
 from ..steam import is_steam_id, steam_appid
 from . import is_flatpak_path, which
 
@@ -39,6 +40,32 @@ def find() -> tuple[str | None, str | None]:
     if is_flatpak_path(path) or "flatpak" in path:
         return path, "flatpak ludusavi may not see Wine/Proton prefixes; prefer standalone binary"
     return path, None
+
+
+def cloud_sync_active() -> bool:
+    """True when Ludusavi's config names a cloud remote.
+
+    Ludusavi writes a canonical `config.yaml`; the launcher stays
+    stdlib-only, so this scans the top-level `cloud:` section for a
+    non-empty `remote:` instead of parsing YAML. Any read failure
+    means False: the check only ever warns.
+    """
+    path = xdg.config_home() / "ludusavi" / "config.yaml"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    in_cloud = False
+    for line in lines:
+        if not line.startswith((" ", "\t")):
+            in_cloud = line.rstrip() == "cloud:"
+            continue
+        if in_cloud:
+            stripped = line.strip()
+            if stripped.startswith("remote:"):
+                value = stripped[len("remote:") :].strip().strip("\"'")
+                return bool(value) and value != "~"
+    return False
 
 
 def effective_name(appid: str, name_override: str, game_name: str) -> str:
@@ -69,6 +96,14 @@ def _wrap_options(name_override: str, restore: bool, backup: bool, use_gui: bool
         opts.append("--no-backup")
     if use_gui:
         opts.append("--gui")
+    else:
+        # Without --gui, wrap confirms on the terminal. A GUI or Steam
+        # launch has no TTY to answer on, and the failed prompt silently
+        # skips the step, so force the enabled sides instead.
+        if restore:
+            opts.append("--force-restore")
+        if backup:
+            opts.append("--force-backup")
     return opts
 
 

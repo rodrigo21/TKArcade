@@ -503,6 +503,27 @@ def test_validate_issues_reports_severity(xdg_env):
     assert [message for _severity, message in report] == L.validate_game("local-bad")
 
 
+def test_validate_warns_cloud_sync_when_gui_off(xdg_env, monkeypatch):
+    from tkarcade import launcher as L
+    from tkarcade.backends import ludusavi as lu
+
+    monkeypatch.setattr(lu, "cloud_sync_active", lambda: True)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-cloud"
+    cfg.general.custom_executable = sys.executable
+    cfg.runtime.type = "native"
+    cfg.ludusavi.enable = True
+    cfg.ludusavi.use_gui = False
+    C.save(cfg)
+    report = L.validate_issues("local-cloud")
+    assert any("cloud sync" in msg for _sev, msg in report)
+    # GUI on keeps the conflict prompt, so no warning.
+    cfg.ludusavi.use_gui = True
+    C.save(cfg)
+    report = L.validate_issues("local-cloud")
+    assert not any("cloud sync" in msg for _sev, msg in report)
+
+
 def test_validate_steam_runtime_is_a_note_not_an_issue(
     xdg_env, fake_bin, monkeypatch, tmp_path, capsys
 ):
