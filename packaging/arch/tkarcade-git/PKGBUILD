@@ -2,7 +2,7 @@
 
 _basename=tkarcade
 pkgname=tkarcade-git
-pkgver=1.5.2.r1.g4a8535e
+pkgver=1.6.0.r1.g3d6d06c
 pkgrel=1
 pkgdesc='Minimal Steam launch wrapper'
 arch=('any')
