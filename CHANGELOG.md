@@ -5,6 +5,12 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Changed
+- The game context menu is grouped: play, edit (settings, profile,
+  clone, ID, categories, tags, reset), Copy and Open submenus (open
+  on hover or click), tools, shortcut/export, and Remove alone last. The visibility rules per origin and runtime are
+  unchanged.
+
 ### Fixed
 - With the Ludusavi GUI off, restore and backup now run without
   prompting (`wrap --force`). Without this, `wrap` asked on the

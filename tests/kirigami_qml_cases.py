@@ -1524,6 +1524,56 @@ def test_context_menu_opens_for_row(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_context_menu_groups_in_order(qgui_app, xdg_env):
+    """The menu keeps its groups in order with the destructive tail last."""
+    from PySide6.QtCore import QObject
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-doom")
+    page.openGameMenu("local-doom")
+    qgui_app.processEvents()
+    texts = [str(t) for t in page.property("gameMenuEntryTexts").toVariant()]
+    assert texts == [
+        "Play",
+        "Terminate",
+        "Edit Settings",
+        "Apply Profile…",
+        "Clone Settings To...",
+        "Change Game ID…",
+        "Set Categories…",
+        "Set Tags…",
+        "Reset to Global Defaults",
+        "Copy",
+        "Open",
+        "Validate Game",
+        "Download Metadata…",
+        "Clear Shader Cache",
+        "Clear History",
+        "Shortcut…",
+        "Export Selected Game…",
+        "Remove Game",
+    ]
+    assert page.property("gameMenuOpen") is True
+    # Both submenus start closed: they open only on hover/click.
+    assert page.property("gameMenuCopyOpen") is False
+    assert page.property("gameMenuOpenSubOpen") is False
+    # Copy is a real submenu; its entries stay reachable by objectName.
+    assert win.findChild(QObject, "menuCopyLaunch") is not None
+    assert win.findChild(QObject, "menuCopyName") is not None
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_context_menu_actions_follow_origin(qgui_app, xdg_env, tmp_path):
     """Menu actions and labels come from the model's origin/runtime table."""
     import os
@@ -1561,36 +1611,28 @@ def test_context_menu_actions_follow_origin(qgui_app, xdg_env, tmp_path):
     assert page.property("menuIsSteam") is True
     assert page.property("menuPrefixApplicable") is True
     assert page.property("menuSteamAppId") == "77"
-    assert item("menuCopyLaunch").property("visible") is True
-    assert item("menuCopyCommand").property("visible") is False
-    assert item("menuCopyId").property("visible") is True
     assert item("menuCopyId").property("text") == "Copy Game ID"
-    assert item("menuCopySteamAppId").property("visible") is True
     assert item("menuCopySteamAppId").property("text") == "Copy Steam AppID"
-    assert item("menuDesktopShortcut").property("visible") is False
-    assert item("menuProtonDB").property("visible") is True
-    assert item("menuInstall").property("enabled") is False
-    assert item("menuPrefix").property("visible") is True
-    assert item("menuPrefix").property("enabled") is False
+    # Items inside a closed submenu report visible == false (Qt propagates
+    # the parent's hidden state), so origin rules are asserted through the
+    # page properties that drive them plus the top-level entries.
     assert item("menuPrefix").property("text") == "Open Prefix Folder"
+    assert item("menuPrefix").property("enabled") is False
+    assert item("menuInstall").property("enabled") is False
     assert item("menuShader").property("visible") is True
     assert item("menuShader").property("enabled") is False
+    assert page.property("menuProtonDBAppId") == "77"
 
     page.openGameMenu("local-doom")
     qgui_app.processEvents()
     assert page.property("menuIsSteam") is False
     assert page.property("menuInstall") == os.fspath(exe.parent)
     assert page.property("menuPrefixApplicable") is False
-    assert item("menuCopyLaunch").property("visible") is False
-    assert item("menuCopyCommand").property("visible") is True
-    assert item("menuCopyId").property("visible") is True
-    assert item("menuCopySteamAppId").property("visible") is False
-    assert item("menuDesktopShortcut").property("visible") is True
-    assert item("menuProtonDB").property("visible") is False
-    assert item("menuInstall").property("visible") is True
     assert item("menuInstall").property("enabled") is True
-    assert item("menuPrefix").property("visible") is False
+    assert item("menuPrefix").property("enabled") is False
     assert item("menuShader").property("visible") is False
+    assert item("menuDesktopShortcut").property("visible") is True
+    assert page.property("menuProtonDBAppId") == ""
 
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []

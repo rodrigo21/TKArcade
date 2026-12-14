@@ -235,7 +235,9 @@ def test_settings_local_steam_appid_and_protondb(qgui_app, xdg_env):
     page.openGameMenu("local-doom")
     qgui_app.processEvents()
     assert page.property("menuProtonDBAppId") == "621"
-    assert win.findChild(QObject, "menuProtonDB").property("visible") is True
+    # menuProtonDB lives inside the closed Open submenu, so its visible is
+    # false with the parent hidden; the page property above drives it.
+    assert win.findChild(QObject, "menuProtonDB").property("text") == "Open ProtonDB Page"
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

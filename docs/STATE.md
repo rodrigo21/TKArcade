@@ -18,7 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and six batches. The latest: the info-panel
+- Landed: two hundred and seven batches. The latest: the grouped
+  game context menu (Copy and Open submenus, destructive
+  tail last, hidden entries collapsed in multi-selection). Before it:
+  the info-panel
   click delay (a double-click on the Game column plays instead of
   opening the sheet, and the panel opens after a beat) plus hover
   tooltips on the icon-only toolbar buttons. Before it: the audit
@@ -167,7 +170,12 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the info-panel delay ran `scripts/check.sh --qml`
+- Verified: the grouped context menu ran `scripts/check.sh --qml`
+  (976 passed), including the order case, the submenus-closed check
+  and the pt_BR catalog test; ruff clean. Two older QML cases that read
+  `visible` on items inside the closed submenus now assert the page
+  properties that drive them (Qt propagates a hidden parent's visible
+  false). No real display check ran. The info-panel delay ran `scripts/check.sh --qml`
   (976 passed, the two new QML cases included); ruff clean. No real
   display check ran. The audit fixes ran `scripts/check.sh --changed` (976
   passed) and `--qml` (976 passed); ruff and formatting clean, pyright

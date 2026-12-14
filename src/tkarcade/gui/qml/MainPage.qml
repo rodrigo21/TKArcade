@@ -1227,6 +1227,29 @@ Kirigami.Page {
     // Test-facing state: tests never wrap a Controls.Menu in Python (see
     // docs/QML-NOTES.md), so the open state is reported here.
     readonly property bool gameMenuOpen: gameMenu.visible
+    // Test-facing: nested Menus are popups; both start closed when the
+    // parent menu opens (a `visible` binding on them would force them open).
+    readonly property bool gameMenuCopyOpen: gameMenuOpen && copyMenu.opened
+    readonly property bool gameMenuOpenSubOpen: gameMenuOpen && openMenu.opened
+    // Test-facing: top-level labels and the Copy submenu in menu order
+    // (separators skipped). Reads selectedIds so dynamic labels refresh.
+    readonly property var gameMenuEntryTexts: {
+        var _dep = selectedIds.length
+        var texts = []
+        for (var i = 0; i < gameMenu.count; ++i) {
+            var entry = gameMenu.itemAt(i)
+            if (entry === null) {
+                continue
+            }
+            var label = entry.text !== undefined && entry.text !== ""
+                ? entry.text
+                : (entry.title !== undefined ? entry.title : "")
+            if (label !== "") {
+                texts.push(label)
+            }
+        }
+        return texts
+    }
     readonly property bool headerMenuOpen: headerMenu.visible
 
     function openGameMenu(gid) {
@@ -2172,13 +2195,20 @@ Kirigami.Page {
     Controls.Menu {
         id: gameMenu
         objectName: "gameMenu"
+        // Groups, top to bottom: play, edit the game record (reset at
+        // the end), clipboard/open verbs, tools and data, artifacts
+        // (shortcut, export), and Remove alone at the end. Hidden
+        // entries collapse to zero height so multi-selection leaves no
+        // blank rows.
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuPlay"
             visible: gamesPage.selectedIds.length <= 1
             text: qsTr("Play")
             onTriggered: gameModel.play(gamesPage.menuGid)
         }
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuTerminate"
             // runningIds is the notifying half: isRunning() is a plain call.
             visible: gamesPage.selectedIds.length <= 1
@@ -2186,84 +2216,190 @@ Kirigami.Page {
             text: qsTr("Terminate")
             onTriggered: gameModel.terminate(gamesPage.menuGid)
         }
+        Controls.MenuSeparator {
+            height: visible ? implicitHeight : 0
+            visible: gamesPage.selectedIds.length <= 1
+        }
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuEdit"
             visible: gamesPage.selectedIds.length <= 1
             text: qsTr("Edit Settings")
             onTriggered: gamesPage.openGameSettings(gamesPage.menuGid)
         }
-        Controls.MenuSeparator {
+        Controls.MenuItem {
+            objectName: "menuApplyProfile"
+            text: qsTr("Apply Profile…")
+            visible: gamesPage.selectedIds.length > 0
+            onTriggered: profileApplyDialog.openFor(gamesPage.selectedIds.slice())
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuClone"
             visible: gamesPage.selectedIds.length <= 1
+            text: qsTr("Clone Settings To...")
+            onTriggered: gamesPage.openCloneDialog(gamesPage.menuGid)
         }
         Controls.MenuItem {
-            objectName: "menuCopyLaunch"
-            visible: gamesPage.menuIsSteam
-            text: qsTr("Copy Launch Options")
-            onTriggered: gamesPage.notify(gameModel.copyText("tkarcade %command%"))
-        }
-        Controls.MenuItem {
-            objectName: "menuCopyCommand"
-            visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
-            text: qsTr("Copy Launch Command")
-            onTriggered: gamesPage.notify(
-                gameModel.copyText("tkarcade --game-id " + gamesPage.menuGid))
-        }
-        Controls.MenuItem {
-            objectName: "menuCopyId"
-            visible: gamesPage.selectedIds.length <= 1
-            text: qsTr("Copy Game ID")
-            onTriggered: gamesPage.notify(
-                gameModel.copyText(gamesPage.menuGid))
-        }
-        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuChangeId"
             visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
             text: qsTr("Change Game ID…")
             onTriggered: gamesPage.openIdRename(gamesPage.menuGid)
         }
         Controls.MenuItem {
-            objectName: "menuCopySteamAppId"
-            visible: gamesPage.menuIsSteam
-                && gamesPage.menuSteamAppId !== ""
-                && gamesPage.selectedIds.length <= 1
-            text: qsTr("Copy Steam AppID")
-            onTriggered: gamesPage.notify(
-                gameModel.copyText(gamesPage.menuSteamAppId))
+            objectName: "menuCats"
+            text: qsTr("Set Categories…")
+            onTriggered: gamesPage.openBulkCats()
         }
         Controls.MenuItem {
-            visible: gamesPage.selectedIds.length <= 1
-            text: qsTr("Copy Game Name")
-            onTriggered: {
-                var names = gameModel.gameNames([gamesPage.menuGid])
-                gamesPage.notify(gameModel.copyText(names[0]))
+            objectName: "menuTags"
+            text: qsTr("Set Tags…")
+            onTriggered: gamesPage.openBulkTags()
+        }
+        Controls.MenuItem {
+            objectName: "menuReset"
+            text: qsTr("Reset to Global Defaults")
+            onTriggered: gamesPage.openResetDialog()
+        }
+        Controls.MenuSeparator {
+        }
+        Controls.Menu {
+            id: copyMenu
+            objectName: "menuCopy"
+            title: qsTr("Copy")
+            // enabled, not visible: a nested Menu is a popup, so a
+            // true `visible` binding forces it open over the parent.
+            enabled: gamesPage.selectedIds.length <= 1
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuCopyLaunch"
+                visible: gamesPage.menuIsSteam
+                text: qsTr("Copy Launch Options")
+                onTriggered: gamesPage.notify(gameModel.copyText("tkarcade %command%"))
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuCopyCommand"
+                visible: !gamesPage.menuIsSteam && gamesPage.selectedIds.length <= 1
+                text: qsTr("Copy Launch Command")
+                onTriggered: gamesPage.notify(
+                    gameModel.copyText("tkarcade --game-id " + gamesPage.menuGid))
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuCopyId"
+                visible: gamesPage.selectedIds.length <= 1
+                text: qsTr("Copy Game ID")
+                onTriggered: gamesPage.notify(
+                    gameModel.copyText(gamesPage.menuGid))
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuCopySteamAppId"
+                visible: gamesPage.menuIsSteam
+                    && gamesPage.menuSteamAppId !== ""
+                    && gamesPage.selectedIds.length <= 1
+                text: qsTr("Copy Steam AppID")
+                onTriggered: gamesPage.notify(
+                    gameModel.copyText(gamesPage.menuSteamAppId))
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuCopyName"
+                visible: gamesPage.selectedIds.length <= 1
+                text: qsTr("Copy Game Name")
+                onTriggered: {
+                    var names = gameModel.gameNames([gamesPage.menuGid])
+                    gamesPage.notify(gameModel.copyText(names[0]))
+                }
+            }
+        }
+        Controls.Menu {
+            id: openMenu
+            objectName: "menuOpen"
+            title: qsTr("Open")
+            // enabled, not visible: a nested Menu is a popup, so a
+            // true `visible` binding forces it open over the parent.
+            enabled: gamesPage.selectedIds.length <= 1
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuInstall"
+                visible: gamesPage.selectedIds.length <= 1
+                enabled: gamesPage.menuInstall !== ""
+                text: qsTr("Open Install Folder")
+                onTriggered: {
+                    if (!gameModel.openPath(gamesPage.menuInstall)) {
+                        gamesPage.notify(qsTr("Could Not Open the Install Folder."))
+                    }
+                }
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuPrefix"
+                visible: gamesPage.menuPrefixApplicable
+                    && gamesPage.selectedIds.length <= 1
+                enabled: gamesPage.menuPrefix !== ""
+                text: qsTr("Open Prefix Folder")
+                onTriggered: {
+                    if (!gameModel.openPath(gamesPage.menuPrefix)) {
+                        gamesPage.notify(qsTr("Could Not Open the Prefix Folder."))
+                    }
+                }
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuViewLogs"
+                visible: gamesPage.selectedIds.length <= 1 && gamesPage.menuGid !== ""
+                text: qsTr("View Logs…")
+                onTriggered: logViewer.openFor(
+                    gamesPage.menuGid,
+                    gameModel.gameNames([gamesPage.menuGid])[0] || gamesPage.menuGid,
+                    gamesPage)
+            }
+            Controls.MenuItem {
+                height: visible ? implicitHeight : 0
+                objectName: "menuProtonDB"
+                visible: gamesPage.menuProtonDBAppId !== ""
+                    && gamesPage.selectedIds.length <= 1
+                text: qsTr("Open ProtonDB Page")
+                onTriggered: gameModel.openProtonDB(gamesPage.menuGid)
             }
         }
         Controls.MenuSeparator {
-            visible: gamesPage.selectedIds.length <= 1
         }
         Controls.MenuItem {
-            objectName: "menuInstall"
+            height: visible ? implicitHeight : 0
+            objectName: "menuValidate"
             visible: gamesPage.selectedIds.length <= 1
-            enabled: gamesPage.menuInstall !== ""
-            text: qsTr("Open Install Folder")
-            onTriggered: {
-                if (!gameModel.openPath(gamesPage.menuInstall)) {
-                    gamesPage.notify(qsTr("Could Not Open the Install Folder."))
-                }
-            }
+            text: qsTr("Validate Game")
+            onTriggered: gamesPage.openValidateDialog(gamesPage.menuGid)
         }
         Controls.MenuItem {
-            objectName: "menuPrefix"
-            visible: gamesPage.menuPrefixApplicable
+            objectName: "menuDownloadMetadata"
+            text: qsTr("Download Metadata…")
+            onTriggered: gamesPage.openBulkMetadata()
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuShader"
+            visible: gamesPage.menuIsSteam
                 && gamesPage.selectedIds.length <= 1
-            enabled: gamesPage.menuPrefix !== ""
-            text: qsTr("Open Prefix Folder")
-            onTriggered: {
-                if (!gameModel.openPath(gamesPage.menuPrefix)) {
-                    gamesPage.notify(qsTr("Could Not Open the Prefix Folder."))
-                }
-            }
+            enabled: gamesPage.menuShader !== ""
+            text: qsTr("Clear Shader Cache")
+            onTriggered: gamesPage.openDialog(shaderDialog)
         }
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuClearHistory"
+            visible: gamesPage.selectedIds.length <= 1
+            text: qsTr("Clear History")
+            onTriggered: gamesPage.openDialog(historyDialog)
+        }
+        Controls.MenuSeparator {
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
             objectName: "menuDesktopShortcut"
             visible: gamesPage.localSelectedIds.length > 0
             text: qsTr("Shortcut…")
@@ -2277,77 +2413,6 @@ Kirigami.Page {
             }
         }
         Controls.MenuItem {
-            objectName: "menuShader"
-            visible: gamesPage.menuIsSteam
-                && gamesPage.selectedIds.length <= 1
-            enabled: gamesPage.menuShader !== ""
-            text: qsTr("Clear Shader Cache")
-            onTriggered: gamesPage.openDialog(shaderDialog)
-        }
-        Controls.MenuItem {
-            objectName: "menuProtonDB"
-            visible: gamesPage.menuProtonDBAppId !== ""
-                && gamesPage.selectedIds.length <= 1
-            text: qsTr("Open ProtonDB Page")
-            onTriggered: gameModel.openProtonDB(gamesPage.menuGid)
-        }
-        Controls.MenuItem {
-            visible: gamesPage.selectedIds.length <= 1
-            text: qsTr("Validate Game")
-            onTriggered: gamesPage.openValidateDialog(gamesPage.menuGid)
-        }
-        Controls.MenuItem {
-            objectName: "menuViewLogs"
-            visible: gamesPage.selectedIds.length <= 1 && gamesPage.menuGid !== ""
-            text: qsTr("View Logs…")
-            onTriggered: logViewer.openFor(
-                gamesPage.menuGid,
-                gameModel.gameNames([gamesPage.menuGid])[0] || gamesPage.menuGid,
-                gamesPage)
-        }
-        Controls.MenuItem {
-            visible: gamesPage.selectedIds.length <= 1
-            text: qsTr("Clear History")
-            onTriggered: gamesPage.openDialog(historyDialog)
-        }
-        Controls.MenuItem {
-            visible: gamesPage.selectedIds.length <= 1
-            text: qsTr("Clone Settings To...")
-            onTriggered: gamesPage.openCloneDialog(gamesPage.menuGid)
-        }
-        Controls.MenuSeparator {
-        }
-        Controls.MenuItem {
-            objectName: "menuRemove"
-            text: gamesPage.selectedIds.length === 1
-                ? qsTr("Remove Game")
-                : qsTr("Remove %1 Games").arg(gamesPage.selectedIds.length)
-            onTriggered: gamesPage.openRemoveDialog()
-        }
-        Controls.MenuItem {
-            objectName: "menuApplyProfile"
-            text: qsTr("Apply Profile…")
-            visible: gamesPage.selectedIds.length > 0
-            onTriggered: profileApplyDialog.openFor(gamesPage.selectedIds.slice())
-        }
-        Controls.MenuItem {
-            text: qsTr("Reset to Global Defaults")
-            onTriggered: gamesPage.openResetDialog()
-        }
-        Controls.MenuItem {
-            text: qsTr("Set Categories…")
-            onTriggered: gamesPage.openBulkCats()
-        }
-        Controls.MenuItem {
-            text: qsTr("Set Tags…")
-            onTriggered: gamesPage.openBulkTags()
-        }
-        Controls.MenuItem {
-            objectName: "menuDownloadMetadata"
-            text: qsTr("Download Metadata…")
-            onTriggered: gamesPage.openBulkMetadata()
-        }
-        Controls.MenuItem {
             objectName: "menuExportSelected"
             text: gamesPage.selectedIds.length === 1
                 ? qsTr("Export Selected Game…")
@@ -2357,6 +2422,15 @@ Kirigami.Page {
                 exportArtworkCheck.checked = false
                 exportDialog.open(Controls.ApplicationWindow.window)
             }
+        }
+        Controls.MenuSeparator {
+        }
+        Controls.MenuItem {
+            objectName: "menuRemove"
+            text: gamesPage.selectedIds.length === 1
+                ? qsTr("Remove Game")
+                : qsTr("Remove %1 Games").arg(gamesPage.selectedIds.length)
+            onTriggered: gamesPage.openRemoveDialog()
         }
     }
 
