@@ -252,8 +252,11 @@ games.
 ### Actions
 
 Right-click a game for Edit/Copy/Open/Preview Launch/Validate/Clone/
-Set Runtime/Remove; multi-select works for Remove and Reset and shows
-only multi-game actions. **Preview Launch…** shows the exact final
+Set Runtime/Bulk Edit/Remove; multi-select works for Remove, Reset,
+Set Categories/Tags and Bulk Edit, and shows only multi-game actions.
+**Bulk Edit…** changes only the checked fields on every selected game:
+Status, Region, Age Ratings, Developer and Publisher; a checked empty
+field clears it. **Preview Launch…** shows the exact final
 command, extra environment and warnings without launching anything.
 **Set Runtime…** applies the runtime to a selection of only Steam or
 only local/itch games: Steam takes Proton/Native plus the Steam
@@ -456,6 +459,13 @@ from another source survives a second pass. The Background section reuses
 the banner candidates; **Use the Banner** copies the chosen banner into
 that slot without a second download.
 
+The chooser also appends **Local Folder** candidates from a local
+game's folder and up to two subfolder levels: `cover.*`, `banner.*` or
+`header.*`, `background.*`/`backdrop.*`/`hero.*`, `icon.*`/`logo.*` and a
+single `.ico` for the icon, case-insensitive, without following symlinks.
+A chosen local image is copied into the game's manual artwork slot; the
+game folder is never changed.
+
 Steam's official candidates keep the file order (Library Cover 2x/1x,
 Header; Library Hero) and are probed so a missing asset stays out;
 SteamGridDB lists icons, covers and heroes; IGDB lists artworks and
@@ -501,7 +511,8 @@ is kept at 1024 px on its longest side.
 ### Execution, Commands, Performance, Display and System
 
 - **Execution** — launch settings, runtime selector and tool, the Steam
-  Linux Runtime of a local native game, prefix and installed/pending
+  Linux Runtime of a local native game, prefix (with its on-demand size
+  and **Refresh**) and installed/pending
   winetricks verbs plus the interactive tool, **Create** for a missing
   prefix (Steam custom dir or local WINEPREFIX; only after confirmation;
   **Open** never creates one), DXVK/vkd3d layers and Proton debug

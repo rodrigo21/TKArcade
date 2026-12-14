@@ -6,6 +6,15 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Fetch Artwork appends Local Folder candidates from a local game's
+  folder (up to two subfolder levels): cover, banner/header,
+  background/backdrop/hero, icon/logo and a single .ico; a pick is
+  copied into the manual artwork slot.
+- The Execution tab shows the opened game's prefix size on demand
+  (background walk, session cache, Refresh); nothing is scanned at
+  startup.
+- **Bulk Edit…** sets or clears Status, Region, Age Ratings, Developer
+  and Publisher on the selected games, field by field.
 - **Set Runtime…** in the game context menu sets runtime.type and
   the tool (local/itch) or runtime.type and steam_runtime (Steam) on
   a selection of one origin; a mixed selection hides the entry.

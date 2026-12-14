@@ -2292,6 +2292,11 @@ Kirigami.Page {
             onTriggered: gamesPage.openBulkTags()
         }
         Controls.MenuItem {
+            objectName: "menuBulkEdit"
+            text: qsTr("Bulk Edit…")
+            onTriggered: bulkEditDialog.openFor(gamesPage.selectedIds.slice())
+        }
+        Controls.MenuItem {
             objectName: "menuReset"
             text: qsTr("Reset to Global Defaults")
             onTriggered: gamesPage.openResetDialog()
@@ -3648,6 +3653,156 @@ Kirigami.Page {
         onAccepted: {
             removeMissingDialog.close()
             gamesPage.removeTargets(targets)
+        }
+    }
+
+    AgeRatingPicker {
+        id: bulkAgePicker
+        objectName: "bulkAgePicker"
+        onPicked: function(ratings) {
+            bulkEditDialog.ageRatings = ratings
+        }
+    }
+
+    DialogWindow {
+        id: bulkEditDialog
+        objectName: "bulkEditDialog"
+        title: qsTr("Bulk Edit")
+        width: Kirigami.Units.gridUnit * 34
+        acceptText: qsTr("Apply")
+        property var ids: []
+        property var ageRatings: []
+
+        function openFor(appids) {
+            ids = (appids || []).slice()
+            statusCheck.checked = false
+            regionCheck.checked = false
+            ageCheck.checked = false
+            devCheck.checked = false
+            pubCheck.checked = false
+            statusBox.currentIndex = 0
+            regionBox.currentIndex = 0
+            devField.text = ""
+            pubField.text = ""
+            ageRatings = []
+            open(Controls.ApplicationWindow.window)
+        }
+
+        onAccepted: {
+            var map = {}
+            if (statusCheck.checked) {
+                map["status"] = String(statusBox.currentValue || "")
+            }
+            if (regionCheck.checked) {
+                map["region"] = String(regionBox.currentValue || "")
+            }
+            if (ageCheck.checked) {
+                map["age_ratings"] = bulkEditDialog.ageRatings.slice()
+            }
+            if (devCheck.checked) {
+                map["developer"] = devField.text
+            }
+            if (pubCheck.checked) {
+                map["publisher"] = pubField.text
+            }
+            gamesPage.notify(gameModel.bulkEdit(bulkEditDialog.ids, map))
+            bulkEditDialog.close()
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Check Only the Fields to Change on %1 Game(s). Checked Empty Fields Clear the Value.").arg(
+                bulkEditDialog.ids.length)
+        }
+        Controls.CheckBox {
+            id: statusCheck
+            objectName: "bulkEditStatusCheck"
+            text: qsTr("Status")
+        }
+        AppComboBox {
+            id: statusBox
+            objectName: "bulkEditStatus"
+            Layout.fillWidth: true
+            enabled: statusCheck.checked
+            textRole: "text"
+            valueRole: "data"
+            model: [
+                {"text": qsTr("Not Set"), "data": ""},
+                {"text": qsTr("Abandoned"), "data": "abandoned"},
+                {"text": qsTr("Beaten"), "data": "beaten"},
+                {"text": qsTr("Completed"), "data": "completed"},
+                {"text": qsTr("Not Played"), "data": "not_played"},
+                {"text": qsTr("On Hold"), "data": "on_hold"},
+                {"text": qsTr("Plan to Play"), "data": "plan_to_play"},
+                {"text": qsTr("Played"), "data": "played"},
+                {"text": qsTr("Playing"), "data": "playing"}
+            ]
+        }
+        Controls.CheckBox {
+            id: regionCheck
+            objectName: "bulkEditRegionCheck"
+            text: qsTr("Region")
+        }
+        AppComboBox {
+            id: regionBox
+            objectName: "bulkEditRegion"
+            Layout.fillWidth: true
+            enabled: regionCheck.checked
+            textRole: "text"
+            valueRole: "data"
+            model: [
+                {"text": qsTr("Not Set"), "data": ""},
+                {"text": qsTr("Europe"), "data": "eu"},
+                {"text": qsTr("Japan"), "data": "jp"},
+                {"text": qsTr("USA"), "data": "us"},
+                {"text": qsTr("World"), "data": "world"}
+            ]
+        }
+        Controls.CheckBox {
+            id: ageCheck
+            objectName: "bulkEditAgeCheck"
+            text: qsTr("Age Ratings")
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Controls.Button {
+                objectName: "bulkEditAgeButton"
+                Layout.fillWidth: true
+                enabled: ageCheck.checked
+                text: bulkEditDialog.ageRatings.length > 0
+                    ? bulkEditDialog.ageRatings.join(", ") : qsTr("Not Set")
+                onClicked: {
+                    bulkAgePicker.groups = gameModel.ageRatingGroups()
+                    bulkAgePicker.selected = bulkEditDialog.ageRatings.slice()
+                    bulkAgePicker.showOthers = false
+                    bulkAgePicker.open(bulkEditDialog)
+                }
+            }
+        }
+        Controls.CheckBox {
+            id: devCheck
+            objectName: "bulkEditDevCheck"
+            text: qsTr("Developer")
+        }
+        Controls.TextField {
+            id: devField
+            objectName: "bulkEditDeveloper"
+            Layout.fillWidth: true
+            enabled: devCheck.checked
+            placeholderText: qsTr("Empty Clears the Value")
+        }
+        Controls.CheckBox {
+            id: pubCheck
+            objectName: "bulkEditPubCheck"
+            text: qsTr("Publisher")
+        }
+        Controls.TextField {
+            id: pubField
+            objectName: "bulkEditPublisher"
+            Layout.fillWidth: true
+            enabled: pubCheck.checked
+            placeholderText: qsTr("Empty Clears the Value")
         }
     }
 

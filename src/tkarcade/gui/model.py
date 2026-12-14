@@ -368,6 +368,8 @@ class GameListModel(QAbstractTableModel):
         # can take seconds); the context menu fills in when the walk ends.
         self._shader_sizes: dict[str, str] = {}
         self._shader_size_busy: set[str] = set()
+        self._prefix_sizes: dict[str, str] = {}
+        self._prefix_size_busy: set[str] = set()
         # Live running records by AppID (the launcher owns the files).
         self._running: dict[str, dict[str, object]] = {}
         # Global log signature at the last refresh, so the poll notices a
@@ -2390,6 +2392,10 @@ class GameListModel(QAbstractTableModel):
     def shaderDir(self, appid: str) -> str:
         return status_service.shader_dir(self, appid)
 
+    @Slot(str, bool, result=str)
+    def prefixSize(self, appid: str, refresh: bool = False) -> str:
+        return status_service.prefix_size(self, appid, refresh)
+
     @Slot(str, result=str)
     def shaderSize(self, appid: str) -> str:
         return status_service.shader_size(self, appid)
@@ -2636,6 +2642,10 @@ class GameListModel(QAbstractTableModel):
         except Exception as e:
             log.warning("trashedGames failed: %s", e)
             return []
+
+    @Slot(list, "QVariantMap", result=str)
+    def bulkEdit(self, appids: Iterable[str], values: Mapping[str, object] | None) -> str:
+        return library_service.bulk_edit(self, appids, values)
 
     @Slot(str, result=str)
     def restoreTrashedGame(self, file: str) -> str:

@@ -8,7 +8,7 @@ model as host (QML-facing signals and dialog state stay on the model).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -349,6 +349,72 @@ def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
             log.warning("resetGames(%s) failed: %s", appid, e)
     host.refresh()
     return f"Reset {count} Game(s) to the Global Defaults Template."
+
+
+def _apply_bulk_edit(cfg: cfgmod.GameConfig, edits: Mapping[str, object]) -> bool:
+    changed = False
+    if "status" in edits and cfg.metadata.status != edits["status"]:
+        cfg.metadata.status = str(edits["status"])
+        changed = True
+    if "region" in edits and cfg.metadata.region != edits["region"]:
+        cfg.metadata.region = str(edits["region"])
+        changed = True
+    if "age_ratings" in edits:
+        value = list(cast("list[str]", edits["age_ratings"]))
+        if cfg.metadata.age_ratings != value:
+            cfg.metadata.age_ratings = value
+            changed = True
+    if "developer" in edits and cfg.metadata.developer != edits["developer"]:
+        cfg.metadata.developer = str(edits["developer"])
+        changed = True
+    if "publisher" in edits and cfg.metadata.publisher != edits["publisher"]:
+        cfg.metadata.publisher = str(edits["publisher"])
+        changed = True
+    return changed
+
+
+def _bulk_edits(source: Mapping[str, object]) -> dict[str, object]:
+    edits: dict[str, object] = {}
+    if "status" in source:
+        status = str(source.get("status") or "").strip()
+        edits["status"] = status if status in cfgmod.GAME_STATUSES else ""
+    if "region" in source:
+        region = str(source.get("region") or "").strip().lower()
+        edits["region"] = region if region in cfgmod.REGIONS else ""
+    if "age_ratings" in source:
+        raw_obj = source.get("age_ratings")
+        raw = cast("list[object]", raw_obj) if isinstance(raw_obj, list) else []
+        allowed = cfgmod.AGE_RATINGS
+        picked = {str(item).strip() for item in raw if str(item).strip() in allowed}
+        edits["age_ratings"] = [rating for rating in allowed if rating in picked]
+    if "developer" in source:
+        edits["developer"] = str(source.get("developer") or "").strip()
+    if "publisher" in source:
+        edits["publisher"] = str(source.get("publisher") or "").strip()
+    return edits
+
+
+def bulk_edit(
+    host: GameListModel, appids: Iterable[str], values: Mapping[str, object] | None
+) -> str:
+    """Set or clear Status, Region, Age Ratings, Developer and Publisher."""
+    ids = [str(a) for a in appids or [] if str(a)]
+    if not ids:
+        return "Select at Least One Game."
+    edits = _bulk_edits(values or {})
+    if not edits:
+        return "Nothing to Change."
+    done = 0
+    for appid in ids:
+        try:
+            cfgmod.update(appid, lambda cfg: _apply_bulk_edit(cfg, edits))
+            done += 1
+        except Exception as e:
+            log.warning("bulkEdit(%s) failed: %s", appid, e)
+    host.refresh()
+    if done == 0:
+        return "Could Not Edit the Games."
+    return f"Edited {done} Game(s)."
 
 
 def remove_games(host: GameListModel, appids: Iterable[str]) -> str:

@@ -1089,6 +1089,106 @@ def test_profile_details_group_for_model(xdg_env):
     assert saved.metadata.region == "jp"
 
 
+def test_bulk_edit_and_prefix_size(qgui_app, xdg_env, tmp_path):
+    import time
+
+    from tkarcade import config as C
+    from tkarcade.gui import artwork_service as arts
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        C.save(cfg)
+    model = GameListModel()
+    report = model.bulkEdit(
+        ["local-a", "local-b"],
+        {
+            "status": "playing",
+            "region": "jp",
+            "age_ratings": ["PEGI 18"],
+            "developer": "Dev",
+            "publisher": "Pub",
+        },
+    )
+    assert "Edited 2 Game(s)" in report
+    saved = C.load("local-a")
+    assert saved.metadata.status == "playing"
+    assert saved.metadata.region == "jp"
+    assert saved.metadata.age_ratings == ["PEGI 18"]
+    assert saved.metadata.developer == "Dev"
+    model.bulkEdit(["local-a", "local-b"], {"developer": "", "age_ratings": []})
+    saved = C.load("local-a")
+    assert saved.metadata.developer == "" and saved.metadata.age_ratings == []
+
+    prefs = C.load_preferences()
+    prefs.prefix_base = str(tmp_path / "prefixes")
+    C.save_preferences(prefs)
+    game_dir = tmp_path / "game"
+    game_dir.mkdir()
+    exe = game_dir / "start.sh"
+    exe.write_text("#!/bin/sh\n")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-prefix"
+    cfg.general.name = "Prefix Game"
+    cfg.general.custom_executable = str(exe)
+    cfg.runtime.type = "wine"
+    cfg.runtime.prefix_name = "PrefixGame"
+    C.save(cfg)
+    prefix = tmp_path / "prefixes" / "local" / "PrefixGame"
+    (prefix / "drive_c").mkdir(parents=True)
+    (prefix / "drive_c" / "save.bin").write_bytes(b"x" * 2048)
+    assert model.prefixSize("local-prefix") == ""
+    for _ in range(200):
+        if model.prefixSize("local-prefix") != "":
+            break
+        time.sleep(0.01)
+    size = model.prefixSize("local-prefix")
+    assert size != ""
+    assert model.prefixSize("local-prefix", True) == ""
+    for _ in range(200):
+        if model.prefixSize("local-prefix") != "":
+            break
+        time.sleep(0.01)
+    assert model.prefixSize("local-prefix") != ""
+
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    from PySide6.QtGui import QImage
+
+    image = QImage(8, 8, QImage.Format.Format_ARGB32)
+    image.fill(0xFF336699)
+    blob = QByteArray()
+    buffer = QBuffer(blob)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, "PNG")
+    buffer.close()
+    png = bytes(blob)
+    (game_dir / "cover.png").write_bytes(png)
+    (game_dir / "sub").mkdir()
+    (game_dir / "sub" / "banner.jpg").write_bytes(b"jpg")
+    (game_dir / "icon.ico").write_bytes(b"ico")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-art"
+    cfg.general.custom_executable = str(exe)
+    C.save(cfg)
+    cands = arts.local_folder_candidates("local-art")
+    assert set(cands) == {"cover", "banner", "icon"}
+    assert cands["cover"][0]["label"] == "cover.png"
+    assert cands["banner"][0]["label"] == "sub/banner.jpg"
+    stored, offered = arts.store_gallery_picks(
+        "local-art",
+        [{"kind": "cover", "url": (game_dir / "cover.png").as_uri(), "provider": "steam"}],
+        "steam",
+        appid="local-art",
+    )
+    assert "cover" in stored and offered == {"cover"}
+    saved = C.load("local-art")
+    assert saved.artwork.cover != ""
+    from pathlib import Path
+
+    assert Path(saved.artwork.cover).is_file()
+
+
 def test_bulk_runtime_and_steam_launch_options(qgui_app, xdg_env, tmp_path, monkeypatch):
     from tkarcade import config as C
     from tkarcade import steam as S

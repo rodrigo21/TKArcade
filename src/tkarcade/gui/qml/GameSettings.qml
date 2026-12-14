@@ -160,6 +160,7 @@ Window {
     // Friendly prefix-name picker (local Windows games).
     property var prefixChoices: []
     property string prefixHint: ""
+    property string prefixSizeText: ""
     // The prefix path the dialog shows; Create acts on this one, not on
     // the saved config (the field may hold unsaved edits).
     property string prefixTarget: ""
@@ -494,6 +495,8 @@ Window {
         var srIndex = gameSettings.steamRuntimeCodes().indexOf(fields.runtime_steam_runtime || "")
         srBox.currentIndex = srIndex > 0 ? srIndex : 0
         refreshPrefixHint()
+        prefixSizeText = editAppid !== "" && !defaultsMode
+            ? gameModel.prefixSize(editAppid, false) : ""
         // runtime_tool is a Wine path or a Proton path depending on the kind.
         var chosen = (!gameSettings.wineAvailable && savedKind === "umu")
             ? (fields.runtime_tool || "") : ""
@@ -4493,6 +4496,22 @@ Window {
                                         // its default compatdata dir.
                                         text: gameSettings.prefixHint
                                     }
+                                    Controls.Label {
+                                        objectName: "settingsPrefixSize"
+                                        visible: gameSettings.prefixSizeText !== ""
+                                        text: qsTr("Prefix Size: %1").arg(gameSettings.prefixSizeText)
+                                        opacity: 0.7
+                                    }
+                                    Controls.Button {
+                                        objectName: "settingsPrefixRefresh"
+                                        visible: !gameSettings.defaultsMode
+                                            && gameSettings.editAppid !== ""
+                                            && (gameSettings.wineAvailable
+                                                || gameSettings.runtimeKind() !== "native")
+                                        text: qsTr("Refresh")
+                                        onClicked: gameSettings.prefixSizeText =
+                                            gameModel.prefixSize(gameSettings.editAppid, true)
+                                    }
                                     Controls.Button {
                                         objectName: "winePrefixClear"
                                         Layout.preferredWidth: gameSettings.runtimeButtonWidth
@@ -5931,6 +5950,23 @@ Window {
                     ? modelData.verb
                     : qsTr("%1 — %2").arg(modelData.verb).arg(modelData.description)
                 onClicked: gameSettings.addVerb(modelData.verb)
+            }
+        }
+    }
+
+    // The prefix-size walk runs off-thread without a signal (a model
+    // could be destroyed before it emits): poll its session cache while
+    // the dialog shows a local/Steam prefix without a size yet.
+    Timer {
+        interval: 300
+        repeat: true
+        running: gameSettings.visible && gameSettings.editAppid !== ""
+            && !gameSettings.defaultsMode && gameSettings.prefixSizeText === ""
+            && (gameSettings.wineAvailable || gameSettings.runtimeKind() !== "native")
+        onTriggered: {
+            var size = gameModel.prefixSize(gameSettings.editAppid, false)
+            if (size !== "") {
+                gameSettings.prefixSizeText = size
             }
         }
     }

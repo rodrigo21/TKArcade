@@ -317,6 +317,46 @@ def shader_size_worker(host: GameListModel, appid: str) -> None:
         pass
 
 
+def prefix_size(host: GameListModel, appid: str, refresh: bool = False) -> str:
+    """Cached prefix size; a miss (or refresh) walks it in the background."""
+    if refresh:
+        host._prefix_sizes.pop(appid, None)
+    if appid in host._prefix_sizes:
+        return host._prefix_sizes[appid]
+    request_prefix_size(host, appid)
+    return ""
+
+
+def request_prefix_size(host: GameListModel, appid: str) -> None:
+    if appid in host._prefix_size_busy:
+        return
+    host._prefix_size_busy.add(appid)
+    threading.Thread(
+        target=prefix_size_worker,
+        args=(
+            host,
+            appid,
+        ),
+        daemon=True,
+    ).start()
+
+
+def prefix_size_worker(host: GameListModel, appid: str) -> None:
+    from pathlib import Path
+
+    from . import runtime_service
+
+    size = ""
+    try:
+        path = runtime_service.prefix_dir(host, appid)
+        if path and Path(path).is_dir():
+            size = steammod.format_size(steammod.dir_size(Path(path)))
+    except Exception as e:
+        log.debug("prefix_size(%s) failed: %s", appid, e)
+    host._prefix_sizes[appid] = size
+    host._prefix_size_busy.discard(appid)
+
+
 def clear_shader_cache(host: GameListModel, appid: str) -> str:
     """Delete precompiled shaders (Steam rebuilds) in a worker.
 

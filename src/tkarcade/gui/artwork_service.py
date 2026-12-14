@@ -19,6 +19,7 @@ import logging
 import os
 import threading
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from .. import artwork as artmod
 from .. import config as cfgmod
@@ -593,6 +594,7 @@ def fetch_artwork(
     target, names = art_target(host, appid, source)
     if not target:
         return "no-appid"
+    local_rows = local_folder_candidates(appid)
 
     threading.Thread(
         target=artwork_gallery_worker,
@@ -606,10 +608,162 @@ def fetch_artwork(
             str(igdb_id or "").strip(),
             str(vndb_id or "").strip(),
             str(game_id or "").strip(),
+            local_rows,
         ),
         daemon=True,
     ).start()
     return ""
+
+
+LOCAL_ART_NAMES: dict[str, tuple[str, ...]] = {
+    "cover": ("cover",),
+    "banner": ("banner", "header"),
+    "background": ("background", "backdrop", "hero"),
+    "icon": ("icon", "logo"),
+}
+_LOCAL_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".bmp", ".ico"}
+_LOCAL_SCAN_LIMIT = 4000
+
+
+def _local_dir_entries(directory: Path, depth: int) -> tuple[list[Path], list[tuple[Path, int]]]:
+    try:
+        entries = sorted(directory.iterdir(), key=lambda p: p.name.lower())
+    except OSError:
+        return [], []
+    files: list[Path] = []
+    dirs: list[tuple[Path, int]] = []
+    for entry in entries:
+        if entry.is_symlink():
+            continue
+        try:
+            if entry.is_dir():
+                if depth < 2:
+                    dirs.append((entry, depth + 1))
+            elif entry.is_file():
+                files.append(entry)
+        except OSError:
+            continue
+    return files, dirs
+
+
+def _iter_local_files(base: Path, limit: int = _LOCAL_SCAN_LIMIT) -> Iterable[Path]:
+    """Regular files under base (depth 2, no symlinks, capped)."""
+    stack: list[tuple[Path, int]] = [(base, 0)]
+    scanned = 0
+    while stack and scanned < limit:
+        directory, depth = stack.pop()
+        files, dirs = _local_dir_entries(directory, depth)
+        stack.extend(dirs)
+        for entry in files:
+            if scanned >= limit:
+                return
+            scanned += 1
+            yield entry
+
+
+def _local_kind_for(entry: Path, found: Mapping[str, Path]) -> str | None:
+    suffix = entry.suffix.lower()
+    if suffix not in _LOCAL_IMAGE_SUFFIXES:
+        return None
+    stem = entry.stem.casefold()
+    for kind, names in LOCAL_ART_NAMES.items():
+        if kind in found:
+            continue
+        if kind == "icon" and suffix == ".ico":
+            return kind
+        if suffix != ".ico" and stem in names:
+            return kind
+    return None
+
+
+_SYSTEM_DIRS = {
+    Path("/"),
+    Path("/bin"),
+    Path("/usr/bin"),
+    Path("/usr/local/bin"),
+    Path("/sbin"),
+    Path("/usr/sbin"),
+}
+
+
+def _local_art_base(cfg: cfgmod.GameConfig) -> Path | None:
+    """The game folder to scan, or None (no exe, missing or a system bin)."""
+    exe = str(cfg.general.custom_executable or "").strip()
+    if not exe:
+        return None
+    cwd_text = str(cfg.general.launch_cwd or "").strip()
+    cwd = Path(os.path.expanduser(cwd_text)) if cwd_text else None
+    base = cwd if cwd is not None and cwd.is_dir() else Path(os.path.expanduser(exe)).parent
+    if not base.is_dir():
+        return None
+    try:
+        if base.resolve() in _SYSTEM_DIRS:
+            return None
+    except OSError:
+        return None
+    return base
+
+
+def local_folder_candidates(appid: str) -> dict[str, list[dict[str, object]]]:
+    """Art files in the game folder and up to two subfolder levels.
+
+    Conventional names only (cover.*, banner.*/header.*, background.*/
+    backdrop.*/hero.*, icon.*/logo.* plus any single .ico for icon);
+    case-insensitive, no symlinks, capped at 4000 entries. Rows use file
+    URLs so the chooser previews them; the confirm copies them into the
+    cache. Empty when the game has no local executable folder.
+    """
+    try:
+        base = _local_art_base(cfgmod.load(appid))
+    except Exception:
+        return {}
+    if base is None:
+        return {}
+    found: dict[str, Path] = {}
+    for entry in _iter_local_files(base):
+        kind = _local_kind_for(entry, found)
+        if kind is not None:
+            found[kind] = entry
+        if len(found) == len(LOCAL_ART_NAMES):
+            break
+    out: dict[str, list[dict[str, object]]] = {}
+    for kind, path in found.items():
+        uri = path.as_uri()
+        out[kind] = [
+            {
+                "url": uri,
+                "thumb": uri,
+                "auto": False,
+                "label": str(path.relative_to(base)),
+                "note": "Local Folder",
+            }
+        ]
+    return out
+
+
+def _store_local_pick(appid: str, kind: str, url: str) -> Path | None:
+    """Copy a chosen local-folder image into the game's manual slot."""
+    try:
+        source = Path(unquote(urlparse(url).path))
+        data = source.read_bytes()
+    except (OSError, ValueError):
+        return None
+    body, _suffix, token = artio.convert_to(data, kind)
+    if body is None:
+        log.debug("local art %s/%s rejected: %s", appid, kind, token)
+        return None
+    dest = artmod.store_manual_bytes(appid, kind, body)
+    if dest is None:
+        return None
+    try:
+        cfgmod.update(
+            appid,
+            lambda cfg: setattr(cfg.artwork, kind, os.fspath(dest)) or True,
+        )
+        artmod.unmark_cleared(appid, (kind,))
+    except Exception as e:
+        log.warning("local art config update(%s) failed: %s", appid, e)
+    return dest
 
 
 def artwork_gallery_worker(
@@ -622,6 +776,7 @@ def artwork_gallery_worker(
     draft_id: str,
     draft_vndb: str = "",
     game_id: str = "",
+    local_rows: Mapping[str, list[dict[str, object]]] | None = None,
 ) -> None:
     """Collect one explicit Fetch Artwork request without downloading."""
     status = "network"
@@ -642,7 +797,10 @@ def artwork_gallery_worker(
             host.artworkFetched.emit(appid, "choose", result.get("provider") or provider)
             return
         groups_obj = cast("Mapping[str, list[dict[str, object]]]", result.get("groups") or {})
-        groups = {kind: rows for kind, rows in groups_obj.items() if rows}
+        groups = {kind: list(rows) for kind, rows in groups_obj.items() if rows}
+        for kind, rows in (local_rows or {}).items():
+            target_rows = groups.setdefault(kind, [])
+            target_rows.extend(rows)
         if groups:
             host.artworkGallery.emit(
                 appid,
@@ -722,7 +880,7 @@ def download_artwork_choices(
 
 
 def store_gallery_picks(
-    target: str, picks: Iterable[Mapping[str, object]], provider: str
+    target: str, picks: Iterable[Mapping[str, object]], provider: str, appid: str = ""
 ) -> tuple[dict[str, Path], set[str]]:
     """Store the chosen candidate URLs: (paths by kind, offered kinds).
 
@@ -743,7 +901,9 @@ def store_gallery_picks(
         offered.add(kind)
         if not url:
             continue
-        if url in by_url:
+        if url.startswith("file://"):
+            path = _store_local_pick(appid or target, kind, url)
+        elif url in by_url:
             path = artmod.store_kind_copy(target, kind, by_url[url], picked_from)
         else:
             path = artmod.store_choice(target, kind, url, picked_from)
@@ -805,7 +965,7 @@ def artwork_download_worker(
         # must both go, or the tiles stay hidden after the download.
         artmod.unmark_cleared(str(appid))
         artmod.unmark_cleared(target)
-        stored, offered = store_gallery_picks(target, picks, provider)
+        stored, offered = store_gallery_picks(target, picks, provider, appid=str(appid))
         if game_id and not target.isdigit():
             # The sidecar id belongs to a name lookup, like the
             # automatic fetch stores it.

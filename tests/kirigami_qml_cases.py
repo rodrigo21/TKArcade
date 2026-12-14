@@ -1524,6 +1524,49 @@ def test_context_menu_opens_for_row(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_bulk_edit_dialog_applies_fields(qgui_app, xdg_env):
+    """Bulk Edit sets only the checked fields on the selection."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-bulk"
+    cfg.general.name = "Bulk"
+    cfg.metadata.status = "not_played"
+    cfg.metadata.region = "us"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-bulk")
+    page.openGameMenu("local-bulk")
+    qgui_app.processEvents()
+    entry = win.findChild(QObject, "menuBulkEdit")
+    assert entry is not None
+    _fire(entry)
+    dlg = _modal_window(qgui_app, ("Bulk Edit",))
+    QTest.qWait(120)
+    dlg.findChild(QQuickItem, "bulkEditStatusCheck").setProperty("checked", True)
+    dlg.findChild(QQuickItem, "bulkEditStatus").setProperty("currentIndex", 8)  # Playing
+    dlg.findChild(QQuickItem, "bulkEditRegionCheck").setProperty("checked", True)
+    dlg.findChild(QQuickItem, "bulkEditRegion").setProperty("currentIndex", 4)  # World
+    dlg.findChild(QQuickItem, "bulkEditDevCheck").setProperty("checked", True)
+    dlg.findChild(QQuickItem, "bulkEditDeveloper").setProperty("text", "Dev")
+    QTest.qWait(60)
+    _click(dlg, "dialogOk")
+    assert _wait_for(lambda: C.load("local-bulk").metadata.status == "playing")
+    saved = C.load("local-bulk")
+    assert saved.metadata.region == "world"
+    assert saved.metadata.developer == "Dev"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_set_runtime_bulk_dialog_and_steam_actions(qgui_app, xdg_env):
     """Set Runtime applies to a selection; Steam games show the launch actions."""
     from PySide6.QtCore import QObject
@@ -1651,6 +1694,7 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Change Game ID…",
         "Set Categories…",
         "Set Tags…",
+        "Bulk Edit…",
         "Reset to Global Defaults",
         "Copy",
         "Open",
