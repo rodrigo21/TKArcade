@@ -29,8 +29,8 @@ from typing import Any, cast
 
 from .. import config as cfgmod
 from .. import graphics as graphicsmod
+from .. import running, runtimes, xdg
 from .. import runtime_archives as archivesmod
-from .. import runtimes, xdg
 from .. import steam as steammod
 from .. import winetricks as wtmod
 
@@ -38,17 +38,17 @@ log = logging.getLogger("tkarcade.kirigami")
 
 #: Wine-version probe cache: (path, mtime) -> version text.
 _WINE_VERSION_CACHE: dict[tuple[str, float], str] = {}
+#: Keys a background thread is probing right now (one probe per binary).
+_WINE_PROBING: set[tuple[str, float]] = set()
 
 
 def wine_version(path: str) -> str:
     """`wine --version` for one manager row (cached by binary + mtime)."""
     if not path:
         return ""
-    try:
-        stamp = os.stat(path).st_mtime
-    except OSError:
+    key = _version_key(path)
+    if key is None:
         return ""
-    key = (path, stamp)
     if key in _WINE_VERSION_CACHE:
         return _WINE_VERSION_CACHE[key]
     text = ""
@@ -62,7 +62,38 @@ def wine_version(path: str) -> str:
     return text
 
 
-def wine_version_rows(host: GameListModel) -> list[dict[str, object]]:
+def _version_key(path: str) -> tuple[str, float] | None:
+    try:
+        return (path, os.stat(path).st_mtime)
+    except OSError:
+        return None
+
+
+def _cached_version(path: str) -> str:
+    """Cached version text, starting a probe off the GUI thread when cold."""
+    if not path:
+        return ""
+    key = _version_key(path)
+    if key is None:
+        return ""
+    text = _WINE_VERSION_CACHE.get(key)
+    if text is not None:
+        return text
+    if key not in _WINE_PROBING:
+        _WINE_PROBING.add(key)
+        threading.Thread(target=_probe_version, args=(path, key), daemon=True).start()
+    return ""
+
+
+def _probe_version(path: str, key: tuple[str, float]) -> None:
+    """Worker: fill the cache; the next open reads it without a freeze."""
+    try:
+        wine_version(path)
+    finally:
+        _WINE_PROBING.discard(key)
+
+
+def wine_version_rows(_host: GameListModel) -> list[dict[str, object]]:
     """Wine manager rows: PATH first, then the configured entries."""
     try:
         prefs = cfgmod.load_preferences()
@@ -73,7 +104,7 @@ def wine_version_rows(host: GameListModel) -> list[dict[str, object]]:
         {
             "name": "",
             "path": path,
-            "version": wine_version(path),
+            "version": _cached_version(path),
             "ok": bool(path),
             "default": not str(prefs.wine_default or "").strip(),
         }
@@ -85,7 +116,7 @@ def wine_version_rows(host: GameListModel) -> list[dict[str, object]]:
             {
                 "name": entry.name,
                 "path": entry.path,
-                "version": wine_version(entry.path) if entry.ok else "",
+                "version": _cached_version(entry.path) if entry.ok else "",
                 "ok": entry.ok,
                 "default": entry.name.casefold() == default,
             }
@@ -711,6 +742,8 @@ def clear_custom_prefix(host: GameListModel, appid: str) -> str:
         cfg = cfgmod.load(appid)
     except Exception as e:
         return f"Could Not Read the Config: {e}"
+    if running.read(appid):
+        return "Close the Game First."
     target, error = prefix_to_clear(host, appid, cfg)
     if error:
         return error
@@ -930,6 +963,10 @@ def live_prefixes(host: GameListModel) -> set[str]:
 def owned_prefix_target(host: GameListModel, appid: str, live_prefixes: set[str]) -> str:
     """The removed game's prefix when it can be deleted, else ''."""
     prefix = host._removed_prefixes.pop(appid, "")
+    if running.read(appid):
+        # A record can outlive the config: drop the request instead of a
+        # delayed delete, and never touch a live prefix.
+        return ""
     if not prefix:
         found = resolved_prefix(host, appid)
         prefix = str(found) if found is not None else ""

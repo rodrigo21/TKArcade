@@ -2716,7 +2716,8 @@ def test_prefs_wine_versions_manager(qgui_app, xdg_env, tmp_path):
     assert mwin.findChild(QQuickItem, "wineVersionAdd") is not None
     assert [r["name"] for r in rows()] == ["", "dev"]
     assert [r["default"] for r in rows()] == [False, True]
-    assert rows()[1]["version"] == "wine-9.0"
+    # The version comes from a background probe; the dialog polls it.
+    assert _wait_for(lambda: rows()[1]["version"] == "wine-9.0"), "version not probed"
     _click(mwin, "dialogCancel")
     assert _wait_for(lambda: mwin.property("visible") is False), "manager stayed open"
     real = [w for w in warnings if "graphics scene" not in w]

@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     import tarfile
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 from urllib.parse import urlparse
 
 from . import xdg
@@ -2496,6 +2496,20 @@ def installed_stamp(path: Path) -> str:
     return datetime.datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
 
 
+def update(appid: str, mutate: Callable[[GameConfig], bool]) -> bool:
+    """Re-read, mutate and save one config for background writers.
+
+    A worker that loaded a config before a network call would otherwise
+    rewrite its stale snapshot over whatever the GUI saved meanwhile.
+    The mutation runs on a fresh read and returns whether to save.
+    """
+    cfg = load(appid)
+    if not mutate(cfg):
+        return False
+    save(cfg)
+    return True
+
+
 def save(cfg: GameConfig) -> Path:
     """Save a game's complete config snapshot."""
     if not str(cfg.general.appid or "").strip():
@@ -2768,16 +2782,6 @@ _CLEAN_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 def clean_game_id(appid: str, prefix: str) -> bool:
     """True when the body after `prefix` has the canonical slug shape."""
     return _CLEAN_ID.fullmatch(str(appid or "").removeprefix(prefix)) is not None
-
-
-def clean_local_id(appid: str) -> bool:
-    """True when an ID already has the canonical ``local-`` slug shape.
-
-    Only IDs the older slug rules left dirty (`local-bad-hero---episode-1`,
-    `local-hero_s-...`, `local-______`) are migrated; a hand-picked ID
-    such as a clone target stays exactly as chosen.
-    """
-    return clean_game_id(appid, "local-")
 
 
 def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:

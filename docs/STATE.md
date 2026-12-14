@@ -18,7 +18,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and four batches. The latest: the Ludusavi wrap
+- Landed: two hundred and five batches. The latest: the audit fixes
+  (Ludusavi `--force` without the GUI, running-game guards on the
+  destructive actions, config writes that re-read before saving, a
+  SIGTERM unwind before the game spawns, the night-light holder dying
+  with its launcher, background Wine version probes and the dead
+  `clean_local_id` removed). Before it: the Ludusavi wrap
   fix (forced restore/backup when the GUI is off, so a terminal-less
   launch can answer; a validate warning when cloud sync is on).
   Before it: the packaging
@@ -158,7 +163,9 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the Ludusavi fix ran `tests/test_backends.py` +
+- Verified: the audit fixes ran `scripts/check.sh --changed` (976
+  passed) and `--qml` (976 passed); ruff and formatting clean, pyright
+  0 errors. No real launch ran. The Ludusavi fix ran `tests/test_backends.py` +
   `tests/test_launcher.py` (179 passed) and `scripts/check.sh
   --changed` (192 passed); ruff and formatting clean. No real launch
   ran (maintainer's step: a Ren'py profile game should produce a new

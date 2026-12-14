@@ -13,6 +13,7 @@ Pipeline:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import logging
@@ -20,12 +21,17 @@ import logging.handlers
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from types import FrameType
 
 from . import config as cfgmod
 from . import graphics as graphicsmod
@@ -1673,6 +1679,29 @@ def _game_body(
         _remove_wrap_rc_file(rc_file)
 
 
+@contextlib.contextmanager  # pyright: ignore[reportDeprecated]
+def _terminate_cleanup() -> Iterator[None]:
+    """Unwind the sessions when a stop arrives before the game spawns.
+
+    The display/audio/nightlight sessions below only restore on the way
+    out; the default SIGTERM action would kill the launcher with the dip
+    or the night light still applied. Once the game runs,
+    `running.forward_signals` takes over these handlers.
+    """
+
+    def handler(signum: int, frame: FrameType | None) -> None:
+        raise SystemExit(128 + signum)
+
+    previous = {sig: signal.getsignal(sig) for sig in runmod.TERMINATION_SIGNALS}
+    for sig in runmod.TERMINATION_SIGNALS:
+        signal.signal(sig, handler)
+    try:
+        yield
+    finally:
+        for sig, old in previous.items():
+            signal.signal(sig, old)
+
+
 def _run_game(
     appid: str,
     cfg: cfgmod.GameConfig,
@@ -1685,6 +1714,7 @@ def _run_game(
     # NB: the sessions' __enter__ already called start(); never call it again
     # (a second call used to orphan a holder process).
     with (
+        _terminate_cleanup(),
         disp_backend.DisplaySession(
             cfg.display.provider, cfg.display.output, cfg.display.mode, cfg.display.dip_seconds
         ),

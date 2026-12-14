@@ -7,11 +7,22 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Fixed
 - With the Ludusavi GUI off, restore and backup now run without
-  prompting (`--force-restore` / `--force-backup`). Without this,
-  `wrap` asked on the terminal, which a GUI or Steam launch cannot
-  answer, so backups silently never happened. When Ludusavi cloud
-  sync is configured, `--validate` warns that conflicts will not
-  prompt in this mode.
+  prompting (`wrap --force`). Without this, `wrap` asked on the
+  terminal, which a GUI or Steam launch cannot answer, so backups
+  silently never happened. `--force` also resolves cloud-sync
+  conflicts without asking; `--validate` warns when cloud sync is
+  configured, since those conflicts no longer prompt in this mode.
+- Clearing a game's prefix, removing a game and the leftover cleanup
+  now refuse to touch a game that is still running, so a live prefix
+  cannot be deleted by mistake.
+- Background metadata and artwork writes re-read the game config at
+  save time instead of overwriting a newer edit with their snapshot.
+- A stop request during the pre-launch display/audio/night-light setup
+  now unwinds the sessions instead of leaving the dip or the night
+  light applied, and the Plasma night-light holder exits with the
+  launcher even when the launcher is killed.
+- The Wine Versions dialog probes `wine --version` in the background
+  instead of freezing the window on the first open.
 
 ## [1.5.1] - 2026-12-10
 

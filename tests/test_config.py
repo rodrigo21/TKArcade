@@ -1577,6 +1577,21 @@ def test_import_keeps_a_copy_of_the_local_global_stores(xdg_env, tmp_path):
     assert C.load_preferences().language == "pt_BR"
 
 
+def test_update_mutates_a_fresh_read(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-x"
+    cfg.general.name = "Before"
+    C.save(cfg)
+
+    def rename(c: C.GameConfig) -> bool:
+        c.general.name = "After"
+        return True
+
+    assert C.update("local-x", rename) is True
+    assert C.load("local-x").general.name == "After"
+    assert C.update("local-x", lambda c: False) is False
+
+
 def test_new_local_id_unique_slug(xdg_env):
     assert C.new_local_id("Doom") == "local-doom"
     cfg = C.GameConfig()

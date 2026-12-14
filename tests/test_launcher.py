@@ -524,6 +524,22 @@ def test_validate_warns_cloud_sync_when_gui_off(xdg_env, monkeypatch):
     assert not any("cloud sync" in msg for _sev, msg in report)
 
 
+def test_terminate_cleanup_unwinds_on_sigterm():
+    """A stop before the game spawns must raise, not kill the launcher."""
+    code = (
+        "import os, signal\n"
+        "from tkarcade import launcher as L\n"
+        "with L._terminate_cleanup():\n"
+        "    os.kill(os.getpid(), signal.SIGTERM)\n"
+    )
+    env = {**os.environ, "PYTHONPATH": SRC}
+    proc = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60
+    )
+    # SystemExit(143) from the handler, not the default SIGTERM death.
+    assert proc.returncode == 143
+
+
 def test_validate_steam_runtime_is_a_note_not_an_issue(
     xdg_env, fake_bin, monkeypatch, tmp_path, capsys
 ):

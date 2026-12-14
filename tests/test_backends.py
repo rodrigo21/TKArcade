@@ -176,24 +176,42 @@ def test_ludusavi_wrap_shape(fake_bin):
     assert "sh" not in cmd  # no sentinel shim without rc_file
 
 
-def test_ludusavi_no_gui_forces_backup_and_restore(fake_bin):
+def test_ludusavi_no_gui_forces_the_wrap(fake_bin):
     fake_bin("ludusavi")
     cmd, warnings = lu.wrap_command(
         ["/bin/true"], enabled=True, restore=True, backup=True, use_gui=False
     )
     assert not warnings
     assert "--gui" not in cmd
-    assert "--force-restore" in cmd and "--force-backup" in cmd
+    # --force covers the sides and any cloud-sync conflict prompt.
+    assert "--force" in cmd
+    assert "--force-restore" not in cmd and "--force-backup" not in cmd
     assert "--no-restore" not in cmd and "--no-backup" not in cmd
 
 
-def test_ludusavi_no_gui_skips_force_for_disabled_side(fake_bin):
+def test_ludusavi_no_gui_skips_the_disabled_side(fake_bin):
     fake_bin("ludusavi")
     cmd, _warnings = lu.wrap_command(
         ["/bin/true"], enabled=True, restore=False, backup=True, use_gui=False
     )
-    assert "--force-backup" in cmd and "--force-restore" not in cmd
+    assert "--force" in cmd
     assert "--no-restore" in cmd and "--no-backup" not in cmd
+
+
+def test_nightlight_holder_dies_with_the_launcher(monkeypatch):
+    """The Plasma holder must not outlive a SIGKILLed launcher."""
+    calls: dict[str, object] = {}
+
+    def fake_popen(*args, **kwargs):
+        calls.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(nl.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(nl.NightlightSession, "_await_cookie", lambda self: [])
+    session = nl.NightlightSession("plasma")
+    assert session.start() == []
+    assert calls.get("preexec_fn") is nl._die_with_parent
+    session._holder = None
 
 
 def test_ludusavi_cloud_sync_detection(xdg_env):

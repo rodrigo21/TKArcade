@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from ..config import NightlightProvider
 
@@ -50,6 +50,24 @@ def detect_provider(requested: str = "auto") -> str:
     if shutil.which("gsettings"):
         return str(NightlightProvider.GNOME)
     return str(NightlightProvider.OFF)
+
+
+def _die_with_parent() -> None:
+    """Child-side: SIGTERM this process when the launcher dies.
+
+    An orphaned holder keeps its D-Bus inhibit, so Plasma's night light
+    would stay disabled. Runs in the forked child (the launcher is
+    single-threaded, so preexec_fn is safe here).
+    """
+    import ctypes
+    import signal
+
+    try:
+        libc = cast("Any", ctypes.CDLL(None, use_errno=True))
+        # PR_SET_PDEATHSIG = 1; failures only mean the old orphan risk.
+        libc.prctl(1, signal.SIGTERM, 0, 0, 0)
+    except Exception:
+        pass
 
 
 def _read_gnome() -> str | None:
@@ -119,6 +137,7 @@ class NightlightSession:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                preexec_fn=_die_with_parent,
             )
         except FileNotFoundError:
             return ["python executable not found for nightlight holder"]

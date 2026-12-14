@@ -97,13 +97,11 @@ def _wrap_options(name_override: str, restore: bool, backup: bool, use_gui: bool
     if use_gui:
         opts.append("--gui")
     else:
-        # Without --gui, wrap confirms on the terminal. A GUI or Steam
-        # launch has no TTY to answer on, and the failed prompt silently
-        # skips the step, so force the enabled sides instead.
-        if restore:
-            opts.append("--force-restore")
-        if backup:
-            opts.append("--force-backup")
+        # Without --gui, wrap confirms on the terminal: the enabled
+        # sides, and any cloud-sync conflict. A GUI or Steam launch has
+        # no TTY to answer on, so force the whole wrap instead. The
+        # --no-* flags above still skip the disabled sides.
+        opts.append("--force")
     return opts
 
 

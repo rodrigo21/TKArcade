@@ -22,8 +22,8 @@ import shlex
 import shutil
 
 from .. import config as cfgmod
+from .. import running, xdg
 from .. import steam as steammod
-from .. import xdg
 from .metadata_service import split_display_suffixes
 
 log = logging.getLogger("tkarcade.kirigami")
@@ -353,10 +353,13 @@ def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
 
 def remove_games(host: GameListModel, appids: Iterable[str]) -> str:
     """Delete configs; returns '' or joined errors. Refreshes the list."""
+    ids = [str(a) for a in appids]
+    if any(running.read(appid) for appid in ids):
+        return "Close the Game First."
     errors: list[str] = []
     host._removed_prefixes = {}
     host._removed_names = {}
-    for appid in [str(a) for a in appids]:
+    for appid in ids:
         # Capture name and prefix while the config still exists.
         try:
             host._removed_names[appid] = host._display_name(appid)

@@ -70,6 +70,17 @@ DialogWindow {
         rows = out
     }
 
+    // The model probes each binary off the GUI thread; poll its cache
+    // until every row has a version, then let the timer stop.
+    function probed() {
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].ok && rows[i].version === "") {
+                return false
+            }
+        }
+        return true
+    }
+
     TextMetrics {
         id: nameMeasure
         font: Kirigami.Theme.defaultFont
@@ -239,5 +250,12 @@ DialogWindow {
             manager.after(gameModel.removeWineVersion(manager.pendingName))
             removeDialog.close()
         }
+    }
+
+    Timer {
+        interval: 300
+        repeat: true
+        running: manager.visible && !manager.probed()
+        onTriggered: manager.reload()
     }
 }

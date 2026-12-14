@@ -3,6 +3,7 @@
 import time
 
 from tkarcade import config as C
+from tkarcade import running
 
 
 def test_prefix_name_state_reuses_the_index(qgui_app, xdg_env, monkeypatch):
@@ -860,6 +861,26 @@ def test_ensure_and_clear_the_local_prefix(qgui_app, xdg_env, tmp_path):
     assert cleared == [("local-a", f"Cleared {base / 'local' / 'Doom'}.")]
     assert not (base / "local" / "Doom").exists()
     assert base.is_dir()
+
+
+def test_clear_prefix_refuses_a_running_game(qgui_app, xdg_env, tmp_path):
+    from tkarcade.gui.model import GameListModel
+
+    prefs = C.load_preferences()
+    prefs.prefix_base = str(tmp_path / "prefixes")
+    C.save_preferences(prefs)
+    prefix = tmp_path / "prefixes" / "local" / "Doom"
+    (prefix / "drive_c").mkdir(parents=True)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.runtime.type = "wine"
+    cfg.runtime.prefix_name = "Doom"
+    C.save(cfg)
+    model = GameListModel()
+    with running.Record("local-doom"):
+        assert model.clearCustomPrefix("local-doom") == "Close the Game First."
+        assert prefix.is_dir()
 
 
 def test_clear_prefix_refuses_a_non_prefix_directory(qgui_app, xdg_env, tmp_path):

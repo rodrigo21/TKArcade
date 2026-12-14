@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
     from .model import GameListModel
 
+import functools
 import logging
 import os
 import threading
@@ -146,14 +147,7 @@ def enrich_steam(host: GameListModel, appid: str) -> None:
     if not data:
         return
     try:
-        cfg = cfgmod.load(appid)
-    except Exception as e:
-        log.debug("steam metadata(%s) load failed: %s", appid, e)
-        return
-    if not _fill_metadata(cfg, data):
-        return
-    try:
-        cfgmod.save(cfg)
+        cfgmod.update(appid, lambda cfg: _fill_metadata(cfg, data))
     except Exception as e:
         log.warning("steam metadata(%s) save failed: %s", appid, e)
 
@@ -396,6 +390,20 @@ def write_metadata_target(cfg: cfgmod.GameConfig, provider: str, target: str) ->
     return False
 
 
+def _apply_batch_row(
+    cfg: cfgmod.GameConfig,
+    data: dict[str, object] | None,
+    entry: dict[str, object],
+    provider: str,
+    target: str,
+) -> bool:
+    """Write one batch row's fill and identity; True when the config changed."""
+    changed = _fill_metadata(cfg, data) if data else False
+    if entry.get("searched") and write_metadata_target(cfg, provider, target):
+        changed = True
+    return changed
+
+
 def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> str:
     """Write the checked batch rows: fill-empty fields and searched ids.
 
@@ -427,13 +435,14 @@ def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> 
             data, _fresh = metamod.cached(provider, appid, target, release)
             if data is None:
                 data = metamod.download(provider, appid, target, release=release)
-            changed = _fill_metadata(cfg, data) if data else False
-            if entry.get("searched") and write_metadata_target(cfg, provider, target):
-                changed = True
-            if not changed:
+
+            # Fresh read at write time: the load above predates the network.
+            apply = functools.partial(
+                _apply_batch_row, data=data, entry=entry, provider=provider, target=target
+            )
+            if not cfgmod.update(appid, apply):
                 skipped += 1
                 continue
-            cfgmod.save(cfg)
             filled += 1
         except Exception as e:
             log.warning("metadata batch(%s) apply failed: %s", appid, e)

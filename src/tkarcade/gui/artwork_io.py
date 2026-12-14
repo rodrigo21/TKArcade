@@ -318,21 +318,21 @@ def _ensure_exe_icons() -> None:
 def _update_config_paths(mapping: dict[str, str]) -> None:
     """Point the game configs at the converted manual slots."""
     for appid in cfgmod.list_appids():
+        appid = str(appid)
+
+        def apply(cfg: cfgmod.GameConfig) -> bool:
+            changed = False
+            for kind in ("icon", "cover", "banner", "background"):
+                value = str(getattr(cfg.artwork, kind, "") or "")
+                if value in mapping:
+                    setattr(cfg.artwork, kind, mapping[value])
+                    changed = True
+            return changed
+
         try:
-            cfg = cfgmod.load(str(appid))
-        except Exception:
-            continue
-        changed = False
-        for kind in ("icon", "cover", "banner", "background"):
-            value = str(getattr(cfg.artwork, kind, "") or "")
-            if value in mapping:
-                setattr(cfg.artwork, kind, mapping[value])
-                changed = True
-        if changed:
-            try:
-                cfgmod.save(cfg)
-            except Exception as e:
-                log.warning("artwork: could not save %s: %s", appid, e)
+            cfgmod.update(appid, apply)
+        except Exception as e:
+            log.warning("artwork: could not save %s: %s", appid, e)
 
 
 def reencode_all() -> tuple[int, int, int, dict[str, str]]:

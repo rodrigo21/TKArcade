@@ -16,7 +16,24 @@ from kirigami_model_helpers import (
 )
 
 from tkarcade import config as C
+from tkarcade import running
 from tkarcade import runtime_archives as archivesmod
+
+
+def test_remove_games_refuses_a_running_game(qgui_app, xdg_env):
+    """Removing a live game would orphan its prefix for the cleanup pass."""
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-live"
+    cfg.general.name = "Live"
+    C.save(cfg)
+    model = GameListModel()
+    with running.Record("local-live"):
+        assert model.removeGames(["local-live"]) == "Close the Game First."
+        assert C.game_file("local-live").is_file()
+    assert model.removeGames(["local-live"]) == ""
+    assert not C.game_file("local-live").exists()
 
 
 def test_save_game_keeps_link_rows(qgui_app, xdg_env):
