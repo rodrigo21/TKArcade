@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-14
 
 ### Added
 - **Command Palette** (Ctrl+K): search games by name or ID (Enter
