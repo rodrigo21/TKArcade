@@ -3,13 +3,13 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.5.2] - 2026-12-14
 
 ### Changed
 - The game context menu is grouped: play, edit (settings, profile,
   clone, ID, categories, tags, reset), Copy and Open submenus (open
-  on hover or click), tools, shortcut/export, and Remove alone last. The visibility rules per origin and runtime are
-  unchanged.
+  on hover or click), tools, shortcut/export, and Remove alone last.
+  The visibility rules per origin and runtime are unchanged.
 
 ### Fixed
 - With the Ludusavi GUI off, restore and backup now run without
