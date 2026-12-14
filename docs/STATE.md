@@ -246,20 +246,19 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.5.1 is installed (it replaced
-  1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no `tkarcade-git`
-  package), reinstalled from the packaging-audit build, so it carries
-  `/usr/share/licenses/tkarcade/LICENSE`; the 1.5.2 package is built
-  but not installed yet. The build artifacts sit in
+- Local: the stable package `tkarcade` 1.5.2 is installed (it replaced
+  1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0; no
+  `tkarcade-git` package), carrying
+  `/usr/share/licenses/tkarcade/LICENSE`. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.5.1-1` and `linux-rt-upscaler` `1.1.7.post5-1`
-  installed; `tkarcade` `1.5.2-1`, `tkarcade-git`
-  `1.5.2.r1.g4a8535e-1` and `linux-rt-upscaler` `1.1.7.post6-1` built,
-  not installed). The v1.5.2 AppImage is
-  `packaging/appimage/dist/TKArcade-1.5.2.AppImage` (reports `1.5.2`);
-  the build replaced the 1.5.1 AppImage in `dist` (the GitHub release
-  asset stays). The v1.5.2 GitHub release is public with the package
-  (`tkarcade-1.5.2-1-any.pkg.tar.zst`) and the AppImage.
+  (`tkarcade` `1.5.2-1` and `linux-rt-upscaler` `1.1.7.post5-1`
+  installed; `tkarcade-git` `1.5.2.r1.g4a8535e-1` and
+  `linux-rt-upscaler` `1.1.7.post6-1` built, not installed). The
+  v1.5.2 AppImage is `packaging/appimage/dist/TKArcade-1.5.2.AppImage`
+  (reports `1.5.2`); the build replaced the 1.5.1 AppImage in `dist`
+  (the GitHub release asset stays). The v1.5.2 GitHub release is
+  public with the package (`tkarcade-1.5.2-1-any.pkg.tar.zst`) and the
+  AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
