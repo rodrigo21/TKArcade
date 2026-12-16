@@ -411,7 +411,7 @@ def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> 
     fails leaves that game's config alone and counts as failed.
     """
     host._batch_cancel = True
-    filled = skipped = failed = 0
+    filled = skipped = failed = expired = 0
     for raw_entry in rows or []:
         if not isinstance(raw_entry, dict):
             skipped += 1
@@ -436,6 +436,7 @@ def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> 
             data, _fresh = metamod.cached(provider, appid, target, release)
             if data is None:
                 skipped += 1
+                expired += 1
                 continue
             apply = functools.partial(
                 _apply_batch_row, data=data, entry=entry, provider=provider, target=target
@@ -449,5 +450,7 @@ def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> 
             failed += 1
     host.refresh()
     if filled == 0 and failed == 0:
+        if expired:
+            return "Preview Expired; Resolve the Rows Again."
         return "Nothing to Fill."
     return f"Filled {filled} Game(s); {skipped} Skipped, {failed} Failed."

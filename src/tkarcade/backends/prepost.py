@@ -75,5 +75,8 @@ def run_hook(
         log.error("%s hook failed: %s", name, e)
         _stop_group(proc)
         return -2
+    except BaseException:
+        _stop_group(proc)
+        raise
     log.info("%s hook exit=%s", name, code)
     return code

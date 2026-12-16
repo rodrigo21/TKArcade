@@ -543,15 +543,13 @@ def _unique_backup_path(backup_dir: Path, profile_name: str, filename: str) -> P
     return base
 
 
-def _write_launch_options_file(
+def _prepare_launch_options_file(
     path: Path,
-    profile_name: str,
     numeric: str,
     value: str,
-    backup_dir: Path,
     only_value: str | None = None,
-) -> bool:
-    """Update one localconfig.vdf; False when untouched or no Steam node.
+) -> tuple[bytes, str] | None:
+    """Read and dump one localconfig.vdf; None when it should stay untouched.
 
     With only_value, the entry is changed only when its current value is
     exactly that text (Remove from Steam clears only TKArcade's value).
@@ -569,7 +567,7 @@ def _write_launch_options_file(
     data = loaded
     apps = _steam_apps_node(data)
     if apps is None:
-        return False
+        return None
     entry = apps.get(numeric)
     current = (
         str(cast("dict[str, object]", entry).get("LaunchOptions", "") or "")
@@ -577,7 +575,7 @@ def _write_launch_options_file(
         else ""
     )
     if only_value is not None and current != only_value:
-        return False
+        return None
     if not isinstance(entry, dict):
         entry = {}
         apps[numeric] = entry
@@ -588,12 +586,7 @@ def _write_launch_options_file(
     buffer = io.StringIO()
     dump: object = vdf.dump  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
     cast("Callable[..., object]", dump)(data, buffer, pretty=True)
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    _unique_backup_path(backup_dir, profile_name, path.name).write_bytes(original)
-    from . import config as cfgmod
-
-    cfgmod.write_atomic(path, buffer.getvalue())
-    return True
+    return original, buffer.getvalue()
 
 
 def raw_launch_options(appid: str) -> str:
@@ -628,6 +621,48 @@ def _new_backup_dir() -> Path:
     return backup_dir
 
 
+def _prepare_launch_options_files(
+    paths: list[tuple[Path, str]],
+    numeric: str,
+    value: str,
+    only_value: str | None,
+) -> tuple[list[tuple[Path, str, bytes, str]], str]:
+    prepared: list[tuple[Path, str, bytes, str]] = []
+    for path, profile_name in paths:
+        try:
+            result = _prepare_launch_options_file(path, numeric, value, only_value=only_value)
+        except Exception as e:
+            return [], f"Could Not Update {path}: {e}"
+        if result is not None:
+            original, updated = result
+            prepared.append((path, profile_name, original, updated))
+    return prepared, ""
+
+
+def _write_launch_options_files(
+    prepared: list[tuple[Path, str, bytes, str]], backup_dir: Path
+) -> tuple[int, str]:
+    written = 0
+    for path, profile_name, original, updated in prepared:
+        try:
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            backup = _unique_backup_path(backup_dir, profile_name, path.name)
+            fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(original)
+            from . import config as cfgmod
+
+            cfgmod.write_atomic(path, updated)
+            written += 1
+        except Exception as e:
+            if written:
+                return written, (
+                    f"Updated {written} Steam profile(s), then Could Not Update {path}: {e}"
+                )
+            return 0, f"Could Not Update {path}: {e}"
+    return written, ""
+
+
 def set_launch_options(
     appid: str, value: str, *, only_value: str | None = None
 ) -> tuple[bool, str]:
@@ -650,21 +685,19 @@ def set_launch_options(
     paths = _localconfig_files()
     if not paths:
         return False, "Steam Userdata Not Found."
-    backup_dir = _new_backup_dir()
-    written = 0
-    for path, profile_name in paths:
-        try:
-            if _write_launch_options_file(
-                path, profile_name, numeric, value, backup_dir, only_value=only_value
-            ):
-                written += 1
-        except Exception as e:
-            return False, f"Could Not Update {path}: {e}"
-    if written == 0:
+    prepared, error = _prepare_launch_options_files(paths, numeric, value, only_value)
+    if error:
+        return False, error
+    if not prepared:
         if only_value is not None:
             return False, "Steam Launch Options Differ from tkarcade %command%; Nothing Removed."
         return False, "No Steam Profile Config Was Updated."
-    _LAUNCH_OPTIONS_CACHE.clear()
+    backup_dir = _new_backup_dir()
+    written, error = _write_launch_options_files(prepared, backup_dir)
+    if written:
+        _LAUNCH_OPTIONS_CACHE.clear()
+    if error:
+        return False, error
     return True, str(backup_dir)
 
 

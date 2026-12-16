@@ -19,6 +19,7 @@ Every game start loads this module, so it stays stdlib-only.
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import json
 import os
 import signal
@@ -44,6 +45,19 @@ def running_dir() -> Path:
 
 def record_path(appid: str) -> Path:
     return running_dir() / f"{xdg.safe_stem(appid)}.json"
+
+
+@contextlib.contextmanager  # pyright: ignore[reportDeprecated]
+def _locked(appid: str) -> Iterator[None]:
+    """Serialize record writes and clears for one AppID."""
+    lock_path = running_dir() / f"{xdg.safe_stem(appid)}.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def process_start_time(pid: int) -> int | None:
@@ -72,12 +86,14 @@ def is_alive(record: dict[str, object]) -> bool:
 
 
 def _write(record: dict[str, object]) -> None:
-    path = record_path(str(record["appid"]))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # PID-stamped temp: two launches writing at once must not share it.
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(record))
-    os.replace(tmp, path)
+    appid = str(record["appid"])
+    path = record_path(appid)
+    with _locked(appid):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # PID-stamped temp: two launches writing at once must not share it.
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(record))
+        os.replace(tmp, path)
 
 
 def _read_file(path: Path) -> dict[str, object] | None:
@@ -91,15 +107,21 @@ def _read_file(path: Path) -> dict[str, object] | None:
 def read(appid: str) -> dict[str, object] | None:
     """The live record for an AppID, or None (stale files are removed)."""
     path = record_path(appid)
-    record = _read_file(path)
-    if record is None:
+    if not path.is_file():
         return None
-    record.setdefault("appid", appid)
-    if not is_alive(record):
-        with contextlib.suppress(OSError):
-            path.unlink()
+    try:
+        with _locked(appid):
+            record = _read_file(path)
+            if record is None:
+                return None
+            record.setdefault("appid", appid)
+            if not is_alive(record):
+                with contextlib.suppress(OSError):
+                    path.unlink()
+                return None
+            return record
+    except OSError:
         return None
-    return record
 
 
 def sweep() -> None:
@@ -109,16 +131,20 @@ def sweep() -> None:
     except OSError:
         return
     for path in paths:
-        record = _read_file(path)
-        if record is not None and is_alive(record):
+        try:
+            with _locked(path.stem):
+                record = _read_file(path)
+                if record is not None and is_alive(record):
+                    continue
+                path.unlink()
+        except OSError:
             continue
-        with contextlib.suppress(OSError):
-            path.unlink()
 
 
-def list_running() -> dict[str, dict[str, object]]:
-    """Live records by AppID, sweeping stale ones on the way."""
-    sweep()
+def list_running(*, sweep_stale: bool = True) -> dict[str, dict[str, object]]:
+    """Live records by AppID, sweeping stale ones unless read-only."""
+    if sweep_stale:
+        sweep()
     running: dict[str, dict[str, object]] = {}
     try:
         paths = list(running_dir().glob("*.json"))
@@ -126,8 +152,11 @@ def list_running() -> dict[str, dict[str, object]]:
         return running
     for path in paths:
         record = _read_file(path)
-        if record is not None:
-            running[str(record.get("appid", path.stem))] = record
+        if record is None:
+            continue
+        if not sweep_stale and not is_alive(record):
+            continue
+        running[str(record.get("appid", path.stem))] = record
     return running
 
 
@@ -153,16 +182,16 @@ class Record:
         return self
 
     def clear(self) -> None:
-        path = record_path(self.appid)
-        record = _read_file(path)
-        if record is not None:
-            try:
-                pid = int(cast("int | float | str", record.get("pid")))
-            except (TypeError, ValueError):
-                pid = -1
-            if pid != self.pid:
-                return
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError), _locked(self.appid):
+            path = record_path(self.appid)
+            record = _read_file(path)
+            if record is not None:
+                try:
+                    pid = int(cast("int | float | str", record.get("pid")))
+                except (TypeError, ValueError):
+                    pid = -1
+                if pid != self.pid:
+                    return
             path.unlink()
 
     def __exit__(

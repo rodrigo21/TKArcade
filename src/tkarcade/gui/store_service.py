@@ -143,10 +143,10 @@ def set_tag_color(host: GameListModel, name: str, color: str) -> str:
     return "Color Set." if value else "Color Cleared."
 
 
-def rewrite_tag(host: GameListModel, old: str, target: str) -> int:
-    """Replace one tag in every game carrying it; answer the count."""
+def rewrite_tag(host: GameListModel, old: str, target: str) -> tuple[int, int]:
+    """Replace one tag in every game carrying it; answer (changed, failed)."""
     key = old.lower()
-    changed = 0
+    changed = failed = 0
     mutate = functools.partial(_replace_tag, key=key, target=target)
     for appid in cfgmod.list_appids():
         try:
@@ -154,7 +154,8 @@ def rewrite_tag(host: GameListModel, old: str, target: str) -> int:
                 changed += 1
         except Exception as e:
             log.warning("renameTag(%s) failed: %s", appid, e)
-    return changed
+            failed += 1
+    return changed, failed
 
 
 def rename_tag(host: GameListModel, oldName: str, newName: str) -> str:
@@ -181,7 +182,10 @@ def rename_tag(host: GameListModel, oldName: str, newName: str) -> str:
     target = next((tag for tag in store if tag.lower() == wanted.lower()), wanted)
     if target.lower() == key:
         return "That Is the Same Tag."
-    changed = rewrite_tag(host, old, target)
+    changed, failed = rewrite_tag(host, old, target)
+    if failed:
+        host.refresh()
+        return f"Renamed {old} to {target} in {changed} Game(s); {failed} Failed, Tag Kept."
     updated = [tag for tag in store if tag.lower() != key]
     if not any(tag.lower() == target.lower() for tag in updated):
         updated.append(target)
@@ -475,10 +479,10 @@ def set_category_icon(host: GameListModel, name: str, icon: str) -> None:
     host.refresh()
 
 
-def rewrite_category(host: GameListModel, old: str, target: str) -> int:
-    """Replace one category in every game carrying it; answer the count."""
+def rewrite_category(host: GameListModel, old: str, target: str) -> tuple[int, int]:
+    """Replace one category in every game carrying it; answer (changed, failed)."""
     key = old.lower()
-    changed = 0
+    changed = failed = 0
     mutate = functools.partial(_replace_category, key=key, target=target)
     for appid in cfgmod.list_appids():
         try:
@@ -486,7 +490,8 @@ def rewrite_category(host: GameListModel, old: str, target: str) -> int:
                 changed += 1
         except Exception as e:
             log.warning("renameCategory(%s) failed: %s", appid, e)
-    return changed
+            failed += 1
+    return changed, failed
 
 
 def rename_category(host: GameListModel, oldName: str, newName: str) -> str:
@@ -521,7 +526,12 @@ def rename_category(host: GameListModel, oldName: str, newName: str) -> str:
     target = target_entry.name if target_entry is not None else wanted
     if target.lower() == key:
         return "That Is the Same Category."
-    changed = rewrite_category(host, old.name, target)
+    changed, failed = rewrite_category(host, old.name, target)
+    if failed:
+        host.refresh()
+        return (
+            f"Renamed {old.name} to {target} in {changed} Game(s); {failed} Failed, Category Kept."
+        )
     updated = [cat for cat in entries if cat.name.lower() != key]
     if target_entry is None:
         updated.append(cfgmod.Category(target, old.icon))

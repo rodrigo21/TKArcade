@@ -687,7 +687,7 @@ def test_apply_metadata_batch_never_downloads_when_cache_is_missing(qgui_app, xd
     message = M.GameListModel().applyMetadataBatch(
         [{"id": "local-vn", "provider": "vndb", "target": "v2002", "searched": False}]
     )
-    assert message == "Nothing to Fill."
+    assert message == "Preview Expired; Resolve the Rows Again."
     assert calls == []
 
 

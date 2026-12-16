@@ -42,6 +42,15 @@ Breaking config changes are called out explicitly under `Changed`.
   loaded config map and caches parsed Steam appmanifests. The global
   launcher log keeps its newest half above 2 MB and parsed sessions are
   cached by file signature.
+- Review follow-ups: a cancelled pre-hook stops its process group,
+  tag/category renames keep the old store entry when a game write
+  fails, import/export workers always report failures (including
+  truncated archives), history trimming counts UTF-8 bytes, running
+  records lock writes, clears, reads and sweeps (read-only preview and
+  dry-run leave them untouched), expired metadata previews say so,
+  Steam launch-option writes prepare every profile before touching any
+  and store private backups, and export closes its file when permission
+  setting fails.
 
 ## [1.6.0] - 2026-12-14
 

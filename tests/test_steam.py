@@ -177,7 +177,22 @@ def test_set_launch_options_deduplicates_roots_and_backs_up_originals(
     backups = list((xdg.app_state_dir() / "backups" / "steam").rglob("*localconfig.vdf"))
     assert len(backups) == 2
     assert {p.read_text(encoding="utf-8").count('"old-') for p in backups} == {1}
+    assert {p.stat().st_mode & 0o777 for p in backups} == {0o600}
     assert backup_dir
+
+
+def test_set_launch_options_prepares_all_profiles_before_writing(xdg_env, monkeypatch, tmp_path):
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", "old-a")
+    good = root / "userdata/u1/config/localconfig.vdf"
+    bad = tmp_path / "bad.vdf"
+    bad.write_bytes(b"\xff\xfe")
+    monkeypatch.setattr(S, "_localconfig_files", lambda: [(good, "u1"), (bad, "bad")])
+    ok, detail = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
+    assert not ok and "Could Not Update" in detail
+    assert S._launch_options_from_text(good.read_text(encoding="utf-8"), "570") == "old-a"
 
 
 def test_remove_launch_options_only_clears_the_exact_tkarcade_value(xdg_env, monkeypatch, tmp_path):

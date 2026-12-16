@@ -326,6 +326,22 @@ def test_prepost_timeout_kills_the_hook_process_group(tmp_path):
     raise AssertionError(f"hook child {pid} survived the timeout")
 
 
+def test_prepost_interrupt_stops_the_hook_group(monkeypatch):
+    stopped = []
+
+    class FakeProc:
+        pid = 12345
+
+        def wait(self, timeout=None):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(pp.subprocess, "Popen", lambda *a, **k: FakeProc())
+    monkeypatch.setattr(pp, "_stop_group", lambda proc: stopped.append(proc.pid))
+    with pytest.raises(KeyboardInterrupt):
+        pp.run_hook("t", "/bin/true", [])
+    assert stopped == [12345]
+
+
 def test_prepost_shell_receives_env():
     rc = pp.run_hook(
         "t",

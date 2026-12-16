@@ -1303,6 +1303,43 @@ def test_dry_run_and_preview_do_not_touch_prefix_or_graphics(xdg_env, monkeypatc
     assert not (new / "tkarcade-graphics.json").exists()
 
 
+def test_dry_run_and_preview_do_not_mutate_state(xdg_env, monkeypatch):
+    from tkarcade import launcher as L
+    from tkarcade import running, xdg
+    from tkarcade.backends import ludusavi as lu
+
+    monkeypatch.setattr(lu, "find", lambda: ("/usr/bin/ludusavi", ""))
+    monkeypatch.setattr(L.runtimes, "wine_binary", lambda *a, **k: "/bin/true")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-readonly"
+    cfg.general.name = "Readonly"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "wine"
+    cfg.ludusavi.enable = True
+    C.save(cfg)
+    old = C.legacy_prefix_dir("local-readonly", "", "", "", "Readonly")
+    old.mkdir(parents=True)
+    stale = running.record_path("local-readonly")
+    stale.parent.mkdir(parents=True, exist_ok=True)
+    stale.write_text('{"appid": "local-readonly", "pid": 999999, "start": 0, "started": 0}')
+    created = []
+    real_new = L._new_wrap_rc_file
+
+    def recording(appid):
+        created.append(appid)
+        return real_new(appid)
+
+    monkeypatch.setattr(L, "_new_wrap_rc_file", recording)
+    state = xdg.app_state_dir()
+    assert L.preview_launch("local-readonly")["code"] == 0
+    assert stale.exists()
+    assert created == [] and list(state.glob("*.rc")) == []
+    assert L.main(["--game-id", "local-readonly", "--dry-run"]) == 0
+    assert stale.exists()
+    assert created == [] and list(state.glob("*.rc")) == []
+    assert old.is_dir()
+
+
 def _write_shortcuts(root, uid, appid, exe):
     import vdf
 

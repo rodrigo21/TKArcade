@@ -633,6 +633,16 @@ def _new_wrap_rc_file(appid: str) -> str:
     return path
 
 
+def _wrap_sentinel(appid: str, cfg: cfgmod.GameConfig, dry_run: bool) -> str:
+    """The wrap exit-code path; read-only modes never create a file."""
+    active = bool(cfg.ludusavi.enable and (cfg.ludusavi.restore or cfg.ludusavi.backup))
+    if not active:
+        return ""
+    if dry_run:
+        return str(xdg.app_state_dir() / f"preview-{xdg.safe_stem(appid)}.rc")
+    return _new_wrap_rc_file(appid)
+
+
 def _remove_wrap_rc_file(path: str) -> None:
     if path:
         try:
@@ -1606,16 +1616,13 @@ def preview_launch(appid: str, game_cmd: list[str] | None = None) -> dict[str, o
             "warnings": [f"config load failed: {e}"],
         }
     cmd = list(game_cmd or [])
-    wrap_active = bool(cfg.ludusavi.enable and (cfg.ludusavi.restore or cfg.ludusavi.backup))
-    rc_file = _new_wrap_rc_file(resolved) if wrap_active else ""
+    rc_file = _wrap_sentinel(resolved, cfg, True)
     try:
         code, final_cmd, extra_env, warnings = _final_command(
             resolved, cfg, cmd, rc_file, quiet=True, prepare=False
         )
     except Exception as e:
         code, final_cmd, extra_env, warnings = 1, [], {}, [f"preview failed: {e}"]
-    finally:
-        _remove_wrap_rc_file(rc_file)
     return {
         "appid": resolved,
         "name": cfg.general.name,
@@ -1856,12 +1863,12 @@ def _launch_pipeline(
     appid: str, cfg: cfgmod.GameConfig, game_cmd: list[str], args: argparse.Namespace
 ) -> int:
     """Build the final command, honour --dry-run, then run the pipeline."""
-    # A launcher killed without cleanup leaves a stale running record.
-    runmod.sweep()
+    if not args.dry_run:
+        # A launcher killed without cleanup leaves a stale running record.
+        runmod.sweep()
     # Sentinel file so the real game exit code survives `ludusavi wrap`
     # (which returns 0 even when the game crashes). Empty = wrap off.
-    wrap_active = bool(cfg.ludusavi.enable and (cfg.ludusavi.restore or cfg.ludusavi.backup))
-    rc_file = _new_wrap_rc_file(appid) if wrap_active else ""
+    rc_file = _wrap_sentinel(appid, cfg, args.dry_run)
     rc, final_cmd, extra_env, warnings = _final_command(
         appid, cfg, game_cmd, rc_file, prepare=not args.dry_run
     )
@@ -1876,7 +1883,6 @@ def _launch_pipeline(
             print(f"Env: {extra_env}")
         for w in warnings:
             print(f"warn: {w}")
-        _remove_wrap_rc_file(rc_file)
         return 0
     if not final_cmd:
         log.error("empty game command and no custom_executable")

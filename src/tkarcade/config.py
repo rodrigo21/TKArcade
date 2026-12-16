@@ -1763,7 +1763,7 @@ def _managed_prefix_container(
     try:
         from . import running
 
-        if running.list_running():
+        if running.list_running(sweep_stale=False):
             return old, True
     except Exception:
         return old, True
@@ -3122,11 +3122,12 @@ def export_configs(
     if dest.suffixes[-2:] != [".tar", ".gz"]:
         dest = dest.with_suffix(".tar.gz") if dest.suffix != ".gz" else dest
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)
-    with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
-        _add_configs(tar, selected)
-        if include_artwork:
-            _add_artwork(tar, selected)
+    with os.fdopen(fd, "wb") as raw:
+        os.fchmod(raw.fileno(), 0o600)
+        with tarfile.open(fileobj=raw, mode="w:gz") as tar:
+            _add_configs(tar, selected)
+            if include_artwork:
+                _add_artwork(tar, selected)
     return dest
 
 
@@ -3218,6 +3219,31 @@ def _require_import_backup() -> None:
         raise ValueError(f"could not write the pre-import backup: {e}") from e
 
 
+def _extract_import_archive(tar: tarfile.TarFile, base: Path) -> list[str]:
+    members: list[tarfile.TarInfo] = []
+    cache_members: list[tarfile.TarInfo] = []
+    for member in tar.getmembers():
+        name = member.name
+        cached = _cache_member_name(name)
+        if cached:
+            if member.isfile():
+                member.name = cached
+                cache_members.append(member)
+            continue
+        if _import_config_member(member):
+            members.append(member)
+    if not members:
+        raise ValueError("archive contains no TKArcade configs")
+    _require_import_backup()
+    _keep_global_stores(members, base)
+    tar.extractall(path=base, members=members, filter="data")
+    if cache_members:
+        cache_root = xdg.app_cache_dir()
+        cache_root.mkdir(parents=True, exist_ok=True)
+        tar.extractall(path=cache_root, members=cache_members, filter="data")
+    return sorted(Path(m.name).stem for m in members if m.name.startswith("games/"))
+
+
 def import_configs(src: str | Path) -> list[str]:
     """Restore an export tarball. Only known TOML files accepted.
 
@@ -3229,32 +3255,14 @@ def import_configs(src: str | Path) -> list[str]:
     if not src.is_file():
         raise ValueError(f"not found: {src}")
     base = xdg.app_config_dir()
-    # Guarded outside `with` so extraction errors keep their own type
-    # instead of reading as invalid archives; `with tar` below closes it.
+    # Archive open/stream errors read as invalid archives; write errors
+    # during extraction keep their OSError type.
     try:
         tar = tarfile.open(src, "r:gz")  # noqa: SIM115
-    except (tarfile.TarError, OSError) as e:
+    except (tarfile.TarError, EOFError, OSError) as e:
         raise ValueError(f"invalid archive: {e}") from e
-    with tar:
-        members: list[tarfile.TarInfo] = []
-        cache_members: list[tarfile.TarInfo] = []
-        for member in tar.getmembers():
-            name = member.name
-            cached = _cache_member_name(name)
-            if cached:
-                if member.isfile():
-                    member.name = cached
-                    cache_members.append(member)
-                continue
-            if _import_config_member(member):
-                members.append(member)
-        if not members:
-            raise ValueError("archive contains no TKArcade configs")
-        _require_import_backup()
-        _keep_global_stores(members, base)
-        tar.extractall(path=base, members=members, filter="data")
-        if cache_members:
-            cache_root = xdg.app_cache_dir()
-            cache_root.mkdir(parents=True, exist_ok=True)
-            tar.extractall(path=cache_root, members=cache_members, filter="data")
-    return sorted(Path(m.name).stem for m in members if m.name.startswith("games/"))
+    try:
+        with tar:
+            return _extract_import_archive(tar, base)
+    except (tarfile.TarError, EOFError) as e:
+        raise ValueError(f"invalid archive: {e}") from e

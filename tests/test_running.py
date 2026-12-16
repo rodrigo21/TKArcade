@@ -91,6 +91,35 @@ def test_record_clear_keeps_a_newer_launchers_record(xdg_env):
         running.record_path("local-dup").unlink(missing_ok=True)
 
 
+def test_record_clear_holds_the_lock_while_checking(xdg_env, monkeypatch):
+    import fcntl
+    import threading
+
+    rec = running.Record("local-lock")
+    rec.__enter__()
+    entered = threading.Event()
+    release = threading.Event()
+    original = running._read_file
+
+    def slow_read(path):
+        entered.set()
+        assert release.wait(5)
+        return original(path)
+
+    monkeypatch.setattr(running, "_read_file", slow_read)
+    worker = threading.Thread(target=rec.clear)
+    worker.start()
+    try:
+        assert entered.wait(5)
+        lock_path = running.running_dir() / "local-lock.lock"
+        with lock_path.open("a", encoding="utf-8") as handle, pytest.raises(BlockingIOError):
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        release.set()
+        worker.join(5)
+    assert not running.record_path("local-lock").exists()
+
+
 def test_record_path_is_safe(xdg_env):
     path = running.record_path("../../evil")
     assert path.parent == xdg.app_state_dir() / "running"

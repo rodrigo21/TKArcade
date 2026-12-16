@@ -134,7 +134,7 @@ def library_import_report(
 def _export_message(path: str, include_artwork: bool, appids: list[str] | None) -> str:
     try:
         saved = cfgmod.export_configs(path, include_artwork=bool(include_artwork), appids=appids)
-    except (OSError, ValueError) as e:
+    except Exception as e:
         return f"Export Failed: {e}"
     return f"Exported to {saved}"
 
@@ -169,7 +169,7 @@ def export_worker(
 def _import_message(path: str) -> str:
     try:
         imported = cfgmod.import_configs(path)
-    except (OSError, ValueError) as e:
+    except Exception as e:
         return f"Import Failed: {e}"
     return f"Imported {len(imported)} Game(s)"
 

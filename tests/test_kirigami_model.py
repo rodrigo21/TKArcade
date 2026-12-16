@@ -41,6 +41,46 @@ def test_palette_search_returns_actions_and_matching_games(qgui_app, xdg_env):
     }
 
 
+def test_import_truncated_archive_reports_a_failure(qgui_app, xdg_env, tmp_path):
+    import io
+    import tarfile
+
+    from tkarcade.gui import import_service
+    from tkarcade.gui.model import GameListModel
+
+    archive = tmp_path / "broken.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name in ("games/local-a.toml", "games/local-b.toml"):
+            data = b"x" * 1000
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    raw = archive.read_bytes()
+    archive.write_bytes(raw[: len(raw) // 2])
+    model = GameListModel()
+    messages = []
+    model.importFinished.connect(messages.append)
+    import_service.import_worker(model, str(archive))
+    assert messages and messages[0].startswith("Import Failed: invalid archive")
+    model.deleteLater()
+
+
+def test_export_worker_reports_unexpected_failure(qgui_app, xdg_env, tmp_path, monkeypatch):
+    from tkarcade.gui import import_service
+    from tkarcade.gui.model import GameListModel
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("disk error")
+
+    monkeypatch.setattr(import_service.cfgmod, "export_configs", boom)
+    model = GameListModel()
+    messages = []
+    model.exportFinished.connect(messages.append)
+    import_service.export_worker(model, str(tmp_path / "out.tar.gz"), False, None)
+    assert messages == ["Export Failed: disk error"]
+    model.deleteLater()
+
+
 def test_refresh_loads_each_local_config_once(qgui_app, xdg_env, monkeypatch):
     from tkarcade.gui.model import GameListModel
 
@@ -930,6 +970,41 @@ def test_delete_tag_and_category_keep_store_when_a_game_fails(qgui_app, xdg_env,
     assert "Category Kept" in cat_report
     assert [c.name for c in C.load_categories()] == ["Action"]
     assert "Action" in C.load("local-b").general.categories
+
+
+def test_rename_tag_and_category_keep_store_when_a_game_fails(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui.model import GameListModel
+
+    for appid, tags, cats in (
+        ("local-a", ["Retro"], ["Action"]),
+        ("local-b", ["Retro"], ["Action"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.metadata.tags = tags
+        cfg.general.categories = cats
+        C.save(cfg)
+    C.save_tags(["Retro"])
+    C.save_categories([C.Category("Action")])
+    model = GameListModel()
+    original = C.update
+
+    def flaky(appid, mutate):
+        if appid == "local-b":
+            raise OSError("read-only")
+        return original(appid, mutate)
+
+    monkeypatch.setattr(C, "update", flaky)
+    tag_report = model.renameTag("Retro", "Classic")
+    assert "Tag Kept" in tag_report
+    assert "Retro" in C.load_tags()
+    assert "Retro" in C.load("local-b").metadata.tags
+    cat_report = model.renameCategory("Action", "Adventure")
+    assert "Category Kept" in cat_report
+    assert [c.name for c in C.load_categories()].count("Action") == 1
+    model.deleteLater()
 
 
 def test_tag_colors_store_and_lifecycle(qgui_app, xdg_env):

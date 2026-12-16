@@ -64,6 +64,19 @@ def test_log_cap_keeps_newest_lines_and_parse_cache_invalidates(tmp_path, monkey
     assert H.parse_log(log)[-1].appid == "9"
 
 
+def test_log_cap_slices_multibyte_lines_by_bytes(tmp_path, monkeypatch):
+    monkeypatch.setattr(H, "MAX_LOG_BYTES", 600)
+    log = tmp_path / "launcher.log"
+    prefix = "2026-09-25T10:00:00 appid={} exit=0 cmd="
+    suffix = "\n"
+    for index in range(5):
+        H.append_line(log, prefix.format(index) + "😀" * 50 + suffix)
+    assert log.stat().st_size <= H.MAX_LOG_BYTES
+    text = log.read_text(encoding="utf-8")
+    assert "appid=4" in text and "appid=0" not in text
+    assert "😀" in text
+
+
 def test_summarize_last_is_max_not_file_order(tmp_path):
     log = tmp_path / "launcher.log"
     log.write_text(

@@ -8,15 +8,23 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`; v1.6.0 tagged and pushed; tree clean. Landed the
-  repository audit fixes: Steam launch-option dedupe/exact removal and
-  backup, 0600 export/backup with API-key warning, read-only
-  preview/dry-run, config store/write ordering with `cfgmod.update` and
-  `.bak` for unparseable files, canonical Steam artwork IDs, running
-  record PID guard, 20 MB local artwork cap, private atomic IGDB token,
-  AppImage `$APPIMAGE` commands, locked/capped history log, cache-only
-  batch metadata Apply, process-group hook timeout, worker local-art
-  scan and export/import, cached refresh/ACF parses, short clipboard
-  notice, and dead model delegates removed.
+  review follow-ups to the repository audit fixes: pre-hook cancellation
+  stops its process group, failed tag/category renames keep the old
+  store entry, workers always report export/import failures, history
+  trims by UTF-8 bytes, running records lock writes/clears/reads/sweeps
+  and read-only preview/dry-run leave them untouched, expired metadata
+  previews say so, Steam launch-option writes prepare all profiles
+  before touching any with 0600 backups, and export closes its file on
+  chmod failure. Before them, the repository audit fixes: Steam
+  launch-option dedupe/exact removal and backup, 0600 export/backup with
+  API-key warning, read-only preview/dry-run, config store/write
+  ordering with `cfgmod.update` and `.bak` for unparseable files,
+  canonical Steam artwork IDs, running record PID guard, 20 MB local
+  artwork cap, private atomic IGDB token, AppImage `$APPIMAGE` commands,
+  locked/capped history log, cache-only batch metadata Apply,
+  process-group hook timeout, worker local-art scan and export/import,
+  cached refresh/ACF parses, short clipboard notice, and dead model
+  delegates removed.
 - Released: `v1.6.0` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.0.AppImage`.
   `v1.5.2` (2026-12-14), signed tag and public GitHub
@@ -30,7 +38,8 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and sixteen batches. The latest: the repository
+- Landed: two hundred and seventeen batches. The latest: the review
+  follow-ups to the repository audit fixes. Before it: the repository
   audit fixes (twenty findings). Before it: the v1.6.0 release package
   (stable PKGBUILD at 1.6.0, upscaler recipe at 1.1.7.post6). Before
   it: the command
@@ -209,7 +218,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the repository audit ran `scripts/check.sh --qml` (1010
+- Verified: the review follow-ups ran `scripts/check.sh --qml` (1019
+  passed), ruff/format clean, pyright 0 errors, `git diff --check`
+  clean; the venv was refreshed after the merge. The repository audit
+  ran `scripts/check.sh --qml` (1010
   passed), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the merge. The v1.6.0 release ran
   the full QML suite on its tree

@@ -1336,6 +1336,28 @@ def test_empty_config_is_reported_and_backed_up(xdg_env):
     assert C.toml_error(path) is None
 
 
+def test_export_closes_the_file_when_fchmod_fails(xdg_env, tmp_path, monkeypatch):
+    import os
+
+    opened = []
+    real_open = os.open
+
+    def tracking_open(path, flags, mode=0o777):
+        fd = real_open(path, flags, mode)
+        opened.append(fd)
+        return fd
+
+    def fail_fchmod(fd, mode):
+        raise OSError("fchmod failed")
+
+    monkeypatch.setattr(C.os, "open", tracking_open)
+    monkeypatch.setattr(C.os, "fchmod", fail_fchmod)
+    with pytest.raises(OSError, match="fchmod failed"):
+        C.export_configs(tmp_path / "x.tar.gz")
+    with pytest.raises(OSError):
+        os.fstat(opened[-1])
+
+
 def test_import_ignores_a_symlinked_game_config(xdg_env, tmp_path):
     import io
     import tarfile

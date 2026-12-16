@@ -107,14 +107,14 @@ def _trim_locked(log: Path) -> None:
     try:
         if log.stat().st_size <= MAX_LOG_BYTES:
             return
-        data = log.read_text(encoding="utf-8", errors="replace")
+        data = log.read_bytes()
     except OSError:
         return
     tail = data[-(MAX_LOG_BYTES // 2) :]
-    newline = tail.find("\n")
+    newline = tail.find(b"\n")
     if newline >= 0:
         tail = tail[newline + 1 :]
-    _rewrite_log(log, tail)
+    _rewrite_log_bytes(log, tail)
 
 
 def append_line(path: Path | str, line: str) -> None:
@@ -132,18 +132,23 @@ def clear_all(path: Path | str) -> None:
         _rewrite_log(log, "")
 
 
-def _rewrite_log(path: Path, text: str) -> None:
-    """Atomically rewrite the launcher log (temp file + replace)."""
+def _rewrite_log_bytes(path: Path, data: bytes) -> None:
+    """Atomically rewrite the launcher log bytes (temp file + replace)."""
     fd, tmp = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=path.parent if path.parent.exists() else None
     )
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def _rewrite_log(path: Path, text: str) -> None:
+    """Atomically rewrite the launcher log as UTF-8 text."""
+    _rewrite_log_bytes(path, text.encode("utf-8"))
 
 
 def clear_appid(path: Path | str, appid: str) -> int:
