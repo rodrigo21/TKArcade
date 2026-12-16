@@ -142,3 +142,54 @@ def test_shortcut_exe_without_userdata(xdg_env, monkeypatch, tmp_path):
 
     monkeypatch.setenv("STEAM_ROOT", str(tmp_path / "empty"))
     assert S.shortcut_exe("42") == ""
+
+
+def _write_localconfig(root, uid, appid, options):
+    confdir = root / "userdata" / uid / "config"
+    confdir.mkdir(parents=True)
+    (confdir / "localconfig.vdf").write_text(
+        '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n'
+        '{\n"Apps"\n{\n"' + appid + '"\n{\n"LaunchOptions" "' + options + '"\n}\n}\n}\n}\n}\n}\n',
+        encoding="utf-8",
+    )
+
+
+def test_set_launch_options_deduplicates_roots_and_backs_up_originals(
+    xdg_env, monkeypatch, tmp_path
+):
+    from tkarcade import steam as S
+    from tkarcade import xdg
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", "old-a")
+    _write_localconfig(root, "u2", "570", "old-b")
+    link = tmp_path / "steam-link"
+    link.symlink_to(root, target_is_directory=True)
+    monkeypatch.setattr(S, "steam_roots", lambda: [root, link])
+    ok, backup_dir = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
+    assert ok
+    assert (
+        S._launch_options_from_text(
+            (root / "userdata/u1/config/localconfig.vdf").read_text(), "570"
+        )
+        == S.TKARCADE_LAUNCH_OPTIONS
+    )
+    backups = list((xdg.app_state_dir() / "backups" / "steam").rglob("*localconfig.vdf"))
+    assert len(backups) == 2
+    assert {p.read_text(encoding="utf-8").count('"old-') for p in backups} == {1}
+    assert backup_dir
+
+
+def test_remove_launch_options_only_clears_the_exact_tkarcade_value(xdg_env, monkeypatch, tmp_path):
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", S.TKARCADE_LAUNCH_OPTIONS)
+    _write_localconfig(root, "u2", "570", "gamemoderun %command%")
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    ok, _detail = S.set_launch_options("steam-570", "", only_value=S.TKARCADE_LAUNCH_OPTIONS)
+    assert ok
+    a = (root / "userdata/u1/config/localconfig.vdf").read_text(encoding="utf-8")
+    b = (root / "userdata/u2/config/localconfig.vdf").read_text(encoding="utf-8")
+    assert S._launch_options_from_text(a, "570") is None
+    assert S._launch_options_from_text(b, "570") == "gamemoderun %command%"

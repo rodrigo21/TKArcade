@@ -75,6 +75,14 @@ def test_resolve_prefers_the_dialog_draft(xdg_env):
     assert igdb.resolve("local-x", "nope") == "42"
 
 
+def test_resolve_reads_a_steam_config_by_canonical_id(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-570"
+    cfg.metadata.igdb_id = "42"
+    C.save(cfg)
+    assert igdb.resolve("570") == "42"
+
+
 def test_fetch_maps_the_payload(monkeypatch, xdg_env):
     _creds()
     calls = _stub(
@@ -170,6 +178,19 @@ def test_token_cache_is_private_to_the_account(monkeypatch, xdg_env):
 
     _creds()
     _stub(monkeypatch, rows=[])
+    igdb.search("Hades")
+    path = igdb._token_path()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+
+
+def test_token_creation_is_private_without_the_harden_pass(monkeypatch, xdg_env):
+    """The mode is set on creation, not only by the post-write chmod."""
+    import stat
+
+    _creds()
+    _stub(monkeypatch, rows=[])
+    monkeypatch.setattr(igdb, "_harden", lambda _path: None)
     igdb.search("Hades")
     path = igdb._token_path()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600

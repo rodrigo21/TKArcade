@@ -3,6 +3,46 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- **Remove from Steam** clears `tkarcade %command%` only from profiles
+  that hold that exact value, skips duplicate Steam roots, and keeps one
+  backup of each original `localconfig.vdf`.
+- Export archives and automatic backups are written with owner-only
+  permissions (0600); the export dialog and CLI warn that preferences
+  carry saved SteamGridDB/IGDB API keys.
+- **Preview Launch** and `--dry-run` no longer migrate prefixes or
+  install DXVK/vkd3d files into a prefix.
+- Deleting a tag or category leaves the store entry in place when any
+  game config cannot be updated; bulk tag/category edits, profile
+  application and background artwork/metadata writes reread each config
+  at save time so concurrent changes are not overwritten.
+- Invalid `defaults.toml`, global profiles, categories and tags are
+  copied to `.bak` before a save; invalid defaults and named profiles
+  show the read warning in the settings dialog.
+- Steam artwork lookups read the stored IGDB/VNDB IDs and VNDB release
+  pick from `steam-<appid>.toml` instead of looking for a bare-number
+  config.
+- A second launch of the same game keeps its running record when the
+  first launcher exits. Local artwork files over 20 MB are rejected
+  before being read into memory. The IGDB token cache is created with
+  owner-only permissions immediately, not after the first write.
+- Inside an AppImage, restart and desktop shortcuts launch the AppImage
+  file instead of the temporary mount's interpreter. History appends and
+  rewrites/clear-all share a log lock and atomic replacement, so a game
+  exit is not lost during a history edit.
+- Batch metadata Apply only uses the preview cache and never downloads
+  or waits on the GUI thread. Hook timeouts terminate the hook's whole
+  process group, local folder artwork scanning runs in the worker,
+  Clipboard notices stay short, and dead GameListModel delegates were
+  removed.
+- Tarball export and import run in worker threads and report through
+  `exportFinished`/`importFinished`; the library refresh reuses one
+  loaded config map and caches parsed Steam appmanifests. The global
+  launcher log keeps its newest half above 2 MB and parsed sessions are
+  cached by file signature.
+
 ## [1.6.0] - 2026-12-14
 
 ### Added

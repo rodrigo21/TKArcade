@@ -4,16 +4,24 @@
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import os
 import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _LINE_RE = re.compile(
     r"^(?P<stamp>\S+)\s+appid=(?P<appid>\S+)\s+exit=(?P<exit>-?\d+)"
     r"(?:\s+dur=(?P<dur>\d+))?\s+cmd=(?P<cmd>.*)$"
 )
+#: Keep the newest half when the global log passes this size.
+MAX_LOG_BYTES = 2_000_000
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,23 @@ class GameStats:
     last_exit: int = 0  # most recent non-zero exit code
 
 
+_PARSE_CACHE: dict[str, tuple[tuple[int, int, int], list[Session]]] = {}
+
+
 def parse_log(path: Path | str) -> list[Session]:
     """Parse global log lines; skips malformed ones. Old lines lack dur=."""
+    log = Path(path)
     try:
-        text = Path(path).read_text(encoding="utf-8", errors="replace")
+        st = log.stat()
+        key = str(log)
+        signature = (st.st_mtime_ns, st.st_size, st.st_ctime_ns)
+        cached = _PARSE_CACHE.get(key)
+        if cached is not None and cached[0] == signature:
+            return list(cached[1])
+    except OSError:
+        return []
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
     except Exception:
         return []
     out: list[Session] = []
@@ -58,7 +79,57 @@ def parse_log(path: Path | str) -> list[Session]:
             )
         except ValueError:
             continue
-    return out
+    if len(_PARSE_CACHE) >= 8:
+        _PARSE_CACHE.clear()
+    _PARSE_CACHE[str(log)] = (signature, out)
+    return list(out)
+
+
+@contextlib.contextmanager  # pyright: ignore[reportDeprecated]
+def _locked(path: Path) -> Iterator[None]:
+    """Serialize log appends and history rewrites across processes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(path.name + ".lock")
+    with lock_path.open("a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _append_raw(log: Path, line: str) -> None:
+    with log.open("a", encoding="utf-8") as f:
+        f.write(line)
+
+
+def _trim_locked(log: Path) -> None:
+    try:
+        if log.stat().st_size <= MAX_LOG_BYTES:
+            return
+        data = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    tail = data[-(MAX_LOG_BYTES // 2) :]
+    newline = tail.find("\n")
+    if newline >= 0:
+        tail = tail[newline + 1 :]
+    _rewrite_log(log, tail)
+
+
+def append_line(path: Path | str, line: str) -> None:
+    """Append one session line under the shared history lock."""
+    log = Path(path)
+    with _locked(log):
+        _append_raw(log, line)
+        _trim_locked(log)
+
+
+def clear_all(path: Path | str) -> None:
+    """Truncate the session log atomically under the shared history lock."""
+    log = Path(path)
+    with _locked(log):
+        _rewrite_log(log, "")
 
 
 def _rewrite_log(path: Path, text: str) -> None:
@@ -82,17 +153,18 @@ def clear_appid(path: Path | str, appid: str) -> int:
     rewrite; missing file counts as zero.
     """
     log = Path(path)
-    try:
-        text = log.read_text(encoding="utf-8", errors="replace")
-    except Exception:
-        return 0
-    token = re.compile(rf"(?:^|\s)appid={re.escape(appid)}(?=\s|$)")
-    kept = [line for line in text.splitlines(keepends=True) if not token.search(line)]
-    removed = len(text.splitlines()) - len(kept)
-    if not removed:
-        return 0
-    _rewrite_log(log, "".join(kept))
-    return removed
+    with _locked(log):
+        try:
+            text = log.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            return 0
+        token = re.compile(rf"(?:^|\s)appid={re.escape(appid)}(?=\s|$)")
+        kept = [line for line in text.splitlines(keepends=True) if not token.search(line)]
+        removed = len(text.splitlines()) - len(kept)
+        if not removed:
+            return 0
+        _rewrite_log(log, "".join(kept))
+        return removed
 
 
 def rename_appid(path: Path | str, old: str, new: str) -> int:
@@ -102,16 +174,17 @@ def rename_appid(path: Path | str, old: str, new: str) -> int:
     in the stats. Atomic rewrite like `clear_appid`; returns lines changed.
     """
     log = Path(path)
-    try:
-        text = log.read_text(encoding="utf-8", errors="replace")
-    except Exception:
-        return 0
-    token = re.compile(rf"(?m)(?P<lead>(?:^|\s)appid=){re.escape(old)}(?=\s|$)")
-    updated, changed = token.subn(lambda m: f"{m.group('lead')}{new}", text)
-    if not changed:
-        return 0
-    _rewrite_log(log, updated)
-    return changed
+    with _locked(log):
+        try:
+            text = log.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            return 0
+        token = re.compile(rf"(?m)(?P<lead>(?:^|\s)appid=){re.escape(old)}(?=\s|$)")
+        updated, changed = token.subn(lambda m: f"{m.group('lead')}{new}", text)
+        if not changed:
+            return 0
+        _rewrite_log(log, updated)
+        return changed
 
 
 def summarize(sessions: list[Session]) -> dict[str, GameStats]:

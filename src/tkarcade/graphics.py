@@ -217,6 +217,23 @@ def uninstall(prefix: Path, kind: str = "") -> tuple[int, list[str]]:
     return removed, warnings
 
 
+def _preview_layer(kind: str, prefs: object, version: str) -> tuple[bool, list[str]]:
+    """Whether a layer would install and its warning, without writing."""
+    selected, found = _find_version(kind, prefs, version)
+    if found is not None and found.files():
+        return True, []
+    label = "DXVK" if kind == "dxvk" else "vkd3d-proton"
+    if found is not None:
+        return False, [f"{kind}: version {found.name} has no DLLs for this prefix"]
+    if selected:
+        return False, [
+            f"{label} version {selected!r} not found; check the {label} versions in Preferences"
+        ]
+    return False, [
+        f"{label} layer enabled but no version found; manage the {label} versions in Preferences"
+    ]
+
+
 def launch_env(
     prefix: Path,
     dxvk: bool,
@@ -224,9 +241,12 @@ def launch_env(
     prefs: object,
     dxvk_version: str = "",
     vkd3d_version: str = "",
+    prepare: bool = True,
 ) -> tuple[dict[str, str], list[str]]:
     """Environment for the enabled layers, installing them first.
 
+    With ``prepare=False`` the same env/warnings are computed without
+    writing anything into the prefix (Preview Launch / --dry-run).
     All layers off: no overrides unless a previous install left a marker
     (then force the builtin DLLs so the old layer stops winning). A layer
     whose version is missing falls back for its own Direct3D versions.
@@ -236,14 +256,20 @@ def launch_env(
     effective_vkd3d = vkd3d if vkd3d in ("proton", "wine") else ""
     attempted = effective_dxvk or effective_vkd3d == "proton"
     warnings: list[str] = []
-    if effective_dxvk:
-        ok, w = install(prefix, "dxvk", prefs, dxvk_version)
+    for kind, wanted, version in (
+        ("dxvk", effective_dxvk, dxvk_version),
+        ("vkd3d", effective_vkd3d == "proton", vkd3d_version),
+    ):
+        if not wanted:
+            continue
+        if prepare:
+            ok, w = install(prefix, kind, prefs, version)
+        else:
+            ok, w = _preview_layer(kind, prefs, version)
         warnings += w
-        effective_dxvk = ok
-    if effective_vkd3d == "proton":
-        ok, w = install(prefix, "vkd3d", prefs, vkd3d_version)
-        warnings += w
-        if not ok:
+        if kind == "dxvk":
+            effective_dxvk = ok
+        elif not ok:
             effective_vkd3d = ""
     if effective_vkd3d != "wine" and not attempted and not marker_path(prefix).is_file():
         return {}, warnings

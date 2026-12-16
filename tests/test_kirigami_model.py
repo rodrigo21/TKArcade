@@ -41,6 +41,27 @@ def test_palette_search_returns_actions_and_matching_games(qgui_app, xdg_env):
     }
 
 
+def test_refresh_loads_each_local_config_once(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui.model import GameListModel
+
+    for appid in ("local-a", "local-b"):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        C.save(cfg)
+    original = C.load
+    counts: dict[str, int] = {}
+
+    def counting(appid):
+        counts[appid] = counts.get(appid, 0) + 1
+        return original(appid)
+
+    monkeypatch.setattr(C, "load", counting)
+    GameListModel()
+    assert counts.get("local-a") == 1
+    assert counts.get("local-b") == 1
+
+
 def test_diagnostics_text_and_launch_preview(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 
@@ -141,6 +162,32 @@ def test_restart_app_checks_the_spawn_result(qgui_app, monkeypatch):
     monkeypatch.setattr(QProcess, "startDetached", staticmethod(lambda *args: (True, 123)))
     model.restartApp()
     assert quit_calls == [True]
+
+
+def test_appimage_path_is_used_for_restart_and_shortcuts(qgui_app, xdg_env, monkeypatch):
+    from PySide6.QtCore import QProcess
+
+    from tkarcade.gui.model import GameListModel
+
+    monkeypatch.setenv("APPIMAGE", "/opt/TKArcade.AppImage")
+    calls = []
+
+    def fake_start(*args):
+        calls.append(args)
+        return (False, 0)
+
+    monkeypatch.setattr(QProcess, "startDetached", staticmethod(fake_start))
+    model = GameListModel()
+    model.restartApp()
+    assert calls
+    assert "/opt/TKArcade.AppImage --gui" in " ".join(calls[0][1])
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-short"
+    cfg.general.name = "Shortcut Test"
+    from tkarcade.gui import cleanup_service
+
+    text = cleanup_service.shortcut_text(cfg, "local-short")
+    assert "Exec=/opt/TKArcade.AppImage --game-id local-short" in text
 
 
 def test_log_tail_and_diagnostics(qgui_app, xdg_env):
@@ -847,6 +894,42 @@ def test_tag_manager_rename_merge_delete_and_prune(qgui_app, xdg_env):
     assert C.load("local-b").metadata.tags == []
     assert C.load("local-c").metadata.tags == ["Indie"]
     assert source.allTags() == ["Indie"]
+
+
+def test_delete_tag_and_category_keep_store_when_a_game_fails(qgui_app, xdg_env, monkeypatch):
+    """A failed game write must not remove the store entry before retrying."""
+    from tkarcade.gui.model import GameListModel
+
+    for appid, tags, cats in (
+        ("local-a", ["Retro"], ["Action"]),
+        ("local-b", ["Retro"], ["Action"]),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = appid
+        cfg.general.custom_executable = "/bin/true"
+        cfg.metadata.tags = tags
+        cfg.general.categories = cats
+        C.save(cfg)
+    C.save_tags(["Retro"])
+    C.save_categories([C.Category("Action")])
+    model = GameListModel()
+    original = C.update
+
+    def flaky(appid, mutate):
+        if appid == "local-b":
+            raise OSError("read-only")
+        return original(appid, mutate)
+
+    monkeypatch.setattr(C, "update", flaky)
+    tag_report = model.deleteTag("Retro")
+    assert "Tag Kept" in tag_report
+    assert "Retro" in C.load_tags()
+    assert "Retro" in C.load("local-b").metadata.tags
+    cat_report = model.deleteCategory("Action")
+    assert "Category Kept" in cat_report
+    assert [c.name for c in C.load_categories()] == ["Action"]
+    assert "Action" in C.load("local-b").general.categories
 
 
 def test_tag_colors_store_and_lifecycle(qgui_app, xdg_env):
@@ -2353,9 +2436,19 @@ def test_context_actions_follow_origin_and_runtime(qgui_app, xdg_env, tmp_path, 
     assert umu_actions["install"] == ""  # no executable configured
 
 
-def test_export_import_tarball_roundtrip(qgui_app, xdg_env, tmp_path):
+def test_export_import_tarball_roundtrip(qgui_app, xdg_env, tmp_path, monkeypatch):
+    from tkarcade.gui import import_service
     from tkarcade.gui.model import GameListModel
 
+    class ImmediateThread:
+        def __init__(self, target=None, args=(), **kwargs):
+            self.target = target
+            self.args = args
+
+        def start(self):
+            self.target(*self.args)
+
+    monkeypatch.setattr(import_service.threading, "Thread", ImmediateThread)
     cfg = C.GameConfig()
     cfg.general.appid = "steam-99"
     C.save(cfg)
@@ -2365,6 +2458,11 @@ def test_export_import_tarball_roundtrip(qgui_app, xdg_env, tmp_path):
     assert dest.is_file()
     assert model.exportTarball("") == ""
     assert model.exportTarball(str(tmp_path / "missing" / "x.tar.gz")).startswith("Export Failed")
+    done: list[str] = []
+    model.exportFinished.connect(done.append)
+    async_dest = tmp_path / "async.tar.gz"
+    assert model.startExportTarball(str(async_dest)) == ""
+    assert done and done[0].startswith("Exported to") and async_dest.is_file()
     C.game_file("steam-99").unlink()
     assert model.importTarball(str(dest)) == "Imported 1 Game(s)"
     assert C.game_file("steam-99").is_file()

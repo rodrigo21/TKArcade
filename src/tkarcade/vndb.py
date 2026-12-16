@@ -22,6 +22,7 @@ import urllib.request
 from typing import cast
 
 from . import config as cfgmod
+from . import steam as steammod
 
 log = logging.getLogger("tkarcade.vndb")
 
@@ -56,7 +57,8 @@ def resolve(game_id: str, target: str = "") -> str:
     if wanted:
         return wanted
     try:
-        return cfgmod.normalize_vndb_id(cfgmod.load(str(game_id)).metadata.vndb_id)
+        cfg = cfgmod.load(steammod.canonical_id(str(game_id)))
+        return cfgmod.normalize_vndb_id(cfg.metadata.vndb_id)
     except Exception:
         return ""
 
@@ -74,7 +76,7 @@ def resolve_release(game_id: str, target: str = "", release: str = "") -> str:
     if str(target or "").strip():
         return ""
     try:
-        cfg = cfgmod.load(str(game_id))
+        cfg = cfgmod.load(steammod.canonical_id(str(game_id)))
     except Exception:
         return ""
     if not cfgmod.normalize_vndb_id(cfg.metadata.vndb_id):

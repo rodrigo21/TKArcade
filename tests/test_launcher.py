@@ -1276,6 +1276,33 @@ def test_block_internet_unavailable_exits_14(xdg_env, monkeypatch):
     assert cmd == []
 
 
+def test_dry_run_and_preview_do_not_touch_prefix_or_graphics(xdg_env, monkeypatch, tmp_path):
+    from tkarcade import launcher as L
+
+    dxvk = tmp_path / "dxvk"
+    for sub in ("x64", "x32"):
+        (dxvk / "v1" / sub).mkdir(parents=True)
+        (dxvk / "v1" / sub / "d3d11.dll").write_bytes(b"dll")
+    assert C.add_external_dir("dxvk", str(dxvk)) == ""
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-wine"
+    cfg.general.name = "Wine Game"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "wine"
+    cfg.graphics.dxvk = True
+    C.save(cfg)
+    old = C.legacy_prefix_dir("local-wine", "", "", "", "Wine Game")
+    old.mkdir(parents=True)
+    new = C.prefix_dir("local-wine", "", "", "", "Wine Game")
+    monkeypatch.setattr(L.runtimes, "wine_binary", lambda *a, **k: "/bin/true")
+    preview = L.preview_launch("local-wine")
+    assert preview["code"] == 0
+    assert "WINEDLLOVERRIDES" in str(preview["env"])
+    assert L.main(["--game-id", "local-wine", "--dry-run"]) == 0
+    assert old.is_dir() and not new.exists()
+    assert not (new / "tkarcade-graphics.json").exists()
+
+
 def _write_shortcuts(root, uid, appid, exe):
     import vdf
 

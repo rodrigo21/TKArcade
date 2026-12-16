@@ -1332,6 +1332,11 @@ Kirigami.Page {
         function onArtworkStored() {
             gamesPage.artworkRevision += 1
         }
+        function onExportFinished(message) {
+            if (message !== "") {
+                gamesPage.notify(message)
+            }
+        }
     }
 
     Component.onCompleted: {
@@ -1465,9 +1470,9 @@ Kirigami.Page {
             }
             if (gamesPage.browsePurpose === "exportSave") {
                 var msg = gamesPage.exportAppids.length > 0
-                    ? gameModel.exportSelectedTarball(
+                    ? gameModel.startExportSelectedTarball(
                         picked, gamesPage.exportIncludeArtwork, gamesPage.exportAppids)
-                    : gameModel.exportTarball(picked, gamesPage.exportIncludeArtwork)
+                    : gameModel.startExportTarball(picked, gamesPage.exportIncludeArtwork)
                 if (msg !== "") {
                     gamesPage.notify(msg)
                 }
@@ -4493,7 +4498,14 @@ Kirigami.Page {
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
             opacity: 0.75
-            text: qsTr("Without Artwork the Archive Holds Only the Configs, Profiles, Categories and Tags.")
+            text: qsTr("Without Artwork the Archive Holds Only the Configs, Preferences, Profiles, Categories and Tags.")
+        }
+        Controls.Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.neutralTextColor
+            text: qsTr("Preferences Travel With Any Saved API Keys. The Archive Is Saved With Owner-Only Permissions (0600); Do Not Share It.")
         }
         onAccepted: {
             gamesPage.exportIncludeArtwork = exportArtworkCheck.checked

@@ -14,17 +14,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, cast
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path
+from typing import cast
 
 from . import config as cfgmod
+from . import steam as steammod
 from . import xdg
 
 log = logging.getLogger("tkarcade.igdb")
@@ -104,7 +104,8 @@ def resolve(game_id: str, target: str = "") -> str:
     if wanted:
         return wanted
     try:
-        return cfgmod.normalize_igdb_id(cfgmod.load(str(game_id)).metadata.igdb_id)
+        cfg = cfgmod.load(steammod.canonical_id(str(game_id)))
+        return cfgmod.normalize_igdb_id(cfg.metadata.igdb_id)
     except Exception:
         return ""
 
@@ -120,6 +121,34 @@ def _harden(path: Path) -> None:
         os.chmod(path, 0o600)
     except OSError:
         pass  # a cache on a filesystem without modes keeps its default
+
+
+def _write_token(path: Path, client_id: str, token: str, expires_in: object) -> None:
+    """Write the cached token atomically with owner-only permissions."""
+    tmp_path: Path | None = None
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+        fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        tmp_path = Path(tmp)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(
+                json.dumps(
+                    {
+                        "client_id": client_id,
+                        "token": token,
+                        "expires": int(time.time())
+                        + int(cast("int | float | str", expires_in or 0)),
+                    }
+                )
+            )
+        os.replace(tmp, path)
+        _harden(path)
+    except Exception as e:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        log.debug("igdb token cache write failed: %s", e)
 
 
 def _token(client_id: str, secret: str, timeout: int = 15) -> str:
@@ -156,22 +185,7 @@ def _token(client_id: str, secret: str, timeout: int = 15) -> str:
     token = str(payload.get("access_token", "") or "")
     if not token:
         return ""
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps(
-                {
-                    "client_id": client_id,
-                    "token": token,
-                    "expires": int(time.time())
-                    + int(cast("int | float | str", payload.get("expires_in", 0) or 0)),
-                }
-            ),
-            encoding="utf-8",
-        )
-        _harden(path)
-    except Exception as e:
-        log.debug("igdb token cache write failed: %s", e)
+    _write_token(path, client_id, token, payload.get("expires_in"))
     return token
 
 

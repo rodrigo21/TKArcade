@@ -4767,8 +4767,13 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4496"/>
-        <source>Without Artwork the Archive Holds Only the Configs, Profiles, Categories and Tags.</source>
-        <translation>Sem Arte, o Arquivo Contém Apenas as Configurações, os Perfis, as Categorias e as Tags.</translation>
+        <source>Without Artwork the Archive Holds Only the Configs, Preferences, Profiles, Categories and Tags.</source>
+        <translation>Sem Arte, o Arquivo Contém Apenas as Configurações, as Preferências, os Perfis, as Categorias e as Tags.</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4503"/>
+        <source>Preferences Travel With Any Saved API Keys. The Archive Is Saved With Owner-Only Permissions (0600); Do Not Share It.</source>
+        <translation>As Preferências Viajam Com Quaisquer Chaves de API Salvas. O Arquivo É Salvo Com Permissões Somente do Dono (0600); Não o Compartilhe.</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4503"/>

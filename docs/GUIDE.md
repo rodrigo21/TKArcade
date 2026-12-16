@@ -295,7 +295,9 @@ uses the cached icon.
 
 **Export Selected…** exports the chosen games with optional artwork.
 Global defaults, preferences, categories and tags travel too, so the
-selection imports cleanly.
+selection imports cleanly. Preferences carry any saved SteamGridDB or
+IGDB API keys; the dialog warns about this and the archive is written
+with owner-only permissions (0600), so do not share it.
 
 **Remove Game** moves the config to the Trash instead of deleting it:
 the hamburger menu's **Restore Removed Games…** lists what was removed,

@@ -8,6 +8,7 @@ model as host (configs are read/written through cfgmod directly).
 
 from __future__ import annotations
 
+import functools
 import logging
 import threading
 from typing import TYPE_CHECKING, cast
@@ -51,7 +52,14 @@ def load_profile_editor(host: GameListModel, name: str) -> dict[str, object]:
     except Exception as e:
         log.warning("loadProfileEditor(%s) failed: %s", name, e)
         return {}
-    return host._game_to_map(cfg, "")
+    data = host._game_to_map(cfg, "")
+    err = cfgmod.toml_error(cfgmod.global_profile_file(name))
+    if err:
+        data["load_warning"] = (
+            "The Saved Profile Could Not Be Read (Invalid TOML): "
+            f"{err}\nShowing Built-In Defaults Instead. Saving Will Overwrite the File."
+        )
+    return data
 
 
 def save_profile_editor(
@@ -129,7 +137,7 @@ def apply_profile_to_games(
     except Exception as e:
         log.warning("applyProfileToGames(%s) failed: %s", name, e)
         return "Could Not Read the Profile."
-    loaded: list[cfgmod.GameConfig] = []
+    targets: list[tuple[str, list[str]]] = []
     for appid in [str(a) for a in appids or []]:
         try:
             cfg = cfgmod.load(appid)
@@ -140,15 +148,25 @@ def apply_profile_to_games(
         except Exception as e:
             log.warning("applyProfileToGames(%s) failed: %s", appid, e)
             return f"Could Not Apply the Profile to {appid}."
-        loaded.append(cfg)
+        targets.append((appid, use))
     try:
-        for cfg in loaded:
-            cfgmod.save(cfg)
+        for appid, use in targets:
+            cfgmod.update(
+                appid,
+                functools.partial(_apply_profile_fields, wanted=wanted, keys=use, name=name),
+            )
     except Exception as e:
         log.warning("applyProfileToGames(%s) save failed: %s", name, e)
         return "Could Not Save Every Game; Some May Be Unchanged."
     host.refresh()
-    return f"Applied Profile '{name}' to {len(loaded)} Game(s)."
+    return f"Applied Profile '{name}' to {len(targets)} Game(s)."
+
+
+def _apply_profile_fields(
+    cfg: cfgmod.GameConfig, *, wanted: cfgmod.GameConfig, keys: list[str], name: str
+) -> bool:
+    cfgmod.apply_profile_fields(cfg, wanted, keys, name=name)
+    return True
 
 
 def rename_global_profile(host: GameListModel, old: str, new: str) -> bool:

@@ -874,6 +874,14 @@ def test_bulk_download_metadata_resolves_and_applies(qgui_app, xdg_env, monkeypa
         "download",
         lambda provider, appid, target="", release="": {"description": "Store answer"},
     )
+    monkeypatch.setattr(
+        metamod,
+        "cached",
+        lambda provider, appid, target="", release="": (
+            {"description": "Store answer"},
+            True,
+        ),
+    )
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
     page.setProperty("selectedIds", ["local-one", "local-two"])

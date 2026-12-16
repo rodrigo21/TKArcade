@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import re
@@ -58,10 +59,42 @@ from . import (
 
 log = logging.getLogger("tkarcade.kirigami")
 
+
+def _refresh_inputs() -> tuple[list[str], dict[str, cfgmod.GameConfig | None], dict[str, str]]:
+    """AppIDs, loaded configs and display names for one refresh pass."""
+    appids = cfgmod.list_appids()
+    configs: dict[str, cfgmod.GameConfig | None] = {}
+    for appid in appids:
+        try:
+            configs[appid] = cfgmod.load(appid)
+        except Exception:
+            configs[appid] = None
+    names = {a: n for a, n in steammod.list_games()}
+    for appid in appids:
+        if steammod.is_steam_id(appid):
+            continue
+        gcfg = configs[appid]
+        names[appid] = (gcfg.general.name.strip() if gcfg is not None else "") or appid
+    return appids, configs, names
+
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
-    from .. import presets as presetsmod
+
+def _set_igdb_id(cfg: cfgmod.GameConfig, ident: str) -> bool:
+    if cfg.metadata.igdb_id == ident:
+        return False
+    cfg.metadata.igdb_id = ident
+    return True
+
+
+def _set_vndb_id(cfg: cfgmod.GameConfig, ident: str) -> bool:
+    if cfg.metadata.vndb_id == ident:
+        return False
+    cfg.metadata.vndb_id = ident
+    cfg.metadata.vndb_release = ""
+    return True
 
 
 #: Solid status badge colors (background, text). The text is always black:
@@ -319,6 +352,9 @@ class GameListModel(QAbstractTableModel):
     shaderSizeReady = Signal(str, str)
     # A background Steam launch-options probe finished (appid).
     steamStatusReady = Signal(str)
+    # Tarball export/import worker result (message for the user).
+    exportFinished = Signal(str)
+    importFinished = Signal(str)
 
     # How often the running records are re-read, and how long a
     # terminating launcher gets before its process group is SIGKILLed.
@@ -571,7 +607,8 @@ class GameListModel(QAbstractTableModel):
         self._names_cache = None
         self._prefix_users_cache = None
         self._steam_detected = len(steammod.list_games())
-        names = self._all_names()
+        appids, configs, names = _refresh_inputs()
+        self._names_cache = names
         try:
             stats = histmod.summarize(histmod.parse_log(xdg.log_file()))
         except Exception:
@@ -579,8 +616,7 @@ class GameListModel(QAbstractTableModel):
         per_game: list[list[str]] = []
         per_game_tags: list[list[str]] = []
         rows = [
-            self._row(appid, names, stats, per_game, per_game_tags)
-            for appid in cfgmod.list_appids()
+            self._row(appid, names, stats, per_game, per_game_tags, configs) for appid in appids
         ]
         rows.sort(key=lambda r: str(r[1]).lower())
         running = self._load_running()
@@ -656,18 +692,23 @@ class GameListModel(QAbstractTableModel):
         stats: dict[str, histmod.GameStats],
         per_game: list[list[str]] | None = None,
         per_game_tags: list[list[str]] | None = None,
+        configs: Mapping[str, cfgmod.GameConfig | None] | None = None,
     ) -> tuple[object, ...]:
         """One table row for an AppID (column order mirrors `rowData`).
 
         `per_game` collects this game's categories for the sidebar summary,
         and `per_game_tags` its tags for the global store, so neither needs
-        a second read of the config.
+        a second read of the config. `configs` reuses the refresh pass's
+        already-loaded map.
         """
         played, played_secs, played_tip, last_played, last_secs = _played_cells(stats.get(appid))
-        try:
-            gcfg = cfgmod.load(appid)
-        except Exception:
-            gcfg = None
+        if configs is not None and appid in configs:
+            gcfg = configs[appid]
+        else:
+            try:
+                gcfg = cfgmod.load(appid)
+            except Exception:
+                gcfg = None
         origin = steammod.origin(appid)
         is_steam = origin == "steam"
         # ProtonDB needs a Steam AppID: the game's own or its store link.
@@ -885,9 +926,6 @@ class GameListModel(QAbstractTableModel):
     def pickDir(self, title: str, accept_label: str) -> None:
         return editor_service.pick_dir(self, title, accept_label)
 
-    def _pick_dir_worker(self, title: str, accept_label: str) -> None:
-        return editor_service.pick_dir_worker(self, title, accept_label)
-
     @Slot(str, str)
     def pickPath(self, title: str, accept_label: str) -> None:
         return editor_service.pick_path(self, title, accept_label)
@@ -895,11 +933,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, str, str)
     def pickSavePath(self, title: str, accept_label: str, filename: str) -> None:
         return editor_service.pick_save_path(self, title, accept_label, filename)
-
-    def _pick_worker(
-        self, title: str, accept_label: str, save: bool, filename: str, start_dir: str = ""
-    ) -> None:
-        return editor_service.pick_worker(self, title, accept_label, save, filename, start_dir)
 
     @staticmethod
     def _game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[str, object]:
@@ -916,10 +949,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, result="QVariantMap")
     def factoryGame(self, appid: str) -> dict[str, object]:
         return library_service.factory_game(self, appid)
-
-    @staticmethod
-    def _keep_local_identity(cfg: cfgmod.GameConfig, live: cfgmod.GameConfig) -> None:
-        return library_service.keep_local_identity(cfg, live)
 
     @Slot(str, result="QVariantMap")
     def templateGame(self, appid: str) -> dict[str, object]:
@@ -948,20 +977,8 @@ class GameListModel(QAbstractTableModel):
         return artwork_service.fetch_on_save(self, appid, needed)
 
     @staticmethod
-    def _new_local_game(data: dict[str, object]) -> cfgmod.GameConfig | None:
-        return library_service.new_local_game(data)
-
-    @staticmethod
     def _load_or_new(appid: str) -> cfgmod.GameConfig | None:
         return editor_service.load_or_new(appid)
-
-    @staticmethod
-    def _pin_prefix_name(cfg: cfgmod.GameConfig, previous_name: str = "") -> None:
-        return runtime_service.pin_prefix_name(cfg, previous_name)
-
-    @staticmethod
-    def _apply_store(cfg: cfgmod.GameConfig, data: dict[str, object]) -> None:
-        return library_service.apply_store(cfg, data)
 
     @staticmethod
     def _apply_map(
@@ -1167,9 +1184,6 @@ class GameListModel(QAbstractTableModel):
     def setTagColor(self, name: str, color: str) -> str:
         return store_service.set_tag_color(self, name, color)
 
-    def _rewrite_tag(self, old: str, target: str) -> int:
-        return store_service.rewrite_tag(self, old, target)
-
     @Slot(str, str, result=str)
     def renameTag(self, oldName: str, newName: str) -> str:
         return store_service.rename_tag(self, oldName, newName)
@@ -1182,14 +1196,8 @@ class GameListModel(QAbstractTableModel):
     def pruneTags(self) -> str:
         return store_service.prune_tags(self)
 
-    def _register_categories(self, names: Iterable[str]) -> None:
-        return store_service.register_categories(self, names)
-
     def _reload_categories(self, per_game: list[list[str]]) -> None:
         return store_service.reload_categories(self, per_game)
-
-    def _register_tags(self, names: Iterable[str]) -> None:
-        return store_service.register_tags(self, names)
 
     def _reload_tags(self, per_game: list[list[str]]) -> None:
         return store_service.reload_tags(self, per_game)
@@ -1226,9 +1234,6 @@ class GameListModel(QAbstractTableModel):
     def setCategoryIcon(self, name: str, icon: str) -> None:
         return store_service.set_category_icon(self, name, icon)
 
-    def _rewrite_category(self, old: str, target: str) -> int:
-        return store_service.rewrite_category(self, old, target)
-
     @Slot(str, str, result=str)
     def renameCategory(self, oldName: str, newName: str) -> str:
         return store_service.rename_category(self, oldName, newName)
@@ -1241,42 +1246,16 @@ class GameListModel(QAbstractTableModel):
     def storeArtwork(self, appid: str, kind: str, src: str) -> str:
         return artwork_service.store_artwork(self, appid, kind, src)
 
-    def _store_artwork_worker(self, appid: str, kind: str, path: Path) -> None:
-        return artwork_service.store_artwork_worker(self, appid, kind, path)
-
     @Slot(str, str, str, result=str)
     def storeArtworkUrl(self, appid: str, kind: str, url: str) -> str:
         return artwork_service.store_artwork_url(self, appid, kind, url)
-
-    def _store_url_worker(self, appid: str, kind: str, link: str) -> None:
-        return artwork_service.store_url_worker(self, appid, kind, link)
 
     @Slot()
     def reencodeArtwork(self) -> None:
         return artwork_service.reencode_artwork(self)
 
-    def _reencode_worker(self) -> None:
-        return artwork_service.reencode_worker(self)
-
-    def _reencode_downloads(self, art: Mapping[str, Path] | None) -> None:
-        return artwork_service.reencode_downloads(self, art)
-
-    @staticmethod
-    def _icon_stamp(target: str) -> int:
-        return artwork_service.icon_stamp(target)
-
-    @staticmethod
-    def _icon_is_weak(target: str) -> bool:
-        return artwork_service.icon_is_weak(target)
-
     def _upgrade_weak_icon(self, target: str, api_key: str) -> None:
         return artwork_service.upgrade_weak_icon(self, target, api_key)
-
-    def _convert_exe_icons(self) -> None:
-        return artwork_service.convert_exe_icons(self)
-
-    def _icon_upgrade_targets(self) -> set[str]:
-        return artwork_service.icon_upgrade_targets(self)
 
     def _upgrade_weak_icons_once(self, api_key: str) -> None:
         return artwork_service.upgrade_weak_icons_once(self, api_key)
@@ -1348,16 +1327,16 @@ class GameListModel(QAbstractTableModel):
         if self.steamRunning():
             return "Quit Steam First: It Rewrites localconfig.vdf on Exit."
         try:
-            status, options = steammod.launch_options_status(appid)
+            status, _options = steammod.launch_options_status(appid)
         except Exception as e:
             log.warning("removeSteamLaunchOptions(%s) probe failed: %s", appid, e)
             return "Could Not Read Steam Launch Options."
         if status != "ok":
             return "Steam Launch Options Lack tkarcade; Nothing Removed."
-        if options.strip() != steammod.TKARCADE_LAUNCH_OPTIONS:
-            return "Steam Launch Options Differ from tkarcade %command%; Nothing Removed."
         try:
-            ok, detail = steammod.set_launch_options(appid, "")
+            ok, detail = steammod.set_launch_options(
+                appid, "", only_value=steammod.TKARCADE_LAUNCH_OPTIONS
+            )
         except Exception as e:
             log.warning("removeSteamLaunchOptions(%s) failed: %s", appid, e)
             return f"Could Not Update Steam Launch Options: {e}"
@@ -1374,16 +1353,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, result=str)
     def clearCustomPrefix(self, appid: str) -> str:
         return runtime_service.clear_custom_prefix(self, appid)
-
-    def _clear_prefix_worker(self, appid: str, target: str) -> None:
-        return runtime_service.clear_prefix_worker(self, appid, target)
-
-    def _prefix_to_clear(self, appid: str, cfg: cfgmod.GameConfig) -> tuple[Path | None, str]:
-        return runtime_service.prefix_to_clear(self, appid, cfg)
-
-    @staticmethod
-    def _deletable_prefix(target: Path) -> bool:
-        return runtime_service.deletable_prefix(target)
 
     @staticmethod
     def _steam_proton(cfg: cfgmod.GameConfig) -> runtimes.ProtonInstall | None:
@@ -1414,18 +1383,9 @@ class GameListModel(QAbstractTableModel):
     def openWinetricksGui(self, appid: str) -> str:
         return runtime_service.open_winetricks_gui(self, appid)
 
-    def _spawn_verb_tool(self, appid: str, argv: list[str], env: dict[str, str]) -> str:
-        return runtime_service.spawn_verb_tool(self, appid, argv, env)
-
-    def _wait_verb_tool(self, proc: subprocess.Popen[bytes], log_path: str = "") -> None:
-        return runtime_service.wait_verb_tool(self, proc, log_path)
-
     @Slot()
     def requestVerbCatalog(self) -> None:
         return runtime_service.request_verb_catalog(self)
-
-    def _catalog_worker(self) -> None:
-        return runtime_service.catalog_worker(self)
 
     @Slot(str, str, result=str)
     def artworkPath(self, appid: str, kind: str) -> str:
@@ -1443,16 +1403,9 @@ class GameListModel(QAbstractTableModel):
     def artworkOrigin(self, appid: str, kind: str, source: str = "") -> str:
         return artwork_service.artwork_origin(self, appid, kind, source)
 
-    def _art_origin(self, appid: str, kind: str, origin: str, source: str) -> str:
-        return artwork_service.art_origin(self, appid, kind, origin, source)
-
     @Slot(str, str, result=str)
     def artworkProvider(self, appid: str, source: str = "") -> str:
         return artwork_service.artwork_provider(self, appid, source)
-
-    @staticmethod
-    def _art_provider(source_appid: str, appid: str) -> str:
-        return artwork_service.art_provider(source_appid, appid)
 
     @Slot(str, str, result="QVariantMap")
     def artworkPanel(self, appid: str, source: str = "") -> dict[str, str]:
@@ -1487,9 +1440,6 @@ class GameListModel(QAbstractTableModel):
     def clearFetchedArtwork(self, appid: str, source: str = "") -> str:
         return artwork_service.clear_fetched_artwork(self, appid, source)
 
-    def _art_target(self, appid: str, source: str = "") -> tuple[str, tuple[str, ...]]:
-        return artwork_service.art_target(self, appid, source)
-
     @staticmethod
     def _store_igdb_metadata(appid: str, igdb_id: str) -> str:
         """Write a resolved IGDB identity into ``[metadata] igdb_id``.
@@ -1501,10 +1451,7 @@ class GameListModel(QAbstractTableModel):
         if not ident:
             return ""
         try:
-            cfg = cfgmod.load(str(appid))
-            if cfg.metadata.igdb_id != ident:
-                cfg.metadata.igdb_id = ident
-                cfgmod.save(cfg)
+            cfgmod.update(str(appid), functools.partial(_set_igdb_id, ident=ident))
         except Exception as e:
             log.warning("store igdb id(%s) failed: %s", appid, e)
         return ident
@@ -1521,23 +1468,10 @@ class GameListModel(QAbstractTableModel):
         if not ident:
             return ""
         try:
-            cfg = cfgmod.load(str(appid))
-            if cfg.metadata.vndb_id != ident:
-                cfg.metadata.vndb_id = ident
-                cfg.metadata.vndb_release = ""
-                cfgmod.save(cfg)
+            cfgmod.update(str(appid), functools.partial(_set_vndb_id, ident=ident))
         except Exception as e:
             log.warning("store vndb id(%s) failed: %s", appid, e)
         return ident
-
-    @staticmethod
-    def _owns_art_target(appid: str, source: str = "") -> bool:
-        return artwork_service.owns_art_target(appid, source)
-
-    def _store_art_identity(
-        self, appid: str, result: Mapping[str, object], owns_target: bool
-    ) -> None:
-        return artwork_service.store_art_identity(self, appid, result, owns_target)
 
     @Slot(str, str, str, str, str, str, result=str)
     def fetchArtwork(
@@ -1553,21 +1487,6 @@ class GameListModel(QAbstractTableModel):
             self, appid, provider, source, igdb_id, vndb_id, game_id
         )
 
-    def _artwork_gallery_worker(
-        self,
-        appid: str,
-        target: str,
-        provider: str,
-        api_key: str,
-        names: Iterable[str],
-        draft_id: str,
-        draft_vndb: str = "",
-        game_id: str = "",
-    ) -> None:
-        return artwork_service.artwork_gallery_worker(
-            self, appid, target, provider, api_key, names, draft_id, draft_vndb, game_id
-        )
-
     @Slot(str, str, str, str, str, str, "QVariantList", result=str)
     def downloadArtworkChoices(
         self,
@@ -1581,55 +1500,6 @@ class GameListModel(QAbstractTableModel):
     ) -> str:
         return artwork_service.download_artwork_choices(
             self, appid, provider, source, igdb_id, vndb_id, game_id, picks
-        )
-
-    @staticmethod
-    def _store_gallery_picks(
-        target: str, picks: Iterable[Mapping[str, object]], provider: str
-    ) -> tuple[dict[str, Path], set[str]]:
-        return artwork_service.store_gallery_picks(target, picks, provider)
-
-    def _fill_gallery_kinds(
-        self,
-        appid: str,
-        target: str,
-        provider: str,
-        api_key: str,
-        names: Iterable[str],
-        igdb_id: str,
-        vndb_id: str,
-        fill: list[str],
-        owns_target: bool,
-    ) -> tuple[dict[str, Path], str]:
-        return artwork_service.fill_gallery_kinds(
-            self, appid, target, provider, api_key, names, igdb_id, vndb_id, fill, owns_target
-        )
-
-    def _artwork_download_worker(
-        self,
-        appid: str,
-        target: str,
-        provider: str,
-        api_key: str,
-        names: Iterable[str],
-        igdb_id: str,
-        vndb_id: str,
-        game_id: str,
-        owns_target: bool,
-        picks: Iterable[Mapping[str, object]],
-    ) -> None:
-        return artwork_service.artwork_download_worker(
-            self,
-            appid,
-            target,
-            provider,
-            api_key,
-            names,
-            igdb_id,
-            vndb_id,
-            game_id,
-            owns_target,
-            picks,
         )
 
     @Slot(str, str, bool, result=str)
@@ -1664,10 +1534,6 @@ class GameListModel(QAbstractTableModel):
             if key:
                 out.append({"key": key, "value": value})
         return out
-
-    @staticmethod
-    def _preset_label(name: str, preset: presetsmod.Preset) -> str:
-        return runtime_service.preset_label(name, preset)
 
     @Slot(result=list)
     def envPresetLabels(self) -> list[str]:
@@ -1721,18 +1587,30 @@ class GameListModel(QAbstractTableModel):
             return f"Export Failed: {e}"
         return f"Exported to {saved}"
 
+    @Slot(str, bool, result=str)
+    def startExportTarball(self, path: str, include_artwork: bool = False) -> str:
+        return import_service.start_export(self, path, include_artwork)
+
+    @Slot(str, bool, "QVariantList", result=str)
+    def startExportSelectedTarball(
+        self, path: str, include_artwork: bool, appids: Iterable[str]
+    ) -> str:
+        return import_service.start_export(self, path, include_artwork, appids)
+
     @Slot(str, result=str)
     def importTarball(self, path: str) -> str:
         return import_service.import_tarball(self, path)
 
+    @Slot(str, result=str)
+    def startImportTarball(self, path: str) -> str:
+        return import_service.start_import(self, path)
+
     @Slot()
     def restartApp(self) -> None:
         """Relaunch the GUI after the single-instance server releases the name."""
-        import sys
-
         from PySide6.QtCore import QCoreApplication, QProcess
 
-        args = [sys.executable, "-m", "tkarcade", "--gui"]
+        args = launchermod.app_command("--gui")
         command = f"sleep 1; exec {shlex.join(args)}"
         log.info("restarting the GUI")
         try:
@@ -1768,9 +1646,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str)
     def startLibraryCandidates(self, source: str) -> None:
         return import_service.start_library_candidates(self, source)
-
-    def _library_candidates_worker(self, source: str) -> None:
-        return import_service.library_candidates_worker(self, source)
 
     @Slot(str, list, result=str)
     def importLibrary(self, source: str, keys: Iterable[str]) -> str:
@@ -1809,9 +1684,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, str)
     def refreshDisplayModes(self, provider: str, output: str) -> None:
         return status_service.refresh_display_modes(self, provider, output)
-
-    def _dmodes_worker(self, provider: str, output: str) -> None:
-        return status_service.dmodes_worker(self, provider, output)
 
     @Slot(str, str, result=bool)
     def displayModesMatch(self, a: str, b: str) -> bool:
@@ -1993,11 +1865,6 @@ class GameListModel(QAbstractTableModel):
     def removeShortcut(self, appid: str, in_menu: bool, on_desktop: bool) -> str:
         return cleanup_service.remove_shortcut(self, appid, in_menu, on_desktop)
 
-    def _remove_shortcut_targets(
-        self, appid: str, in_menu: bool, on_desktop: bool
-    ) -> tuple[int, int, str]:
-        return cleanup_service.remove_shortcut_targets(self, appid, in_menu, on_desktop)
-
     def _migrate_shortcuts(self, old: str, new: str, state: dict[str, object]) -> None:
         return cleanup_service.migrate_shortcuts(self, old, new, state)
 
@@ -2006,14 +1873,6 @@ class GameListModel(QAbstractTableModel):
 
     def _remove_all_shortcuts(self, appid: str) -> None:
         return cleanup_service.remove_all_shortcuts(self, appid)
-
-    @staticmethod
-    def _shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[Path], str]:
-        return cleanup_service.shortcut_targets(appid, in_menu, on_desktop)
-
-    @staticmethod
-    def _shortcut_text(cfg: cfgmod.GameConfig, appid: str) -> str:
-        return cleanup_service.shortcut_text(cfg, appid)
 
     @Slot(str, str, str)
     def checkCoverage(self, appid: str, name_override: str, game_name: str = "") -> None:
@@ -2076,7 +1935,7 @@ class GameListModel(QAbstractTableModel):
         """Launch command preview for dialog (unsaved) state."""
         try:
             cfg = self._draft_cfg(appid, values)
-            cmd, _env, warnings = launchermod.build_final_command(cfg, ["%command%"])
+            cmd, _env, warnings = launchermod.build_final_command(cfg, ["%command%"], prepare=False)
         except launchermod.RuntimeNotSetError:
             return {"command": "(Choose a Runtime to Preview)", "wrappers": "", "warnings": []}
         except Exception as e:  # never break the dialog on preview
@@ -2095,11 +1954,6 @@ class GameListModel(QAbstractTableModel):
     def diffDefaults(self, appid: str, values: Mapping[str, object] | None) -> str:
         return library_service.diff_defaults(self, appid, values)
 
-    def _dep_draft(
-        self, appid: str, values: Mapping[str, object] | None
-    ) -> cfgmod.GameConfig | None:
-        return status_service.dep_draft(self, appid, values)
-
     @staticmethod
     def _dep_prefix_entry(cfg: cfgmod.GameConfig) -> dict[str, object]:
         return runtime_service.dep_prefix_entry(cfg)
@@ -2111,9 +1965,6 @@ class GameListModel(QAbstractTableModel):
     @staticmethod
     def _dep_tool_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
         return runtime_service.dep_tool_entries(cfg)
-
-    def _dep_steam_entry(self, appid: str, check_steam: bool) -> dict[str, object] | None:
-        return status_service.dep_steam_entry(self, appid, check_steam)
 
     @staticmethod
     def _steam_options_entry(options: str) -> dict[str, object]:
@@ -2142,18 +1993,6 @@ class GameListModel(QAbstractTableModel):
         self, appid: str, values: Mapping[str, object] | None, check_steam: bool = False
     ) -> list[dict[str, object]]:
         return status_service.dependency_status(self, appid, values, check_steam)
-
-    def _steam_launch_options(self, appid: str, check_steam: bool) -> tuple[str, str]:
-        return status_service.steam_launch_options(self, appid, check_steam)
-
-    def _request_steam_status(self, appid: str) -> None:
-        return status_service.request_steam_status(self, appid)
-
-    def _probe_steam_status(self, appid: str) -> tuple[str, str]:
-        return status_service.probe_steam_status(self, appid)
-
-    def _steam_status_worker(self, appid: str) -> None:
-        return status_service.steam_status_worker(self, appid)
 
     @Slot(str, result="QVariantMap")
     @Slot(str, str, result="QVariantMap")
@@ -2192,7 +2031,7 @@ class GameListModel(QAbstractTableModel):
         if clipboard is None:  # e.g. offscreen/minimal platform
             return "Clipboard Unavailable on This Platform."
         clipboard.setText(text)
-        return f"Copied to Clipboard: {text}"
+        return "Copied to Clipboard."
 
     @Slot(str, result=str)
     def installDir(self, appid: str) -> str:
@@ -2258,10 +2097,6 @@ class GameListModel(QAbstractTableModel):
     def openProtonManager(self) -> str:
         return runtime_service.open_proton_manager(self)
 
-    @staticmethod
-    def _wine_version(path: str) -> str:
-        return runtime_service.wine_version(path)
-
     @Slot(result=list)
     def wineVersionRows(self) -> list[dict[str, object]]:
         return runtime_service.wine_version_rows(self)
@@ -2278,10 +2113,6 @@ class GameListModel(QAbstractTableModel):
     def renameWineVersion(self, name: str, new_name: str) -> str:
         return runtime_service.rename_wine_version(self, name, new_name)
 
-    @staticmethod
-    def _rename_wine_in_games(old: str, new: str) -> None:
-        return runtime_service.rename_wine_in_games(old, new)
-
     @Slot(str, result=str)
     def setWineDefault(self, name: str) -> str:
         return runtime_service.set_wine_default(self, name)
@@ -2289,9 +2120,6 @@ class GameListModel(QAbstractTableModel):
     @staticmethod
     def _prefix_users(prefs: cfgmod.Preferences) -> dict[str, list[str]]:
         return runtime_service.prefix_users(prefs)
-
-    def _prefix_users_cached(self, prefs: cfgmod.Preferences) -> dict[str, list[str]]:
-        return runtime_service.prefix_users_cached(self, prefs)
 
     @Slot(str, str, str, str, bool, result="QVariantMap")
     def prefixNameState(
@@ -2343,24 +2171,9 @@ class GameListModel(QAbstractTableModel):
     def removeGraphicsFolder(self, kind: str, path: str) -> str:
         return runtime_service.remove_graphics_folder(self, kind, path)
 
-    def _runtime_repo(self, kind: str) -> str:
-        return runtime_service.runtime_repo(self, kind)
-
     @Slot(str)
     def fetchRuntimeReleases(self, kind: str) -> None:
         return runtime_service.fetch_runtime_releases(self, kind)
-
-    def _releases_worker(self, kind: str, repo: str) -> None:
-        return runtime_service.releases_worker(self, kind, repo)
-
-    def _begin_archive(self, kind: str) -> bool:
-        return runtime_service.begin_archive(self, kind)
-
-    def _run_archive(self, kind: str, work: Callable[[Callable[[str], None]], str]) -> None:
-        return runtime_service.run_archive(self, kind, work)
-
-    def _archive_worker(self, kind: str, work: Callable[[Callable[[str], None]], str]) -> None:
-        return runtime_service.archive_worker(self, kind, work)
 
     @Slot(str)
     def downloadLatestGraphics(self, kind: str) -> None:
@@ -2382,12 +2195,6 @@ class GameListModel(QAbstractTableModel):
     def removeRuntimeVersion(self, kind: str, name: str) -> str:
         return runtime_service.remove_runtime_version(self, kind, name)
 
-    def _kick_archive_sync(self) -> None:
-        return runtime_service.kick_archive_sync(self)
-
-    def _sync_archive_worker(self) -> None:
-        return runtime_service.sync_archive_worker(self)
-
     @Slot(str, result=str)
     def shaderDir(self, appid: str) -> str:
         return status_service.shader_dir(self, appid)
@@ -2399,12 +2206,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, result=str)
     def shaderSize(self, appid: str) -> str:
         return status_service.shader_size(self, appid)
-
-    def _request_shader_size(self, appid: str) -> None:
-        return status_service.request_shader_size(self, appid)
-
-    def _shader_size_worker(self, appid: str) -> None:
-        return status_service.shader_size_worker(self, appid)
 
     @Slot(str, result=bool)
     def openPath(self, path: str) -> bool:
@@ -2430,9 +2231,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, result=str)
     def clearShaderCache(self, appid: str) -> str:
         return status_service.clear_shader_cache(self, appid)
-
-    def _clear_shader_worker(self, appid: str, target: str) -> None:
-        return status_service.clear_shader_worker(self, appid, target)
 
     @Slot(str, result=list)
     def validateGame(self, appid: str) -> list[str]:
@@ -2618,28 +2416,6 @@ class GameListModel(QAbstractTableModel):
     def _live_prefixes(self) -> set[str]:
         return runtime_service.live_prefixes(self)
 
-    def _leftover_row(
-        self,
-        appid: str,
-        names: dict[str, str],
-        stats: dict[str, histmod.GameStats],
-        live_prefixes: set[str],
-    ) -> dict[str, object] | None:
-        return cleanup_service.leftover_row(self, appid, names, stats, live_prefixes)
-
-    def _leftover_names(self) -> dict[str, str]:
-        return cleanup_service.leftover_names(self)
-
-    @staticmethod
-    def _leftover_stats() -> dict[str, histmod.GameStats]:
-        return cleanup_service.leftover_stats()
-
-    def _leftover_candidates(self, stats: Mapping[str, object]) -> set[str]:
-        return cleanup_service.leftover_candidates(self, stats)
-
-    def _leftover_rows(self, appids: Iterable[str] | None = None) -> list[dict[str, object]]:
-        return cleanup_service.leftover_rows(self, appids)
-
     @Slot(result=list)
     def orphanedLeftovers(self) -> list[dict[str, object]]:
         return cleanup_service.orphaned_leftovers(self)
@@ -2647,18 +2423,6 @@ class GameListModel(QAbstractTableModel):
     @Slot(list, result=list)
     def leftoverData(self, appids: Iterable[str]) -> list[dict[str, object]]:
         return cleanup_service.leftover_data(self, appids)
-
-    @staticmethod
-    def _clean_game_files(appid: str) -> bool:
-        return cleanup_service.clean_game_files(appid)
-
-    @staticmethod
-    def _clean_game_cache(appid: str) -> bool:
-        return cleanup_service.clean_game_cache(appid)
-
-    @staticmethod
-    def _clean_game_leftovers(appid: str) -> bool:
-        return cleanup_service.clean_game_leftovers(appid)
 
     def _owned_prefix_target(self, appid: str, live_prefixes: set[str]) -> str:
         return runtime_service.owned_prefix_target(self, appid, live_prefixes)
@@ -2774,9 +2538,6 @@ class GameListModel(QAbstractTableModel):
     def _fetch_game(self, appid: str, api_key: str, default: str, enrich: bool) -> None:
         return artwork_service.fetch_game(self, appid, api_key, default, enrich)
 
-    def _fetch_one(self, appid: str, api_key: str, provider: str, target: str) -> None:
-        return artwork_service.fetch_one(self, appid, api_key, provider, target)
-
     def _refresh_protondb(self, appid: str, target: str) -> None:
         return status_service.refresh_protondb(self, appid, target)
 
@@ -2891,12 +2652,6 @@ class GameListModel(QAbstractTableModel):
 
     def _metadata_batch_worker(self, ids: list[str], source: str, generation: int) -> None:
         metadata_service.metadata_batch_worker(self, ids, source, generation)
-
-    def _fetch_steam_art(self, target: str, api_key: str, provider: str) -> None:
-        return artwork_service.fetch_steam_art(self, target, api_key, provider)
-
-    def _fetch_local(self, appid: str, names: Iterable[str], api_key: str, provider: str) -> None:
-        return artwork_service.fetch_local(self, appid, names, api_key, provider)
 
     @Slot(result=list)
     def itchCandidates(self) -> list[dict[str, object]]:

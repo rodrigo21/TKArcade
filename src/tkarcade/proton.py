@@ -11,8 +11,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import cast
 
-from . import runtimes, xdg
+from . import runtimes
 from . import steam as steammod
+from . import winetricks as wtmod
 
 
 def compat_tool_name(appid: str) -> str | None:
@@ -203,11 +204,6 @@ def prepare_fresh_prefix(appid: str, prefix: str = "") -> tuple[bool, list[str]]
         return False, [f"could not delete prefix {compat}: {e}"]
 
 
-def winetricks_state_path(appid: str) -> Path:
-    """Where run_winetricks records the verbs it already installed."""
-    return xdg.app_state_dir() / "winetricks" / f"{xdg.safe_stem(appid)}.json"
-
-
 def clear_winetricks_state(appid: str) -> None:
     """Forget the recorded verbs, so the next launch installs them again.
 
@@ -215,7 +211,7 @@ def clear_winetricks_state(appid: str) -> None:
     record would skip protontricks and leave the new prefix bare.
     """
     try:
-        winetricks_state_path(appid).unlink(missing_ok=True)
+        wtmod.state_path(appid).unlink(missing_ok=True)
     except OSError:
         pass
 
@@ -237,7 +233,7 @@ def run_winetricks(appid: str, verbs: list[str]) -> list[str]:
     if not exe:
         return ["winetricks skipped: protontricks not found in PATH"]
 
-    state = winetricks_state_path(appid)
+    state = wtmod.state_path(appid)
     try:
         recorded = json.loads(state.read_text(encoding="utf-8")).get("verbs")
         if recorded == sorted(verbs):

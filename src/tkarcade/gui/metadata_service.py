@@ -430,13 +430,13 @@ def apply_metadata_batch(host: GameListModel, rows: Iterable[object] | None) -> 
                 if provider == "vndb" and not entry.get("searched")
                 else ""
             )
-            # The preview already fetched and cached this payload; read
-            # it instead of hitting the provider on the GUI thread.
+            # The preview already fetched and cached this payload; read it
+            # instead of hitting the provider on the GUI thread. A missing
+            # cache entry counts as skipped, never as a fresh download.
             data, _fresh = metamod.cached(provider, appid, target, release)
             if data is None:
-                data = metamod.download(provider, appid, target, release=release)
-
-            # Fresh read at write time: the load above predates the network.
+                skipped += 1
+                continue
             apply = functools.partial(
                 _apply_batch_row, data=data, entry=entry, provider=provider, target=target
             )

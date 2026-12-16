@@ -419,6 +419,20 @@ def test_settings_load_warning(qgui_app, xdg_env):
     assert "invalid TOML" in GameListModel().loadGame("local-doom")["load_warning"]
 
 
+def test_invalid_defaults_and_global_profile_show_a_warning(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    defaults = C.xdg.defaults_file()
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    defaults.write_text("[general]\nbroken = [\n", encoding="utf-8")
+    assert "Could Not Be Read" in str(model.loadDefaults()["load_warning"])
+    profile = C.global_profile_file("Broken")
+    profile.parent.mkdir(parents=True, exist_ok=True)
+    profile.write_text("[general]\nbroken = [\n", encoding="utf-8")
+    assert "Could Not Be Read" in str(model.loadProfileEditor("Broken")["load_warning"])
+
+
 def test_settings_tool_availability(qgui_app, xdg_env, monkeypatch):
     import shutil
 

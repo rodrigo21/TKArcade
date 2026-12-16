@@ -40,6 +40,30 @@ def test_parse_missing_file(tmp_path):
     assert H.summarize([]) == {}
 
 
+def test_append_line_and_clear_all_use_the_shared_log(tmp_path):
+    log = tmp_path / "launcher.log"
+    H.append_line(log, "2026-09-25T10:00:00 appid=1 exit=0 cmd=/bin/true\n")
+    assert len(H.parse_log(log)) == 1
+    H.clear_all(log)
+    assert log.read_text(encoding="utf-8") == ""
+    assert H.parse_log(log) == []
+    assert (tmp_path / "launcher.log.lock").exists()
+
+
+def test_log_cap_keeps_newest_lines_and_parse_cache_invalidates(tmp_path, monkeypatch):
+    monkeypatch.setattr(H, "MAX_LOG_BYTES", 200)
+    log = tmp_path / "launcher.log"
+    line = "2026-09-25T10:00:00 appid={} exit=0 dur=1 cmd=/bin/true\n"
+    for index in range(5):
+        H.append_line(log, line.format(index))
+    text = log.read_text(encoding="utf-8")
+    assert log.stat().st_size <= H.MAX_LOG_BYTES
+    assert "appid=4" in text and "appid=0" not in text
+    assert H.parse_log(log)[-1].appid == "4"
+    H.append_line(log, line.format(9))
+    assert H.parse_log(log)[-1].appid == "9"
+
+
 def test_summarize_last_is_max_not_file_order(tmp_path):
     log = tmp_path / "launcher.log"
     log.write_text(

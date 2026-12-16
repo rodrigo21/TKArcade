@@ -131,17 +131,74 @@ def library_import_report(
     return ("\n".join(lines) or "Nothing Selected."), list(result.created)
 
 
-def import_tarball(host: GameListModel, path: str) -> str:
-    """Import an export tarball; returns the status message ('' skips)."""
+def _export_message(path: str, include_artwork: bool, appids: list[str] | None) -> str:
+    try:
+        saved = cfgmod.export_configs(path, include_artwork=bool(include_artwork), appids=appids)
+    except (OSError, ValueError) as e:
+        return f"Export Failed: {e}"
+    return f"Exported to {saved}"
+
+
+def start_export(
+    host: GameListModel,
+    path: str,
+    include_artwork: bool,
+    appids: Iterable[str] | None = None,
+) -> str:
+    """Start an export worker; returns an immediate validation message or ''."""
     path = (path or "").strip()
     if not path:
         return ""
+    selected = None if appids is None else [str(appid) for appid in appids]
+    if selected is not None and not selected:
+        return "Choose at Least One Game."
+    threading.Thread(
+        target=export_worker,
+        args=(host, path, bool(include_artwork), selected),
+        daemon=True,
+    ).start()
+    return ""
+
+
+def export_worker(
+    host: GameListModel, path: str, include_artwork: bool, appids: list[str] | None
+) -> None:
+    host.exportFinished.emit(_export_message(path, include_artwork, appids))
+
+
+def _import_message(path: str) -> str:
     try:
         imported = cfgmod.import_configs(path)
     except (OSError, ValueError) as e:
         return f"Import Failed: {e}"
-    host.refresh()
     return f"Imported {len(imported)} Game(s)"
+
+
+def import_tarball(host: GameListModel, path: str) -> str:
+    """Import an export tarball synchronously (tests/script callers)."""
+    path = (path or "").strip()
+    if not path:
+        return ""
+    message = _import_message(path)
+    if message.startswith("Imported"):
+        host.refresh()
+    return message
+
+
+def start_import(host: GameListModel, path: str) -> str:
+    """Start an import worker; returns the immediate result or ''."""
+    path = (path or "").strip()
+    if not path:
+        return ""
+    threading.Thread(target=import_worker, args=(host, path), daemon=True).start()
+    return ""
+
+
+def import_worker(host: GameListModel, path: str) -> None:
+    message = _import_message(path)
+    if message.startswith("Imported"):
+        host.backgroundDone.emit()
+    host.importFinished.emit(message)
 
 
 def stl_candidates(host: GameListModel) -> list[list[str]]:

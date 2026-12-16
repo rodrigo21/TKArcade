@@ -1651,3 +1651,25 @@ def test_art_gallery_offers_the_picked_release_cover(monkeypatch, xdg_env):
         "https://cdn/c.png",
         "https://cdn/r.png",
     ]
+
+
+def test_art_gallery_vndb_reads_the_steam_config_release(monkeypatch, xdg_env):
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-570"
+    cfg.metadata.vndb_id = "v2002"
+    cfg.metadata.vndb_release = "r1234"
+    C.save(cfg)
+    seen = {}
+
+    def fake_options(vn_id, timeout=15, safe=False, release=""):
+        seen["release"] = release
+        return {
+            "cover": [{"url": "https://cdn/c.png", "thumb": "https://cdn/c.png", "auto": True}]
+        }, ""
+
+    monkeypatch.setattr(art.vndbmod, "art_options", fake_options)
+    result = art.art_gallery("570", "vndb")
+    assert result["provider"] == "vndb"
+    assert seen["release"] == "r1234"

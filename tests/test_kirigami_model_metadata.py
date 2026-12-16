@@ -499,12 +499,11 @@ def test_apply_metadata_batch_fills_and_stores_the_identity(qgui_app, xdg_env, m
     model = M.GameListModel()
     monkeypatch.setattr(
         metamod,
-        "download",
-        lambda provider, appid, target="", release="": {
-            "description": "Store",
-            "developer": "Dev",
-            "tags": ["Action"],
-        },
+        "cached",
+        lambda provider, appid, target="", release="": (
+            {"description": "Store", "developer": "Dev", "tags": ["Action"]},
+            True,
+        ),
     )
     entry = {"id": "local-doom", "provider": "vndb", "target": "v2002", "searched": True}
     assert model.applyMetadataBatch([entry]) == "Filled 1 Game(s); 0 Skipped, 0 Failed."
@@ -662,9 +661,10 @@ def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, 
     calls = []
     monkeypatch.setattr(
         metamod,
-        "download",
+        "cached",
         lambda provider, appid, target="", release="": (
-            calls.append(release) or {"description": "Syn"}
+            calls.append(release) or {"description": "Syn"},
+            True,
         ),
     )
     message = M.GameListModel().applyMetadataBatch(
@@ -672,6 +672,23 @@ def test_apply_metadata_batch_passes_the_stored_vndb_release(qgui_app, xdg_env, 
     )
     assert calls == ["r1234"]
     assert "Filled 1" in message
+
+
+def test_apply_metadata_batch_never_downloads_when_cache_is_missing(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui import model as M
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-vn"
+    cfg.metadata.vndb_id = "v2002"
+    C.save(cfg)
+    calls = []
+    monkeypatch.setattr(metamod, "cached", lambda *args, **kwargs: (None, False))
+    monkeypatch.setattr(metamod, "download", lambda *args, **kwargs: calls.append(args))
+    message = M.GameListModel().applyMetadataBatch(
+        [{"id": "local-vn", "provider": "vndb", "target": "v2002", "searched": False}]
+    )
+    assert message == "Nothing to Fill."
+    assert calls == []
 
 
 def test_apply_metadata_batch_uses_the_preview_cache(qgui_app, xdg_env, monkeypatch):

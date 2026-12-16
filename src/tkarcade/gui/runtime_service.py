@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from .. import presets as presetsmod
     from .model import GameListModel
 
+import functools
 import io
 import logging
 import os
@@ -189,19 +190,22 @@ def rename_wine_version(host: GameListModel, name: str, new_name: str) -> str:
     return ""
 
 
+def _rename_wine_tool(cfg: cfgmod.GameConfig, old: str, new: str) -> bool:
+    if cfg.runtime.type != "wine":
+        return False
+    if cfg.runtime.tool.strip().casefold() != old.casefold():
+        return False
+    cfg.runtime.tool = new
+    return True
+
+
 def rename_wine_in_games(old: str, new: str) -> None:
     """Keep [runtime] tool pointing at the entry after a rename."""
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-        except Exception:
-            continue
-        if cfg.runtime.type != "wine":
-            continue
-        if cfg.runtime.tool.strip().casefold() != old.casefold():
-            continue
-        cfg.runtime.tool = new
-        cfgmod.save(cfg)
+            cfgmod.update(appid, functools.partial(_rename_wine_tool, old=old, new=new))
+        except Exception as e:
+            log.warning("renameWineInGames(%s) failed: %s", appid, e)
 
 
 def set_wine_default(host: GameListModel, name: str) -> str:

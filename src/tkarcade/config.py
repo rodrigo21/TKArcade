@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import datetime
+import functools
 import hashlib
 import json
 import logging
@@ -1341,8 +1342,23 @@ def save_global_profile(name: str, cfg: GameConfig) -> Path:
     path = global_profile_file(name)
     if path.is_dir():
         raise ValueError(f"profile path is a directory: {path}")
+    _keep_unparseable(path)
     write_atomic(path, _render_toml(_profile_only(to_toml_dict(cfg))))
     return path
+
+
+def _clear_profile_marker(cfg: GameConfig, name: str) -> bool:
+    if cfg.general.profile != name:
+        return False
+    cfg.general.profile = ""
+    return True
+
+
+def _rename_profile_marker(cfg: GameConfig, old: str, new: str) -> bool:
+    if cfg.general.profile != old:
+        return False
+    cfg.general.profile = new
+    return True
 
 
 def delete_global_profile(name: str) -> None:
@@ -1351,14 +1367,7 @@ def delete_global_profile(name: str) -> None:
     global_profile_file(name).unlink(missing_ok=True)
     for appid in list_appids():
         try:
-            live = load(appid)
-        except Exception:
-            continue
-        if live.general.profile != name:
-            continue
-        live.general.profile = ""
-        try:
-            save(live)
+            update(appid, functools.partial(_clear_profile_marker, name=name))
         except Exception as e:
             log.warning("profile delete marker(%s) failed: %s", appid, e)
 
@@ -1385,14 +1394,7 @@ def rename_global_profile(old: str, new: str) -> str:
         return str(e)
     for appid in list_appids():
         try:
-            live = load(appid)
-        except Exception:
-            continue
-        if live.general.profile != old:
-            continue
-        live.general.profile = new
-        try:
-            save(live)
+            update(appid, functools.partial(_rename_profile_marker, old=old, new=new))
         except Exception as e:
             log.warning("profile rename marker(%s) failed: %s", appid, e)
     return ""
@@ -1552,6 +1554,10 @@ def _keep_unparseable(path: Path) -> None:
     backup = path.with_name(path.name + ".bak")
     try:
         shutil.copyfile(path, backup)
+        try:
+            os.chmod(backup, path.stat().st_mode & 0o777)
+        except OSError:
+            pass
     except OSError as e:
         raise OSError(f"refusing to overwrite unparseable {path}: {e}") from e
     log.warning("kept unparseable %s as %s", path, backup.name)
@@ -1662,6 +1668,7 @@ def load_defaults() -> GameConfig:
 def save_defaults(cfg: GameConfig) -> Path:
     """Save the global defaults file: launch behaviour, no per-game fields."""
     path = xdg.defaults_file()
+    _keep_unparseable(path)
     write_atomic(path, _render_toml(_template_only(to_toml_dict(cfg))))
     return path
 
@@ -1727,11 +1734,14 @@ def _exact_prefix_paths() -> set[str]:
     return paths
 
 
-def _managed_prefix_container(appid: str, cfg: GameConfig, prefs: Preferences) -> tuple[Path, bool]:
+def _managed_prefix_container(
+    appid: str, cfg: GameConfig, prefs: Preferences, migrate: bool = True
+) -> tuple[Path, bool]:
     """Resolved container and whether TKArcade may delete it.
 
     Migrates the old ``<base>/<stem>`` layout on first resolution when it
     is safe: no game is running and no exact prefix owns the directory.
+    With ``migrate=False`` the target is only computed (preview/dry-run).
     A failed move keeps the old path in use; nothing is deleted.
     """
     new = prefix_dir(
@@ -1759,6 +1769,8 @@ def _managed_prefix_container(appid: str, cfg: GameConfig, prefs: Preferences) -
         return old, True
     if os.fspath(old) in _exact_prefix_paths():
         return old, False
+    if not migrate:
+        return new, True
     try:
         new.parent.mkdir(parents=True, exist_ok=True)
         old.rename(new)
@@ -1780,7 +1792,11 @@ class PrefixTarget:
 
 
 def prefix_target(
-    appid: str, cfg: GameConfig | None = None, prefs: Preferences | None = None
+    appid: str,
+    cfg: GameConfig | None = None,
+    prefs: Preferences | None = None,
+    *,
+    migrate: bool = True,
 ) -> PrefixTarget | None:
     """Resolve a game's prefix paths (None: Steam's compatdata not created yet).
 
@@ -1789,7 +1805,8 @@ def prefix_target(
     a config already removed by the cleanup scan still needs its path.
     A local or itch game with ``prefix_exact`` uses its stored path
     verbatim and the target is unmanaged, because another launcher owns
-    it. A managed prefix migrates from the old root layout on first use.
+    it. A managed prefix migrates from the old root layout on first use;
+    migrate=False only computes the target (preview/dry-run).
     """
     from . import steam as steammod
 
@@ -1813,7 +1830,7 @@ def prefix_target(
         # cleanup/migration leave it alone.
         container = Path(cfg.runtime.prefix.strip()).expanduser()
         return PrefixTarget(container, container, False)
-    container, managed = _managed_prefix_container(appid, cfg, prefs)
+    container, managed = _managed_prefix_container(appid, cfg, prefs, migrate=migrate)
     return PrefixTarget(container, container, managed)
 
 
@@ -2068,6 +2085,7 @@ def save_categories(entries: list[Category]) -> Path:
         seen.add(key)
         table[name] = str(entry.icon or "").strip() or "folder"
     path = categories_file()
+    _keep_unparseable(path)
     write_atomic(path, _render_toml({"categories": table}))
     return path
 
@@ -2130,6 +2148,7 @@ def save_tags(names: list[str], colors: dict[str, str] | None = None) -> Path:
     if palette:
         table["colors"] = palette
     path = tags_file()
+    _keep_unparseable(path)
     write_atomic(path, _render_toml({"tags": table}))
     return path
 
@@ -3102,7 +3121,9 @@ def export_configs(
     dest = Path(dest)
     if dest.suffixes[-2:] != [".tar", ".gz"]:
         dest = dest.with_suffix(".tar.gz") if dest.suffix != ".gz" else dest
-    with tarfile.open(dest, "w:gz") as tar:
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
         _add_configs(tar, selected)
         if include_artwork:
             _add_artwork(tar, selected)
@@ -3181,7 +3202,12 @@ def _keep_global_stores(members: Iterable[tarfile.TarInfo], base: Path) -> None:
             continue
         target = base / member.name
         if target.exists():
-            shutil.copyfile(target, target.with_name(target.name + ".bak"))
+            backup = target.with_name(target.name + ".bak")
+            shutil.copyfile(target, backup)
+            try:
+                os.chmod(backup, target.stat().st_mode & 0o777)
+            except OSError:
+                pass
 
 
 def _require_import_backup() -> None:

@@ -126,6 +126,16 @@ Window {
         open()
     }
 
+    Connections {
+        target: gameModel
+        function onImportFinished(message) {
+            if (message !== "") {
+                importDialog.notify(message)
+                importDialog.close()
+            }
+        }
+    }
+
     function notify(text) {
         if (page !== null) {
             page.notify(text)
@@ -262,7 +272,7 @@ Window {
                     objectName: "importTarballConfirm"
                     text: qsTr("Import")
                     onClicked: {
-                        var msg = gameModel.importTarball(importDialog.tarballPath)
+                        var msg = gameModel.startImportTarball(importDialog.tarballPath)
                         if (msg !== "") {
                             importDialog.notify(msg)
                             importDialog.close()

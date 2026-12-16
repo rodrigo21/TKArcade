@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 from . import config as cfgmod
 from . import graphics as graphicsmod
+from . import history as histmod
 from . import proton as protonmod
 from . import running as runmod
 from . import runtimes, xdg
@@ -181,8 +182,7 @@ def write_global_log(
         if duration is not None:
             line += f" dur={max(0, int(duration))}"
         line += f" cmd={shown}\n"
-        with path.open("a", encoding="utf-8") as f:
-            f.write(line)
+        histmod.append_line(path, line)
     except Exception as e:
         log.error("cannot write global log: %s", e)
 
@@ -292,13 +292,16 @@ class _RuntimePaths(TypedDict):
     prefs: cfgmod.Preferences
 
 
-def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> _RuntimePaths:
+def _runtime_paths(
+    cfg: cfgmod.GameConfig, environment: str = "", prepare: bool = True
+) -> _RuntimePaths:
     """Resolved Wine/UMU paths: prefix, wine binary, Proton install, prefs.
 
     ``runtime.tool`` is one key whose meaning depends on the environment:
     the Wine executable for ``wine``, the umu ``PROTONPATH`` for ``umu``
     (both fall back to the preferences) and a Steam compat tool name for
-    ``proton`` (read by Steam, not here).
+    ``proton`` (read by Steam, not here). ``prepare=False`` keeps the
+    lookup read-only (no prefix migration).
     """
     prefs = cfgmod.load_preferences()
     appid = cfg.general.appid.strip()
@@ -309,7 +312,7 @@ def _runtime_paths(cfg: cfgmod.GameConfig, environment: str = "") -> _RuntimePat
         wine = runtimes.wine_binary(tool or prefs.wine_default, prefs.wine_versions)
     elif environment == "umu":
         proton = runtimes.find_proton(tool)
-    target = cfgmod.prefix_target(appid, cfg, prefs)
+    target = cfgmod.prefix_target(appid, cfg, prefs, migrate=prepare)
     return {
         "prefix": target.container if target is not None else None,
         "wine": wine,
@@ -514,7 +517,11 @@ def _steam_runtime_env(env: dict[str, str], cfg: cfgmod.GameConfig, steam_runtim
 
 
 def _local_runtime_env(
-    env: dict[str, str], cfg: cfgmod.GameConfig, environment: str, runtime: _RuntimePaths
+    env: dict[str, str],
+    cfg: cfgmod.GameConfig,
+    environment: str,
+    runtime: _RuntimePaths,
+    prepare: bool = True,
 ) -> list[str]:
     """WINEPREFIX, PROTONPATH and graphics-layer env for a Wine/umu run."""
     warnings: list[str] = []
@@ -536,6 +543,7 @@ def _local_runtime_env(
             runtime.get("prefs"),
             cfg.graphics.dxvk_version if environment == "wine" else "",
             cfg.graphics.vkd3d_version if environment == "wine" else "",
+            prepare=prepare,
         )
         warnings += w
         for key, value in layer_env.items():
@@ -553,6 +561,7 @@ def _build_env(
     environment: str,
     runtime: _RuntimePaths | None = None,
     steam_runtime: str = "",
+    prepare: bool = True,
 ) -> tuple[dict[str, str], list[str]]:
     """Environment for the game: config vars, wrapper bits, debug toggles."""
     warnings: list[str] = []
@@ -571,7 +580,7 @@ def _build_env(
         if target is not None and "STEAM_COMPAT_DATA_PATH" not in env:
             env["STEAM_COMPAT_DATA_PATH"] = str(target.container)
     elif environment in ("wine", "umu") and runtime:
-        warnings += _local_runtime_env(env, cfg, environment, runtime)
+        warnings += _local_runtime_env(env, cfg, environment, runtime, prepare=prepare)
     fps = max(0, int(cfg.mangohud.fps_limit or 0))
     if cfg.mangohud.enable and fps > 0:
         prior = env.get("MANGOHUD_CONFIG", "").strip()
@@ -584,16 +593,23 @@ def build_final_command(
     game_cmd: list[str],
     wrap_rc_file: str = "",
     runtime_type: str = "",
+    prepare: bool = True,
 ) -> tuple[list[str], dict[str, str], list[str]]:
     """Assemble the launch argv and extra environment for one game.
 
     `runtime_type` overrides the config type (the launcher passes the
     inferred Steam runtime); raises RuntimeNotSetError when both are empty.
+    With `prepare=False` the result is read-only: no prefix migration and
+    no graphics layer files are installed (Preview Launch / --dry-run).
     """
     environment = runtime_type or cfgmod.normalize_runtime(cfg.runtime.type)
     if not environment:
         raise RuntimeNotSetError("runtime not set")
-    runtime = _runtime_paths(cfg, environment) if environment in ("wine", "umu") else None
+    runtime = (
+        _runtime_paths(cfg, environment, prepare=prepare)
+        if environment in ("wine", "umu")
+        else None
+    )
     steam_runtime = _steam_runtime_for(cfg, environment)
     cmd, warnings = _game_argv(cfg, game_cmd, environment, runtime, steam_runtime)
     cmd = _apply_custom_prefix(cmd, cfg.general.custom_prefix.strip())
@@ -601,7 +617,7 @@ def build_final_command(
     warnings += w
     cmd, w = _apply_wrappers(cmd, cfg, wrap_rc_file)
     warnings += w
-    env, w = _build_env(cfg, environment, runtime, steam_runtime)
+    env, w = _build_env(cfg, environment, runtime, steam_runtime, prepare=prepare)
     warnings += w
     return cmd, env, warnings
 
@@ -1173,6 +1189,18 @@ def run_editor_menu(
     return parsed
 
 
+def app_command(*args: str) -> list[str]:
+    """Command that starts this install; use $APPIMAGE when running one.
+
+    Inside an AppImage ``sys.executable`` lives under the temporary mount,
+    so a persistent shortcut or restart must point at the AppImage file.
+    """
+    image = os.environ.get("APPIMAGE", "").strip()
+    if image:
+        return [image, *args]
+    return [sys.executable, "-m", "tkarcade", *args]
+
+
 def launch_local_detached(appid: str) -> None:
     """Spawn `tkarcade --game-id ...` detached for a local game.
 
@@ -1224,6 +1252,10 @@ def _cmd_export(dest: str) -> int:
         print(f"tkarcade: export failed: {e}", file=sys.stderr)
         return 16
     print(f"Exported to {path}")
+    print(
+        "tkarcade: warning: export includes preferences API keys; archive saved with mode 0600",
+        file=sys.stderr,
+    )
     return 0
 
 
@@ -1438,12 +1470,17 @@ def _disarm_fresh_prefix(appid: str, prefix: str) -> None:
     # or run_winetricks would skip them on this very launch.
     protonmod.clear_winetricks_state(appid)
     try:
-        live = cfgmod.load(appid)
-        live.runtime.fresh_prefix = False
-        cfgmod.save(live)
+        cfgmod.update(appid, _disarm_fresh_prefix_cfg)
         log.info("fresh_prefix disarmed after wipe")
     except Exception as e:
         log.warning("could not disarm fresh_prefix: %s", e)
+
+
+def _disarm_fresh_prefix_cfg(cfg: cfgmod.GameConfig) -> bool:
+    if not cfg.runtime.fresh_prefix:
+        return False
+    cfg.runtime.fresh_prefix = False
+    return True
 
 
 def _winetricks_step(
@@ -1519,12 +1556,13 @@ def _final_command(
     game_cmd: list[str],
     rc_file: str,
     quiet: bool = False,
+    prepare: bool = True,
 ) -> tuple[int, list[str], dict[str, str], list[str]]:
     """Build the launch argv/env. A non-zero code means "return it as-is".
 
     ``quiet`` skips the logs, notifications and global log entry: the
     GUI Launch Preview reports the failure in its dialog, not as a failed
-    launch.
+    launch. ``prepare=False`` keeps the build read-only for preview/dry-run.
     """
     runtime = effective_runtime(appid, cfg, game_cmd)
     if runtime and not cfgmod.normalize_runtime(cfg.runtime.type):
@@ -1534,7 +1572,11 @@ def _final_command(
         return _launch_problem(appid, 18, problem, game_cmd, rc_file, quiet)
     try:
         final_cmd, extra_env, warnings = build_final_command(
-            cfg, game_cmd, wrap_rc_file=rc_file, runtime_type=runtime
+            cfg,
+            game_cmd,
+            wrap_rc_file=rc_file,
+            runtime_type=runtime,
+            prepare=prepare,
         )
     except (PrefixNotFoundError, RuntimeNotFoundError) as e:
         return _launch_problem(appid, 14, str(e), game_cmd, rc_file, quiet)
@@ -1568,7 +1610,7 @@ def preview_launch(appid: str, game_cmd: list[str] | None = None) -> dict[str, o
     rc_file = _new_wrap_rc_file(resolved) if wrap_active else ""
     try:
         code, final_cmd, extra_env, warnings = _final_command(
-            resolved, cfg, cmd, rc_file, quiet=True
+            resolved, cfg, cmd, rc_file, quiet=True, prepare=False
         )
     except Exception as e:
         code, final_cmd, extra_env, warnings = 1, [], {}, [f"preview failed: {e}"]
@@ -1820,7 +1862,9 @@ def _launch_pipeline(
     # (which returns 0 even when the game crashes). Empty = wrap off.
     wrap_active = bool(cfg.ludusavi.enable and (cfg.ludusavi.restore or cfg.ludusavi.backup))
     rc_file = _new_wrap_rc_file(appid) if wrap_active else ""
-    rc, final_cmd, extra_env, warnings = _final_command(appid, cfg, game_cmd, rc_file)
+    rc, final_cmd, extra_env, warnings = _final_command(
+        appid, cfg, game_cmd, rc_file, prepare=not args.dry_run
+    )
     if rc:
         return rc
     for w in warnings:

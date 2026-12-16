@@ -146,6 +146,16 @@ def test_resolve_prefers_the_draft_then_the_config(xdg_env):
     assert vndb.resolve("local-none") == ""
 
 
+def test_resolve_and_release_read_a_steam_config_by_canonical_id(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-570"
+    cfg.metadata.vndb_id = "v2003"
+    cfg.metadata.vndb_release = "r9"
+    C.save(cfg)
+    assert vndb.resolve("570") == "v2003"
+    assert vndb.resolve_release("570") == "r9"
+
+
 def test_network_failure_is_none_and_no_candidates(monkeypatch, xdg_env):
     _stub(monkeypatch, error=urllib.error.URLError("down"))
     assert vndb.search("Steins;Gate") == []

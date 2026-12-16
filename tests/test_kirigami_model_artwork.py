@@ -40,6 +40,21 @@ def test_store_artwork_keeps_other_cleared_kinds(qgui_app, xdg_env, tmp_path):
     assert artwork.is_kind_cleared("local-doom", "banner") is True
 
 
+def test_store_artwork_rejects_too_large_file_before_reading(qgui_app, xdg_env, tmp_path):
+    from tkarcade import artwork
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    C.save(cfg)
+    src = tmp_path / "huge.png"
+    with src.open("wb") as handle:
+        handle.truncate(artwork.URL_IMAGE_LIMIT + 1)
+    model = _model(qgui_app)
+    seen = _artwork_events(model)
+    assert model.storeArtwork("local-doom", "cover", str(src)) == ""
+    assert _wait_events(qgui_app, seen) == [("local-doom", "cover", "too-large")]
+
+
 def test_save_prefs_keeps_igdb_as_the_artwork_source(qgui_app, xdg_env):
     """IGDB is a first-class source; a partial Save must not reset it."""
     prefs = C.load_preferences()
@@ -737,6 +752,58 @@ def test_row_cover_uses_the_artwork_source_appid(qgui_app, xdg_env):
     assert model.rowData(row)["gameCover"] == str(shared)
 
 
+def test_fetch_artwork_scans_the_local_folder_in_the_worker(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.gui import artwork_service as arts
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    cfg.general.custom_executable = "/bin/true"
+    C.save(cfg)
+    model = _model(qgui_app)
+    started = []
+    scanned = []
+
+    class DeferredThread:
+        def __init__(self, target=None, args=(), **kwargs):
+            self.target = target
+            self.args = args
+
+        def start(self):
+            started.append(self)
+
+    monkeypatch.setattr(arts.threading, "Thread", DeferredThread)
+    monkeypatch.setattr(arts, "local_folder_candidates", lambda appid: scanned.append(appid) or {})
+    monkeypatch.setattr(
+        arts.artmod,
+        "art_gallery",
+        lambda *args, **kwargs: {
+            "provider": "steam",
+            "groups": {
+                "cover": [
+                    {
+                        "url": "https://cdn/c.png",
+                        "thumb": "https://cdn/c.png",
+                        "auto": True,
+                        "label": "",
+                        "note": "",
+                    }
+                ]
+            },
+            "igdb_id": "",
+            "vndb_id": "",
+            "game_id": "",
+            "candidates": [],
+            "error": "",
+        },
+    )
+    assert model.fetchArtwork("local-doom", "steam") == ""
+    assert scanned == []
+    assert started
+    started[-1].target(*started[-1].args)
+    assert scanned == ["local-doom"]
+
+
 def test_fetch_artwork_gallery_uses_the_typed_source_appid(qgui_app, xdg_env, monkeypatch):
     """A typed Artwork Source AppID is the gallery target, even before Save."""
     from tkarcade import artwork
@@ -1063,13 +1130,16 @@ def test_fetch_artwork_gallery_uses_the_picked_game_id(qgui_app, xdg_env, monkey
     local.general.custom_executable = "/bin/true"
     C.save(local)
     model = _model(qgui_app)
+    finished = []
+    model.artworkFetched.connect(lambda *args: finished.append(args))
     assert model.fetchArtwork("local-doom", "sgdb", "", "", "", "7") == ""
     for _ in range(50):
-        if calls:
+        if calls and finished:
             break
         qgui_app.processEvents()
         time.sleep(0.05)
     assert calls == ["7"], calls
+    assert finished and finished[0][1] == "no-art"
 
 
 def test_download_artwork_choices_stores_the_resolved_igdb_id(qgui_app, xdg_env, monkeypatch):

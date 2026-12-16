@@ -15,11 +15,79 @@ if TYPE_CHECKING:
 
     from .model import GameListModel
 
+import functools
 import logging
 
 from .. import config as cfgmod
 
 log = logging.getLogger("tkarcade.kirigami")
+
+
+def _replace_tag(cfg: cfgmod.GameConfig, key: str, target: str) -> bool:
+    tags = list(cfg.metadata.tags)
+    if not any(str(tag).strip().lower() == key for tag in tags):
+        return False
+    cfg.metadata.tags = cfgmod.normalize_tags(
+        [target if str(tag).strip().lower() == key else tag for tag in tags]
+    )
+    return True
+
+
+def _drop_tag(cfg: cfgmod.GameConfig, key: str) -> bool:
+    tags = list(cfg.metadata.tags)
+    kept = [tag for tag in tags if str(tag).strip().lower() != key]
+    if len(kept) == len(tags):
+        return False
+    cfg.metadata.tags = cfgmod.normalize_tags(kept)
+    return True
+
+
+def _assign_categories(cfg: cfgmod.GameConfig, add: dict[str, str], drop: set[str]) -> bool:
+    current, wanted = _assign_onto(cfg.general.categories, add, drop, cfgmod.normalize_categories)
+    if wanted == current:
+        return False
+    cfg.general.categories = wanted
+    return True
+
+
+def _assign_tags(cfg: cfgmod.GameConfig, add: dict[str, str], drop: set[str]) -> bool:
+    current, wanted = _assign_onto(cfg.metadata.tags, add, drop, cfgmod.normalize_tags)
+    if wanted == current:
+        return False
+    cfg.metadata.tags = wanted
+    return True
+
+
+def _set_category_member(cfg: cfgmod.GameConfig, key: str, label: str, wanted: bool) -> bool:
+    cats = list(cfg.general.categories)
+    has = key in [str(cat).strip().lower() for cat in cats]
+    if wanted == has:
+        return False
+    if wanted:
+        cats.append(label)
+    else:
+        cats = [cat for cat in cats if str(cat).strip().lower() != key]
+    cfg.general.categories = cfgmod.normalize_categories(cats)
+    return True
+
+
+def _replace_category(cfg: cfgmod.GameConfig, key: str, target: str) -> bool:
+    cats = list(cfg.general.categories)
+    if not any(str(cat).strip().lower() == key for cat in cats):
+        return False
+    cfg.general.categories = cfgmod.normalize_categories(
+        [target if str(cat).strip().lower() == key else cat for cat in cats]
+    )
+    return True
+
+
+def _drop_category(cfg: cfgmod.GameConfig, key: str) -> bool:
+    cats = list(cfg.general.categories)
+    kept = [cat for cat in cats if str(cat).strip().lower() != key]
+    if len(kept) == len(cats):
+        return False
+    cfg.general.categories = cfgmod.normalize_categories(kept)
+    return True
 
 
 def has_tags(host: GameListModel) -> bool:
@@ -79,16 +147,11 @@ def rewrite_tag(host: GameListModel, old: str, target: str) -> int:
     """Replace one tag in every game carrying it; answer the count."""
     key = old.lower()
     changed = 0
+    mutate = functools.partial(_replace_tag, key=key, target=target)
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-            tags = list(cfg.metadata.tags)
-            if not any(str(tag).strip().lower() == key for tag in tags):
-                continue
-            replaced = [target if str(tag).strip().lower() == key else tag for tag in tags]
-            cfg.metadata.tags = cfgmod.normalize_tags(replaced)
-            cfgmod.save(cfg)
-            changed += 1
+            if cfgmod.update(appid, mutate):
+                changed += 1
         except Exception as e:
             log.warning("renameTag(%s) failed: %s", appid, e)
     return changed
@@ -149,21 +212,22 @@ def delete_tag(host: GameListModel, name: str) -> str:
     label = next((tag for tag in store if tag.lower() == key), None)
     if label is None:
         return "Tag Not Found."
-    colors = cfgmod.load_tag_colors()
-    colors.pop(label, None)
-    cfgmod.save_tags([tag for tag in store if tag.lower() != key], colors)
     changed = 0
+    failed = 0
+    mutate = functools.partial(_drop_tag, key=key)
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-            tags = list(cfg.metadata.tags)
-            kept = [tag for tag in tags if str(tag).strip().lower() != key]
-            if len(kept) != len(tags):
-                cfg.metadata.tags = cfgmod.normalize_tags(kept)
-                cfgmod.save(cfg)
+            if cfgmod.update(appid, mutate):
                 changed += 1
         except Exception as e:
             log.warning("deleteTag(%s) failed: %s", appid, e)
+            failed += 1
+    if failed:
+        host.refresh()
+        return f"Removed {label} from {changed} Game(s); {failed} Failed, Tag Kept."
+    colors = cfgmod.load_tag_colors()
+    colors.pop(label, None)
+    cfgmod.save_tags([tag for tag in store if tag.lower() != key], colors)
     host.refresh()
     return f"Deleted {label} ({changed} Game(s))."
 
@@ -267,17 +331,11 @@ def apply_categories(
         return "Select Games First."
     add, drop = _assignment_rows(rows)
     count = 0
+    mutate = functools.partial(_assign_categories, add=add, drop=drop)
     for appid in ids:
         try:
-            cfg = cfgmod.load(appid)
-            current, wanted = _assign_onto(
-                cfg.general.categories, add, drop, cfgmod.normalize_categories
-            )
-            if wanted == current:
-                continue
-            cfg.general.categories = wanted
-            cfgmod.save(cfg)
-            count += 1
+            if cfgmod.update(appid, mutate):
+                count += 1
         except Exception as e:
             log.warning("applyCategories(%s) failed: %s", appid, e)
     register_categories(host, list(add.values()))
@@ -294,15 +352,11 @@ def apply_tags(
         return "Select Games First."
     add, drop = _assignment_rows(rows)
     count = 0
+    mutate = functools.partial(_assign_tags, add=add, drop=drop)
     for appid in ids:
         try:
-            cfg = cfgmod.load(appid)
-            current, wanted = _assign_onto(cfg.metadata.tags, add, drop, cfgmod.normalize_tags)
-            if wanted == current:
-                continue
-            cfg.metadata.tags = wanted
-            cfgmod.save(cfg)
-            count += 1
+            if cfgmod.update(appid, mutate):
+                count += 1
         except Exception as e:
             log.warning("applyTags(%s) failed: %s", appid, e)
     host.refresh()
@@ -391,19 +445,11 @@ def set_category_games(host: GameListModel, name: str, appids: Iterable[str] | N
     changed = 0
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-            cats = list(cfg.general.categories)
-            has = key in [str(cat).strip().lower() for cat in cats]
-            want = appid in checked
-            if want == has:
-                continue
-            if want:
-                cats.append(label)
-            else:
-                cats = [cat for cat in cats if str(cat).strip().lower() != key]
-            cfg.general.categories = cfgmod.normalize_categories(cats)
-            cfgmod.save(cfg)
-            changed += 1
+            mutate = functools.partial(
+                _set_category_member, key=key, label=label, wanted=appid in checked
+            )
+            if cfgmod.update(appid, mutate):
+                changed += 1
         except Exception as e:
             log.warning("setCategoryGames(%s) failed: %s", appid, e)
     register_categories(host, [label])
@@ -433,16 +479,11 @@ def rewrite_category(host: GameListModel, old: str, target: str) -> int:
     """Replace one category in every game carrying it; answer the count."""
     key = old.lower()
     changed = 0
+    mutate = functools.partial(_replace_category, key=key, target=target)
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-            cats = list(cfg.general.categories)
-            if not any(str(cat).strip().lower() == key for cat in cats):
-                continue
-            replaced = [target if str(cat).strip().lower() == key else cat for cat in cats]
-            cfg.general.categories = cfgmod.normalize_categories(replaced)
-            cfgmod.save(cfg)
-            changed += 1
+            if cfgmod.update(appid, mutate):
+                changed += 1
         except Exception as e:
             log.warning("renameCategory(%s) failed: %s", appid, e)
     return changed
@@ -500,19 +541,20 @@ def delete_category(host: GameListModel, name: str) -> str:
     label, key = names[0], names[0].lower()
     entries = cfgmod.load_categories()
     stored = next((cat.name for cat in entries if cat.name.lower() == key), label)
-    cfgmod.save_categories([cat for cat in entries if cat.name.lower() != key])
     changed = 0
+    failed = 0
+    mutate = functools.partial(_drop_category, key=key)
     for appid in cfgmod.list_appids():
         try:
-            cfg = cfgmod.load(appid)
-            cats = list(cfg.general.categories)
-            kept = [cat for cat in cats if str(cat).strip().lower() != key]
-            if len(kept) != len(cats):
-                cfg.general.categories = cfgmod.normalize_categories(kept)
-                cfgmod.save(cfg)
+            if cfgmod.update(appid, mutate):
                 changed += 1
         except Exception as e:
             log.warning("deleteCategory(%s) failed: %s", appid, e)
+            failed += 1
+    if failed:
+        host.refresh()
+        return f"Removed {stored} from {changed} Game(s); {failed} Failed, Category Kept."
+    cfgmod.save_categories([cat for cat in entries if cat.name.lower() != key])
     host.refresh()
     return f"Deleted {stored} ({changed} Game(s))."
 

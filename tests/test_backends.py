@@ -308,6 +308,24 @@ def test_prepost_echo_and_failure():
     assert pp.run_hook("t", "", [], timeout=10) == -1
 
 
+def test_prepost_timeout_kills_the_hook_process_group(tmp_path):
+    import time
+
+    marker = tmp_path / "child.pid"
+    script = f"sleep 30 & echo $! > {marker}; wait"
+    assert pp.run_hook("t", script, [], timeout=1, run_in_shell=True) == -2
+    pid = int(marker.read_text(encoding="utf-8").strip())
+    for _ in range(100):
+        proc_stat = Path(f"/proc/{pid}/stat")
+        if not proc_stat.exists():
+            return
+        state = proc_stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0]
+        if state == "Z":
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"hook child {pid} survived the timeout")
+
+
 def test_prepost_shell_receives_env():
     rc = pp.run_hook(
         "t",

@@ -153,8 +153,17 @@ class Record:
         return self
 
     def clear(self) -> None:
+        path = record_path(self.appid)
+        record = _read_file(path)
+        if record is not None:
+            try:
+                pid = int(cast("int | float | str", record.get("pid")))
+            except (TypeError, ValueError):
+                pid = -1
+            if pid != self.pid:
+                return
         with contextlib.suppress(OSError):
-            record_path(self.appid).unlink()
+            path.unlink()
 
     def __exit__(
         self,

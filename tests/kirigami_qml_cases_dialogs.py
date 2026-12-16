@@ -465,10 +465,9 @@ def test_import_tarball_flow(qgui_app, xdg_env, tmp_path):
     dlg.setProperty("visible", True)
     swin = _modal_window(qgui_app, ("Import Configurations",))
     _click(swin, "importTarballConfirm")
-    qgui_app.processEvents()
-    assert C.game_file("steam-99").is_file()
+    assert _wait_for(lambda: C.game_file("steam-99").is_file())
     page = win.findChild(QObject, "gamesPage")
-    assert page.property("notice").startswith("Imported")
+    assert _wait_for(lambda: str(page.property("notice")).startswith("Imported"))
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -499,7 +498,7 @@ def test_import_enter_imports_the_current_page(qgui_app, xdg_env, tmp_path):
     QTest.keyClick(swin, Qt.Key.Key_Return)
     assert _wait_for(lambda: C.game_file("steam-99").is_file()), "Enter did not import"
     page = win.findChild(QObject, "gamesPage")
-    assert page.property("notice").startswith("Imported")
+    assert _wait_for(lambda: str(page.property("notice")).startswith("Imported"))
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()
@@ -665,7 +664,7 @@ def test_export_pick_cancel_clears_the_purpose(qgui_app, xdg_env):
     model = engine.rootContext().contextProperty("gameModel")
     page = win.findChild(QObject, "gamesPage")
     exported = []
-    model.exportTarball = lambda path, include_artwork=False: (
+    model.startExportTarball = lambda path, include_artwork=False: (
         exported.append(path) or "Exported to " + path
     )
     page.setProperty("browsePurpose", "exportSave")

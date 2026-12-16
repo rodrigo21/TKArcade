@@ -400,7 +400,7 @@ def clear_history(host: GameListModel, appid: str) -> int:
 def clear_all_history(host: GameListModel) -> bool:
     """Truncate the session log (bulk "Clear History..."); True on success."""
     try:
-        xdg.log_file().write_text("", encoding="utf-8")
+        histmod.clear_all(xdg.log_file())
     except OSError as e:
         log.warning("clearAllHistory failed: %s", e)
         return False

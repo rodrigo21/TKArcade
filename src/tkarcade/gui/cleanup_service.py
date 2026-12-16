@@ -25,6 +25,7 @@ from pathlib import Path
 from .. import artwork as artmod
 from .. import config as cfgmod
 from .. import history as histmod
+from .. import launcher as launchermod
 from .. import metadata as metamod
 from .. import steam as steammod
 from .. import xdg
@@ -220,13 +221,11 @@ def shortcut_targets(appid: str, in_menu: bool, on_desktop: bool) -> tuple[list[
 
 
 def shortcut_text(cfg: cfgmod.GameConfig, appid: str) -> str:
-    import sys
-
     name = (cfg.general.name or appid).replace("\n", " ").strip()
     icon = artmod.resolve_icon(appid)
     if icon is None:
         icon = Path(__file__).resolve().parent.parent / "icons" / "tkarcade.svg"
-    exec_line = shlex.join([sys.executable, "-m", "tkarcade", "--game-id", appid])
+    exec_line = shlex.join(launchermod.app_command("--game-id", appid))
     return "\n".join(
         [
             "[Desktop Entry]",

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
     from .model import GameListModel
 
+import functools
 import logging
 import os
 import threading
@@ -49,6 +50,18 @@ def fetch_on_save(host: GameListModel, appid: str, needed: bool) -> None:
     fetch_async(host, [appid], enrich=needed)
 
 
+def _set_manual_path(cfg: cfgmod.GameConfig, kind: str, value: str) -> bool:
+    setattr(cfg.artwork, kind, value)
+    return True
+
+
+def _clear_manual_path(cfg: cfgmod.GameConfig, kind: str) -> bool:
+    if kind not in artmod.MANUAL_KINDS:
+        return False
+    setattr(cfg.artwork, kind, "")
+    return True
+
+
 def store_artwork(host: GameListModel, appid: str, kind: str, src: str) -> str:
     """Store an image file (or the icon of a `.exe`) as a manual slot.
 
@@ -74,6 +87,13 @@ def store_artwork(host: GameListModel, appid: str, kind: str, src: str) -> str:
     return ""
 
 
+def _file_too_large(path: Path) -> bool:
+    try:
+        return path.stat().st_size > artmod.URL_IMAGE_LIMIT
+    except OSError:
+        return False
+
+
 def store_artwork_worker(host: GameListModel, appid: str, kind: str, path: Path) -> None:
     """Read, convert and store one picked artwork file (worker only)."""
     token = ""
@@ -82,6 +102,9 @@ def store_artwork_worker(host: GameListModel, appid: str, kind: str, path: Path)
             data = exeiconmod.icon_bytes(path)
             if data is None:
                 token = "no-icon"
+        elif _file_too_large(path):
+            data = None
+            token = "too-large"
         else:
             data = path.read_bytes()
         if not token and data is not None:
@@ -93,9 +116,10 @@ def store_artwork_worker(host: GameListModel, appid: str, kind: str, path: Path)
                 if dest is None:
                     token = "save"
                 else:
-                    cfg = cfgmod.load(appid)
-                    setattr(cfg.artwork, kind, os.fspath(dest))
-                    cfgmod.save(cfg)
+                    cfgmod.update(
+                        appid,
+                        functools.partial(_set_manual_path, kind=kind, value=os.fspath(dest)),
+                    )
                     artmod.unmark_cleared(appid, (kind,))
     except Exception as e:
         log.warning("storeArtwork(%s) failed: %s", appid, e)
@@ -142,9 +166,10 @@ def store_url_worker(host: GameListModel, appid: str, kind: str, link: str) -> N
                 if dest is None:
                     token = "save"
                 else:
-                    cfg = cfgmod.load(appid)
-                    setattr(cfg.artwork, kind, os.fspath(dest))
-                    cfgmod.save(cfg)
+                    cfgmod.update(
+                        appid,
+                        functools.partial(_set_manual_path, kind=kind, value=os.fspath(dest)),
+                    )
                     artmod.unmark_cleared(appid, (kind,))
     except Exception as e:
         log.warning("storeArtworkUrl(%s) failed: %s", appid, e)
@@ -307,10 +332,7 @@ def clear_artwork(host: GameListModel, appid: str, kind: str) -> bool:
     until Fetch Artwork is pressed.
     """
     try:
-        cfg = cfgmod.load(appid)
-        if kind in artmod.MANUAL_KINDS:
-            setattr(cfg.artwork, kind, "")
-        cfgmod.save(cfg)
+        cfgmod.update(appid, functools.partial(_clear_manual_path, kind=kind))
     except Exception as e:
         log.warning("clearArtwork(%s) failed: %s", appid, e)
         return False
@@ -594,7 +616,6 @@ def fetch_artwork(
     target, names = art_target(host, appid, source)
     if not target:
         return "no-appid"
-    local_rows = local_folder_candidates(appid)
 
     threading.Thread(
         target=artwork_gallery_worker,
@@ -608,7 +629,6 @@ def fetch_artwork(
             str(igdb_id or "").strip(),
             str(vndb_id or "").strip(),
             str(game_id or "").strip(),
-            local_rows,
         ),
         daemon=True,
     ).start()
@@ -745,6 +765,9 @@ def _store_local_pick(appid: str, kind: str, url: str) -> Path | None:
     """Copy a chosen local-folder image into the game's manual slot."""
     try:
         source = Path(unquote(urlparse(url).path))
+        if _file_too_large(source):
+            log.debug("local art %s/%s rejected: too-large", appid, kind)
+            return None
         data = source.read_bytes()
     except (OSError, ValueError):
         return None
@@ -758,7 +781,7 @@ def _store_local_pick(appid: str, kind: str, url: str) -> Path | None:
     try:
         cfgmod.update(
             appid,
-            lambda cfg: setattr(cfg.artwork, kind, os.fspath(dest)) or True,
+            functools.partial(_set_manual_path, kind=kind, value=os.fspath(dest)),
         )
         artmod.unmark_cleared(appid, (kind,))
     except Exception as e:
@@ -798,7 +821,8 @@ def artwork_gallery_worker(
             return
         groups_obj = cast("Mapping[str, list[dict[str, object]]]", result.get("groups") or {})
         groups = {kind: list(rows) for kind, rows in groups_obj.items() if rows}
-        for kind, rows in (local_rows or {}).items():
+        local = local_rows if local_rows is not None else local_folder_candidates(appid)
+        for kind, rows in local.items():
             target_rows = groups.setdefault(kind, [])
             target_rows.extend(rows)
         if groups:

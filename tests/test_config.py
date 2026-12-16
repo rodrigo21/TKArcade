@@ -2104,3 +2104,64 @@ def test_download_mirror_requires_https(xdg_env):
     prefs.download_mirror = "http://insecure"
     C.save_preferences(prefs)
     assert C.load_preferences().download_mirror == ""
+
+
+def test_unparseable_defaults_profiles_and_stores_keep_a_backup(xdg_env):
+    defaults = C.xdg.defaults_file()
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    defaults.write_text("[general]\nbroken = [\n", encoding="utf-8")
+    C.save_defaults(C.GameConfig())
+    assert (
+        defaults.with_name("defaults.toml.bak")
+        .read_text(encoding="utf-8")
+        .startswith("[general]\nbroken")
+    )
+
+    profile = C.global_profile_file("Broken")
+    profile.parent.mkdir(parents=True, exist_ok=True)
+    profile.write_text("[general]\nbroken = [\n", encoding="utf-8")
+    C.save_global_profile("Broken", C.GameConfig())
+    assert (
+        profile.with_name(profile.name + ".bak")
+        .read_text(encoding="utf-8")
+        .startswith("[general]\nbroken")
+    )
+
+    categories = C.categories_file()
+    categories.write_text("[categories\n", encoding="utf-8")
+    C.save_categories([])
+    assert (
+        categories.with_name("categories.toml.bak").read_text(encoding="utf-8") == "[categories\n"
+    )
+
+    tags = C.tags_file()
+    tags.write_text("[tags\n", encoding="utf-8")
+    C.save_tags([])
+    assert tags.with_name("tags.toml.bak").read_text(encoding="utf-8") == "[tags\n"
+
+
+def test_export_and_global_backups_keep_secrets_private(xdg_env, tmp_path):
+    prefs = C.Preferences()
+    prefs.sgdb_api_key = "secret"
+    C.save_preferences(prefs)
+    dest = tmp_path / "backup.tar.gz"
+    dest.write_bytes(b"x")
+    dest.chmod(0o644)
+    C.export_configs(dest)
+    assert dest.stat().st_mode & 0o777 == 0o600
+
+    path = C.xdg.preferences_file()
+    path.write_text("[ui]\nbroken = [\n", encoding="utf-8")
+    path.chmod(0o600)
+    C.save_preferences(C.Preferences())
+    backup = path.with_name("preferences.toml.bak")
+    assert backup.stat().st_mode & 0o777 == 0o600
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-x"
+    C.save(cfg)
+    archive = tmp_path / "in.tar.gz"
+    C.export_configs(archive)
+    path.chmod(0o600)
+    C.import_configs(archive)
+    assert backup.stat().st_mode & 0o777 == 0o600

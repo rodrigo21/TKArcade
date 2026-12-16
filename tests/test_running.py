@@ -73,6 +73,24 @@ def test_record_marks_this_process(xdg_env):
     assert not running.record_path("local-doom").exists()
 
 
+def test_record_clear_keeps_a_newer_launchers_record(xdg_env):
+    rec = running.Record("local-dup")
+    rec.__enter__()
+    try:
+        running._write(
+            {
+                "appid": "local-dup",
+                "pid": 999999,
+                "start": 0,
+                "started": time.time(),
+            }
+        )
+        rec.clear()
+        assert running.record_path("local-dup").exists()
+    finally:
+        running.record_path("local-dup").unlink(missing_ok=True)
+
+
 def test_record_path_is_safe(xdg_env):
     path = running.record_path("../../evil")
     assert path.parent == xdg.app_state_dir() / "running"

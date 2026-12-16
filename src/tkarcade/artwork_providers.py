@@ -980,7 +980,7 @@ def _gallery_vndb(
         result["error"] = error or "no-vndb-id"
         return result
     try:
-        release = cfgmod.load(gid).metadata.vndb_release
+        release = cfgmod.load(steammod.canonical_id(gid)).metadata.vndb_release
     except Exception:
         release = ""
     groups, error = vndbmod.art_options(resolved, safe=_safe_downloads(), release=release)

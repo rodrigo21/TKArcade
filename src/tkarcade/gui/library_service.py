@@ -146,7 +146,15 @@ def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[s
 def load_defaults(host: GameListModel) -> dict[str, object]:
     """Global defaults template for the settings UI."""
     try:
-        return game_to_map(cfgmod.load_defaults(), "")
+        cfg = cfgmod.load_defaults()
+        err = cfgmod.toml_error(xdg.defaults_file())
+        warning = (
+            "The Saved Global Defaults Could Not Be Read (Invalid TOML): "
+            f"{err}\nShowing Built-In Defaults Instead. Saving Will Overwrite the File."
+            if err
+            else ""
+        )
+        return game_to_map(cfg, "", warning)
     except Exception as e:
         log.warning("loadDefaults failed: %s", e)
         return {}
