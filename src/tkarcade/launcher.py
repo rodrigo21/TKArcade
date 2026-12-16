@@ -1549,14 +1549,16 @@ def _launch_problem(
     game_cmd: list[str],
     rc_file: str,
     quiet: bool,
+    dry_run: bool = False,
 ) -> tuple[int, list[str], dict[str, str], list[str]]:
     """Report a failed launch build (unless quiet) and return its result tuple."""
     if not quiet:
         log.error("%s", message)
         print(f"tkarcade: {message}", file=sys.stderr)
-        notify_backend.send("TKArcade: cannot launch", message, "critical")
-        write_global_log(appid, code, game_cmd)
-        _remove_wrap_rc_file(rc_file)
+        if not dry_run:
+            notify_backend.send("TKArcade: cannot launch", message, "critical")
+            write_global_log(appid, code, game_cmd)
+            _remove_wrap_rc_file(rc_file)
     return code, [], {}, []
 
 
@@ -1567,19 +1569,21 @@ def _final_command(
     rc_file: str,
     quiet: bool = False,
     prepare: bool = True,
+    dry_run: bool = False,
 ) -> tuple[int, list[str], dict[str, str], list[str]]:
     """Build the launch argv/env. A non-zero code means "return it as-is".
 
     ``quiet`` skips the logs, notifications and global log entry: the
     GUI Launch Preview reports the failure in its dialog, not as a failed
     launch. ``prepare=False`` keeps the build read-only for preview/dry-run.
+    ``dry_run`` keeps failure reporting read-only too.
     """
     runtime = effective_runtime(appid, cfg, game_cmd)
     if runtime and not cfgmod.normalize_runtime(cfg.runtime.type):
         log.info("runtime inferred from command: %s", runtime)
     problem = runtime_problem(appid, runtime)
     if problem:
-        return _launch_problem(appid, 18, problem, game_cmd, rc_file, quiet)
+        return _launch_problem(appid, 18, problem, game_cmd, rc_file, quiet, dry_run)
     try:
         final_cmd, extra_env, warnings = build_final_command(
             cfg,
@@ -1589,15 +1593,15 @@ def _final_command(
             prepare=prepare,
         )
     except (PrefixNotFoundError, RuntimeNotFoundError) as e:
-        return _launch_problem(appid, 14, str(e), game_cmd, rc_file, quiet)
+        return _launch_problem(appid, 14, str(e), game_cmd, rc_file, quiet, dry_run)
     except GameExecutableMissingError as e:
-        return _launch_problem(appid, 13, str(e), game_cmd, rc_file, quiet)
+        return _launch_problem(appid, 13, str(e), game_cmd, rc_file, quiet, dry_run)
     if cfg.network.block_internet and not net_backend.available():
         problem = (
             "block_internet requires unprivileged user namespaces "
             "(unshare -Urn); enable them or turn the option off"
         )
-        return _launch_problem(appid, 14, problem, game_cmd, rc_file, quiet)
+        return _launch_problem(appid, 14, problem, game_cmd, rc_file, quiet, dry_run)
     return 0, final_cmd, extra_env, warnings
 
 
@@ -1870,7 +1874,7 @@ def _launch_pipeline(
     # (which returns 0 even when the game crashes). Empty = wrap off.
     rc_file = _wrap_sentinel(appid, cfg, args.dry_run)
     rc, final_cmd, extra_env, warnings = _final_command(
-        appid, cfg, game_cmd, rc_file, prepare=not args.dry_run
+        appid, cfg, game_cmd, rc_file, prepare=not args.dry_run, dry_run=args.dry_run
     )
     if rc:
         return rc

@@ -1340,6 +1340,21 @@ def test_dry_run_and_preview_do_not_mutate_state(xdg_env, monkeypatch):
     assert old.is_dir()
 
 
+def test_dry_run_failure_skips_notify_and_global_log(xdg_env, monkeypatch, capsys):
+    from tkarcade import launcher as L
+    from tkarcade import xdg
+    from tkarcade.backends import network
+
+    monkeypatch.setattr(network, "available", lambda: False)
+    notifications = []
+    monkeypatch.setattr(L.notify_backend, "send", lambda *a, **k: notifications.append(a))
+    _save("77", network={"block_internet": True})
+    assert L.main(["--game-id", "steam-77", "--dry-run", "--", "/bin/true"]) == 14
+    assert notifications == []
+    assert not xdg.log_file().exists()
+    assert "block_internet requires" in capsys.readouterr().err
+
+
 def _write_shortcuts(root, uid, appid, exe):
     import vdf
 

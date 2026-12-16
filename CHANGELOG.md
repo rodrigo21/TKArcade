@@ -51,6 +51,8 @@ Breaking config changes are called out explicitly under `Changed`.
   Steam launch-option writes prepare every profile before touching any
   and store private backups, and export closes its file when permission
   setting fails.
+- A failed `--dry-run` prints its error without sending a desktop
+  notification or writing a global log entry.
 
 ## [1.6.0] - 2026-12-14
 
