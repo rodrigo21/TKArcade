@@ -30,13 +30,14 @@ Next release, only when the maintainer opens the subject:
 
 - [ ] **Re-audit the environment presets.** Against vendor docs on
   every release tag (Mesa/NVIDIA semantics drift; verify `vblank_mode` /
-  `__GL_SYNC_TO_VBLANK` values). Last: 2026-12-14 — the vsync pair
-  stands against Mesa's current driconf registry (Mesa 26.1.2
-  `driconf.h`: `vblank_mode`, 0 = never) and the NVIDIA README
-  (595.99.02 `__GL_SYNC_TO_VBLANK=0`: swaps without waiting for
-  vblank); both are OpenGL/GLX-only, so Vulkan needs its own present
-  mode and the presets carry that in their `note`. Re-run on every
-  release tag and record the date here.
+  `__GL_SYNC_TO_VBLANK` values). Last: 2026-12-16 — the vsync pair
+  stands against Mesa's current driconf registry (`vblank_mode`, 0 =
+  never; installed Mesa 26.3.2 ships `vblank_mode=0` in
+  `00-mesa-defaults.conf`) and the NVIDIA README (595.99.02
+  `__GL_SYNC_TO_VBLANK=0`: swaps without waiting for vblank); both are
+  OpenGL/GLX-only, so Vulkan needs its own present mode and the presets
+  carry that in their `note`. Re-run on every release tag and record the
+  date here.
 
 ## Refactors
 

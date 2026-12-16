@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.6.1] - 2026-12-16
 
 ### Fixed
 - **Remove from Steam** clears `tkarcade %command%` only from profiles
