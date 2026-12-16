@@ -11,8 +11,8 @@ commit; run `/handoff` only when stopping mid-task.
   v1.6.1 release package (stable PKGBUILD at 1.6.1, upscaler recipe at
   1.2.0). Before it, the dry-run failure reporting fix: errors print to
   stderr without a notification or global log write. Before it, the
-  review follow-ups to
-  the repository audit fixes: pre-hook cancellation stops its process
+  review follow-ups to the repository audit fixes: pre-hook cancellation
+  stops its process
   group, failed tag/category renames keep the old store entry, workers
   always report export/import failures, history trims by UTF-8 bytes,
   running records lock writes/clears/reads/sweeps and read-only
@@ -29,8 +29,9 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.6.1` (2026-12-16), signed tag pushed; release assets
-  follow. `v1.6.0` (2026-12-14), signed tag and public GitHub
+- Released: `v1.6.1` (2026-12-16), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.6.1.AppImage`.
+  `v1.6.0` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.0.AppImage`.
   `v1.5.2` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.5.2.AppImage`.
@@ -225,7 +226,13 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the dry-run failure fix ran `scripts/check.sh --qml` (1020
+- Verified: the v1.6.1 release ran the full QML suite on its tag
+  (1020 passed) before the tag; the stable, `-git` and upscaler packages
+  built (`tkarcade` 1.6.1-1 and `linux-rt-upscaler` 1.2.0-1), and the
+  AppImage built from the tag reports `1.6.1` with `icoextract` and
+  `pefile` inside. The preset audit was refreshed against Mesa 26.3.2
+  and the NVIDIA 595.99.02 README. The dry-run failure fix ran
+  `scripts/check.sh --qml` (1020
   passed), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The review follow-ups
   ran `scripts/check.sh --qml` (1019
@@ -334,15 +341,17 @@ commit; run `/handoff` only when stopping mid-task.
   1.5.2, 1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0;
   no `tkarcade-git` package), carrying
   `/usr/share/licenses/tkarcade/LICENSE`; `linux-rt-upscaler`
-  1.1.7.post6 replaced post5. The build artifacts sit in
+  1.1.7.post6 replaced post5; the 1.6.1 and 1.2.0 packages are built
+  but not installed yet. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
   (`tkarcade` `1.6.0-1` and `linux-rt-upscaler` `1.1.7.post6-1`
-  installed; `tkarcade-git` `1.6.0.r1.g3d6d06c-1` built, not
-  installed). The v1.6.0 AppImage is
-  `packaging/appimage/dist/TKArcade-1.6.0.AppImage` (reports `1.6.0`);
-  the build replaced the 1.5.2 AppImage in `dist` (the GitHub release
-  asset stays). The v1.6.0 GitHub release is public with the package
-  (`tkarcade-1.6.0-1-any.pkg.tar.zst`) and the AppImage.
+  installed; `tkarcade` `1.6.1-1`, `tkarcade-git`
+  `1.6.1.r1.g6477df3-1` and `linux-rt-upscaler` `1.2.0-1` built, not
+  installed). The v1.6.1 AppImage is
+  `packaging/appimage/dist/TKArcade-1.6.1.AppImage` (reports `1.6.1`);
+  the build replaced the 1.6.0 AppImage in `dist` (the GitHub release
+  asset stays). The v1.6.1 GitHub release is public with the package
+  (`tkarcade-1.6.1-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
