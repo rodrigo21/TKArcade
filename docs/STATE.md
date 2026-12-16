@@ -7,9 +7,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.0 tagged and pushed; tree clean. Landed the
-  dry-run failure reporting fix: errors print to stderr without a
-  notification or global log write. Before it, the review follow-ups to
+- Branch: `main`; v1.6.1 tagged and pushed; tree clean. Landed the
+  v1.6.1 release package (stable PKGBUILD at 1.6.1, upscaler recipe at
+  1.2.0). Before it, the dry-run failure reporting fix: errors print to
+  stderr without a notification or global log write. Before it, the
+  review follow-ups to
   the repository audit fixes: pre-hook cancellation stops its process
   group, failed tag/category renames keep the old store entry, workers
   always report export/import failures, history trims by UTF-8 bytes,
@@ -27,7 +29,8 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.6.0` (2026-12-14), signed tag and public GitHub
+- Released: `v1.6.1` (2026-12-16), signed tag pushed; release assets
+  follow. `v1.6.0` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.0.AppImage`.
   `v1.5.2` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.5.2.AppImage`.
@@ -40,11 +43,13 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and eighteen batches. The latest: the dry-run
-  failure reporting fix. Before it: the review follow-ups to the
-  repository audit fixes. Before it: the repository audit fixes (twenty
-  findings). Before it: the v1.6.0 release package (stable PKGBUILD at
-  1.6.0, upscaler recipe at 1.1.7.post6). Before it: the command
+- Landed: two hundred and nineteen batches. The latest: the v1.6.1
+  release package (stable PKGBUILD at 1.6.1, upscaler recipe at 1.2.0).
+  Before it: the dry-run failure reporting fix. Before it: the review
+  follow-ups to the repository audit fixes. Before it: the repository
+  audit fixes (twenty findings). Before it: the v1.6.0 release package
+  (stable PKGBUILD at 1.6.0, upscaler recipe at 1.1.7.post6). Before
+  it: the command
   palette (Ctrl+K; games play/Edit with Enter/Ctrl+Enter, library
   actions run from the same list). Before it: the library
   batch (Local Folder artwork candidates copied into the manual slot,
