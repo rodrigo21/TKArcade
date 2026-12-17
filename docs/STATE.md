@@ -258,7 +258,10 @@ commit; run `/handoff` only when stopping mid-task.
   offscreen screenshot check on Preferences → Runtime clean, and the
   translations at 0 unfinished; the suite without pytest-qt also passed
   (fast 1025 passed + 1 deselected, full 1026 passed, 2 QML batch re-run
-  warnings); `git diff --check` clean; the venv was refreshed after the
+  warnings); the real-display check item 12 passed on 2026-12-17 in
+  English and pt_BR (layout, persistence and Add Game state), with
+  `TKARCADE_OPEN=prefs` needing a delayed open recorded under Fixes in
+  `TODO.md`; `git diff --check` clean; the venv was refreshed after the
   commit. The coverage floor raise ran
   `scripts/check.sh` (1021 passed, ruff/format clean) and the hosted
   selection with `--cov-fail-under=81` (985 passed, 81.72%); `git diff

@@ -23,9 +23,8 @@ Next release, only when the maintainer opens the subject:
   PKGBUILD, check package versions (including the vendored
   `pyproject-appimage` against its AUR upstream), confirm `icoextract`
   and `pefile` ship in the AppImage bundle and run
-  `scripts/display-check.sh`, including the Web Browser preference in
-  Preferences → Runtime (English and `--lang pt_BR`). Numbering/tag and
-  signing are the maintainer's decision.
+  `scripts/display-check.sh`. Numbering/tag and signing are the
+  maintainer's decision.
 
 ## Recurring
 
@@ -39,6 +38,14 @@ Next release, only when the maintainer opens the subject:
   OpenGL/GLX-only, so Vulkan needs its own present mode and the presets
   carry that in their `note`. Re-run on every release tag and record the
   date here.
+
+## Fixes
+
+- [ ] **`TKARCADE_OPEN` at startup.** On real Wayland,
+  `TKARCADE_OPEN=prefs` did not show the Preferences dialog because
+  `open_surface` runs before the main window is mapped; calling it after
+  the window shows works. Defer it to the event loop, test it, and check
+  the other surfaces.
 
 ## Refactors
 

@@ -8,7 +8,8 @@ the maintainer's real 47-game library copied to a throwaway profile
 (RSS flat across List/Cards switches), not a 500-game profile. The
 descriptions were refreshed on 2026-12-08 for the six-tab game dialog,
 Search Data, the current tray menu and the itch.io origin. Item 12 (Web
-Browser preference) was added on 2026-12-17 and is pending. The two
+Browser preference) was verified separately on 2026-12-17 in English
+and pt_BR. The two
 failures of the first pass (stacked Launch rows, shell ignoring the
 language) are fixed. Items 7–11 were added on that date. Runbook for
 the items offscreen tests cannot verdict.
@@ -355,7 +356,7 @@ Where: `qml/PrefsDialog.qml`, `itch.py` (`_html_launch`);
 | 9 | Long combos | 2026-12-10 | ok | Wine/Proton/DXVK/vkd3d/language/release popups fit and scroll |
 | 10 | Views, bold and locks | 2026-12-10 | ok | Banner, cards, bold, popup, restart persistence, identity padlocks |
 | 11 | Memory, 47 games (real profile copy) | 2026-12-10 | ok | RSS flat across List/Cards/switch-back/select (828 MB venv build); 500-game volume not re-measured |
-| 12 | Web Browser preference | — | pending | Added 2026-12-17 |
+| 12 | Web Browser preference | 2026-12-17 | ok | English/pt_BR layout clean; value persists and clears; configured browser fills Add Game draft, missing command disables the row |
 
 Fill Result with `ok` or `failed`; a failure gets its own `TODO.md` item
 (or branch) with the screenshot attached. When the pass is clean, remove
