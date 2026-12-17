@@ -38,8 +38,9 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.6.2` (2026-12-16), signed tag pushed; release assets
-  follow. `v1.6.1` (2026-12-16), signed tag and public GitHub
+- Released: `v1.6.2` (2026-12-16), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.6.2.AppImage`.
+  `v1.6.1` (2026-12-16), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.1.AppImage`.
   `v1.6.0` (2026-12-14), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.0.AppImage`.
@@ -243,7 +244,12 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the tray tooltip version removal ran `scripts/check.sh --qml`
+- Verified: the v1.6.2 release ran the full QML suite on its tag
+  (1022 passed) before the tag; the stable, `-git` and both upscaler
+  packages built (`tkarcade` 1.6.2-1 and `linux-rt-upscaler`
+  1.2.0.post1-1), and the AppImage built from the tag reports `1.6.2`
+  with `icoextract` and `pefile` inside. The preset audit stands from
+  today's pass. The tray tooltip version removal ran `scripts/check.sh --qml`
   (1022 passed), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The tray icon tooltip
   fix ran `scripts/check.sh --qml`
@@ -368,22 +374,21 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.6.0 is installed (it replaced
-  1.5.2, 1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and 1.0.0;
-  no `tkarcade-git` package), carrying
+- Local: the stable package `tkarcade` 1.6.1 is installed (it replaced
+  1.6.0, 1.5.2, 1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0, 1.1.0 and
+  1.0.0; no `tkarcade-git` package), carrying
   `/usr/share/licenses/tkarcade/LICENSE`; `linux-rt-upscaler`
-  1.1.7.post6 replaced post5; the 1.6.1 and 1.2.0.post1 packages are
-  built but not installed yet. The build artifacts sit in
+  1.2.0.post1 replaced 1.1.7.post6; the 1.6.2 package is built but not
+  installed yet. The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.6.0-1` and `linux-rt-upscaler` `1.1.7.post6-1`
-  installed; `tkarcade` `1.6.1-1`, `tkarcade-git`
-  `1.6.1.r1.g6477df3-1`, `linux-rt-upscaler` `1.2.0.post1-1` and
-  `linux-rt-upscaler-git` `1.2.0.post1.r0.ga4ab631f-1` built, not
-  installed). The v1.6.1 AppImage is
-  `packaging/appimage/dist/TKArcade-1.6.1.AppImage` (reports `1.6.1`);
-  the build replaced the 1.6.0 AppImage in `dist` (the GitHub release
-  asset stays). The v1.6.1 GitHub release is public with the package
-  (`tkarcade-1.6.1-1-any.pkg.tar.zst`) and the AppImage.
+  (`tkarcade` `1.6.1-1` and `linux-rt-upscaler` `1.2.0.post1-1`
+  installed; `tkarcade` `1.6.2-1`, `tkarcade-git`
+  `1.6.2.r1.gf4b48f4-1` and `linux-rt-upscaler-git`
+  `1.2.0.post1.r0.ga4ab631f-1` built, not installed). The v1.6.2
+  AppImage is `packaging/appimage/dist/TKArcade-1.6.2.AppImage` (reports
+  `1.6.2`); the build replaced the 1.6.1 AppImage in `dist` (the GitHub
+  release asset stays). The v1.6.2 GitHub release is public with the
+  package (`tkarcade-1.6.2-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
