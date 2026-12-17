@@ -264,6 +264,7 @@ def load_prefs(host: GameListModel) -> dict[str, object]:
         "dxvkSource": str(prefs.dxvk_source),
         "vkd3dSource": str(prefs.vkd3d_source),
         "downloadMirror": str(prefs.download_mirror),
+        "webBrowser": str(prefs.web_browser),
     }
 
 
@@ -336,6 +337,7 @@ def save_prefs(host: GameListModel, values: Mapping[str, object] | None) -> bool
         prefs.download_mirror = cfgmod.clean_download_mirror(
             get("downloadMirror", prefs.download_mirror)
         )
+        prefs.web_browser = str(get("webBrowser", prefs.web_browser)).strip()
         cfgmod.save_preferences(prefs)
     except Exception as e:
         log.warning("savePrefs failed: %s", e)

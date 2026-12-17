@@ -587,7 +587,12 @@ identity already filled. It reads the app's database read-only and never
 downloads, installs or updates a game; an unconfigured game gets an
 `itch-<slug>` ID and a managed prefix under `<prefix_base>/itch/`.
 Without the app the list reports that its database was not found;
-already configured games keep launching.
+already configured games keep launching. HTML games open in the browser
+named by `[ui] web_browser` (Preferences → Runtime → Web Browser; empty
+uses the system opener); the preference applies to new imports and
+target repair, while existing games keep their executable field. A
+configured browser that cannot be found is reported instead of falling
+back silently.
 
 **Import…** reads an export tarball, a Lutris or Faugus library,
 SteamTinkerLaunch configs, or the predecessor project.
@@ -646,7 +651,8 @@ Preferences has five tabs:
 - **Artwork** — Artwork Source, Hide Explicit Artwork, API Keys
   (SteamGridDB, IGDB), Stored Images (Format, Quality, Re-encode).
 - **Runtime** — Prefix, Wine & Proton defaults, Graphics Layers
-  (DXVK/vkd3d defaults), Downloads (Download Mirror).
+  (DXVK/vkd3d defaults), Web Browser (browser for itch.io HTML games) and
+  Downloads (Download Mirror).
 - **Tray** — Enable Status Bar Icon, Icon Style, Minimize/Close to Tray,
   Recent Games and count.
 

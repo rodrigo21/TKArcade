@@ -156,6 +156,16 @@ def test_column_prefs_roundtrip(qgui_app, xdg_env):
     assert C.load_preferences().hidden_columns == "2,4,8,9,10,13"
 
 
+def test_web_browser_preference_roundtrip(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    assert model.savePrefs({"webBrowser": "  /usr/bin/firefox  "}) is True
+    assert C.load_preferences().web_browser == "/usr/bin/firefox"
+    model = GameListModel()
+    assert model.loadPrefs()["webBrowser"] == "/usr/bin/firefox"
+
+
 def test_drawer_mode_roundtrip(qgui_app, xdg_env):
     from tkarcade import config as C
     from tkarcade.gui.model import GameListModel

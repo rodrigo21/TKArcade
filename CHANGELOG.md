@@ -3,6 +3,13 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Added
+- **Web Browser** preference (`[ui] web_browser`) selects the browser
+  used for itch.io HTML games at Add Game and target repair; empty keeps
+  the system opener.
+
 ## [1.6.2] - 2026-12-16
 
 ### Changed

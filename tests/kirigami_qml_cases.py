@@ -2320,6 +2320,7 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
             "trayQuickCount": 3,
             "sgdbApiKey": "secret",
             "artworkSource": "sgdb",
+            "webBrowser": "firefox",
         },
     )
     dialog.open()
@@ -2381,9 +2382,14 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
         "prefsPrefixSection",
         "prefsWineProtonSection",
         "prefsGraphicsSection",
+        "prefsWebBrowserSection",
         "prefsDownloadsSection",
     ):
         assert swin.findChild(QQuickItem, name) is not None
+    browser = swin.findChild(QQuickItem, "prefsWebBrowser")
+    assert browser is not None
+    assert browser.property("text") == "firefox"
+    browser.setProperty("text", "  /usr/bin/firefox  ")
     # Enter is the Save path (the widgets QDialog default button); the
     # dialog's Enter routing goes through the model's key filter.
     _settle_focus(swin)
@@ -2400,6 +2406,7 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     assert prefs.background_preview is True
     assert prefs.backdrop_visibility == 45
     assert prefs.backdrop_bold is True
+    assert prefs.web_browser == "/usr/bin/firefox"
     # The combo mirrors the stored preference instead of defaulting to the
     # first row (which would silently flip the provider on the next Save).
     combo = swin.findChild(QQuickItem, "prefsArtworkSource")
@@ -2701,6 +2708,9 @@ def test_prefs_runtime_graphics_rows(qgui_app, xdg_env):
         button = swin.findChild(QQuickItem, name)
         assert button is not None, f"missing {name}"
         assert button.property("visible") is True
+    browser = swin.findChild(QQuickItem, "prefsWebBrowser")
+    assert browser is not None
+    assert browser.property("text") == ""
     mirror = swin.findChild(QQuickItem, "prefsDownloadMirror")
     assert mirror is not None
     assert mirror.property("text") == ""

@@ -7,9 +7,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the CI
-  coverage floor raise from 78 to 81 (hosted selection measured 81.72%
-  locally). Before it, the v1.6.2 release package (stable PKGBUILD at
+- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the Web
+  Browser preference (`[ui] web_browser`, Preferences → Runtime → Web
+  Browser, applied to itch.io HTML targets at Add Game and target
+  repair). Before it, the CI coverage floor raise from 78 to 81 (hosted
+  selection measured 81.72% locally). Before it, the v1.6.2 release
+  package (stable PKGBUILD at
   1.6.2, upscaler recipe at 1.2.0.post1). Before it, the tray tooltip
   version removal:
   `TKArcade` or `TKArcade — Jogo`, same shape as the window title
@@ -57,9 +60,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and twenty-six batches. The latest: the CI
-  coverage floor raise from 78 to 81 (measured 81.72% on the hosted
-  selection). Before it: the v1.6.2 release package (stable PKGBUILD at
+- Landed: two hundred and twenty-seven batches. The latest: the Web
+  Browser preference (`[ui] web_browser` for itch.io HTML targets at Add
+  Game and target repair). Before it: the CI coverage floor raise from
+  78 to 81 (measured 81.72% on the hosted selection). Before it: the
+  v1.6.2 release package (stable PKGBUILD at
   1.6.2, upscaler recipe at 1.2.0.post1). Before it: the tray tooltip
   version removal (`TKArcade`
   or `TKArcade — Jogo`). Before it: the tray icon tooltip with version
@@ -248,11 +253,15 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the coverage floor raise ran `scripts/check.sh` (1021
-  passed, ruff/format clean) and the hosted selection with
-  `--cov-fail-under=81` (985 passed, 81.72%); `git diff --check` clean;
-  the venv was refreshed after the commit. The v1.6.2 release ran the
-  full QML suite on its tag
+- Verified: the Web Browser preference batch ran `scripts/check.sh
+  --qml` (1026 passed), ruff/format clean, pyright 0 errors, the
+  offscreen screenshot check on Preferences → Runtime clean, and the
+  translations at 0 unfinished; `git diff --check` clean; the venv was
+  refreshed after the commit. The coverage floor raise ran
+  `scripts/check.sh` (1021 passed, ruff/format clean) and the hosted
+  selection with `--cov-fail-under=81` (985 passed, 81.72%); `git diff
+  --check` clean; the venv was refreshed after the commit. The v1.6.2
+  release ran the full QML suite on its tag
   (1022 passed) before the tag; the stable, `-git` and both upscaler
   packages built (`tkarcade` 1.6.2-1 and `linux-rt-upscaler`
   1.2.0.post1-1), and the AppImage built from the tag reports `1.6.2`

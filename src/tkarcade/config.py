@@ -650,6 +650,7 @@ class Preferences:
     dxvk_source: str = "official"  # official|sarek|gplasync|custom:owner/repo
     vkd3d_source: str = "official"
     download_mirror: str = ""  # https:// prefix for GitHub asset downloads
+    web_browser: str = ""  # command or path for itch.io HTML games ("" = system opener)
     main_window_size: str = ""  # "WxH", "" means the 1280x720 default
     main_window_maximized: bool = False  # restore maximized on open
     drawer_mode: str = "collapsible"  # overlay|collapsible (Kirigami drawer)
@@ -2359,6 +2360,7 @@ def load_preferences() -> Preferences:
     if out.wine_default.casefold() not in names:
         out.wine_default = ""
     out.proton_default = str(ui.get("proton_default", "") or "").strip()
+    out.web_browser = str(ui.get("web_browser", "") or "").strip()
     _load_graphics_prefs(ui, out)
     mode = str(ui.get("drawer_mode", "collapsible") or "collapsible").strip()
     out.drawer_mode = mode if mode in ("overlay", "collapsible") else "collapsible"
@@ -2640,6 +2642,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "dxvk_source": clean_graphics_source("dxvk", prefs.dxvk_source),
             "vkd3d_source": clean_graphics_source("vkd3d", prefs.vkd3d_source),
             "download_mirror": clean_download_mirror(prefs.download_mirror),
+            "web_browser": str(prefs.web_browser or "").strip(),
             "drawer_mode": (
                 prefs.drawer_mode
                 if prefs.drawer_mode in ("overlay", "collapsible")

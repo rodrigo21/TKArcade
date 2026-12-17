@@ -60,9 +60,6 @@ Post-1.0; no behaviour change.
   `index.html`, but games that need HTTP or `SharedArrayBuffer` break.
   Decide between an ephemeral local server and QtWebEngine, the Lutris
   path, which adds Chromium to the package.
-- [ ] **Global web browser preference.** The browser stays in each game's
-  executable field. A `[ui] web_browser` would avoid editing game by
-  game.
 - [ ] **Web and Java runtime kinds.** HTML and JAR games launch as
   Native; add dedicated runtimes only if the label or fields confuse in
   use.

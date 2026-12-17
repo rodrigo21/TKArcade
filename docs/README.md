@@ -116,7 +116,10 @@ the newer record; the bodies stay untouched.
   per-game-only fields; the five tabs that replaced its three are
   `decisions/preferences-pages.md`.
 - `decisions/preferences-pages.md` — the five Preferences tabs, their
-  grouping and the Runtime tab's four sections.
+  grouping and the Runtime tab's four sections (now five; see
+  `decisions/web-browser.md`).
+- `decisions/web-browser.md` — the `[ui] web_browser` preference applied
+  to itch.io HTML targets at Add Game and target repair.
 - `decisions/external-runtimes.md` — configured-only runtime discovery,
   per-game DXVK/vkd3d version selection and the deferred archive cache.
 - `decisions/runtime-manager.md` — the Manage Versions… dialog, the

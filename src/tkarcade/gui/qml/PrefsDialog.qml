@@ -529,6 +529,7 @@ Window {
                             prefsPrefixForm.naturalLabelWidth,
                             prefsWineProtonForm.naturalLabelWidth,
                             prefsGraphicsForm.naturalLabelWidth,
+                            prefsBrowserForm.naturalLabelWidth,
                             prefsDownloadsForm.naturalLabelWidth)
                         SectionBox {
                             objectName: "prefsPrefixSection"
@@ -664,6 +665,35 @@ Window {
                                         objectName: "prefsManageVkd3d"
                                         text: qsTr("Manage Versions…")
                                         onClicked: runtimeManagerDialog.openFor(prefsDialog, "vkd3d")
+                                    }
+                                }
+                            }
+                        }
+                        SectionBox {
+                            objectName: "prefsWebBrowserSection"
+                            title: qsTr("Web Browser")
+                            Layout.fillWidth: true
+                            WidgetsFormLayout {
+                                id: prefsBrowserForm
+                                objectName: "prefsBrowserForm"
+                                labelWidth: runtimeColumn.labelWidth
+                                Layout.fillWidth: true
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Kirigami.Units.smallSpacing
+                                    KirigamiLayouts.FormData.label: qsTr("Browser:")
+                                    Controls.TextField {
+                                        objectName: "prefsWebBrowser"
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("System Opener")
+                                        text: prefsDialog.values.webBrowser ?? ""
+                                        onTextChanged: {
+                                            if (prefsDialog.values.webBrowser !== text) {
+                                                prefsDialog.setPref("webBrowser", text)
+                                            }
+                                        }
+                                        Controls.ToolTip.text: qsTr("Command or Path Used to Open HTML Games. Empty Uses the System Opener.")
+                                        Controls.ToolTip.visible: hovered
                                     }
                                 }
                             }

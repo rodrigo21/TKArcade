@@ -211,6 +211,66 @@ def test_java_and_html_targets(xdg_env, monkeypatch):
     assert "opens in the browser" in html.notes[0]
 
 
+def test_html_uses_configured_web_browser(xdg_env, monkeypatch):
+    home = Path(xdg_env["home"])
+    _write_db(
+        home,
+        [
+            _cave(
+                15,
+                title="Web Game",
+                folder="web",
+                candidates=[{"path": "www/index.html", "flavor": "html"}],
+            ),
+        ],
+    )
+    prefs = cfgmod.load_preferences()
+    prefs.web_browser = "firefox"
+    cfgmod.save_preferences(prefs)
+
+    def which(name):
+        return {
+            "firefox": "/usr/bin/firefox",
+            "xdg-open": "/usr/bin/xdg-open",
+        }.get(name)
+
+    monkeypatch.setattr(I.shutil, "which", which)
+    games, _hint = I.list_games()
+    html = games[0]
+    assert html.kind == "html"
+    assert html.custom_executable == "/usr/bin/firefox"
+    assert html.launch_args == "/games/web/www/index.html"
+    assert html.problem == ""
+
+
+def test_missing_configured_web_browser_is_reported(xdg_env, monkeypatch):
+    home = Path(xdg_env["home"])
+    _write_db(
+        home,
+        [
+            _cave(
+                15,
+                title="Web Game",
+                folder="web",
+                candidates=[{"path": "www/index.html", "flavor": "html"}],
+            ),
+        ],
+    )
+    prefs = cfgmod.load_preferences()
+    prefs.web_browser = "missing-browser"
+    cfgmod.save_preferences(prefs)
+    monkeypatch.setattr(
+        I.shutil,
+        "which",
+        lambda name: "/usr/bin/xdg-open" if name == "xdg-open" else None,
+    )
+    games, _hint = I.list_games()
+    html = games[0]
+    assert html.custom_executable == ""
+    assert html.launch_args == ""
+    assert html.problem == "The configured web browser was not found."
+
+
 def test_missing_java_is_reported(xdg_env, monkeypatch):
     home = Path(xdg_env["home"])
     _write_db(

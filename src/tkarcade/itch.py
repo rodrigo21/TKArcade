@@ -229,7 +229,24 @@ def _kind(flavor: str, rel: str) -> str:
     return "native"
 
 
-def _launch(kind: str, target: str) -> tuple[str, str, str, str, str]:
+def _html_launch(target: str, browser: str = "") -> tuple[str, str, str, str, str]:
+    """(runtime, executable, args, problem, note) for an HTML target."""
+    note = "HTML game: opens in the browser; some games need the itch app."
+    if browser.strip():
+        opener = shutil.which(browser.strip())
+        if not opener:
+            return "native", "", "", "The configured web browser was not found.", ""
+        return "native", opener, shlex.quote(target), "", note
+    opener = shutil.which("xdg-open")
+    if opener:
+        return "native", opener, shlex.quote(target), "", note
+    opener = shutil.which("gio")
+    if opener:
+        return "native", opener, shlex.join(["open", target]), "", note
+    return "native", "", "", "No browser opener is available.", ""
+
+
+def _launch(kind: str, target: str, browser: str = "") -> tuple[str, str, str, str, str]:
     """(runtime, executable, args, problem, note) for a launch target."""
     if kind == "windows":
         if runtimes.wine_path():
@@ -243,25 +260,11 @@ def _launch(kind: str, target: str) -> tuple[str, str, str, str, str]:
             return "native", "", "", "Java is not installed.", ""
         return "native", java, shlex.join(["-jar", target]), "", "Runs with Java."
     if kind == "html":
-        opener = shutil.which("xdg-open")
-        if opener:
-            args = shlex.quote(target)
-        else:
-            opener = shutil.which("gio")
-            args = shlex.join(["open", target]) if opener else ""
-        if not opener:
-            return "native", "", "", "No browser opener is available.", ""
-        return (
-            "native",
-            opener,
-            args,
-            "",
-            "HTML game: opens in the browser; some games need the itch app.",
-        )
+        return _html_launch(target, browser)
     return "native", target, "", "", ""
 
 
-def _game(row: sqlite3.Row) -> ItchGame | None:
+def _game(row: sqlite3.Row, browser: str = "") -> ItchGame | None:
     store_id = str(row["game_id"] or "").strip()
     title = str(row["title"] or "").strip()
     if not store_id or not title:
@@ -304,7 +307,7 @@ def _game(row: sqlite3.Row) -> ItchGame | None:
     game.working_dir = os.path.dirname(target)
     kind = _kind(flavor, rel)
     game.kind = kind
-    runtime, executable, args, problem, note = _launch(kind, target)
+    runtime, executable, args, problem, note = _launch(kind, target, browser)
     game.runtime = runtime
     game.custom_executable = executable
     game.launch_args = args
@@ -363,10 +366,14 @@ def list_games() -> tuple[list[ItchGame], str]:
     except OSError as e:
         log.warning("itch database open failed: %s", e)
         return [], "Could not open the itch.io database."
+    try:
+        browser = cfgmod.load_preferences().web_browser
+    except Exception:
+        browser = ""
     games: list[ItchGame] = []
     seen: set[str] = set()
     for row in rows:
-        game = _game(row)
+        game = _game(row, browser)
         if game is None or game.store_id in seen:
             continue
         seen.add(game.store_id)

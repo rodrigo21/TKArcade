@@ -2128,6 +2128,14 @@ def test_download_mirror_requires_https(xdg_env):
     assert C.load_preferences().download_mirror == ""
 
 
+def test_web_browser_preference_round_trip(xdg_env):
+    prefs = C.load_preferences()
+    assert prefs.web_browser == ""
+    prefs.web_browser = "  firefox  "
+    C.save_preferences(prefs)
+    assert C.load_preferences().web_browser == "firefox"
+
+
 def test_unparseable_defaults_profiles_and_stores_keep_a_backup(xdg_env):
     defaults = C.xdg.defaults_file()
     defaults.parent.mkdir(parents=True, exist_ok=True)
