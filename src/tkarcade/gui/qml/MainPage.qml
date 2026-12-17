@@ -3539,6 +3539,14 @@ Kirigami.Page {
                 }
                 return base
             }
+            HoverHandler {
+                id: statusHover
+            }
+            Controls.ToolTip {
+                objectName: "statusBarTip"
+                text: Controls.ApplicationWindow.window?.windowCaption ?? ""
+                visible: statusHover.hovered && text !== ""
+            }
         }
     }
 

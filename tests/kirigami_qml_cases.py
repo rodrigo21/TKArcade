@@ -3308,6 +3308,49 @@ def test_running_badge_updates_in_table(qgui_app, xdg_env):
         qgui_app.processEvents()
 
 
+def test_window_title_and_status_tip_show_version_and_running_game(qgui_app, xdg_env, monkeypatch):
+    """Window title and footer tooltip name the version and running games."""
+    from PySide6.QtCore import QObject, QPointF
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import __version__
+    from tkarcade.gui import launch_service
+
+    _save_one_game("local-run", "Running")
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    model = proxy.sourceModel()
+    label = win.findChild(QQuickItem, "statusLabel")
+    tip = win.findChild(QObject, "statusBarTip")
+    assert label is not None and tip is not None
+    expected = f"TKArcade {__version__}"
+    assert win.title() == expected
+    assert tip.property("text") == expected
+    assert tip.property("visible") is False
+    center = label.mapToScene(
+        QPointF(label.property("width") / 2, label.property("height") / 2)
+    ).toPoint()
+    QTest.mouseMove(win, center)
+    assert _wait_for(lambda: bool(tip.property("visible")))
+    QTest.mouseMove(win, QPointF(2, 2).toPoint())
+    record = {"local-run": {"appid": "local-run", "pid": 4242, "start": 7, "started": 0}}
+    monkeypatch.setattr(launch_service, "load_running", lambda host: record)
+    model._refresh_running()
+    qgui_app.processEvents()
+    running = f"{expected} — Running"
+    assert _wait_for(lambda: win.title() == running)
+    assert tip.property("text") == running
+    monkeypatch.setattr(launch_service, "load_running", lambda host: {})
+    model._refresh_running()
+    qgui_app.processEvents()
+    assert _wait_for(lambda: win.title() == expected)
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_footer_shows_filtered_count(qgui_app, xdg_env):
     """Footer appends the shown count while a filter is active."""
     from PySide6.QtQuick import QQuickItem

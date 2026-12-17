@@ -672,7 +672,17 @@ class GameListModel(QAbstractTableModel):
     def _running_ids(self) -> list[str]:
         return launch_service.running_ids(self)
 
+    def _running_names(self) -> list[str]:
+        return sorted((self._display_name(appid) for appid in self._running), key=str.lower)
+
+    @Slot(result=str)
+    def appVersion(self) -> str:
+        from .. import __version__
+
+        return __version__
+
     runningIds = Property(list, _running_ids, notify=runningChanged)
+    runningNames = Property(list, _running_names, notify=runningChanged)
 
     @Slot(str, result=bool)
     def isRunning(self, appid: str) -> bool:

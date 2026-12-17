@@ -8,7 +8,12 @@ import org.kde.kirigami as Kirigami
 // Context properties (set by kirigami_app): gameModel, gameFilter.
 Kirigami.ApplicationWindow {
     id: root
-    title: qsTr("TKArcade")
+    readonly property string appTitle: qsTr("TKArcade") + " " + gameModel.appVersion()
+    readonly property string runningGameNames: (gameModel.runningNames || []).join(", ")
+    readonly property string windowCaption: runningGameNames !== ""
+        ? appTitle + " — " + runningGameNames
+        : appTitle
+    title: windowCaption
     minimumWidth: 1280
     minimumHeight: 720
     width: minimumWidth

@@ -3019,6 +3019,33 @@ def test_refresh_emits_running_changed(qgui_app, xdg_env, monkeypatch):
     qgui_app.processEvents()
 
 
+def test_app_version_and_running_names(qgui_app, xdg_env, monkeypatch):
+    """The title helpers expose the package version and running display names."""
+    from tkarcade import __version__
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name in (("local-b", "Beta"), ("local-a", "Alpha")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        C.save(cfg)
+    model = GameListModel()
+    assert model.appVersion() == __version__
+    assert model.runningNames == []
+    record = {"appid": "local-a", "pid": 4242, "start": 7, "started": 0}
+    record_b = {"appid": "local-b", "pid": 4243, "start": 8, "started": 0}
+    monkeypatch.setattr(model, "_load_running", lambda: {"local-b": record_b, "local-a": record})
+    model.refresh()
+    assert model.runningNames == ["Alpha", "Beta"]
+    monkeypatch.setattr(model, "_load_running", lambda: {})
+    model.refresh()
+    assert model.runningNames == []
+    model._stop_timers()
+    model.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_storage_format_chain_uses_the_available_writers(qgui_app, xdg_env, monkeypatch):
     """Auto falls AVIF -> WebP -> JPEG -> PNG, and JPEG never takes an icon."""
     from tkarcade import config as C
