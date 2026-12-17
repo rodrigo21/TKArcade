@@ -1,7 +1,7 @@
 # Maintainer: Rodrigo Bezerra <rodrigobezerra21@gmail.com>
 
 pkgname=linux-rt-upscaler
-pkgver=1.2.0
+pkgver=1.2.0.post1
 pkgrel=1
 pkgdesc='Real-time SRCNN upscaler for any X-Window (X11/XWayland)'
 arch=('x86_64')
@@ -12,7 +12,7 @@ depends=('python' 'pyside6' 'python-pillow' 'python-yaml' 'python-xcffib'
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'vulkan-headers')
 # No check(): upstream ships no test suite.
 source=("$pkgname-$pkgver.tar.gz::https://github.com/baronsmv/linux-rt-upscaler/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('d038969c6ff9fceb138a5f307d8d1a401353b12e23604b993c7cb4ddb7617aa8')
+sha256sums=('3e205bf6ffb00eec1c98f904ed6f86c67ab3ff86bd360d71966c132a8009aa4d')
 
 build() {
     cd "$pkgname-$pkgver"
