@@ -110,16 +110,16 @@ def test_apply_shows_the_icon_and_rebuilds_in_place(qgui_app, xdg_env):
     assert ctl.menu is None
 
 
-def test_tray_tooltip_shows_version_and_running_games(qgui_app, xdg_env):
+def test_tray_tooltip_shows_running_games_without_version(qgui_app, xdg_env):
     ctl, _calls, _state = _menu_controller()
     try:
-        assert ctl.tray.toolTip() == "TKArcade 1.6.1"
+        assert ctl.tray.toolTip() == "TKArcade"
         ctl._model.runningNames = ["Doom", "Quake"]
         ctl._model.runningChanged.emit()
-        assert ctl.tray.toolTip() == "TKArcade 1.6.1 — Doom, Quake"
+        assert ctl.tray.toolTip() == "TKArcade — Doom, Quake"
         ctl._model.runningNames = []
         ctl._model.refreshed.emit()
-        assert ctl.tray.toolTip() == "TKArcade 1.6.1"
+        assert ctl.tray.toolTip() == "TKArcade"
     finally:
         ctl.drop()
 

@@ -6,9 +6,9 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Changed
-- The main window title and the tray icon tooltip show the app version
-  and append the running game names (only the name and version when
-  nothing is running).
+- The main window title shows the app version and running game names;
+  the tray icon tooltip shows `TKArcade` and the running game names
+  without the version.
 
 ## [1.6.1] - 2026-12-16
 

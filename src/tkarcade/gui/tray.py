@@ -51,16 +51,11 @@ class TrayController:
 
     def _tooltip_text(self) -> str:
         try:
-            version = str(self._model.appVersion() or "").strip()
-        except Exception:
-            version = ""
-        title = "TKArcade" + (f" {version}" if version else "")
-        try:
             raw_names = cast("list[object]", self._model.runningNames or [])
             names = [str(name) for name in raw_names if str(name)]
         except Exception:
             names = []
-        return title + (" — " + ", ".join(names) if names else "")
+        return "TKArcade" + (" — " + ", ".join(names) if names else "")
 
     def refresh_tooltip(self) -> None:
         if self.tray is None:
