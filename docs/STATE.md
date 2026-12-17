@@ -8,11 +8,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 commit; run `/handoff` only when stopping mid-task.
 
 - Branch: `main`; v1.6.1 tagged and pushed; tree clean. Landed the
-  status bar tooltip hover fix: the footer bar shows the caption tooltip
-  across its full width. Before it, the window title and status bar
-  tooltip change: both show the app version and append the running game
-  names (none: name and version only). Before it, the upscaler
-  1.2.0.post1 package (stable PKGBUILD at 1.2.0.post1, -git rebuilt at
+  tray icon tooltip fix: the tray tooltip shows the app version and
+  running game names, refreshed on running/refresh signals; the footer
+  tooltip was removed. Before it, the status bar tooltip hover fix and
+  the window title tooltip change (window title keeps app version plus
+  running game names). Before it, the upscaler 1.2.0.post1 package
+  (stable PKGBUILD at 1.2.0.post1, -git rebuilt at
   1.2.0.post1.r0.ga4ab631f). Before it, the v1.6.1 release package
   (stable PKGBUILD at 1.6.1, upscaler recipe at 1.2.0). Before it, the
   dry-run failure reporting fix: errors print to stderr without
@@ -50,17 +51,17 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and twenty-two batches. The latest: the status
-  bar tooltip hover fix (full footer width). Before it: the window title
-  and status bar tooltip change (app version plus running game names).
-  Before it: the upscaler 1.2.0.post1 package (stable PKGBUILD at
-  1.2.0.post1, -git rebuilt at 1.2.0.post1.r0.ga4ab631f). Before it:
-  the v1.6.1 release package (stable PKGBUILD at 1.6.1, upscaler recipe
-  at 1.2.0). Before it: the dry-run failure reporting fix. Before it:
-  the review follow-ups to the repository audit fixes. Before it: the
-  repository audit fixes (twenty findings). Before it: the v1.6.0
-  release package (stable PKGBUILD at 1.6.0, upscaler recipe at
-  1.1.7.post6). Before it: the command
+- Landed: two hundred and twenty-three batches. The latest: the tray
+  icon tooltip fix (app version plus running game names; footer
+  tooltip removed). Before it: the status bar tooltip hover fix and
+  window title change. Before it: the upscaler 1.2.0.post1 package
+  (stable PKGBUILD at 1.2.0.post1, -git rebuilt at
+  1.2.0.post1.r0.ga4ab631f). Before it: the v1.6.1 release package
+  (stable PKGBUILD at 1.6.1, upscaler recipe at 1.2.0). Before it: the
+  dry-run failure reporting fix. Before it: the review follow-ups to the
+  repository audit fixes. Before it: the repository audit fixes (twenty
+  findings). Before it: the v1.6.0 release package (stable PKGBUILD at
+  1.6.0, upscaler recipe at 1.1.7.post6). Before it: the command
   palette (Ctrl+K; games play/Edit with Enter/Ctrl+Enter, library
   actions run from the same list). Before it: the library
   batch (Local Folder artwork candidates copied into the manual slot,
@@ -236,7 +237,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the status bar tooltip hover fix ran `scripts/check.sh --qml`
+- Verified: the tray icon tooltip fix ran `scripts/check.sh --qml`
+  (1022 passed), ruff/format clean, pyright 0 errors, `git diff --check`
+  clean; the venv was refreshed after the commit. The status bar
+  tooltip hover fix ran `scripts/check.sh --qml`
   (1021 passed), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The window
   title/status tip batch ran `scripts/check.sh --qml`

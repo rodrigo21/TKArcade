@@ -6,7 +6,7 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Changed
-- The main window title and the status bar tooltip show the app version
+- The main window title and the tray icon tooltip show the app version
   and append the running game names (only the name and version when
   nothing is running).
 

@@ -3513,10 +3513,6 @@ Kirigami.Page {
     }
 
     footer: RowLayout {
-        objectName: "statusBar"
-        HoverHandler {
-            id: statusHover
-        }
         Controls.Label {
             objectName: "statusLabel"
             // Clear the footer separator above and the window edge below;
@@ -3542,11 +3538,6 @@ Kirigami.Page {
                     return base + qsTr(" · %1 Shown").arg(gameFilter.filteredCount)
                 }
                 return base
-            }
-            Controls.ToolTip {
-                objectName: "statusBarTip"
-                text: Controls.ApplicationWindow.window?.windowCaption ?? ""
-                visible: statusHover.hovered && text !== ""
             }
         }
     }

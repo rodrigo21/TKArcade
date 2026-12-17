@@ -23,6 +23,18 @@ def _enable_tray(**kw):
     C.save_preferences(prefs)
 
 
+class _Signal:
+    def __init__(self):
+        self._slots = []
+
+    def connect(self, slot):
+        self._slots.append(slot)
+
+    def emit(self):
+        for slot in list(self._slots):
+            slot()
+
+
 def _fake_model():
     """Model stub recording what the controller asks it to do."""
     calls = {"action": []}
@@ -31,6 +43,10 @@ def _fake_model():
         trayRecentGames=lambda: list(state["recents"]),
         trayDefaultsAvailable=lambda: state["defaults"],
         trayAction=lambda name: calls["action"].append(name),
+        appVersion=lambda: "1.6.1",
+        runningNames=[],
+        runningChanged=_Signal(),
+        refreshed=_Signal(),
     )
     return model, calls, state
 
@@ -92,6 +108,20 @@ def test_apply_shows_the_icon_and_rebuilds_in_place(qgui_app, xdg_env):
         ctl.drop()
     assert ctl.tray is None
     assert ctl.menu is None
+
+
+def test_tray_tooltip_shows_version_and_running_games(qgui_app, xdg_env):
+    ctl, _calls, _state = _menu_controller()
+    try:
+        assert ctl.tray.toolTip() == "TKArcade 1.6.1"
+        ctl._model.runningNames = ["Doom", "Quake"]
+        ctl._model.runningChanged.emit()
+        assert ctl.tray.toolTip() == "TKArcade 1.6.1 — Doom, Quake"
+        ctl._model.runningNames = []
+        ctl._model.refreshed.emit()
+        assert ctl.tray.toolTip() == "TKArcade 1.6.1"
+    finally:
+        ctl.drop()
 
 
 def test_click_and_activation_reach_the_model(qgui_app, xdg_env):

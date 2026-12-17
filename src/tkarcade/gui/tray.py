@@ -26,7 +26,7 @@ menu had. Labels go through the Python `TrayMenu` translation context
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QSystemTrayIcon
@@ -43,6 +43,32 @@ class TrayController:
         self._model = model
         self.tray = None
         self.menu = None
+        try:
+            self._model.runningChanged.connect(self.refresh_tooltip)
+            self._model.refreshed.connect(self.refresh_tooltip)
+        except Exception as e:
+            log.debug("tray tooltip signals unavailable: %s", e)
+
+    def _tooltip_text(self) -> str:
+        try:
+            version = str(self._model.appVersion() or "").strip()
+        except Exception:
+            version = ""
+        title = "TKArcade" + (f" {version}" if version else "")
+        try:
+            raw_names = cast("list[object]", self._model.runningNames or [])
+            names = [str(name) for name in raw_names if str(name)]
+        except Exception:
+            names = []
+        return title + (" — " + ", ".join(names) if names else "")
+
+    def refresh_tooltip(self) -> None:
+        if self.tray is None:
+            return
+        try:
+            self.tray.setToolTip(self._tooltip_text())
+        except RuntimeError:
+            pass  # already deleted C++ object
 
     def is_available(self) -> bool:
         """Whether a tray host is present (tests override this seam)."""
@@ -69,7 +95,6 @@ class TrayController:
             from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
             tray = QSystemTrayIcon(iconsmod.app_icon(prefs.tray_icon), None)
-            tray.setToolTip("TKArcade")
             tray.activated.connect(self._on_activated)
             # The host owns showing this menu; Qt only exports it.
             menu = QMenu()
@@ -83,6 +108,7 @@ class TrayController:
             # Update in place: the menu rebuilds its recents on every
             # open, so only the icon style can change here.
             self.tray.setIcon(iconsmod.app_icon(prefs.tray_icon))
+        self.refresh_tooltip()
         return True
 
     def drop(self) -> None:
