@@ -7,7 +7,8 @@ software scenegraph does not draw `MultiEffect`), and item 11 ran on
 the maintainer's real 47-game library copied to a throwaway profile
 (RSS flat across List/Cards switches), not a 500-game profile. The
 descriptions were refreshed on 2026-12-08 for the six-tab game dialog,
-Search Data, the current tray menu and the itch.io origin. The two
+Search Data, the current tray menu and the itch.io origin. Item 12 (Web
+Browser preference) was added on 2026-12-17 and is pending. The two
 failures of the first pass (stacked Launch rows, shell ignoring the
 language) are fixed. Items 7–11 were added on that date. Runbook for
 the items offscreen tests cannot verdict.
@@ -315,6 +316,30 @@ Fails if: RSS grows per card/page, or stays hundreds of MB above List.
 
 Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
 
+## 12. Web Browser preference
+
+Preparo: `scripts/display-check.sh --lang pt_BR` (and the default
+English profile); `TKARCADE_OPEN=prefs` opens Preferences → Runtime.
+
+1. Runtime shows Web Browser between Graphics Layers and Downloads;
+   `Navegador:`/`Browser:` aligns with the other labels, the field
+   reaches the frame edge and the placeholder fits at the real DPI.
+2. Enter a browser command or path, Save, reopen Preferences; the value
+   persists. Clear it, Save; the placeholder returns.
+3. With an itch.io HTML game listed in Add Game, a configured browser
+   fills the executable field; a nonexistent command shows the problem
+   and disables the row.
+
+Accept: the section renders clean in both languages, the value
+persists, and the configured or missing browser gives the expected Add
+Game state.
+
+Fails if: the section is missing, a row clips, Save drops the value, or
+a missing configured browser falls back silently.
+
+Where: `qml/PrefsDialog.qml`, `itch.py` (`_html_launch`);
+`decisions/web-browser.md`.
+
 ## Results
 
 | # | Item | Date | Result | Notes |
@@ -330,6 +355,7 @@ Where: `qml/MainPage.qml` (GridView), `GameCard.qml` (`sourceSize`).
 | 9 | Long combos | 2026-12-10 | ok | Wine/Proton/DXVK/vkd3d/language/release popups fit and scroll |
 | 10 | Views, bold and locks | 2026-12-10 | ok | Banner, cards, bold, popup, restart persistence, identity padlocks |
 | 11 | Memory, 47 games (real profile copy) | 2026-12-10 | ok | RSS flat across List/Cards/switch-back/select (828 MB venv build); 500-game volume not re-measured |
+| 12 | Web Browser preference | — | pending | Added 2026-12-17 |
 
 Fill Result with `ok` or `failed`; a failure gets its own `TODO.md` item
 (or branch) with the screenshot attached. When the pass is clean, remove
