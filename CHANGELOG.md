@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.6.2] - 2026-12-16
 
 ### Changed
 - The main window title shows the app version and running game names;
