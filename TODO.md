@@ -23,8 +23,9 @@ Next release, only when the maintainer opens the subject:
   PKGBUILD, check package versions (including the vendored
   `pyproject-appimage` against its AUR upstream), confirm `icoextract`
   and `pefile` ship in the AppImage bundle and run
-  `scripts/display-check.sh`. Numbering/tag and signing are the
-  maintainer's decision.
+  `scripts/display-check.sh`, including the Web Browser preference in
+  Preferences → Runtime (English and `--lang pt_BR`). Numbering/tag and
+  signing are the maintainer's decision.
 
 ## Recurring
 
@@ -45,7 +46,7 @@ Post-1.0; no behaviour change.
 
 - [ ] **Type gate.** Pyright gates every module in CI (strict mode
   on all 62 included modules). The coverage floor is a ratchet:
-  raise it, never lower it.
+  raise it, never lower it. Current floor 81.
 
 ## Profiles
 
