@@ -7,11 +7,13 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the Web
-  Browser preference (`[ui] web_browser`, Preferences → Runtime → Web
-  Browser, applied to itch.io HTML targets at Add Game and target
-  repair). Before it, the CI coverage floor raise from 78 to 81 (hosted
-  selection measured 81.72% locally). Before it, the v1.6.2 release
+- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the
+  `TKARCADE_OPEN` startup fix (the launch surface opens on the event
+  loop after the shell maps). Before it, the Web Browser preference
+  (`[ui] web_browser`, Preferences → Runtime → Web Browser, applied to
+  itch.io HTML targets at Add Game and target repair). Before it, the CI
+  coverage floor raise from 78 to 81 (hosted selection measured 81.72%
+  locally). Before it, the v1.6.2 release
   package (stable PKGBUILD at
   1.6.2, upscaler recipe at 1.2.0.post1). Before it, the tray tooltip
   version removal:
@@ -60,11 +62,13 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and twenty-seven batches. The latest: the Web
-  Browser preference (`[ui] web_browser` for itch.io HTML targets at Add
-  Game and target repair). Before it: the CI coverage floor raise from
-  78 to 81 (measured 81.72% on the hosted selection). Before it: the
-  v1.6.2 release package (stable PKGBUILD at
+- Landed: two hundred and twenty-eight batches. The latest: the
+  `TKARCADE_OPEN` startup fix (surface opens on the event loop after the
+  shell maps). Before it: the Web Browser preference (`[ui]
+  web_browser` for itch.io HTML targets at Add Game and target repair).
+  Before it: the CI coverage floor raise from 78 to 81 (measured 81.72%
+  on the hosted selection). Before it: the v1.6.2 release package
+  (stable PKGBUILD at
   1.6.2, upscaler recipe at 1.2.0.post1). Before it: the tray tooltip
   version removal (`TKArcade`
   or `TKArcade — Jogo`). Before it: the tray icon tooltip with version
@@ -253,16 +257,20 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the Web Browser preference batch ran `scripts/check.sh
-  --qml` (1026 passed), ruff/format clean, pyright 0 errors, the
-  offscreen screenshot check on Preferences → Runtime clean, and the
-  translations at 0 unfinished; the suite without pytest-qt also passed
-  (fast 1025 passed + 1 deselected, full 1026 passed, 2 QML batch re-run
-  warnings); the real-display check item 12 passed on 2026-12-17 in
-  English and pt_BR (layout, persistence and Add Game state), with
-  `TKARCADE_OPEN=prefs` needing a delayed open recorded under Fixes in
-  `TODO.md`; `git diff --check` clean; the venv was refreshed after the
-  commit. The coverage floor raise ran
+- Verified: the `TKARCADE_OPEN` startup fix ran
+  `tests/test_kirigami_app.py` (14 passed) and `scripts/check.sh --qml`
+  (1027 passed, 2 QML batch re-run warnings); ruff/format clean, pyright
+  0 errors, and `TKARCADE_OPEN=prefs scripts/display-check.sh --lang
+  pt_BR` opened Preferences on the real display; `git diff --check`
+  clean; the venv was refreshed after the commit. The Web Browser
+  preference batch ran `scripts/check.sh --qml` (1026 passed),
+  ruff/format clean, pyright 0 errors, the offscreen screenshot check on
+  Preferences → Runtime clean, and the translations at 0 unfinished; the
+  suite without pytest-qt also passed (fast 1025 passed + 1 deselected,
+  full 1026 passed, 2 QML batch re-run warnings); the real-display check
+  item 12 passed on 2026-12-17 in English and pt_BR (layout, persistence
+  and Add Game state); `git diff --check` clean; the venv was refreshed
+  after the commit. The coverage floor raise ran
   `scripts/check.sh` (1021 passed, ruff/format clean) and the hosted
   selection with `--cov-fail-under=81` (985 passed, 81.72%); `git diff
   --check` clean; the venv was refreshed after the commit. The v1.6.2

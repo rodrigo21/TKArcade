@@ -376,6 +376,13 @@ def open_surface(root: QObject, log: logging.Logger, spec: str) -> bool:
     return True
 
 
+def schedule_open_surface(root: QObject, log: logging.Logger, spec: str) -> None:
+    """Open the requested surface once the event loop has mapped the shell."""
+    from PySide6.QtCore import QTimer
+
+    QTimer.singleShot(0, lambda: open_surface(root, log, spec))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the Kirigami application (list, add and launch local games)."""
     import logging
@@ -452,5 +459,5 @@ def main(argv: list[str] | None = None) -> int:
     apply_window_geometry(root)
     open_request = os.environ.get("TKARCADE_OPEN", "").strip()
     if open_request:
-        open_surface(root, log, open_request)
+        schedule_open_surface(root, log, open_request)
     return app.exec()

@@ -377,6 +377,27 @@ def test_open_surface_opens_the_named_dialog():
     assert root.calls("aboutDialog") == [("open", ())]
 
 
+def test_schedule_open_surface_waits_for_the_event_loop(qgui_app, monkeypatch):
+    """Startup surfaces open after the main window maps, not before exec()."""
+    import logging
+
+    from PySide6.QtTest import QTest
+
+    from tkarcade.gui import kirigami_app as kapp
+
+    calls = []
+    monkeypatch.setattr(
+        kapp,
+        "open_surface",
+        lambda root, log, spec: calls.append((root, spec)) or True,
+    )
+    root = object()
+    kapp.schedule_open_surface(root, logging.getLogger("test"), "prefs")
+    assert calls == []
+    QTest.qWait(10)
+    assert calls == [(root, "prefs")]
+
+
 def test_open_surface_refuses_an_unknown_name(caplog):
     import logging
 
