@@ -24,7 +24,7 @@ scripts/check.sh tests/test_config.py  # the given targets only
 GitHub Actions (`.github/workflows/checks.yml`) runs ruff on 3.12 and
 the non-GUI suite on 3.12 and 3.14: the floor exercises the zstandard
 fallback, and 3.14 exercises the stdlib `compression.zstd` path. The
-hosted suite also enforces the coverage floor (`--cov-fail-under=78`):
+hosted suite also enforces the coverage floor (`--cov-fail-under=81`):
 raise it as coverage grows, never lower it to pass a red run. The
 GUI/QML tests need Kirigami and the `org.kde.desktop` style built
 against the same Qt 6.12 as the running PySide6, which the Ubuntu
