@@ -3320,17 +3320,18 @@ def test_window_title_and_status_tip_show_version_and_running_game(qgui_app, xdg
     _save_one_game("local-run", "Running")
     win, engine, proxy, warnings = _load_main(qgui_app)
     model = proxy.sourceModel()
-    label = win.findChild(QQuickItem, "statusLabel")
+    bar = win.findChild(QQuickItem, "statusBar")
     tip = win.findChild(QObject, "statusBarTip")
-    assert label is not None and tip is not None
+    assert bar is not None and tip is not None
     expected = f"TKArcade {__version__}"
     assert win.title() == expected
     assert tip.property("text") == expected
     assert tip.property("visible") is False
-    center = label.mapToScene(
-        QPointF(label.property("width") / 2, label.property("height") / 2)
+    # The tooltip belongs to the whole status bar, not only its text.
+    hover = bar.mapToScene(
+        QPointF(bar.property("width") - 10, bar.property("height") / 2)
     ).toPoint()
-    QTest.mouseMove(win, center)
+    QTest.mouseMove(win, hover)
     assert _wait_for(lambda: bool(tip.property("visible")))
     QTest.mouseMove(win, QPointF(2, 2).toPoint())
     record = {"local-run": {"appid": "local-run", "pid": 4242, "start": 7, "started": 0}}
