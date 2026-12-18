@@ -613,6 +613,7 @@ class Preferences:
     tray_icon: str = "normal"  # normal|mono
     minimize_to_tray: bool = False
     close_to_tray: bool = False
+    close_to_tray_on_game_start: bool = False
     sgdb_api_key: str = ""
     igdb_client_id: str = ""  # Twitch application, for the IGDB provider
     igdb_client_secret: str = ""
@@ -2321,6 +2322,7 @@ def load_preferences() -> Preferences:
         out.tray_icon = "normal"
     out.minimize_to_tray = _as_bool(ui.get("minimize_to_tray", False), False)
     out.close_to_tray = _as_bool(ui.get("close_to_tray", False), False)
+    out.close_to_tray_on_game_start = _as_bool(ui.get("close_to_tray_on_game_start", False), False)
     out.sgdb_api_key = str(ui.get("sgdb_api_key", "") or "")
     out.igdb_client_id = str(ui.get("igdb_client_id", "") or "").strip()
     out.igdb_client_secret = str(ui.get("igdb_client_secret", "") or "").strip()
@@ -2369,6 +2371,7 @@ def load_preferences() -> Preferences:
     if not out.tray_enable:
         out.minimize_to_tray = False
         out.close_to_tray = False
+        out.close_to_tray_on_game_start = False
     return out
 
 
@@ -2611,6 +2614,7 @@ def save_preferences(prefs: Preferences) -> Path:
             "tray_icon": prefs.tray_icon if prefs.tray_icon in ("normal", "mono") else "normal",
             "minimize_to_tray": bool(prefs.minimize_to_tray),
             "close_to_tray": bool(prefs.close_to_tray),
+            "close_to_tray_on_game_start": bool(prefs.close_to_tray_on_game_start),
             "sgdb_api_key": prefs.sgdb_api_key,
             "igdb_client_id": prefs.igdb_client_id,
             "igdb_client_secret": prefs.igdb_client_secret,

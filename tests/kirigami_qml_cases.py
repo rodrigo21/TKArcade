@@ -2389,6 +2389,9 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     browser = swin.findChild(QQuickItem, "prefsWebBrowser")
     assert browser is not None
     assert browser.property("text") == "firefox"
+    game_start_tray = swin.findChild(QQuickItem, "prefsCloseToTrayOnGameStart")
+    assert game_start_tray is not None
+    assert game_start_tray.property("enabled") is False  # tray is off here
     browser.setProperty("text", "  /usr/bin/firefox  ")
     # Enter is the Save path (the widgets QDialog default button); the
     # dialog's Enter routing goes through the model's key filter.

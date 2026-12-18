@@ -297,6 +297,48 @@ def _tray_callbacks(root: QWindow, log: logging.Logger) -> dict[str, Callable[[]
     }
 
 
+def watch_game_start_hide(root: QWindow, model: GameListModel, log: logging.Logger) -> None:
+    """Hide the shell to the tray while a tracked game runs, then restore it.
+
+    Uses the running records, so it covers local, itch and Steam games
+    launched through the TKArcade wrapper. A game already running when the
+    GUI maps, a window the user hid already, and a window brought back from
+    the tray during the game are all left alone.
+    """
+    previous = {str(appid) for appid in cast("list[object]", model.runningIds or [])}
+    hidden_by_game = False
+
+    def on_visible_changed(visible: bool) -> None:
+        nonlocal hidden_by_game
+        if visible and hidden_by_game:
+            hidden_by_game = False
+
+    def on_running_changed() -> None:
+        nonlocal hidden_by_game
+        try:
+            current = {str(appid) for appid in cast("list[object]", model.runningIds or [])}
+            started = bool(current - previous)
+            previous.clear()
+            previous.update(current)
+            if current and started and root.isVisible() and model.hideOnGameStart():
+                hidden_by_game = True
+                root.setVisible(False)
+            elif not current and hidden_by_game:
+                hidden_by_game = False
+                if not root.isVisible():
+                    root.setVisible(True)
+                    root.raise_()
+                    root.requestActivate()
+        except Exception as e:
+            log.warning("game start tray hide failed: %s", e)
+
+    try:
+        model.runningChanged.connect(on_running_changed)
+        root.visibleChanged.connect(on_visible_changed)
+    except Exception as e:
+        log.warning("game start tray hide unavailable: %s", e)
+
+
 def parse_open_request(spec: str) -> tuple[str, str]:
     """Split a `TKARCADE_OPEN` value into (surface, argument).
 
@@ -456,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     tray = TrayController(model)
     model.tray_refresher = tray.apply
     model.setTrayActive(tray.apply())
+    watch_game_start_hide(root, model, log)
     apply_window_geometry(root)
     open_request = os.environ.get("TKARCADE_OPEN", "").strip()
     if open_request:

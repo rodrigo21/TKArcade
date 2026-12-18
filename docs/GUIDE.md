@@ -654,7 +654,8 @@ Preferences has five tabs:
   (DXVK/vkd3d defaults), Web Browser (browser for itch.io HTML games) and
   Downloads (Download Mirror).
 - **Tray** — Enable Status Bar Icon, Icon Style, Minimize/Close to Tray,
-  Recent Games and count.
+  Close to Tray When a Game Starts (hides while a tracked game runs and
+  returns when it exits), Recent Games and count.
 
 The artwork source and API keys are global defaults; each game's
 Artwork tab can override the source for its own downloads. The Proton

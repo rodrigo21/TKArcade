@@ -5487,22 +5487,22 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Fechar para a Bandeja</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="786"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="794"/>
         <source>Show Recent Games in Tray Menu</source>
         <translation>Mostrar Jogos Recentes no Menu da Bandeja</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="790"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="798"/>
         <source>Launch Recent Games Through Steam (steam:// URL).</source>
         <translation>Lança Jogos Recentes pelo Steam (URL steam://).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="800"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="808"/>
         <source>How Many Recent Games to List.</source>
         <translation>Quantos Jogos Recentes Listar.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="802"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="810"/>
         <source>Recent Games:</source>
         <translation>Jogos Recentes:</translation>
     </message>
@@ -5640,7 +5640,7 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="311"/>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="874"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="882"/>
         <source>Clear</source>
         <translation>Limpar</translation>
     </message>
@@ -5898,42 +5898,47 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Comando ou Caminho Usado para Abrir Jogos HTML. Vazio Usa a Abertura do Sistema.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="872"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="786"/>
+        <source>Close to Tray When a Game Starts</source>
+        <translation>Fechar para a Bandeja Quando um Jogo Iniciar</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="880"/>
         <source>Clear Import Backups</source>
         <translation>Limpar Backups de Importação</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="873"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="881"/>
         <source>Delete Every Automatic Pre-Import Backup? This Cannot Be Undone.</source>
         <translation>Excluir Todo Backup Automático de Pré-Importação? Isso Não Pode Ser Desfeito.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="879"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="887"/>
         <source>Cleared %1 Backup(s).</source>
         <translation>%1 Backup(s) Limpo(s).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="887"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="895"/>
         <source>Re-encode Artwork</source>
         <translation>Recodificar Arte</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="888"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="896"/>
         <source>Rewrite Every Stored Artwork Image as %1?</source>
         <translation>Reescrever Todas as Imagens de Arte Armazenadas Como %1?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="892"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="900"/>
         <source>The Originals Are Replaced by Lossy Copies and Cannot Be Restored, and the Current Preferences Are Saved First. Manual Images Can Be Picked Again; Downloaded Art Comes Back With Fetch Artwork.</source>
         <translation>As Originais São Substituídas por Cópias Com Perdas e Não Podem Ser Restauradas, e as Preferências Atuais São Salvas Primeiro. Imagens Manuais Podem Ser Escolhidas de Novo; a Arte Baixada Volta com Baixar Arte.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="893"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="901"/>
         <source>Re-encode</source>
         <translation>Recodificar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="903"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="911"/>
         <source>Re-encoding Artwork…</source>
         <translation>Recodificando Arte…</translation>
     </message>
@@ -5959,18 +5964,18 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Prefixo https:// Colocado Antes das URLs de Download do GitHub.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="818"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="826"/>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="837"/>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="897"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="845"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="905"/>
         <source>Could Not Save Preferences.</source>
         <translation>Não Foi Possível Salvar as Preferências.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="843"/>
+        <location filename="../src/tkarcade/gui/qml/PrefsDialog.qml" line="851"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>

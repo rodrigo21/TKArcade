@@ -762,6 +762,21 @@ def test_preferences_invalid_values(xdg_env):
     assert back.column_layout_version == 0
 
 
+def test_tray_actions_clear_when_tray_disabled(xdg_env):
+    from tkarcade import xdg as xdgmod
+
+    xdgmod.app_config_dir().mkdir(parents=True, exist_ok=True)
+    xdgmod.preferences_file().write_text(
+        "[ui]\ntray_enable = false\nminimize_to_tray = true\n"
+        "close_to_tray = true\nclose_to_tray_on_game_start = true\n",
+        encoding="utf-8",
+    )
+    back = C.load_preferences()
+    assert back.minimize_to_tray is False
+    assert back.close_to_tray is False
+    assert back.close_to_tray_on_game_start is False
+
+
 #: Every persisted leaf field, set to a distinctive value that sits inside
 #: the documented range. A load that silently drops or re-clamps one of
 #: them (a bound narrower than what the writers produce: the column-width
@@ -861,6 +876,7 @@ _PREF_FIELDS = {
     "tray_icon": "mono",
     "minimize_to_tray": True,
     "close_to_tray": True,
+    "close_to_tray_on_game_start": True,
     "sgdb_api_key": "secret-key",
     "artwork_source": "sgdb",
     "hide_explicit_artwork": True,

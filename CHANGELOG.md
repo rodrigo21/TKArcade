@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Close to Tray When a Game Starts** preference
+  (`[ui] close_to_tray_on_game_start`) hides the TKArcade window when a
+  tracked game starts and brings it back when it exits; it applies only
+  while the tray icon is active.
 - **Web Browser** preference (`[ui] web_browser`) selects the browser
   used for itch.io HTML games at Add Game and target repair; empty keeps
   the system opener.

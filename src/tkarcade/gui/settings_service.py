@@ -245,6 +245,7 @@ def load_prefs(host: GameListModel) -> dict[str, object]:
         "trayIcon": str(prefs.tray_icon),
         "minimizeToTray": bool(prefs.minimize_to_tray),
         "closeToTray": bool(prefs.close_to_tray),
+        "closeToTrayOnGameStart": bool(prefs.close_to_tray_on_game_start),
         "trayQuickLaunch": bool(prefs.tray_quick_launch),
         "trayQuickCount": int(prefs.tray_quick_count),
         "sgdbApiKey": str(prefs.sgdb_api_key),
@@ -307,6 +308,9 @@ def save_prefs(host: GameListModel, values: Mapping[str, object] | None) -> bool
         prefs.tray_icon = str(get("trayIcon", prefs.tray_icon))
         prefs.minimize_to_tray = bool(get("minimizeToTray", prefs.minimize_to_tray))
         prefs.close_to_tray = bool(get("closeToTray", prefs.close_to_tray))
+        prefs.close_to_tray_on_game_start = bool(
+            get("closeToTrayOnGameStart", prefs.close_to_tray_on_game_start)
+        )
         prefs.tray_quick_launch = bool(get("trayQuickLaunch", prefs.tray_quick_launch))
         prefs.tray_quick_count = max(
             1,

@@ -782,6 +782,14 @@ Window {
                                     onClicked: prefsDialog.setPref("closeToTray", checked)
                                 }
                                 Controls.CheckBox {
+                                    objectName: "prefsCloseToTrayOnGameStart"
+                                    text: qsTr("Close to Tray When a Game Starts")
+                                    enabled: trayCheck.checked
+                                    checked: prefsDialog.values.closeToTrayOnGameStart ?? false
+                                    onClicked: prefsDialog.setPref(
+                                        "closeToTrayOnGameStart", checked)
+                                }
+                                Controls.CheckBox {
                                     id: quickCheck
                                     text: qsTr("Show Recent Games in Tray Menu")
                                     enabled: trayCheck.checked

@@ -7,10 +7,14 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the game
-  model timer teardown fix: `GameListModel.__del__` stops `_running_timer`
-  and `_kill_timer` before Python frees the Qt wrapper, avoiding the
-  intermittent PySide6 6.12 / Python 3.12 teardown crash in CI. Before it,
+- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the Close
+  to Tray When a Game Starts preference (`[ui]
+  close_to_tray_on_game_start`, Preferences → Tray, hides the window
+  while a tracked game runs and returns it when the game exits). Before
+  it, the game model timer teardown fix: `GameListModel.__del__` stops
+  `_running_timer` and `_kill_timer` before Python frees the Qt wrapper,
+  avoiding the intermittent PySide6 6.12 / Python 3.12 teardown crash in
+  CI. Before it,
   the `TKARCADE_OPEN` startup fix (the launch surface opens on the event
   loop after the shell maps). Before it, the Web Browser preference
   (`[ui] web_browser`, Preferences → Runtime → Web Browser, applied to
@@ -65,9 +69,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and twenty-nine batches. The latest: the
-  `GameListModel.__del__` timer teardown fix for the PySide6 6.12 /
-  Python 3.12 CI segfault. Before it: the `TKARCADE_OPEN` startup fix
+- Landed: two hundred and thirty batches. The latest: the Close to Tray
+  When a Game Starts preference (`[ui] close_to_tray_on_game_start`).
+  Before it: the `GameListModel.__del__` timer teardown fix for the
+  PySide6 6.12 / Python 3.12 CI segfault. Before it: the `TKARCADE_OPEN` startup fix
   (surface opens on the event loop after the shell maps). Before it: the
   Web Browser preference (`[ui] web_browser` for itch.io HTML targets at
   Add Game and target repair). Before it: the CI coverage floor raise
@@ -262,7 +267,12 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the model timer teardown fix ran
+- Verified: the Close to Tray When a Game Starts batch ran
+  `scripts/check.sh --qml` (1030 passed, two QML batch re-run warnings),
+  ruff/format clean, pyright 0 errors, an offscreen Preferences → Tray
+  screenshot check clean, translations at 0 unfinished and `git diff
+  --check` clean; the venv was refreshed after the commit and merge. The
+  model timer teardown fix ran
   `tests/test_kirigami_model.py::test_model_del_stops_the_polling_timers`,
   `scripts/check.sh --qml` (1028 passed), ruff/format clean, pyright 0
   errors, the Python 3.12 hosted selection locally (989 passed, 1

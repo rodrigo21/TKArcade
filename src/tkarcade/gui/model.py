@@ -3027,6 +3027,14 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             return False
 
+    @Slot(result=bool)
+    def hideOnGameStart(self) -> bool:
+        """Close-to-tray on game start: hide while a tracked game runs."""
+        try:
+            return bool(cfgmod.load_preferences().close_to_tray_on_game_start) and self._tray_active
+        except Exception:
+            return False
+
     @Slot(result=str)
     def drawerMode(self) -> str:
         return settings_service.drawer_mode(self)

@@ -6,6 +6,7 @@ so the suite never needs a real tray host, and the menu entries are
 inspected directly instead of through a live popup.
 """
 
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -212,17 +213,21 @@ def test_hide_slots_follow_prefs_and_flag(qgui_app, xdg_env):
     model = GameListModel()
     assert model.hideOnClose() is False
     assert model.hideOnMinimize() is False
+    assert model.hideOnGameStart() is False
     prefs = C.load_preferences()
     prefs.tray_enable = True
     prefs.close_to_tray = True
     prefs.minimize_to_tray = True
+    prefs.close_to_tray_on_game_start = True
     C.save_preferences(prefs)
     assert model.hideOnClose() is False  # no tray up yet
     model.setTrayActive(True)
     assert model.hideOnClose() is True
     assert model.hideOnMinimize() is True
+    assert model.hideOnGameStart() is True
     model.setTrayActive(False)
     assert model.hideOnClose() is False
+    assert model.hideOnGameStart() is False
 
 
 def test_save_prefs_refreshes_tray(qgui_app, xdg_env):
@@ -240,6 +245,8 @@ def test_save_prefs_refreshes_tray(qgui_app, xdg_env):
     assert calls == [True]
     # The refresher result must reach the model: tray-gated slots flip on.
     assert model.hideOnClose() is True
+    assert model.savePrefs({"closeToTrayOnGameStart": True}) is True
+    assert model.hideOnGameStart() is True
 
 
 def test_close_to_tray_hides_window(qgui_app, xdg_env):
@@ -264,6 +271,69 @@ def test_close_to_tray_hides_window(qgui_app, xdg_env):
     model.setTrayActive(False)
     engine.deleteLater()
     qgui_app.processEvents()
+
+
+def test_game_start_hides_and_restores_the_window(qgui_app, xdg_env):
+    from PySide6.QtGui import QWindow
+
+    from tkarcade.gui import kirigami_app as kapp
+
+    class _Model:
+        def __init__(self):
+            self.runningIds = []
+            self.runningChanged = _Signal()
+            self.enabled = True
+
+        def hideOnGameStart(self):
+            return self.enabled
+
+    log = logging.getLogger("test")
+    win = QWindow()
+    win.show()
+    model = _Model()
+    kapp.watch_game_start_hide(win, model, log)
+    qgui_app.processEvents()
+    assert win.isVisible() is True
+
+    model.runningIds = ["local-doom"]
+    model.runningChanged.emit()
+    qgui_app.processEvents()
+    assert win.isVisible() is False
+
+    # Reopening from the tray during the game cancels the automatic
+    # restore: even hiding it again before the game ends stays manual.
+    win.setVisible(True)
+    qgui_app.processEvents()
+    win.setVisible(False)
+    qgui_app.processEvents()
+    model.runningIds = []
+    model.runningChanged.emit()
+    qgui_app.processEvents()
+    assert win.isVisible() is False
+
+    # A fresh cycle restores the window when the last game exits.
+    win.setVisible(True)
+    qgui_app.processEvents()
+    model.runningIds = ["local-doom"]
+    model.runningChanged.emit()
+    qgui_app.processEvents()
+    assert win.isVisible() is False
+    model.runningIds = []
+    model.runningChanged.emit()
+    qgui_app.processEvents()
+    assert win.isVisible() is True
+    win.close()
+
+    # A game already running when the watcher attaches does not hide it.
+    model.runningIds = ["local-quake"]
+    win2 = QWindow()
+    win2.show()
+    kapp.watch_game_start_hide(win2, model, log)
+    qgui_app.processEvents()
+    model.runningChanged.emit()
+    qgui_app.processEvents()
+    assert win2.isVisible() is True
+    win2.close()
 
 
 def test_app_icon_comes_from_the_bundle(qgui_app, xdg_env):
