@@ -7,8 +7,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the
-  `TKARCADE_OPEN` startup fix (the launch surface opens on the event
+- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed the game
+  model timer teardown fix: `GameListModel.__del__` stops `_running_timer`
+  and `_kill_timer` before Python frees the Qt wrapper, avoiding the
+  intermittent PySide6 6.12 / Python 3.12 teardown crash in CI. Before it,
+  the `TKARCADE_OPEN` startup fix (the launch surface opens on the event
   loop after the shell maps). Before it, the Web Browser preference
   (`[ui] web_browser`, Preferences → Runtime → Web Browser, applied to
   itch.io HTML targets at Add Game and target repair). Before it, the CI
@@ -62,12 +65,14 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and twenty-eight batches. The latest: the
-  `TKARCADE_OPEN` startup fix (surface opens on the event loop after the
-  shell maps). Before it: the Web Browser preference (`[ui]
-  web_browser` for itch.io HTML targets at Add Game and target repair).
-  Before it: the CI coverage floor raise from 78 to 81 (measured 81.72%
-  on the hosted selection). Before it: the v1.6.2 release package
+- Landed: two hundred and twenty-nine batches. The latest: the
+  `GameListModel.__del__` timer teardown fix for the PySide6 6.12 /
+  Python 3.12 CI segfault. Before it: the `TKARCADE_OPEN` startup fix
+  (surface opens on the event loop after the shell maps). Before it: the
+  Web Browser preference (`[ui] web_browser` for itch.io HTML targets at
+  Add Game and target repair). Before it: the CI coverage floor raise
+  from 78 to 81 (measured 81.72% on the hosted selection). Before it:
+  the v1.6.2 release package
   (stable PKGBUILD at
   1.6.2, upscaler recipe at 1.2.0.post1). Before it: the tray tooltip
   version removal (`TKArcade`
@@ -257,7 +262,14 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the `TKARCADE_OPEN` startup fix ran
+- Verified: the model timer teardown fix ran
+  `tests/test_kirigami_model.py::test_model_del_stops_the_polling_timers`,
+  `scripts/check.sh --qml` (1028 passed), ruff/format clean, pyright 0
+  errors, the Python 3.12 hosted selection locally (989 passed, 1
+  skipped), and three consecutive hosted CI runs on the branch with
+  `tests (3.12)`, `tests (3.14)` and `lint` green; `git diff --check`
+  clean; the venv was refreshed after the commit. The `TKARCADE_OPEN`
+  startup fix ran
   `tests/test_kirigami_app.py` (14 passed) and `scripts/check.sh --qml`
   (1027 passed, 2 QML batch re-run warnings); ruff/format clean, pyright
   0 errors, and `TKARCADE_OPEN=prefs scripts/display-check.sh --lang

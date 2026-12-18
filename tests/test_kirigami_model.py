@@ -20,6 +20,18 @@ from tkarcade import running
 from tkarcade import runtime_archives as archivesmod
 
 
+def test_model_del_stops_the_polling_timers(qgui_app, xdg_env):
+    """Python teardown stops the child QTimers before freeing the wrapper."""
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    assert model._running_timer.isActive()
+    model.__del__()
+    assert model._closing is True
+    assert model._running_timer.isActive() is False
+    assert model._kill_timer.isActive() is False
+
+
 def test_palette_search_returns_actions_and_matching_games(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 

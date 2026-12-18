@@ -10,6 +10,10 @@ Breaking config changes are called out explicitly under `Changed`.
   used for itch.io HTML games at Add Game and target repair; empty keeps
   the system opener.
 
+### Fixed
+- The game model stops its polling timers before Python frees its Qt
+  wrapper, avoiding the PySide6 6.12 teardown crash on Python 3.12.
+
 ## [1.6.2] - 2026-12-16
 
 ### Changed

@@ -651,6 +651,20 @@ class GameListModel(QAbstractTableModel):
     def _load_running(self) -> dict[str, dict[str, object]]:
         return launch_service.load_running(self)
 
+    def __del__(self) -> None:
+        """Stop the polling timers before Python frees the C++ wrapper.
+
+        `destroyed` can run after the wrapper is already going away, and
+        PySide6 6.12 crashes intermittently when a still-running child
+        QTimer is discarded with the Python model (seen on Python 3.12 CI).
+        """
+        try:
+            self._closing = True
+            self._running_timer.stop()
+            self._kill_timer.stop()
+        except Exception:
+            pass
+
     def _stop_timers(self) -> None:
         return launch_service.stop_timers(self)
 
