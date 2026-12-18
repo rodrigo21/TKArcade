@@ -47,13 +47,6 @@ Post-1.0; no behaviour change.
   on all 62 included modules). The coverage floor is a ratchet:
   raise it, never lower it. Current floor 81.
 
-## Profiles
-
-- [ ] **Default profile with Runtime/Graphics/Audio.** Named global
-  profiles carry them, but Default stays launch behaviour only, so a new
-  game still starts Not Set. Decide whether Default inherits those groups;
-  it reverses the boundary recorded in `decisions/settings-placement.md`.
-
 ## itch.io
 
 - [ ] **HTML with a real runtime.** The browser opens the local

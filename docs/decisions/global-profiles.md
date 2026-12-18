@@ -62,5 +62,6 @@ games until **Apply Profile…** runs again.
   executables) intact.
 - **Keeping per-game profiles alongside global ones**: two profile
   concepts in the same UI and import flow.
-- **Default carrying runtime/graphics/audio**: deferred in `TODO.md`;
-  new games still start Not Set until a runtime is chosen.
+- **Default carrying runtime/graphics/audio**: dropped (2026-12-18);
+  runtime differs per origin and new games keep the explicit choice, so
+  Default stays launch behaviour only.

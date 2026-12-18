@@ -410,12 +410,13 @@ commit; run `/handoff` only when stopping mid-task.
   suite on 3.12 and 3.14.
 - Next: nothing blocking. The `linux-rt-upscaler` 1.1.7.post5 build
   replaced the installed `-git` 1.1.4.r8. The full real-display
-  pass ran clean on 2026-12-10 (all 11 items). The Default carrying
-  Runtime/Graphics/Audio stays a `TODO.md` item. Playnite is parked for
+  pass ran clean on 2026-12-10 (all 11 items). Playnite is parked for
   3.0, only if another operating system is supported; Epic/GOG is 2.0.
 - Deferred: the audit's #15 (launch parse) has no description in the
   repository and is dropped. Tag display polish is manual order only
-  now, if use shows the need (chips dropped, colors landed).
+  now, if use shows the need (chips dropped, colors landed). Default
+  carrying Runtime/Graphics/Audio is dropped: runtime differs per origin
+  and new games keep the explicit choice; the boundary stays as landed.
 - The Proton default is a dialog preselection only: a Steam game
   launches with Steam's own compat choice, and the manager says so.
 - Process: the maintainer's rule (2026-11-06) is in `AGENTS.md` — no
