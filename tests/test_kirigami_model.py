@@ -3476,6 +3476,46 @@ def test_indexof_maps_through_the_source_rows(qgui_app, xdg_env):
     assert proxy.indexOf("local-alpha") == 2
 
 
+def test_saved_views_crud_and_palette(qgui_app, xdg_env):
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    assert model.savedViews() == []
+    assert (
+        model.saveView(
+            "Favorites",
+            {
+                "origin": "local",
+                "category": "RPG",
+                "tags": ["Co-op"],
+                "tag_match_any": True,
+                "issues": False,
+                "status": "playing",
+                "runtime": "wine",
+                "history": True,
+            },
+        )
+        is True
+    )
+    rows = model.savedViews()
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Favorites"
+    assert rows[0]["tags"] == ["Co-op"] and rows[0]["runtime"] == "wine"
+    assert any(
+        row["id"] == "view:Favorites" for row in model.paletteSearch("") if row["kind"] == "action"
+    )
+    assert model.saveView("favorites", {"origin": "steam"}) is True
+    assert [row["name"] for row in model.savedViews()] == ["favorites"]
+    assert model.renameView("favorites", "Steam Picks") is True
+    assert [row["name"] for row in model.savedViews()] == ["Steam Picks"]
+    assert model.saveView("Other", {}) is True
+    assert model.renameView("Steam Picks", "other") is False
+    assert model.deleteView("Other") is True
+    assert model.deleteView("Missing") is False
+    assert [row["name"] for row in model.savedViews()] == ["Steam Picks"]
+    model._stop_timers()
+
+
 def test_background_done_refreshes_on_the_gui_thread(qgui_app, xdg_env):
     """A worker's backgroundDone lands in the model's own thread."""
     import threading

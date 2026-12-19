@@ -213,6 +213,19 @@ rule.
 
 The issues-only filter shows only games that fail validation.
 
+**Views** beside the filter opens the smart-view popover. **Recent** shows
+games with recorded sessions sorted by last played. Named views store a
+filter combination (origin, category, tags, status, runtime, history and
+issues) in `$XDG_CONFIG_HOME/tkarcade/views.toml`; **Save View…** names the
+current filter, **Manage Views…** renames, applies or deletes saved views,
+**Clear** resets every filter and **Filters…** opens the advanced filter
+dialog (origin, category, status, runtime, issues and history). Applying
+a manual filter clears the active view. Ctrl+K also lists saved
+`View: <name>` entries, Advanced Filters, Save Current Filter and Manage
+Views. The sidebar remains Origins and Categories only; queries and
+collections never add sidebar sections. Export and Import carry
+`views.toml`.
+
 ### Views and columns
 
 The view switcher offers:
@@ -697,6 +710,7 @@ GUI manager.
 - `$XDG_CONFIG_HOME/tkarcade/tags.toml` — global tag store shared by the
   picker and the library tag filter.
 - `$XDG_CONFIG_HOME/tkarcade/categories.toml` — categories and icons.
+- `$XDG_CONFIG_HOME/tkarcade/views.toml` — saved smart views.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
 - `$XDG_STATE_HOME/tkarcade/trash/` — configs of removed games waiting
   for Restore (expired after the Preferences Library days).

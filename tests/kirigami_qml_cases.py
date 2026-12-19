@@ -1575,6 +1575,108 @@ def test_command_palette_searches_and_plays(qgui_app, xdg_env, monkeypatch):
     qgui_app.processEvents()
 
 
+def test_views_popover_recent_save_and_manage(qgui_app, xdg_env):
+    """Header Views popover applies Recent/saved views and saves the current filter."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+    from tkarcade import xdg
+
+    for appid, size, status, runtime in (
+        ("local-alpha", "Doom", "playing", "wine"),
+        ("local-beta", "Quake", "", "native"),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = size
+        cfg.general.custom_executable = "/bin/true"
+        cfg.metadata.status = status
+        cfg.runtime.type = runtime
+        C.save(cfg)
+    xdg.log_file().parent.mkdir(parents=True, exist_ok=True)
+    xdg.log_file().write_text(
+        "2026-01-02T10:00:00 appid=local-alpha exit=0 dur=60 cmd=tkarcade\n",
+        encoding="utf-8",
+    )
+    C.save_saved_views([C.SavedView(name="Wine", runtime="wine")])
+
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    popup = win.findChild(QObject, "viewsPopup")
+    assert popup is not None and popup.property("visible") is True
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    assert "viewsRecent" in items and "viewsAdvanced" in items and "viewsSave" in items
+    assert "viewsManage" in items and "viewsClear" in items
+
+    saved = next(item for item in items.values() if item.objectName() == "viewsSaved_0")
+    _click_item(saved)
+    assert _wait_for(lambda: proxy.property("activeView") == "Wine")
+    assert proxy.rowCount() == 1
+
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsRecent"])
+    assert _wait_for(lambda: proxy.property("activeView") == "__recent")
+    assert proxy.property("historyOnly") is True
+    assert proxy.rowCount() == 1
+    assert proxy.property("librarySortRole") == "gameLastPlayed"
+    assert proxy.property("librarySortDescending") is True
+
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsSave"])
+    sv = _confirm_window(qgui_app, "saveViewDialog")
+    sv.findChild(QQuickItem, "saveViewName").setProperty("text", "Recent Only")
+    _click(sv, "dialogOk")
+    assert _wait_for(
+        lambda: any(
+            row["name"] == "Recent Only"
+            for row in engine.rootContext().contextProperty("gameModel").savedViews()
+        )
+    )
+    assert _wait_for(lambda: proxy.property("activeView") == "Recent Only")
+
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsManage"])
+    manager = _confirm_window(qgui_app, "viewsManager")
+    assert any(
+        item.objectName().startswith("viewApply_") for item in _visual_items(manager.contentItem())
+    )
+    manager.close()
+
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsAdvanced"])
+    fd = _confirm_window(qgui_app, "filterDialog")
+    fd.findChild(QQuickItem, "filterStatus").setProperty("currentIndex", 1)  # Playing
+    fd.findChild(QQuickItem, "filterRuntime").setProperty("currentIndex", 2)  # Wine
+    _click(fd, "dialogOk")
+    assert _wait_for(
+        lambda: proxy.property("statusKey") == "playing" and proxy.property("runtimeKey") == "wine"
+    )
+    assert proxy.property("activeView") == ""
+    assert proxy.rowCount() == 1
+
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsClear"])
+    assert _wait_for(lambda: proxy.property("statusKey") == "" and proxy.rowCount() == 2)
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+
+
 def test_bulk_edit_dialog_applies_fields(qgui_app, xdg_env):
     """Bulk Edit sets only the checked fields on the selection."""
     from PySide6.QtCore import QObject
@@ -4572,7 +4674,8 @@ def test_title_row_fits_any_width(qgui_app, xdg_env):
     # Font metrics drift between systems (this machine reports Sans Serif
     # 9pt and runs 17px under the old 200 floor); the point is that the
     # narrow window never collapses the field to Kirigami's 120 minimum.
-    assert filters[0] >= 150
+    # Views joins the icon-only header controls, costing one icon width.
+    assert filters[0] >= 130
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

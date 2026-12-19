@@ -43,6 +43,10 @@ class GameFilterModel(QSortFilterProxyModel):
     issuesChanged = Signal()
     tagsChanged = Signal()
     tagMatchChanged = Signal()
+    statusChanged = Signal()
+    runtimeChanged = Signal()
+    historyChanged = Signal()
+    activeViewChanged = Signal()
     filteredCountChanged = Signal()
     sortChanged = Signal()
 
@@ -90,6 +94,10 @@ class GameFilterModel(QSortFilterProxyModel):
         self._category = ""
         self._text = ""
         self._issues = False
+        self._status = ""
+        self._runtime = ""
+        self._history = False
+        self._active_view = ""
         self._tags: list[str] = []
         prefs = cfgmod.load_preferences()
         self._tags = cfgmod.normalize_tags(prefs.tag_filter)
@@ -390,10 +398,16 @@ class GameFilterModel(QSortFilterProxyModel):
     def _get_source(self) -> str:
         return self._source
 
+    def _clear_active_view(self) -> None:
+        if self._active_view:
+            self._active_view = ""
+            self.activeViewChanged.emit()
+
     def _set_source(self, key: str) -> None:
         key = key if key in ("all", "steam", "local", "itch") else "all"
         if key != self._source:
             self._source = key
+            self._clear_active_view()
             self.invalidate()
             self.sourceChanged.emit()
 
@@ -407,6 +421,7 @@ class GameFilterModel(QSortFilterProxyModel):
         key = str(key or "")
         if key != self._category:
             self._category = key
+            self._clear_active_view()
             self.invalidate()
             self.sourceChanged.emit()
 
@@ -419,6 +434,7 @@ class GameFilterModel(QSortFilterProxyModel):
         query = query or ""
         if query != self._text:
             self._text = query
+            self._clear_active_view()
             self.invalidate()
             self.textChanged.emit()
 
@@ -431,6 +447,7 @@ class GameFilterModel(QSortFilterProxyModel):
         value = bool(value)
         if value != self._issues:
             self._issues = value
+            self._clear_active_view()
             self.invalidate()
             self.issuesChanged.emit()
 
@@ -445,6 +462,7 @@ class GameFilterModel(QSortFilterProxyModel):
         tags = cfgmod.normalize_tags(list(keys or []))
         if tags != self._tags:
             self._tags = tags
+            self._clear_active_view()
             self.invalidate()
             self.tagsChanged.emit()
             self._save_tag_state()
@@ -458,11 +476,64 @@ class GameFilterModel(QSortFilterProxyModel):
         value = bool(value)
         if value != self._tag_match_any:
             self._tag_match_any = value
+            self._clear_active_view()
             self.invalidate()
             self.tagMatchChanged.emit()
             self._save_tag_state()
 
     tagMatchAny = Property(bool, _get_tag_match_any, _set_tag_match_any, notify=tagMatchChanged)
+
+    def _get_status(self) -> str:
+        return self._status
+
+    def _set_status(self, value: str) -> None:
+        value = str(value or "").strip().lower()
+        value = value if value in cfgmod.GAME_STATUSES else ""
+        if value != self._status:
+            self._status = value
+            self._clear_active_view()
+            self.invalidate()
+            self.statusChanged.emit()
+
+    statusKey = Property(str, _get_status, _set_status, notify=statusChanged)
+
+    def _get_runtime(self) -> str:
+        return self._runtime
+
+    def _set_runtime(self, value: str) -> None:
+        value = str(value or "").strip().lower()
+        value = value if value in ("native", "wine", "umu", "proton", "unset") else ""
+        if value != self._runtime:
+            self._runtime = value
+            self._clear_active_view()
+            self.invalidate()
+            self.runtimeChanged.emit()
+
+    runtimeKey = Property(str, _get_runtime, _set_runtime, notify=runtimeChanged)
+
+    def _get_history(self) -> bool:
+        return self._history
+
+    def _set_history(self, value: bool) -> None:
+        value = bool(value)
+        if value != self._history:
+            self._history = value
+            self._clear_active_view()
+            self.invalidate()
+            self.historyChanged.emit()
+
+    historyOnly = Property(bool, _get_history, _set_history, notify=historyChanged)
+
+    def _get_active_view(self) -> str:
+        return self._active_view
+
+    def _set_active_view(self, value: str) -> None:
+        value = str(value or "").strip()
+        if value != self._active_view:
+            self._active_view = value
+            self.activeViewChanged.emit()
+
+    activeView = Property(str, _get_active_view, _set_active_view, notify=activeViewChanged)
 
     def _save_tag_state(self) -> None:
         """Persist the selection and the match mode with the other prefs."""
@@ -665,14 +736,16 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot(str, bool)
     def sortBy(self, roleName: str, descending: bool) -> None:
         """Sort by a role name (header clicks); numeric-aware."""
-        self._sort_role = roleName if roleName in GameListModel.ROLE_NAMES else "gameName"
+        role = roleName if roleName in GameListModel.ROLE_NAMES else "gameName"
+        changed = role != self._sort_role or bool(descending) != self._sort_descending
         model = cast("GameListModel | None", self.sourceModel())
         ids = (
             {bytes(v.data()).decode(): k for k, v in model.roleNames().items()}
             if model is not None
             else {}
         )
-        self._sort_role_id = ids.get(self._sort_role, GameListModel.NameRole)
+        self._sort_role = role
+        self._sort_role_id = ids.get(role, GameListModel.NameRole)
         self._sort_descending = bool(descending)
         self.sort(
             0,
@@ -681,6 +754,8 @@ class GameFilterModel(QSortFilterProxyModel):
         # sort() with the same column/order is a no-op when only the custom
         # role changes; invalidate so the new role actually reorders rows.
         self.invalidate()
+        if changed:
+            self._clear_active_view()
         prefs = cfgmod.load_preferences()
         prefs.sort_role = self._sort_role
         prefs.sort_descending = self._sort_descending
@@ -735,6 +810,9 @@ class GameFilterModel(QSortFilterProxyModel):
             and self._accepts_issues(model, appid)
             and self._accepts_category(model, index)
             and self._accepts_tags(model, index)
+            and self._accepts_status(model, index)
+            and self._accepts_runtime(model, index)
+            and self._accepts_history(model, index)
         )
 
     def _accepts_source(self, appid: str) -> bool:
@@ -777,6 +855,37 @@ class GameFilterModel(QSortFilterProxyModel):
             return bool(wanted & have)
         return wanted <= have
 
+    def _accepts_status(self, model: GameListModel, index: QModelIndex) -> bool:
+        if not self._status:
+            return True
+        status = str(model.data(index, GameListModel.StatusRole) or "").strip().lower()
+        return status == self._status
+
+    def _accepts_runtime(self, model: GameListModel, index: QModelIndex) -> bool:
+        if not self._runtime:
+            return True
+        label = str(model.data(index, GameListModel.RuntimeRole) or "").strip()
+        if self._runtime == "native":
+            return (
+                label == "Native"
+                or label == "SLR"
+                or label.startswith("SLR ")
+                or label.startswith("Steam Runtime")
+            )
+        if self._runtime == "unset":
+            return label in ("", "Not Set")
+        wanted = {"wine": "Wine", "umu": "UMU", "proton": "Steam Proton"}[self._runtime]
+        return label == wanted
+
+    def _accepts_history(self, model: GameListModel, index: QModelIndex) -> bool:
+        if not self._history:
+            return True
+        raw: object = model.data(index, GameListModel.LastSecsRole)
+        try:
+            return int(cast("int | float", raw)) >= 0
+        except (TypeError, ValueError):
+            return False
+
     @Slot(result="QVariantMap")
     def tagCountsForFilter(self) -> dict[str, int]:
         """Per-tag counts as the current filters would show after checking it.
@@ -800,6 +909,9 @@ class GameFilterModel(QSortFilterProxyModel):
                 and self._accepts_text(model, index, appid)
                 and self._accepts_issues(model, appid)
                 and self._accepts_category(model, index)
+                and self._accepts_status(model, index)
+                and self._accepts_runtime(model, index)
+                and self._accepts_history(model, index)
             ):
                 continue
             raw: object = model.data(index, GameListModel.TagsRole) or []

@@ -6,6 +6,11 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Views button and smart views** in the library header: the Views
+  popover offers the built-in Recent view, saved filter combinations in
+  `views.toml`, Save View…, Manage Views… and Advanced Filters; Ctrl+K
+  lists `View: <name>` and the view actions. Views travel in Export and
+  Import; the sidebar stays Origins and Categories only.
 - **Close to Tray When a Game Starts** preference
   (`[ui] close_to_tray_on_game_start`) hides the TKArcade window when a
   tracked game starts and brings it back when it exits; it applies only

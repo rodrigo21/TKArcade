@@ -224,6 +224,9 @@ the newer record; the bodies stay untouched.
 - `decisions/links.md` — per-game link rows: the `[metadata] links`
   storage, provider page links appended by Download Metadata without
   touching manual rows, and the Details editor.
+- `decisions/smart-views.md` — the Views header popover, Recent, saved
+  filter combinations in `views.toml`, advanced filters, Ctrl+K entries
+  and the Origins/Categories-only sidebar.
 - `decisions/info-panel.md` — the right-docked game info sheet
   (click the Game column or card), `[ui] info_panel`, and
   `[ui] background_preview` repurposed from hover tooltip to panel

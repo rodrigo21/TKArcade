@@ -58,12 +58,13 @@ Kirigami.Page {
         // The tag filter joins the icon-only buttons in compact mode, so
         // its width stays small enough for the filter beside it.
         property real tagWidth: 0
+        property real viewsWidth: 0
         // What the title slot has for this row: the window minus the room
         // the actions row keeps and the gaps between the row's items.
         // Everything below works from this one number, so the row can never
         // grow past its slot (which wraps the actions row out of the header).
         property real available: gamesPage.width - iconsWidth - gamesPage.titleReserve - 10 * Kirigami.Units.smallSpacing
-        property real fixedWidth: buttonsWidth + issuesWidth + tagWidth
+        property real fixedWidth: buttonsWidth + issuesWidth + tagWidth + viewsWidth
         property real iconsWidth: 0
         // The 120 floor yields only when the row would overrun its slot:
         // a narrow field beats Kirigami pushing the actions row away.
@@ -149,6 +150,24 @@ Kirigami.Page {
             Keys.onDownPressed: {
                 gameTable.forceActiveFocus()
             }
+        }
+        Controls.ToolButton {
+            id: viewsButton
+            objectName: "viewsButton"
+            text: qsTr("Views")
+            icon.name: gameModel.iconName(["view-filter", "view-list-details", "bookmarks"])
+            display: gamesPage.compactToolbar
+                ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
+            highlighted: gameFilter.activeView !== ""
+            Controls.ToolTip.text: qsTr("Views and Advanced Filters")
+            Controls.ToolTip.visible: hovered && gamesPage.compactToolbar
+            Component.onCompleted: gamesPage.viewsButtonItem = viewsButton
+            onClicked: viewsPopup.open()
+        }
+        Binding {
+            target: titleRow
+            property: "viewsWidth"
+            value: viewsButton.implicitWidth + Kirigami.Units.smallSpacing
         }
         Controls.ToolButton {
             id: tagFilterButton
@@ -533,7 +552,11 @@ Kirigami.Page {
     property var viewArrowItem: null
     property var toolbarIconsItem: null
     property var tagFilterItem: null
+    property var viewsButtonItem: null
     property var searchFieldItem: null
+    property bool recentSortActive: false
+    property string preRecentSortRole: ""
+    property bool preRecentSortDescending: false
     // Narrow windows show the four action buttons icon-only so the
     // filter and view icons still fit. Window-based (not page-based):
     // a collapsed drawer must not flip narrow windows back to text.
@@ -707,14 +730,129 @@ Kirigami.Page {
             || gameFilter.sourceKey !== "all"
             || gameFilter.categoryKey !== ""
             || gameFilter.tagKeys.length > 0
+            || gameFilter.statusKey !== ""
+            || gameFilter.runtimeKey !== ""
+            || gameFilter.historyOnly
+            || gameFilter.activeView !== ""
+    }
+
+    function viewCriteria() {
+        return {
+            "origin": gameFilter.sourceKey,
+            "category": gameFilter.categoryKey,
+            "tags": gameFilter.tagKeys.slice(),
+            "tag_match_any": gameFilter.tagMatchAny,
+            "issues": gameFilter.issuesOnly,
+            "status": gameFilter.statusKey,
+            "runtime": gameFilter.runtimeKey,
+            "history": gameFilter.historyOnly
+        }
+    }
+
+    function applyCriteria(c) {
+        gameFilter.sourceKey = String(c.origin || "all")
+        gameFilter.categoryKey = String(c.category || "")
+        gameFilter.tagMatchAny = c.tag_match_any === true
+        gameFilter.tagKeys = (c.tags || []).slice()
+        gameFilter.issuesOnly = c.issues === true
+        gameFilter.statusKey = String(c.status || "")
+        gameFilter.runtimeKey = String(c.runtime || "")
+        gameFilter.historyOnly = c.history === true
+    }
+
+    function rememberRecentSort() {
+        if (!recentSortActive) {
+            preRecentSortRole = sortRole
+            preRecentSortDescending = sortDescending
+            recentSortActive = true
+        }
+    }
+
+    function leaveRecentSort() {
+        if (!recentSortActive) {
+            return
+        }
+        recentSortActive = false
+        gameFilter.sortBy(preRecentSortRole || "gameName", preRecentSortDescending)
+        gameTable.forceLayout()
+    }
+
+    function applyRecent() {
+        rememberRecentSort()
+        applyCriteria({
+            "origin": "all",
+            "category": "",
+            "tags": [],
+            "tag_match_any": false,
+            "issues": false,
+            "status": "",
+            "runtime": "",
+            "history": true
+        })
+        gameFilter.sortBy("gameLastPlayed", true)
+        gameTable.forceLayout()
+        gameFilter.activeView = "__recent"
+    }
+
+    function applySavedView(name) {
+        var rows = gameModel.savedViews()
+        var found = null
+        for (var i = 0; i < rows.length; i++) {
+            if (String(rows[i].name) === String(name)) {
+                found = rows[i]
+                break
+            }
+        }
+        if (found === null) {
+            return
+        }
+        leaveRecentSort()
+        applyCriteria(found)
+        gameFilter.activeView = String(found.name)
+        gameTable.forceLayout()
+    }
+
+    function applyCustomCriteria(c) {
+        leaveRecentSort()
+        var merged = {
+            "origin": c.origin,
+            "category": c.category,
+            "tags": gameFilter.tagKeys.slice(),
+            "tag_match_any": gameFilter.tagMatchAny,
+            "issues": c.issues,
+            "status": c.status,
+            "runtime": c.runtime,
+            "history": c.history
+        }
+        applyCriteria(merged)
+        gameFilter.activeView = ""
+        gameTable.forceLayout()
+    }
+
+    function openAdvancedFilters() {
+        if (gamesPage.viewsButtonItem !== null) {
+            // No focused popup stays open under the dialog.
+            tagFilterPopup.close()
+        }
+        filterDialog.openFor(Controls.ApplicationWindow.window)
+    }
+
+    function openSaveViewDialog() {
+        saveViewDialog.openSave()
     }
 
     function clearFilters() {
+        leaveRecentSort()
         gameFilter.textQuery = ""
         gameFilter.issuesOnly = false
         gameFilter.tagKeys = []
+        gameFilter.tagMatchAny = false
         gameFilter.categoryKey = ""
         gameFilter.sourceKey = "all"
+        gameFilter.statusKey = ""
+        gameFilter.runtimeKey = ""
+        gameFilter.historyOnly = false
+        gameFilter.activeView = ""
         if (gamesPage.searchFieldItem !== null) {
             gamesPage.searchFieldItem.text = ""
         }
@@ -2111,6 +2249,118 @@ Kirigami.Page {
                 Controls.Button {
                     text: qsTr("Close")
                     onClicked: tagFilterPopup.close()
+                }
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: viewsPopup
+        objectName: "viewsPopup"
+        parent: gamesPage.viewsButtonItem
+        y: gamesPage.viewsButtonItem !== null
+            ? gamesPage.viewsButtonItem.height + Kirigami.Units.smallSpacing : 0
+        width: Kirigami.Units.gridUnit * 19
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        padding: Kirigami.Units.largeSpacing
+        property var rows: []
+        function reload() {
+            rows = gameModel.savedViews()
+        }
+        onOpened: reload()
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Controls.Label {
+                text: qsTr("Views")
+                font.bold: true
+            }
+            Controls.Button {
+                objectName: "viewsRecent"
+                Layout.fillWidth: true
+                checkable: true
+                checked: gameFilter.activeView === "__recent"
+                text: qsTr("Recent")
+                onClicked: {
+                    gamesPage.applyRecent()
+                    viewsPopup.close()
+                }
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: viewsPopup.rows.length > 0
+                text: qsTr("Saved Views")
+                opacity: 0.75
+            }
+            ListView {
+                objectName: "viewsSavedList"
+                visible: count > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 16)
+                clip: true
+                model: viewsPopup.rows
+                delegate: Controls.Button {
+                    required property var modelData
+                    required property int index
+                    objectName: "viewsSaved_" + index
+                    width: ListView.view ? ListView.view.width : 0
+                    checkable: true
+                    checked: gameFilter.activeView === modelData.name
+                    text: modelData.name
+                    onClicked: {
+                        gamesPage.applySavedView(modelData.name)
+                        viewsPopup.close()
+                    }
+                }
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: viewsPopup.rows.length === 0
+                opacity: 0.7
+                text: qsTr("No Saved Views")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Controls.Button {
+                    objectName: "viewsAdvanced"
+                    Layout.fillWidth: true
+                    text: qsTr("Filters…")
+                    onClicked: {
+                        viewsPopup.close()
+                        gamesPage.openAdvancedFilters()
+                    }
+                }
+                Controls.Button {
+                    objectName: "viewsSave"
+                    Layout.fillWidth: true
+                    text: qsTr("Save View…")
+                    onClicked: {
+                        viewsPopup.close()
+                        gamesPage.openSaveViewDialog()
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Controls.Button {
+                    objectName: "viewsManage"
+                    Layout.fillWidth: true
+                    text: qsTr("Manage Views…")
+                    enabled: viewsPopup.rows.length > 0
+                    onClicked: {
+                        viewsPopup.close()
+                        viewsManager.reload()
+                        viewsManager.open(Controls.ApplicationWindow.window)
+                    }
+                }
+                Controls.Button {
+                    objectName: "viewsClear"
+                    Layout.fillWidth: true
+                    text: qsTr("Clear")
+                    enabled: gamesPage.filtersActive()
+                    onClicked: {
+                        gamesPage.clearFilters()
+                        viewsPopup.close()
+                    }
                 }
             }
         }
@@ -3833,6 +4083,9 @@ Kirigami.Page {
         property int currentIndex: -1
 
         function actionLabel(id) {
+            if (id.indexOf("view:") === 0) {
+                return qsTr("View: %1").arg(id.slice(5))
+            }
             switch (id) {
             case "preferences": return qsTr("Preferences")
             case "add": return qsTr("Add Game")
@@ -3845,6 +4098,9 @@ Kirigami.Page {
             case "copyLaunch": return qsTr("Copy Launch Options")
             case "copyDiagnostics": return qsTr("Copy Diagnostics")
             case "openLogs": return qsTr("Open Logs Folder")
+            case "advancedFilters": return qsTr("Advanced Filters…")
+            case "saveFilter": return qsTr("Save Current Filter…")
+            case "manageViews": return qsTr("Manage Views…")
             }
             return ""
         }
@@ -3901,6 +4157,10 @@ Kirigami.Page {
         }
 
         function runAction(id) {
+            if (id.indexOf("view:") === 0) {
+                gamesPage.applySavedView(id.slice(5))
+                return
+            }
             switch (id) {
             case "preferences":
                 prefsDialog.load()
@@ -3942,6 +4202,16 @@ Kirigami.Page {
                 if (!gameModel.openPath(gameModel.logsDir())) {
                     gamesPage.notify(qsTr("Could Not Open the Logs Folder."))
                 }
+                break
+            case "advancedFilters":
+                gamesPage.openAdvancedFilters()
+                break
+            case "saveFilter":
+                gamesPage.openSaveViewDialog()
+                break
+            case "manageViews":
+                viewsManager.reload()
+                viewsManager.open(Controls.ApplicationWindow.window)
                 break
             }
         }
@@ -4692,6 +4962,65 @@ Kirigami.Page {
 
     TagManagerDialog {
         id: tagsManager
+    }
+
+    FilterDialog {
+        id: filterDialog
+        onApplied: (criteria) => gamesPage.applyCustomCriteria(criteria)
+    }
+
+    ViewsDialog {
+        id: viewsManager
+        onApplyRequested: (name) => gamesPage.applySavedView(name)
+    }
+
+    DialogWindow {
+        id: saveViewDialog
+        objectName: "saveViewDialog"
+        title: qsTr("Save View")
+        width: Kirigami.Units.gridUnit * 30
+        acceptText: qsTr("Save")
+        property string errorText: ""
+
+        function openSave() {
+            saveViewName.text = ""
+            errorText = ""
+            open(Controls.ApplicationWindow.window)
+        }
+
+        onAccepted: {
+            var viewName = saveViewName.text.trim()
+            if (viewName === "") {
+                errorText = qsTr("Enter a View Name.")
+                return
+            }
+            if (!gameModel.saveView(viewName, gamesPage.viewCriteria())) {
+                errorText = qsTr("Could Not Save the View.")
+                return
+            }
+            gameFilter.activeView = viewName
+            gamesPage.notify(qsTr("Saved View '%1'.").arg(viewName))
+            close()
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Save the Current Filter Combination as a Named View.")
+        }
+        Controls.TextField {
+            id: saveViewName
+            objectName: "saveViewName"
+            Layout.fillWidth: true
+            placeholderText: qsTr("View Name")
+        }
+        Controls.Label {
+            Layout.fillWidth: true
+            visible: saveViewDialog.errorText !== ""
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.negativeTextColor
+            text: saveViewDialog.errorText
+        }
     }
 
     ConfirmDialog {

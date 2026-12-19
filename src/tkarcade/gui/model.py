@@ -1066,6 +1066,113 @@ class GameListModel(QAbstractTableModel):
     def deleteGlobalProfile(self, name: str) -> bool:
         return settings_service.delete_global_profile(self, name)
 
+    @Slot(result="QVariantList")
+    def savedViews(self) -> list[dict[str, object]]:
+        """Smart views for the Views popover and manager."""
+        try:
+            return [
+                {
+                    "name": view.name,
+                    "origin": view.origin,
+                    "category": view.category,
+                    "tags": list(view.tags),
+                    "tag_match_any": view.tag_match_any,
+                    "issues": view.issues,
+                    "status": view.status,
+                    "runtime": view.runtime,
+                    "history": view.history,
+                }
+                for view in cfgmod.load_saved_views()
+            ]
+        except Exception as e:
+            log.warning("savedViews failed: %s", e)
+            return []
+
+    @Slot(str, "QVariantMap", result=bool)
+    def saveView(self, name: str, values: Mapping[str, object] | None) -> bool:
+        try:
+            raw = values or {}
+            tags_raw = raw.get("tags", [])
+            if isinstance(tags_raw, (list, tuple)):
+                tag_values = cast("list[object] | tuple[object, ...]", tags_raw)
+                tags = [str(tag) for tag in tag_values]
+            else:
+                tags = [] if tags_raw in (None, "") else [str(tags_raw)]
+            view = cfgmod.clean_saved_view(
+                cfgmod.SavedView(
+                    name=name,
+                    origin=str(raw.get("origin", "all")),
+                    category=str(raw.get("category", "")),
+                    tags=tags,
+                    tag_match_any=bool(raw.get("tag_match_any", False)),
+                    issues=bool(raw.get("issues", False)),
+                    status=str(raw.get("status", "")),
+                    runtime=str(raw.get("runtime", "")),
+                    history=bool(raw.get("history", False)),
+                )
+            )
+            views = cfgmod.load_saved_views()
+            for index, existing in enumerate(views):
+                if existing.name.casefold() == view.name.casefold():
+                    views[index] = view
+                    break
+            else:
+                views.append(view)
+            cfgmod.save_saved_views(views)
+            return True
+        except Exception as e:
+            log.warning("saveView(%s) failed: %s", name, e)
+            return False
+
+    @Slot(str, result=bool)
+    def deleteView(self, name: str) -> bool:
+        wanted = str(name or "").strip().casefold()
+        try:
+            views = cfgmod.load_saved_views()
+            kept = [view for view in views if view.name.casefold() != wanted]
+            if len(kept) == len(views):
+                return False
+            cfgmod.save_saved_views(kept)
+            return True
+        except Exception as e:
+            log.warning("deleteView(%s) failed: %s", name, e)
+            return False
+
+    @Slot(str, str, result=bool)
+    def renameView(self, old: str, new: str) -> bool:
+        old_key = str(old or "").strip().casefold()
+        try:
+            views = cfgmod.load_saved_views()
+            index = next(
+                (i for i, view in enumerate(views) if view.name.casefold() == old_key),
+                -1,
+            )
+            if index < 0:
+                return False
+            current = views[index]
+            renamed = cfgmod.clean_saved_view(
+                cfgmod.SavedView(
+                    name=new,
+                    origin=current.origin,
+                    category=current.category,
+                    tags=list(current.tags),
+                    tag_match_any=current.tag_match_any,
+                    issues=current.issues,
+                    status=current.status,
+                    runtime=current.runtime,
+                    history=current.history,
+                )
+            )
+            new_key = renamed.name.casefold()
+            if any(i != index and view.name.casefold() == new_key for i, view in enumerate(views)):
+                return False
+            views[index] = renamed
+            cfgmod.save_saved_views(views)
+            return True
+        except Exception as e:
+            log.warning("renameView(%s -> %s) failed: %s", old, new, e)
+            return False
+
     @Slot(str, result=list)
     def cloneTargets(self, exclude: str) -> list[list[str]]:
         return library_service.clone_targets(self, exclude)
@@ -2296,10 +2403,20 @@ class GameListModel(QAbstractTableModel):
             "copyLaunch",
             "copyDiagnostics",
             "openLogs",
+            "advancedFilters",
+            "saveFilter",
+            "manageViews",
         )
         out: list[dict[str, object]] = [
             {"kind": "action", "id": action, "label": "", "detail": ""} for action in actions
         ]
+        try:
+            out.extend(
+                {"kind": "action", "id": f"view:{view.name}", "label": "", "detail": ""}
+                for view in cfgmod.load_saved_views()
+            )
+        except Exception as e:
+            log.debug("palette saved views failed: %s", e)
         q = str(query or "").strip().casefold()
         games = 0
         for row in self._rows:

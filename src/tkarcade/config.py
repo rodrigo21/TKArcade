@@ -2155,6 +2155,113 @@ def save_tags(names: list[str], colors: dict[str, str] | None = None) -> Path:
     return path
 
 
+#: Saved smart views: a named filter combination, not a live link.
+_VIEW_ORIGINS = ("all", "steam", "local", "itch")
+_VIEW_RUNTIMES = ("native", "wine", "umu", "proton", "unset")
+_VIEW_NAME_MAX = 120
+
+
+@dataclass
+class SavedView:
+    """A named filter combination applied from the Views popover."""
+
+    name: str
+    origin: str = "all"
+    category: str = ""
+    tags: list[str] = field(default_factory=list[str])
+    tag_match_any: bool = False
+    issues: bool = False
+    status: str = ""
+    runtime: str = ""
+    history: bool = False
+
+
+def views_file() -> Path:
+    return xdg.app_config_dir() / "views.toml"
+
+
+def clean_saved_view(view: SavedView) -> SavedView:
+    """Normalize one view; raises ValueError for an invalid name."""
+    name = " ".join(str(view.name or "").split())
+    if not name or len(name) > _VIEW_NAME_MAX or any(ch in name for ch in "\r\n\t"):
+        raise ValueError("invalid view name")
+    origin = str(view.origin or "all").strip().lower()
+    status = str(view.status or "").strip().lower()
+    runtime = str(view.runtime or "").strip().lower()
+    raw_tags: object = view.tags
+    tags = normalize_tags([raw_tags] if isinstance(raw_tags, str) else raw_tags)
+    return SavedView(
+        name=name,
+        origin=origin if origin in _VIEW_ORIGINS else "all",
+        category=str(view.category or "").strip(),
+        tags=tags,
+        tag_match_any=bool(view.tag_match_any),
+        issues=bool(view.issues),
+        status=status if status in GAME_STATUSES else "",
+        runtime=runtime if runtime in _VIEW_RUNTIMES else "",
+        history=bool(view.history),
+    )
+
+
+def load_saved_views() -> list[SavedView]:
+    """Saved views in file order (invalid entries are ignored)."""
+    table = _section(_read_toml(views_file()), "views")
+    out: list[SavedView] = []
+    seen: set[str] = set()
+    for raw_name, raw_data in table.items():
+        if not isinstance(raw_data, dict):
+            continue
+        data = cast("dict[str, object]", raw_data)
+        try:
+            view = clean_saved_view(
+                SavedView(
+                    name=str(raw_name),
+                    origin=str(data.get("origin", "all")),
+                    category=str(data.get("category", "")),
+                    tags=normalize_tags(data.get("tags", [])),
+                    tag_match_any=_as_bool(data.get("tag_match_any", False), False),
+                    issues=_as_bool(data.get("issues", False), False),
+                    status=str(data.get("status", "")),
+                    runtime=str(data.get("runtime", "")),
+                    history=_as_bool(data.get("history", False), False),
+                )
+            )
+        except ValueError:
+            continue
+        key = view.name.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(view)
+    return out
+
+
+def save_saved_views(views: list[SavedView]) -> Path:
+    """Write the view store; duplicate names keep the first entry."""
+    table: dict[str, object] = {}
+    seen: set[str] = set()
+    for raw in views:
+        view = clean_saved_view(raw)
+        key = view.name.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        table[view.name] = {
+            "origin": view.origin,
+            "category": view.category,
+            "tags": list(view.tags),
+            "tag_match_any": view.tag_match_any,
+            "issues": view.issues,
+            "status": view.status,
+            "runtime": view.runtime,
+            "history": view.history,
+        }
+    path = views_file()
+    _keep_unparseable(path)
+    write_atomic(path, _render_toml({"views": table}))
+    return path
+
+
 class ConfigVersionError(Exception):
     """Config file needs a newer TKArcade than this one."""
 
@@ -3113,7 +3220,7 @@ def rename_game_id(old: str, new: str, cfg: GameConfig | None = None) -> str:
 def export_configs(
     dest: str | Path, include_artwork: bool = False, appids: list[str] | None = None
 ) -> Path:
-    """Pack games/defaults/preferences/categories/tags TOML files for migration.
+    """Pack games/defaults/preferences/categories/tags/views TOML files for migration.
 
     With ``include_artwork``, every selected game's cached and manual
     artwork (and its provider manifest) goes under ``cache/``. ``appids``
@@ -3139,12 +3246,13 @@ def export_configs(
 
 
 def _add_configs(tar: tarfile.TarFile, selected: set[str] | None = None) -> None:
-    """Add defaults, preferences, category/tag stores and games."""
+    """Add defaults, preferences, category/tag/view stores and games."""
     for path, arcname in (
         (xdg.defaults_file(), "defaults.toml"),
         (xdg.preferences_file(), "preferences.toml"),
         (categories_file(), "categories.toml"),
         (tags_file(), "tags.toml"),
+        (views_file(), "views.toml"),
     ):
         if path.exists():
             tar.add(path, arcname=arcname)
@@ -3190,7 +3298,13 @@ def _cache_member_name(name: str) -> str:
 
 
 #: Global stores an export always carries; an import keeps a local copy.
-_IMPORT_GLOBAL_FILES = ("defaults.toml", "preferences.toml", "categories.toml", "tags.toml")
+_IMPORT_GLOBAL_FILES = (
+    "defaults.toml",
+    "preferences.toml",
+    "categories.toml",
+    "tags.toml",
+    "views.toml",
+)
 
 
 def _import_config_member(member: tarfile.TarInfo) -> bool:

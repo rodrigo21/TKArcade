@@ -61,18 +61,6 @@ Post-1.0; no behaviour change.
 
 ## Library
 
-- [ ] **Views button and smart views.** A Views button beside the header
-  filter opens a popover with the built-in **Recent** view (games with
-  sessions sorted by last played, hidden with no history), named saved
-  filters, Save Current Filter…, Clear and Manage Views…. A saved filter
-  combines origin, category, tags, status, runtime, history and issues
-  criteria; the inline search, tags and issues filters stay in the
-  header. Advanced criteria live in their own dialog reachable from the
-  popover and Ctrl+K; Ctrl+K also lists `View: <name>`. Views storage
-  stays separate from `categories.toml` and `tags.toml`.
-- [ ] **Freeze the sidebar.** Keep Origins and Categories only; views,
-  smart filters and collections never add sidebar sections. Categories
-  stay the curated navigation list.
 - [ ] **Import Collections…** Selective, on-demand import for Steam
   (`sharedconfig.vdf`) and itch.io (`collections`/`collection_games`):
   list only collections with games already configured, check the chosen

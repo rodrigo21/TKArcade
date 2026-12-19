@@ -42,6 +42,39 @@ def test_tags_store_roundtrip(xdg_env):
     assert C.load_tags() == []
 
 
+def test_saved_views_store_roundtrip(xdg_env, tmp_path):
+    view = C.SavedView(
+        name="  Backlog  ",
+        origin="steam",
+        category="RPG",
+        tags=[" retro ", "Retro", "Co-op"],
+        tag_match_any=True,
+        issues=True,
+        status="playing",
+        runtime="wine",
+        history=True,
+    )
+    C.save_saved_views([view, C.SavedView(name="backlog", origin="local")])
+    loaded = C.load_saved_views()
+    assert [(v.name, v.origin, v.category, v.tags, v.status, v.runtime) for v in loaded] == [
+        ("Backlog", "steam", "RPG", ["Co-op", "Retro"], "playing", "wine")
+    ]
+    assert (
+        loaded[0].tag_match_any is True and loaded[0].issues is True and loaded[0].history is True
+    )
+    with pytest.raises(ValueError):
+        C.save_saved_views([C.SavedView(name="  ")])
+    archive = tmp_path / "views.tar.gz"
+    C.export_configs(archive)
+    import tarfile
+
+    with tarfile.open(archive, "r:gz") as tar:
+        assert "views.toml" in tar.getnames()
+    C.save_saved_views([])
+    C.import_configs(archive)
+    assert [v.name for v in C.load_saved_views()] == ["Backlog"]
+
+
 def test_tags_and_genre_are_canonical(xdg_env):
     assert C.normalize_tags([" RPG ", "rpg", "female protagonist", "co-op", "Co-op", ""]) == [
         "Co-op",
