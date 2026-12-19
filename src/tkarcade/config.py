@@ -2168,6 +2168,7 @@ class SavedView:
     name: str
     origin: str = "all"
     category: str = ""
+    collection: str = ""
     tags: list[str] = field(default_factory=list[str])
     tag_match_any: bool = False
     issues: bool = False
@@ -2194,6 +2195,7 @@ def clean_saved_view(view: SavedView) -> SavedView:
         name=name,
         origin=origin if origin in _VIEW_ORIGINS else "all",
         category=str(view.category or "").strip(),
+        collection=str(view.collection or "").strip(),
         tags=tags,
         tag_match_any=bool(view.tag_match_any),
         issues=bool(view.issues),
@@ -2218,6 +2220,7 @@ def load_saved_views() -> list[SavedView]:
                     name=str(raw_name),
                     origin=str(data.get("origin", "all")),
                     category=str(data.get("category", "")),
+                    collection=str(data.get("collection", "")),
                     tags=normalize_tags(data.get("tags", [])),
                     tag_match_any=_as_bool(data.get("tag_match_any", False), False),
                     issues=_as_bool(data.get("issues", False), False),
@@ -2249,6 +2252,7 @@ def save_saved_views(views: list[SavedView]) -> Path:
         table[view.name] = {
             "origin": view.origin,
             "category": view.category,
+            "collection": view.collection,
             "tags": list(view.tags),
             "tag_match_any": view.tag_match_any,
             "issues": view.issues,
@@ -2259,6 +2263,80 @@ def save_saved_views(views: list[SavedView]) -> Path:
     path = views_file()
     _keep_unparseable(path)
     write_atomic(path, _render_toml({"views": table}))
+    return path
+
+
+#: Imported source collections shown in Views; each stores a resolved
+#: snapshot of configured game IDs, not a live link to the source.
+@dataclass
+class ImportedCollection:
+    key: str
+    name: str
+    source: str
+    source_ids: list[str] = field(default_factory=list[str])
+
+
+def imported_collections_file() -> Path:
+    return xdg.app_config_dir() / "collections.toml"
+
+
+def clean_imported_collection(item: ImportedCollection) -> ImportedCollection:
+    """Normalize one collection; raises ValueError for an empty key/name."""
+    key = str(item.key or "").strip()
+    name = str(item.name or "").strip()
+    source = str(item.source or "").strip().lower()
+    if not key or not name or source not in ("steam", "itch"):
+        raise ValueError("invalid imported collection")
+    source_ids = sorted(
+        {str(source_id).strip() for source_id in item.source_ids if str(source_id).strip()}
+    )
+    return ImportedCollection(key=key, name=name, source=source, source_ids=source_ids)
+
+
+def load_imported_collections() -> list[ImportedCollection]:
+    """Imported collections in file order; invalid entries are ignored."""
+    table = _section(_read_toml(imported_collections_file()), "collections")
+    out: list[ImportedCollection] = []
+    seen: set[str] = set()
+    for raw_key, raw_data in table.items():
+        if not isinstance(raw_data, dict):
+            continue
+        data = cast("dict[str, object]", raw_data)
+        try:
+            item = clean_imported_collection(
+                ImportedCollection(
+                    key=str(raw_key),
+                    name=str(data.get("name", raw_key)),
+                    source=str(data.get("source", "")),
+                    source_ids=_str_list(data.get("source_ids", [])),
+                )
+            )
+        except ValueError:
+            continue
+        if item.key in seen:
+            continue
+        seen.add(item.key)
+        out.append(item)
+    return out
+
+
+def save_imported_collections(collections: list[ImportedCollection]) -> Path:
+    """Write the imported collections store; duplicate keys keep the first."""
+    table: dict[str, object] = {}
+    seen: set[str] = set()
+    for raw in collections:
+        item = clean_imported_collection(raw)
+        if item.key in seen:
+            continue
+        seen.add(item.key)
+        table[item.key] = {
+            "name": item.name,
+            "source": item.source,
+            "source_ids": list(item.source_ids),
+        }
+    path = imported_collections_file()
+    _keep_unparseable(path)
+    write_atomic(path, _render_toml({"collections": table}))
     return path
 
 
@@ -3253,6 +3331,7 @@ def _add_configs(tar: tarfile.TarFile, selected: set[str] | None = None) -> None
         (categories_file(), "categories.toml"),
         (tags_file(), "tags.toml"),
         (views_file(), "views.toml"),
+        (imported_collections_file(), "collections.toml"),
     ):
         if path.exists():
             tar.add(path, arcname=arcname)
@@ -3304,6 +3383,7 @@ _IMPORT_GLOBAL_FILES = (
     "categories.toml",
     "tags.toml",
     "views.toml",
+    "collections.toml",
 )
 
 

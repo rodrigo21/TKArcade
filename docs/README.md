@@ -227,6 +227,8 @@ the newer record; the bodies stay untouched.
 - `decisions/smart-views.md` — the Views header popover, Recent, saved
   filter combinations in `views.toml`, advanced filters, Ctrl+K entries
   and the Origins/Categories-only sidebar.
+- `decisions/import-collections.md` — on-demand selective import of
+  Steam and itch.io collections into categories.
 - `decisions/info-panel.md` — the right-docked game info sheet
   (click the Game column or card), `[ui] info_panel`, and
   `[ui] background_preview` repurposed from hover tooltip to panel

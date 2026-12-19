@@ -353,6 +353,58 @@ def migrate_old_ids() -> list[tuple[str, str]]:
     return moved
 
 
+@dataclass
+class ItchCollection:
+    """One itch.io collection from the local app database."""
+
+    key: str
+    name: str
+    game_ids: list[str]
+
+
+def list_collections() -> tuple[list[ItchCollection], str]:
+    """Collections read-only from butler.db (`collections` + `collection_games`)."""
+    path = find_database()
+    if path is None:
+        return [], "The itch.io app database was not found."
+    uri = path.as_uri() + "?mode=ro"
+    try:
+        con = sqlite3.connect(uri, uri=True, timeout=TIMEOUT)
+    except sqlite3.Error as e:
+        log.warning("itch collections open failed: %s", e)
+        return [], "Could not open the itch.io database."
+    try:
+        rows = list(
+            con.execute(
+                """
+                select c.id, c.title, cg.game_id
+                from collections c
+                left join collection_games cg on cg.collection_id = c.id
+                """
+            )
+        )
+    except sqlite3.Error as e:
+        log.warning("itch collections read failed: %s", e)
+        return [], "No Collections in the itch.io Database."
+    finally:
+        con.close()
+    grouped: dict[str, tuple[str, set[str]]] = {}
+    for row in rows:
+        key = str(row[0])
+        title = str(row[1] or "").strip() or key
+        grouped.setdefault(key, (title, set()))
+        game_id = row[2]
+        if game_id is not None:
+            grouped[key][1].add(str(game_id))
+    out = [
+        ItchCollection(key=key, name=name, game_ids=sorted(ids))
+        for key, (name, ids) in grouped.items()
+        if ids
+    ]
+    out.sort(key=lambda collection: collection.name.casefold())
+    return out, ""
+
+
 def list_games() -> tuple[list[ItchGame], str]:
     """Installed itch.io games, deduped by game ID, plus a reader hint."""
     path = find_database()

@@ -24,6 +24,7 @@ from PySide6.QtCore import (
 
 from .. import config as cfgmod
 from .. import steam as steammod
+from . import collection_service
 from .model import GameListModel
 
 log = logging.getLogger("tkarcade.kirigami")
@@ -46,6 +47,7 @@ class GameFilterModel(QSortFilterProxyModel):
     statusChanged = Signal()
     runtimeChanged = Signal()
     historyChanged = Signal()
+    collectionChanged = Signal()
     activeViewChanged = Signal()
     filteredCountChanged = Signal()
     sortChanged = Signal()
@@ -97,6 +99,8 @@ class GameFilterModel(QSortFilterProxyModel):
         self._status = ""
         self._runtime = ""
         self._history = False
+        self._collection_key = ""
+        self._collection_games = self._load_collection_membership()
         self._active_view = ""
         self._tags: list[str] = []
         prefs = cfgmod.load_preferences()
@@ -524,6 +528,28 @@ class GameFilterModel(QSortFilterProxyModel):
 
     historyOnly = Property(bool, _get_history, _set_history, notify=historyChanged)
 
+    @staticmethod
+    def _load_collection_membership() -> dict[str, set[str]]:
+        try:
+            return collection_service.resolved_membership()
+        except Exception:
+            return {}
+
+    def _get_collection(self) -> str:
+        return self._collection_key
+
+    def _set_collection(self, value: str) -> None:
+        key = str(value or "").strip()
+        if key and key not in self._collection_games:
+            key = ""
+        if key != self._collection_key:
+            self._collection_key = key
+            self._clear_active_view()
+            self.invalidate()
+            self.collectionChanged.emit()
+
+    collectionKey = Property(str, _get_collection, _set_collection, notify=collectionChanged)
+
     def _get_active_view(self) -> str:
         return self._active_view
 
@@ -560,6 +586,12 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot()
     def _prune_tag_selection(self) -> None:
         """Drop selected names that left the store on a refresh."""
+        self._collection_games = self._load_collection_membership()
+        if self._collection_key and self._collection_key not in self._collection_games:
+            self._collection_key = ""
+            self._clear_active_view()
+            self.invalidate()
+            self.collectionChanged.emit()
         model = cast("GameListModel | None", self.sourceModel())
         if model is None or not self._tags:
             return
@@ -813,6 +845,7 @@ class GameFilterModel(QSortFilterProxyModel):
             and self._accepts_status(model, index)
             and self._accepts_runtime(model, index)
             and self._accepts_history(model, index)
+            and self._accepts_collection(appid)
         )
 
     def _accepts_source(self, appid: str) -> bool:
@@ -877,6 +910,11 @@ class GameFilterModel(QSortFilterProxyModel):
         wanted = {"wine": "Wine", "umu": "UMU", "proton": "Steam Proton"}[self._runtime]
         return label == wanted
 
+    def _accepts_collection(self, appid: str) -> bool:
+        if not self._collection_key:
+            return True
+        return str(appid) in self._collection_games.get(self._collection_key, set())
+
     def _accepts_history(self, model: GameListModel, index: QModelIndex) -> bool:
         if not self._history:
             return True
@@ -912,6 +950,7 @@ class GameFilterModel(QSortFilterProxyModel):
                 and self._accepts_status(model, index)
                 and self._accepts_runtime(model, index)
                 and self._accepts_history(model, index)
+                and self._accepts_collection(appid)
             ):
                 continue
             raw: object = model.data(index, GameListModel.TagsRole) or []

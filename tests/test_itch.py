@@ -7,6 +7,35 @@ from tkarcade import config as cfgmod
 from tkarcade import itch as I
 
 
+def test_itch_collections_read_from_database(xdg_env):
+    home = Path.home()
+    path = _write_db(home, [])
+    con = sqlite3.connect(path)
+    try:
+        con.executescript(
+            """
+            create table collections (
+                id integer primary key, title text
+            );
+            create table collection_games (
+                collection_id integer, game_id integer
+            );
+            """
+        )
+        con.execute("insert into collections (id, title) values (7, 'Cozy Games')")
+        con.execute("insert into collections (id, title) values (8, 'Empty')")
+        con.execute("insert into collection_games values (7, 101)")
+        con.execute("insert into collection_games values (7, 102)")
+        con.commit()
+    finally:
+        con.close()
+    cols, hint = I.list_collections()
+    assert hint == ""
+    assert [(col.key, col.name, col.game_ids) for col in cols] == [
+        ("7", "Cozy Games", ["101", "102"])
+    ]
+
+
 def _write_db(
     home: Path,
     rows: list[dict],

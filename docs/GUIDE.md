@@ -213,6 +213,19 @@ rule.
 
 The issues-only filter shows only games that fail validation.
 
+**Import Collections…** in the hamburger menu, Views popover and Ctrl+K
+reads Steam's `sharedconfig.vdf` collections and itch.io's `butler.db`
+collections read-only and adds the checked ones to
+`$XDG_CONFIG_HOME/tkarcade/collections.toml` as Views filters. Only
+collections with a configured matching game not yet imported are listed.
+The store keeps the source AppIDs/game IDs; current configured games are
+resolved dynamically, so games added later appear without reimporting.
+Opening Views syncs imported entries from the sources (a missing or
+locked source keeps the saved snapshot), and each imported row under
+**Collections** has ↻ refresh and × remove; clicking the row filters the
+library. They are not categories or tags, never appear in the sidebar
+and never edit game configs.
+
 **Views** beside the filter opens the smart-view popover. **Recent** shows
 games with recorded sessions sorted by last played. Named views store a
 filter combination (origin, category, tags, status, runtime, history and
@@ -711,6 +724,8 @@ GUI manager.
   picker and the library tag filter.
 - `$XDG_CONFIG_HOME/tkarcade/categories.toml` — categories and icons.
 - `$XDG_CONFIG_HOME/tkarcade/views.toml` — saved smart views.
+- `$XDG_CONFIG_HOME/tkarcade/collections.toml` — imported Steam/itch.io
+  collections shown as Views filters.
 - `$XDG_STATE_HOME/tkarcade/games/<gameid>.log` and `launcher.log`.
 - `$XDG_STATE_HOME/tkarcade/trash/` — configs of removed games waiting
   for Restore (expired after the Preferences Library days).

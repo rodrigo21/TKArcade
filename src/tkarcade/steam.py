@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 _ICON_HASH_RE = re.compile(r"^[0-9a-f]{40}\.jpg$")
 _STEAM_PREFIX = "steam-"
@@ -130,6 +131,157 @@ def loads_kv1(text: str) -> dict[str, object] | None:
         return cast("dict[str, object]", data) if isinstance(data, dict) else None
     except Exception:
         return None
+
+
+@dataclass
+class SteamCollection:
+    """One Steam collection (a legacy tag list or a collection record)."""
+
+    name: str
+    appids: list[str]
+
+
+def _child(node: object, name: str) -> dict[str, object] | None:
+    if not isinstance(node, dict):
+        return None
+    wanted = name.casefold()
+    for key, value in cast("dict[str, object]", node).items():
+        if str(key).casefold() == wanted and isinstance(value, dict):
+            return cast("dict[str, object]", value)
+    return None
+
+
+def _sharedconfig_files() -> list[Path]:
+    files: list[Path] = []
+    seen: set[Path] = set()
+    for root in steam_roots():
+        userdir = root / "userdata"
+        try:
+            profiles = [p for p in userdir.iterdir() if p.is_dir()]
+        except OSError:
+            continue
+        for profile in profiles:
+            for cand in (
+                profile / "7" / "remote" / "sharedconfig.vdf",
+                profile / "config" / "sharedconfig.vdf",
+            ):
+                if not cand.is_file():
+                    continue
+                try:
+                    key = cand.resolve()
+                except OSError:
+                    key = cand
+                if key not in seen:
+                    seen.add(key)
+                    files.append(cand)
+    return files
+
+
+def _collection_appids(node: dict[str, object]) -> list[str]:
+    out: set[str] = set()
+    for key in ("apps", "added"):
+        value = node.get(key)
+        if isinstance(value, dict):
+            for appid in cast("dict[str, object]", value):
+                text = str(appid).strip()
+                if text.isdigit():
+                    out.add(text)
+        elif isinstance(value, list):
+            for item in cast("list[object]", value):
+                text = str(item).strip()
+                if text.isdigit():
+                    out.add(text)
+    return sorted(out, key=int)
+
+
+def _merge_collection(
+    merged: dict[str, tuple[str, set[str]]], name: object, appids: Iterable[str]
+) -> None:
+    title = str(name or "").strip()
+    values = list(appids)
+    if not title or not values:
+        return
+    current = merged.setdefault(title.casefold(), (title, set()))
+    current[1].update(values)
+
+
+def _merge_legacy_tags(apps: dict[str, object], merged: dict[str, tuple[str, set[str]]]) -> None:
+    for appid, raw_entry in apps.items():
+        text_id = str(appid).strip()
+        if not text_id.isdigit() or not isinstance(raw_entry, dict):
+            continue
+        entry = cast("dict[str, object]", raw_entry)
+        tags = _child(entry, "tags")
+        if tags is None:
+            continue
+        for raw_tag in tags.values():
+            _merge_collection(merged, raw_tag, [text_id])
+
+
+def _collection_title(raw_key: object, value: dict[str, object]) -> str:
+    for label_key in ("name", "title"):
+        raw_title = value.get(label_key)
+        if isinstance(raw_title, str) and raw_title.strip():
+            return raw_title.strip()
+    return str(raw_key).strip()
+
+
+def _merge_recorded_collections(
+    node: dict[str, object], merged: dict[str, tuple[str, set[str]]]
+) -> None:
+    for group_name in ("collection", "collections"):
+        group = _child(node, group_name)
+        if group is None:
+            continue
+        for raw_key, raw_value in group.items():
+            if not isinstance(raw_value, dict):
+                continue
+            value = cast("dict[str, object]", raw_value)
+            title = _collection_title(raw_key, value)
+            _merge_collection(merged, title, _collection_appids(value))
+
+
+def _steam_roaming_node(data: dict[str, object]) -> dict[str, object] | None:
+    node: dict[str, object] | None = data
+    for key in ("UserRoamingConfigStore", "Software", "Valve", "Steam"):
+        node = _child(node, key)
+        if node is None:
+            return None
+    return node
+
+
+def _read_sharedconfig(path: Path) -> dict[str, object] | None:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return loads_kv1(text)
+
+
+def list_collections() -> tuple[list[SteamCollection], str]:
+    """Steam collections read-only from every profile's sharedconfig.vdf."""
+    files = _sharedconfig_files()
+    if not files:
+        return [], "Steam's sharedconfig.vdf was not found."
+    merged: dict[str, tuple[str, set[str]]] = {}
+    for path in files:
+        data = _read_sharedconfig(path)
+        if data is None:
+            continue
+        node = _steam_roaming_node(data)
+        if node is None:
+            continue
+        apps = _child(node, "apps")
+        if apps is not None:
+            _merge_legacy_tags(apps, merged)
+        _merge_recorded_collections(node, merged)
+    out = [
+        SteamCollection(name=name, appids=sorted(appids, key=int))
+        for name, appids in merged.values()
+        if appids
+    ]
+    out.sort(key=lambda collection: collection.name.casefold())
+    return out, ""
 
 
 def _vdf_library_section(data: dict[str, object]) -> dict[str, object]:

@@ -195,6 +195,45 @@ def test_set_launch_options_prepares_all_profiles_before_writing(xdg_env, monkey
     assert S._launch_options_from_text(good.read_text(encoding="utf-8"), "570") == "old-a"
 
 
+def test_steam_collections_read_legacy_tags_and_records(xdg_env, monkeypatch, tmp_path):
+    import vdf
+
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    path = root / "userdata" / "u1" / "7" / "remote" / "sharedconfig.vdf"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        vdf.dumps(
+            {
+                "UserRoamingConfigStore": {
+                    "Software": {
+                        "Valve": {
+                            "Steam": {
+                                "apps": {
+                                    "570": {"tags": {"0": "Favorite", "1": "RPG"}},
+                                    "620": {"tags": {"0": "rpg"}},
+                                },
+                                "collections": {"uc-1": {"name": "Backlog", "apps": {"730": "1"}}},
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    cols, hint = S.list_collections()
+    assert hint == ""
+    by_name = {col.name: col.appids for col in cols}
+    assert by_name["Favorite"] == ["570"]
+    assert by_name["RPG"] == ["570", "620"]
+    assert by_name["Backlog"] == ["730"]
+    monkeypatch.setattr(S, "steam_roots", lambda: [tmp_path / "empty"])
+    assert S.list_collections() == ([], "Steam's sharedconfig.vdf was not found.")
+
+
 def test_remove_launch_options_only_clears_the_exact_tkarcade_value(xdg_env, monkeypatch, tmp_path):
     from tkarcade import steam as S
 

@@ -14,6 +14,7 @@ DialogWindow {
     acceptText: qsTr("Apply")
 
     property var categories: [{"text": qsTr("Any Category"), "data": ""}]
+    property var collections: [{"text": qsTr("Any Collection"), "data": ""}]
 
     signal applied(var criteria)
 
@@ -24,10 +25,21 @@ DialogWindow {
             list.push({"text": String(cats[i]), "data": String(cats[i])})
         }
         categories = list
+        var collList = [{"text": qsTr("Any Collection"), "data": ""}]
+        var imported = gameModel.importedCollections()
+        for (var j = 0; j < imported.length; j++) {
+            collList.push({
+                "text": String(imported[j].name),
+                "data": String(imported[j].key)
+            })
+        }
+        collections = collList
         filterOrigin.currentIndex = Math.max(
             0, filterOrigin.indexOfValue(String(gameFilter.sourceKey || "all")))
         filterCategory.currentIndex = Math.max(
             0, filterCategory.indexOfValue(String(gameFilter.categoryKey || "")))
+        filterCollection.currentIndex = Math.max(
+            0, filterCollection.indexOfValue(String(gameFilter.collectionKey || "")))
         filterStatus.currentIndex = Math.max(
             0, filterStatus.indexOfValue(String(gameFilter.statusKey || "")))
         filterRuntime.currentIndex = Math.max(
@@ -41,6 +53,7 @@ DialogWindow {
         return {
             "origin": String(filterOrigin.currentValue || "all"),
             "category": String(filterCategory.currentValue || ""),
+            "collection": String(filterCollection.currentValue || ""),
             "status": String(filterStatus.currentValue || ""),
             "runtime": String(filterRuntime.currentValue || ""),
             "issues": filterIssues.checked,
@@ -80,6 +93,17 @@ DialogWindow {
         textRole: "text"
         valueRole: "data"
         model: filterDialog.categories
+    }
+    Controls.Label {
+        text: qsTr("Collection:")
+    }
+    AppComboBox {
+        id: filterCollection
+        objectName: "filterCollection"
+        Layout.fillWidth: true
+        textRole: "text"
+        valueRole: "data"
+        model: filterDialog.collections
     }
     Controls.Label {
         text: qsTr("Status:")

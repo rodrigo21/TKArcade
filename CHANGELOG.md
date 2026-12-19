@@ -6,6 +6,13 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Import Collections…** in the hamburger menu, Views popover and
+  command palette reads Steam (`sharedconfig.vdf`) and itch.io
+  (`collections`/`collection_games`) collections read-only and adds the
+  checked ones to `collections.toml` as Views filters. Stored source IDs
+  resolve current configured games dynamically; opening Views syncs them
+  from the sources, and each imported row has ↻ refresh and × remove.
+  They never become categories or tags and never touch the sidebar.
 - **Views button and smart views** in the library header: the Views
   popover offers the built-in Recent view, saved filter combinations in
   `views.toml`, Save View…, Manage Views… and Advanced Filters; Ctrl+K

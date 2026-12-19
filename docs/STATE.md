@@ -7,7 +7,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed Views
+- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed Import
+  Collections (`collections.toml` source IDs as Views filters, Steam
+  `sharedconfig.vdf` and itch `butler.db` readers, sync on Views open,
+  ↻ refresh and × remove per row; never categories/tags/sidebar). Before
+  it, Views
   and smart views (`views.toml`, header Views popover with Recent, saved
   filters, Advanced Filters, Manage Views and Ctrl+K actions; the
   sidebar stays Origins and Categories). Before it, the Close
@@ -72,10 +76,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-one batches. The latest: Views and
-  smart views (`views.toml`, header Views popover, Recent, saved filters,
-  Advanced Filters, Manage Views, Ctrl+K, sidebar frozen to Origins and
-  Categories). Before it: the Close to Tray
+- Landed: two hundred and thirty-two batches. The latest: Import
+  Collections (`collections.toml` source IDs, Steam/itch readers, Views
+  Collections section, sync on open, ↻ refresh, × remove). Before it:
+  Views and smart views (`views.toml`, header Views popover, Recent,
+  saved filters, Advanced Filters, Manage Views, Ctrl+K, sidebar frozen
+  to Origins and Categories). Before it: the Close to Tray
   When a Game Starts preference (`[ui] close_to_tray_on_game_start`).
   Before it: the `GameListModel.__del__` timer teardown fix for the
   PySide6 6.12 / Python 3.12 CI segfault. Before it: the `TKARCADE_OPEN` startup fix
@@ -273,7 +279,12 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the Views and smart views batch ran
+- Verified: the Import Collections batch ran `scripts/check.sh --qml`
+  (1037 passed, two QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, offscreen Views/Collections popup and Import
+  Collections dialog screenshots clean, translations at 0 unfinished and
+  `git diff --check` clean; the venv was refreshed after the commit and
+  merge. The Views and smart views batch ran
   `scripts/check.sh --qml` (1032 passed), ruff/format clean, pyright 0
   errors, offscreen Views popup and Advanced Filters screenshots clean,
   translations at 0 unfinished and `git diff --check` clean; the venv

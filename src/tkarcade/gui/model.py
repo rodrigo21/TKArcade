@@ -46,6 +46,7 @@ from . import artwork_io as artio
 from . import (
     artwork_service,
     cleanup_service,
+    collection_service,
     editor_service,
     import_service,
     launch_service,
@@ -1067,6 +1068,35 @@ class GameListModel(QAbstractTableModel):
         return settings_service.delete_global_profile(self, name)
 
     @Slot(result="QVariantList")
+    def collectionRows(self) -> list[dict[str, object]]:
+        """Collection choices for the import dialog (source plus imported)."""
+        return collection_service.collection_rows()
+
+    @Slot(result="QVariantList")
+    def importedCollections(self) -> list[dict[str, object]]:
+        """Imported collections shown as filters in the Views popover."""
+        return collection_service.imported_collections()
+
+    @Slot(list, result=str)
+    def importCollections(self, keys: Iterable[str] | None) -> str:
+        return collection_service.import_collections(self, keys)
+
+    @Slot(str, result=str)
+    def refreshCollection(self, key: str) -> str:
+        return collection_service.refresh_collection(self, key)
+
+    @Slot(result=bool)
+    def syncImportedCollections(self) -> bool:
+        changed = collection_service.sync_imported_collections()
+        if changed:
+            self.refresh()
+        return changed
+
+    @Slot(str, result=str)
+    def removeCollection(self, key: str) -> str:
+        return collection_service.remove_collection(self, key)
+
+    @Slot(result="QVariantList")
     def savedViews(self) -> list[dict[str, object]]:
         """Smart views for the Views popover and manager."""
         try:
@@ -1075,6 +1105,7 @@ class GameListModel(QAbstractTableModel):
                     "name": view.name,
                     "origin": view.origin,
                     "category": view.category,
+                    "collection": view.collection,
                     "tags": list(view.tags),
                     "tag_match_any": view.tag_match_any,
                     "issues": view.issues,
@@ -1103,6 +1134,7 @@ class GameListModel(QAbstractTableModel):
                     name=name,
                     origin=str(raw.get("origin", "all")),
                     category=str(raw.get("category", "")),
+                    collection=str(raw.get("collection", "")),
                     tags=tags,
                     tag_match_any=bool(raw.get("tag_match_any", False)),
                     issues=bool(raw.get("issues", False)),
@@ -2406,6 +2438,7 @@ class GameListModel(QAbstractTableModel):
             "advancedFilters",
             "saveFilter",
             "manageViews",
+            "importCollections",
         )
         out: list[dict[str, object]] = [
             {"kind": "action", "id": action, "label": "", "detail": ""} for action in actions
@@ -2417,6 +2450,18 @@ class GameListModel(QAbstractTableModel):
             )
         except Exception as e:
             log.debug("palette saved views failed: %s", e)
+        try:
+            out.extend(
+                {
+                    "kind": "action",
+                    "id": f"collection:{item.key}",
+                    "label": "",
+                    "detail": "",
+                }
+                for item in cfgmod.load_imported_collections()
+            )
+        except Exception as e:
+            log.debug("palette collections failed: %s", e)
         q = str(query or "").strip().casefold()
         games = 0
         for row in self._rows:

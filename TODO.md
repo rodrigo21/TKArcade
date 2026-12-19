@@ -59,15 +59,6 @@ Post-1.0; no behaviour change.
 - [ ] **`.itch.toml` launch actions.** Read multiple actions from the
   optional manifest and offer a picker; no installed game uses it yet.
 
-## Library
-
-- [ ] **Import Collections…** Selective, on-demand import for Steam
-  (`sharedconfig.vdf`) and itch.io (`collections`/`collection_games`):
-  list only collections with games already configured, check the chosen
-  ones, add their names as categories (merge normalized names, keep
-  existing icons) onto the matching games, and never remove manual
-  categories or keep a live link. Rerun after adding more games.
-
 ## 2.0
 
 - [ ] **Drop the TKSteamLaunch config import.** Remove

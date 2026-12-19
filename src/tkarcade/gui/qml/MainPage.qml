@@ -357,6 +357,11 @@ Kirigami.Page {
                                 onTriggered: importDialog.open()
                             }
                             Controls.MenuItem {
+                                objectName: "menuImportCollections"
+                                text: qsTr("Import Collections…")
+                                onTriggered: gamesPage.openCollectionsDialog()
+                            }
+                            Controls.MenuItem {
                                 objectName: "menuExport"
                                 text: qsTr("Export...")
                                 onTriggered: {
@@ -733,6 +738,7 @@ Kirigami.Page {
             || gameFilter.statusKey !== ""
             || gameFilter.runtimeKey !== ""
             || gameFilter.historyOnly
+            || gameFilter.collectionKey !== ""
             || gameFilter.activeView !== ""
     }
 
@@ -740,6 +746,7 @@ Kirigami.Page {
         return {
             "origin": gameFilter.sourceKey,
             "category": gameFilter.categoryKey,
+            "collection": gameFilter.collectionKey,
             "tags": gameFilter.tagKeys.slice(),
             "tag_match_any": gameFilter.tagMatchAny,
             "issues": gameFilter.issuesOnly,
@@ -758,6 +765,7 @@ Kirigami.Page {
         gameFilter.statusKey = String(c.status || "")
         gameFilter.runtimeKey = String(c.runtime || "")
         gameFilter.historyOnly = c.history === true
+        gameFilter.collectionKey = String(c.collection || "")
     }
 
     function rememberRecentSort() {
@@ -782,6 +790,7 @@ Kirigami.Page {
         applyCriteria({
             "origin": "all",
             "category": "",
+            "collection": "",
             "tags": [],
             "tag_match_any": false,
             "issues": false,
@@ -812,11 +821,40 @@ Kirigami.Page {
         gameTable.forceLayout()
     }
 
+    function applyCollection(key) {
+        var found = false
+        var rows = gameModel.importedCollections()
+        for (var i = 0; i < rows.length; i++) {
+            if (String(rows[i].key) === String(key)) {
+                found = true
+                break
+            }
+        }
+        if (!found) {
+            return
+        }
+        leaveRecentSort()
+        applyCriteria({
+            "origin": "all",
+            "category": "",
+            "collection": String(key),
+            "tags": [],
+            "tag_match_any": false,
+            "issues": false,
+            "status": "",
+            "runtime": "",
+            "history": false
+        })
+        gameFilter.activeView = "__collection:" + String(key)
+        gameTable.forceLayout()
+    }
+
     function applyCustomCriteria(c) {
         leaveRecentSort()
         var merged = {
             "origin": c.origin,
             "category": c.category,
+            "collection": c.collection || "",
             "tags": gameFilter.tagKeys.slice(),
             "tag_match_any": gameFilter.tagMatchAny,
             "issues": c.issues,
@@ -841,6 +879,10 @@ Kirigami.Page {
         saveViewDialog.openSave()
     }
 
+    function openCollectionsDialog() {
+        collectionsDialog.openFor(Controls.ApplicationWindow.window)
+    }
+
     function clearFilters() {
         leaveRecentSort()
         gameFilter.textQuery = ""
@@ -852,6 +894,7 @@ Kirigami.Page {
         gameFilter.statusKey = ""
         gameFilter.runtimeKey = ""
         gameFilter.historyOnly = false
+        gameFilter.collectionKey = ""
         gameFilter.activeView = ""
         if (gamesPage.searchFieldItem !== null) {
             gamesPage.searchFieldItem.text = ""
@@ -2264,10 +2307,15 @@ Kirigami.Page {
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         padding: Kirigami.Units.largeSpacing
         property var rows: []
+        property var collections: []
         function reload() {
             rows = gameModel.savedViews()
+            collections = gameModel.importedCollections()
         }
-        onOpened: reload()
+        onOpened: {
+            gameModel.syncImportedCollections()
+            reload()
+        }
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             Controls.Label {
@@ -2317,6 +2365,80 @@ Kirigami.Page {
                 visible: viewsPopup.rows.length === 0
                 opacity: 0.7
                 text: qsTr("No Saved Views")
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: viewsPopup.collections.length > 0
+                text: qsTr("Collections")
+                opacity: 0.75
+            }
+            ListView {
+                objectName: "viewsCollectionsList"
+                visible: count > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 12)
+                clip: true
+                model: viewsPopup.collections
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    width: ListView.view ? ListView.view.width : 0
+                    spacing: Kirigami.Units.smallSpacing
+                    Controls.Button {
+                        objectName: "viewsCollection_" + index
+                        Layout.fillWidth: true
+                        checkable: true
+                        checked: gameFilter.collectionKey === modelData.key
+                        text: qsTr("%1 (%2)").arg(modelData.name).arg(modelData.count)
+                        onClicked: {
+                            gamesPage.applyCollection(modelData.key)
+                            viewsPopup.close()
+                        }
+                    }
+                    Controls.ToolButton {
+                        objectName: "viewsCollectionRefresh_" + index
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.4
+                        text: "↻"
+                        Accessible.name: qsTr("Refresh from Source")
+                        Controls.ToolTip.text: qsTr("Refresh from Source")
+                        Controls.ToolTip.visible: hovered
+                        onClicked: {
+                            var msg = gameModel.refreshCollection(modelData.key)
+                            gamesPage.notify(msg)
+                            viewsPopup.reload()
+                        }
+                    }
+                    Controls.ToolButton {
+                        objectName: "viewsCollectionRemove_" + index
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.4
+                        text: "×"
+                        Accessible.name: qsTr("Remove from Views")
+                        Controls.ToolTip.text: qsTr("Remove from Views")
+                        Controls.ToolTip.visible: hovered
+                        onClicked: {
+                            var msg = gameModel.removeCollection(modelData.key)
+                            gamesPage.notify(msg)
+                            viewsPopup.reload()
+                        }
+                    }
+                }
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: viewsPopup.collections.length === 0
+                opacity: 0.7
+                text: qsTr("No Imported Collections")
+            }
+            // Imported collections remove individually through each row's
+            // small × button; the Import dialog only adds new ones.
+            Controls.Button {
+                objectName: "viewsImportCollections"
+                Layout.fillWidth: true
+                text: qsTr("Import Collections…")
+                onClicked: {
+                    viewsPopup.close()
+                    gamesPage.openCollectionsDialog()
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -4082,9 +4204,23 @@ Kirigami.Page {
         property var results: []
         property int currentIndex: -1
 
+        function collectionLabel(id) {
+            var key = id.slice(11)
+            var rows = gameModel.importedCollections()
+            for (var i = 0; i < rows.length; i++) {
+                if (String(rows[i].key) === key) {
+                    return qsTr("Collection: %1").arg(rows[i].name)
+                }
+            }
+            return qsTr("Collection: %1").arg(key)
+        }
+
         function actionLabel(id) {
             if (id.indexOf("view:") === 0) {
                 return qsTr("View: %1").arg(id.slice(5))
+            }
+            if (id.indexOf("collection:") === 0) {
+                return collectionLabel(id)
             }
             switch (id) {
             case "preferences": return qsTr("Preferences")
@@ -4101,6 +4237,7 @@ Kirigami.Page {
             case "advancedFilters": return qsTr("Advanced Filters…")
             case "saveFilter": return qsTr("Save Current Filter…")
             case "manageViews": return qsTr("Manage Views…")
+            case "importCollections": return qsTr("Import Collections…")
             }
             return ""
         }
@@ -4161,6 +4298,10 @@ Kirigami.Page {
                 gamesPage.applySavedView(id.slice(5))
                 return
             }
+            if (id.indexOf("collection:") === 0) {
+                gamesPage.applyCollection(id.slice(11))
+                return
+            }
             switch (id) {
             case "preferences":
                 prefsDialog.load()
@@ -4212,6 +4353,9 @@ Kirigami.Page {
             case "manageViews":
                 viewsManager.reload()
                 viewsManager.open(Controls.ApplicationWindow.window)
+                break
+            case "importCollections":
+                gamesPage.openCollectionsDialog()
                 break
             }
         }
@@ -4972,6 +5116,11 @@ Kirigami.Page {
     ViewsDialog {
         id: viewsManager
         onApplyRequested: (name) => gamesPage.applySavedView(name)
+    }
+
+    CollectionsDialog {
+        id: collectionsDialog
+        onImportFinished: (message) => gamesPage.notify(message)
     }
 
     DialogWindow {

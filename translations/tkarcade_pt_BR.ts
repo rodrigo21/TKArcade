@@ -422,6 +422,34 @@
     </message>
 </context>
 <context>
+    <name>CollectionsDialog</name>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/CollectionsDialog.qml" line="12"/>
+        <source>Import Collections</source>
+        <translation>Importar Coleções</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/CollectionsDialog.qml" line="14"/>
+        <source>Import</source>
+        <translation>Importar</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/CollectionsDialog.qml" line="47"/>
+        <source>Check the Collections to Add to Views.</source>
+        <translation>Marque as Coleções para Adicionar às Visualizações.</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/CollectionsDialog.qml" line="85"/>
+        <source>No Available Collections.</source>
+        <translation>Nenhuma Coleção Disponível.</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/CollectionsDialog.qml" line="71"/>
+        <source>%1 (%2) — %3</source>
+        <translation>%1 (%2) — %3</translation>
+    </message>
+</context>
+<context>
     <name>ColumnsDialog</name>
     <message>
         <location filename="../src/tkarcade/gui/qml/ColumnsDialog.qml" line="10"/>
@@ -577,132 +605,143 @@
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="16"/>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="21"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="22"/>
         <source>Any Category</source>
         <translation>Qualquer Categoria</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="58"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="17"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="28"/>
+        <source>Any Collection</source>
+        <translation>Qualquer Coleção</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="71"/>
         <source>Origin:</source>
         <translation>Origem:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="67"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="80"/>
         <source>Any Origin</source>
         <translation>Qualquer Origem</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="68"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="81"/>
         <source>Steam</source>
         <translation>Steam</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="69"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="82"/>
         <source>itch.io</source>
         <translation>itch.io</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="70"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="83"/>
         <source>Local</source>
         <translation>Local</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="74"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="87"/>
         <source>Category:</source>
         <translation>Categoria:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="85"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="98"/>
+        <source>Collection:</source>
+        <translation>Coleção:</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="109"/>
         <source>Status:</source>
         <translation>Status:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="94"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="118"/>
         <source>Any Status</source>
         <translation>Qualquer Status</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="95"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="119"/>
         <source>Playing</source>
         <translation>Jogando</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="96"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="120"/>
         <source>Played</source>
         <translation>Jogado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="97"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="121"/>
         <source>Completed</source>
         <translation>Concluído</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="98"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="122"/>
         <source>Beaten</source>
         <translation>Vencido</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="99"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="123"/>
         <source>Abandoned</source>
         <translation>Abandonado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="100"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="124"/>
         <source>On Hold</source>
         <translation>Em Espera</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="101"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="125"/>
         <source>Plan to Play</source>
         <translation>Planejado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="102"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="126"/>
         <source>Not Played</source>
         <translation>Não Jogado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="106"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="130"/>
         <source>Runtime:</source>
         <translation>Runtime:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="115"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="139"/>
         <source>Any Runtime</source>
         <translation>Qualquer Runtime</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="116"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="140"/>
         <source>Native</source>
         <translation>Nativo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="117"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="141"/>
         <source>Wine</source>
         <translation>Wine</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="118"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="142"/>
         <source>UMU</source>
         <translation>UMU</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="119"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="143"/>
         <source>Steam Proton</source>
         <translation>Proton da Steam</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="120"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="144"/>
         <source>Not Set</source>
         <translation>Não Definido</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="126"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="150"/>
         <source>With Issues Only</source>
         <translation>Só com Problemas</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="131"/>
+        <location filename="../src/tkarcade/gui/qml/FilterDialog.qml" line="155"/>
         <source>With History Only</source>
         <translation>Só com Histórico</translation>
     </message>
@@ -4250,194 +4289,194 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Filtrar por Nome ou ID…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2394"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2516"/>
         <source>Cards</source>
         <translation>Cartões</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2387"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2509"/>
         <source>List</source>
         <translation>Lista</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="382"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1092"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1104"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1224"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="387"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1135"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1147"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1267"/>
         <source>Select a Game First.</source>
         <translation>Selecione um Jogo Primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1246"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1270"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1279"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1301"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1327"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1289"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1313"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1322"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1344"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1370"/>
         <source>Select Games First.</source>
         <translation>Selecione Jogos Primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1292"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1335"/>
         <source>Check the Categories to Apply. New Ones Go in the Field Below. Applies to %1 Game(s).</source>
         <translation>Marque as Categorias a Aplicar. As Novas Vão no Campo Abaixo. Aplica-se a %1 Jogo(s).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1643"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1686"/>
         <source>Stopping %1...</source>
         <translation>Parando %1...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1645"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1688"/>
         <source>Could Not Stop %1: %2</source>
         <translation>Não Foi Possível Parar %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1647"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1690"/>
         <source>Could Not Stop %1.</source>
         <translation>Não Foi Possível Parar %1.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1659"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1702"/>
         <source>Launched %1.</source>
         <translation>Iniciado %1.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1663"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1706"/>
         <source>Could Not Ask Steam to Launch the Game.</source>
         <translation>Não Foi Possível Pedir ao Steam para Iniciar o Jogo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1665"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1708"/>
         <source>Could Not Launch %1: %2</source>
         <translation>Não Foi Possível Iniciar %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1667"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1710"/>
         <source>Could Not Launch %1.</source>
         <translation>Não Foi Possível Iniciar %1.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1776"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1819"/>
         <source>Game</source>
         <translation>Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="619"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1782"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2454"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4002"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="624"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1825"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2576"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4124"/>
         <source>Played</source>
         <translation>Jogado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1785"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2460"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1828"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2582"/>
         <source>ProtonDB</source>
         <translation>ProtonDB</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1791"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1834"/>
         <source>Last Played</source>
         <translation>Jogado por Último</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1794"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1837"/>
         <source>Platform</source>
         <translation>Plataforma</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1800"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4357"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1843"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4501"/>
         <source>Wine</source>
         <translation>Wine</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1803"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1846"/>
         <source>Install Dir</source>
         <translation>Pasta de Instalação</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1806"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1849"/>
         <source>Release Date</source>
         <translation>Data de Lançamento</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1809"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1852"/>
         <source>Installed</source>
         <translation>Instalado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2003"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2497"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3882"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2046"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2619"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4004"/>
         <source>Play</source>
         <translation>Jogar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2010"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4091"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2053"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4227"/>
         <source>Add Game</source>
         <translation>Adicionar Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2017"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2060"/>
         <source>Edit...</source>
         <translation>Editar...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2024"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3898"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3916"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2067"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4020"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4038"/>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="394"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="399"/>
         <source>Open Ludusavi...</source>
         <translation>Abrir Ludusavi...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="403"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4100"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="408"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4236"/>
         <source>Open Logs Folder</source>
         <translation>Abrir Pasta de Logs</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="406"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4203"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="411"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4344"/>
         <source>Could Not Open the Logs Folder.</source>
         <translation>Não Foi Possível Abrir a Pasta de Logs.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="448"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="453"/>
         <source>Remove Uninstalled Games...</source>
         <translation>Remover Jogos Desinstalados...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="452"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="457"/>
         <source>No Uninstalled Games Found.</source>
         <translation>Nenhum Jogo Desinstalado Encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="361"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="366"/>
         <source>Export...</source>
         <translation>Exportar...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4750"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4785"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4894"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4929"/>
         <source>Export Configurations</source>
         <translation>Exportar Configurações</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4786"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4982"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4930"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5131"/>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="356"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3654"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3776"/>
         <source>Import...</source>
         <translation>Importar...</translation>
     </message>
@@ -4448,229 +4487,229 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Perfis</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="460"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="465"/>
         <source>Reload</source>
         <translation>Recarregar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="474"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="479"/>
         <source>About...</source>
         <translation>Sobre...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="480"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="485"/>
         <source>Quit</source>
         <translation>Sair</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2383"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2505"/>
         <source>View</source>
         <translation>Exibir</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2438"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2560"/>
         <source>Sort By</source>
         <translation>Ordenar por</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2442"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2564"/>
         <source>Name</source>
         <translation>Nome</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2472"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2594"/>
         <source>Reverse Order</source>
         <translation>Ordem Inversa</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2506"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2628"/>
         <source>Terminate</source>
         <translation>Encerrar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2517"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2639"/>
         <source>Edit Settings</source>
         <translation>Editar Configurações</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2581"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3658"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4098"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2703"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3780"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4234"/>
         <source>Copy Launch Options</source>
         <translation>Copiar Opções de Lançamento</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2588"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2710"/>
         <source>Copy Launch Command</source>
         <translation>Copiar Comando de Lançamento</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2614"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2736"/>
         <source>Copy Game Name</source>
         <translation>Copiar Nome do Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2633"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2755"/>
         <source>Open Install Folder</source>
         <translation>Abrir Pasta de Instalação</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2636"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2758"/>
         <source>Could Not Open the Install Folder.</source>
         <translation>Não Foi Possível Abrir a Pasta de Instalação.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2649"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2771"/>
         <source>Could Not Open the Prefix Folder.</source>
         <translation>Não Foi Possível Abrir a Pasta do Prefixo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2699"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4666"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2821"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4810"/>
         <source>Clear Shader Cache</source>
         <translation>Limpar Cache de Shaders</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2668"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3433"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2790"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3555"/>
         <source>Open ProtonDB Page</source>
         <translation>Abrir Página no ProtonDB</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="412"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4099"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="417"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4235"/>
         <source>Copy Diagnostics</source>
         <translation>Copiar Diagnósticos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="436"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="441"/>
         <source>Restore Removed Games...</source>
         <translation>Restaurar Jogos Removidos...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="440"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4481"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="445"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4625"/>
         <source>No Removed Games in the Trash.</source>
         <translation>Nenhum Jogo Removido na Lixeira.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2538"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2660"/>
         <source>Set Runtime…</source>
         <translation>Definir Runtime…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2573"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4430"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2695"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4574"/>
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2624"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2746"/>
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2678"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2800"/>
         <source>Preview Launch…</source>
         <translation>Prévia do Lançamento…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3546"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3668"/>
         <source>Show Game ID</source>
         <translation>Mostrar ID do Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3600"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3722"/>
         <source>Show Release Date</source>
         <translation>Mostrar Data de Lançamento</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3606"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3728"/>
         <source>Show Installed</source>
         <translation>Mostrar Instalado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3669"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3791"/>
         <source>Clear Filters</source>
         <translation>Limpar Filtros</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3879"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4001"/>
         <source>Play Game</source>
         <translation>Jogar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3880"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4002"/>
         <source>Play %1 Now?</source>
         <translation>Jogar %1 Agora?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3908"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4030"/>
         <source>Remove Uninstalled Games</source>
         <translation>Remover Jogos Desinstalados</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3913"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4035"/>
         <source>Remove the Configurations for %1 Uninstalled Games?</source>
         <translation>Remover as Configurações de %1 Jogos Desinstalados?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4307"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4451"/>
         <source>Set Runtime</source>
         <translation>Definir Runtime</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3936"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4309"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4058"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4453"/>
         <source>Apply</source>
         <translation>Aplicar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4339"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4483"/>
         <source>Applies to %1 Steam Game(s); the Compat Tool Stays in Steam&apos;s Manager.</source>
         <translation>Aplica a %1 Jogo(s) Steam; a Ferramenta de Compatibilidade Fica no Gerenciador do Steam.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4341"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4485"/>
         <source>Applies to %1 Local Game(s); Prefix, Graphics and Audio Stay per Game.</source>
         <translation>Aplica a %1 Jogo(s) Local(is); Prefixo, Gráficos e Áudio Ficam por Jogo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4353"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4497"/>
         <source>Proton</source>
         <translation>Proton</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4354"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4498"/>
         <source>Native (Steam Runtime)</source>
         <translation>Nativo (Steam Runtime)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4355"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4499"/>
         <source>Native</source>
         <translation>Nativo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4356"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4500"/>
         <source>UMU</source>
         <translation>UMU</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4358"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4502"/>
         <source>Runtime:</source>
         <translation>Runtime:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3995"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4019"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4038"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4369"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4117"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4141"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4160"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4513"/>
         <source>Not Set</source>
         <translation>Não Definido</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="157"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2274"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2322"/>
         <source>Views</source>
         <translation>Visualizações</translation>
     </message>
@@ -4680,377 +4719,412 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Visualizações e Filtros Avançados</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2282"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="361"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2437"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4240"/>
+        <source>Import Collections…</source>
+        <translation>Importar Coleções…</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2330"/>
         <source>Recent</source>
         <translation>Recentes</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2291"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2339"/>
         <source>Saved Views</source>
         <translation>Visualizações Salvas</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2319"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2367"/>
         <source>No Saved Views</source>
         <translation>Nenhuma Visualização Salva</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2326"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2372"/>
+        <source>Collections</source>
+        <translation>Coleções</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2402"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2403"/>
+        <source>Refresh from Source</source>
+        <translation>Atualizar da Fonte</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2415"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2416"/>
+        <source>Remove from Views</source>
+        <translation>Remover das Visualizações</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2430"/>
+        <source>No Imported Collections</source>
+        <translation>Nenhuma Coleção Importada</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2448"/>
         <source>Filters…</source>
         <translation>Filtros…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2335"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2457"/>
         <source>Save View…</source>
         <translation>Salvar Visualização…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2347"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4103"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2469"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4239"/>
         <source>Manage Views…</source>
         <translation>Gerenciar Visualizações…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2560"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2682"/>
         <source>Bulk Edit…</source>
         <translation>Edição em Lote…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3934"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4056"/>
         <source>Bulk Edit</source>
         <translation>Edição em Lote</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3979"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4101"/>
         <source>Check Only the Fields to Change on %1 Game(s). Checked Empty Fields Clear the Value.</source>
         <translation>Marque Somente os Campos a Alterar em %1 Jogo(s). Campos Vazios Marcados Limpam o Valor.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3985"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4107"/>
         <source>Status</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4009"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4131"/>
         <source>Region</source>
         <translation>Região</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4020"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4142"/>
         <source>Europe</source>
         <translation>Europa</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4021"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4143"/>
         <source>Japan</source>
         <translation>Japão</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4022"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4144"/>
         <source>USA</source>
         <translation>EUA</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4023"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4145"/>
         <source>World</source>
         <translation>Mundo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4029"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4151"/>
         <source>Age Ratings</source>
         <translation>Classificações Etárias</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4050"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4172"/>
         <source>Developer</source>
         <translation>Desenvolvedora</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4057"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4069"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4179"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4191"/>
         <source>Empty Clears the Value</source>
         <translation>Vazio Limpa o Valor</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4062"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4184"/>
         <source>Publisher</source>
         <translation>Publicadora</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4076"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4198"/>
         <source>Command Palette</source>
         <translation>Paleta de Comandos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4087"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4212"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4215"/>
+        <source>Collection: %1</source>
+        <translation>Coleção: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4220"/>
         <source>View: %1</source>
         <translation>Visualização: %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4092"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4228"/>
         <source>Import…</source>
         <translation>Importar…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4094"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4230"/>
         <source>Reload Library</source>
         <translation>Recarregar Biblioteca</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4095"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4231"/>
         <source>List View</source>
         <translation>Visualização em Lista</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4096"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4232"/>
         <source>Cards View</source>
         <translation>Visualização em Cartões</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4097"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4233"/>
         <source>Toggle Info Panel</source>
         <translation>Alternar Painel de Informações</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4101"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4237"/>
         <source>Advanced Filters…</source>
         <translation>Filtros Avançados…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4102"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4238"/>
         <source>Save Current Filter…</source>
         <translation>Salvar Filtro Atual…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4232"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4376"/>
         <source>Search Games and Actions…</source>
         <translation>Buscar Jogos e Ações…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4255"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4399"/>
         <source>No Matches</source>
         <translation>Nenhum Resultado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4370"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4514"/>
         <source>Steam Linux Runtime 1.0 (scout)</source>
         <translation>Steam Linux Runtime 1.0 (scout)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4371"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4515"/>
         <source>Steam Linux Runtime 2.0 (soldier)</source>
         <translation>Steam Linux Runtime 2.0 (soldier)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4372"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4516"/>
         <source>Steam Linux Runtime 3.0 (sniper)</source>
         <translation>Steam Linux Runtime 3.0 (sniper)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4373"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4517"/>
         <source>Steam Linux Runtime 4.0</source>
         <translation>Steam Linux Runtime 4.0</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4375"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4519"/>
         <source>Steam Runtime:</source>
         <translation>Steam Runtime:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4384"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4528"/>
         <source>Wine Build or Proton Name (Empty = Default)</source>
         <translation>Build do Wine ou Nome do Proton (Vazio = Padrão)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4385"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4529"/>
         <source>Tool:</source>
         <translation>Ferramenta:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4393"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4537"/>
         <source>Launch Preview</source>
         <translation>Prévia do Lançamento</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4457"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4601"/>
         <source>Removed Games</source>
         <translation>Jogos Removidos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4470"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4614"/>
         <source>Removed %1 · %2 Day(s) Left</source>
         <translation>Removido em %1 · %2 Dia(s) Restante(s)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4509"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4653"/>
         <source>Restore</source>
         <translation>Restaurar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4524"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4538"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4668"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4682"/>
         <source>Empty Trash</source>
         <translation>Esvaziar Lixeira</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4539"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4683"/>
         <source>Delete Every Removed Game Config? This Cannot Be Undone.</source>
         <translation>Excluir Toda Configuração de Jogo Removido? Isso Não Pode Ser Desfeito.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4543"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4687"/>
         <source>Deleted %1 Removed Game(s).</source>
         <translation>%1 Jogo(s) Removido(s) Excluído(s).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4696"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4840"/>
         <source>Change Game ID</source>
         <translation>Alterar ID do Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4701"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4845"/>
         <source>Local Games Only. The Config, Profiles, Artwork, Logs and History Move to the New ID; Steam Shortcuts Keep Working.</source>
         <translation>Somente Jogos Locais. A Configuração, os Perfis, a Arte, os Logs e o Histórico Passam para o Novo ID; os Atalhos da Steam Continuam Funcionando.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4725"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4869"/>
         <source>Game ID Changed to %1.</source>
         <translation>ID do Jogo Alterado para %1.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4734"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4878"/>
         <source>Restart TKArcade</source>
         <translation>Reiniciar o TKArcade</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4735"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4879"/>
         <source>Restart TKArcade to Apply the New Language?</source>
         <translation>Reiniciar o TKArcade para Aplicar o Novo Idioma?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4736"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4880"/>
         <source>The Interface Language Changes Only on the Next Start.</source>
         <translation>O Idioma da Interface Só Muda na Próxima Inicialização.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4737"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4881"/>
         <source>Restart Now</source>
         <translation>Reiniciar Agora</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4738"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4882"/>
         <source>Later</source>
         <translation>Mais Tarde</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4749"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4893"/>
         <source>Export %1 Game(s)</source>
         <translation>Exportar %1 Jogo(s)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4751"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4895"/>
         <source>Export</source>
         <translation>Exportar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4756"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4900"/>
         <source>Only the Selected Games, Their Profiles and Artwork Are Included; the Global Stores Travel Too.</source>
         <translation>Apenas os Jogos Selecionados, Seus Perfis e Arte São Incluídos; as Lojas Globais Também Viajam.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4762"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4906"/>
         <source>Include Artwork</source>
         <translation>Incluir Arte</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4763"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4907"/>
         <source>Adds Every Stored Image and Its Provider Data. The Archive Gets Much Larger.</source>
         <translation>Adiciona Todas as Imagens Armazenadas e Seus Dados de Provedor. O Arquivo Fica Muito Maior.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4771"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4915"/>
         <source>Without Artwork the Archive Holds Only the Configs, Preferences, Profiles, Categories and Tags.</source>
         <translation>Sem Arte, o Arquivo Contém Apenas as Configurações, as Preferências, os Perfis, as Categorias e as Tags.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4778"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4922"/>
         <source>Preferences Travel With Any Saved API Keys. The Archive Is Saved With Owner-Only Permissions (0600); Do Not Share It.</source>
         <translation>As Preferências Viajam Com Quaisquer Chaves de API Salvas. O Arquivo É Salvo Com Permissões Somente do Dono (0600); Não o Compartilhe.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4785"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4929"/>
         <source>Export Selected Games</source>
         <translation>Exportar Jogos Selecionados</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4800"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4823"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4944"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4967"/>
         <source>Copy Report</source>
         <translation>Copiar Relatório</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4816"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4960"/>
         <source>Validation Report</source>
         <translation>Relatório de Validação</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4881"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5025"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4909"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5053"/>
         <source>Categories</source>
         <translation>Categorias</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4944"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5088"/>
         <source>Set Tags</source>
         <translation>Definir Tags</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4980"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5129"/>
         <source>Save View</source>
         <translation>Salvar Visualização</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4994"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5143"/>
         <source>Enter a View Name.</source>
         <translation>Digite um Nome para a Visualização.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4998"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5147"/>
         <source>Could Not Save the View.</source>
         <translation>Não Foi Possível Salvar a Visualização.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5002"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5151"/>
         <source>Saved View &apos;%1&apos;.</source>
         <translation>Visualização &apos;%1&apos; Salva.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5009"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5158"/>
         <source>Save the Current Filter Combination as a Named View.</source>
         <translation>Salve a Combinação de Filtros Atual como uma Visualização Nomeada.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5015"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5164"/>
         <source>View Name</source>
         <translation>Nome da Visualização</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5030"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5179"/>
         <source>Reset %1 Game(s) to the Global Defaults Template Now?</source>
         <translation>Redefinir %1 Jogo(s) para o Modelo Padrões Globais Agora?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5032"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5181"/>
         <source>This Overwrites Their Saved Configs (Profiles Are Kept).</source>
         <translation>Isso Sobrescreve as Configs Salvas (Perfis São Mantidos).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="379"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2685"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="384"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2807"/>
         <source>Validate Game</source>
         <translation>Validar Jogo</translation>
     </message>
@@ -5066,14 +5140,14 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="176"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1812"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4919"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1855"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5063"/>
         <source>Tags</source>
         <translation>Tags</translation>
     </message>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="180"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2148"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2191"/>
         <source>Filter by Tags</source>
         <translation>Filtrar por Tags</translation>
     </message>
@@ -5084,65 +5158,65 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Só com Problemas</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="613"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3996"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="618"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4118"/>
         <source>Abandoned</source>
         <translation>Abandonado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="614"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3997"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="619"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4119"/>
         <source>Beaten</source>
         <translation>Vencido</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="615"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3998"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="620"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4120"/>
         <source>Completed</source>
         <translation>Concluído</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="616"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3999"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="621"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4121"/>
         <source>Not Played</source>
         <translation>Não Jogado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="617"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4000"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="622"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4122"/>
         <source>On Hold</source>
         <translation>Em Espera</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="618"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4001"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="623"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4123"/>
         <source>Plan to Play</source>
         <translation>Planejado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="620"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4003"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="625"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4125"/>
         <source>Playing</source>
         <translation>Jogando</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1316"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1359"/>
         <source>Check the Tags to Apply. New Ones Go in the Field Below. Applies to %1 Game(s).</source>
         <translation>Marque as Tags a Aplicar. As Novas Vão no Campo Abaixo. Aplica-se a %1 Jogo(s).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1364"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1407"/>
         <source>No Issues Found for %1.</source>
         <translation>Nenhum Problema Encontrado para %1.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1376"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1419"/>
         <source>No Issues Found.</source>
         <translation>Nenhum Problema Encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1779"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2448"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1822"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2570"/>
         <source>Game ID</source>
         <translation>ID do Jogo</translation>
     </message>
@@ -5173,7 +5247,7 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
     <message>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="308"/>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="312"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4090"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4226"/>
         <source>Preferences</source>
         <translation>Preferências</translation>
     </message>
@@ -5184,465 +5258,466 @@ Adicione Entrada Custom no Ludusavi para Backups.</translation>
         <translation>Mais Ações</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="370"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="375"/>
         <source>History...</source>
         <translation>Histórico...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="390"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4093"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="395"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4229"/>
         <source>Validate All Games</source>
         <translation>Validar Todos os Jogos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="422"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="427"/>
         <source>Clean Up Leftovers...</source>
         <translation>Limpar Sobras...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="427"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="432"/>
         <source>No Leftovers Found.</source>
         <translation>Nenhuma Sobra Encontrada.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="470"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="475"/>
         <source>Help...</source>
         <translation>Ajuda...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1108"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1151"/>
         <source>Already Running: %1</source>
         <translation>Já está em execução: %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1198"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1241"/>
         <source>Check the Categories for This Game. New Ones Go in the Field Below.</source>
         <translation>Marque as Categorias Deste Jogo. Novas Vão no Campo Abaixo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1216"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1259"/>
         <source>Check the Tags for This Game. New Ones Go in the Field Below.</source>
         <translation>Marque as Tags Deste Jogo. Novas Vão no Campo Abaixo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2068"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2209"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2111"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2252"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2392"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2158"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2201"/>
         <source>Match Any Selected Tag</source>
         <translation>Corresponder a Qualquer Tag Selecionada</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2171"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4922"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4947"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2214"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5066"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5091"/>
         <source>Filter Tags</source>
         <translation>Filtrar Tags</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2230"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2273"/>
         <source>No Tags</source>
         <translation>Sem Tags</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2230"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2273"/>
         <source>No Matching Tag.</source>
         <translation>Nenhuma Tag Correspondente.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2237"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2280"/>
         <source>Manage Tags…</source>
         <translation>Gerenciar Tags…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2402"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2524"/>
         <source>List Art: %1</source>
         <translation>Arte da Lista: %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2403"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2525"/>
         <source>Banner</source>
         <translation>Banner</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2403"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2525"/>
         <source>Icon</source>
         <translation>Ícone</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2404"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2526"/>
         <source>Cards per Row: %1</source>
         <translation>Cartões por Linha: %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2596"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2718"/>
         <source>Copy Game ID</source>
         <translation>Copiar ID do Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2545"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2667"/>
         <source>Change Game ID…</source>
         <translation>Alterar ID do Jogo…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2606"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2728"/>
         <source>Copy Steam AppID</source>
         <translation>Copiar AppID da Steam</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2646"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2768"/>
         <source>Open Prefix Folder</source>
         <translation>Abrir Pasta do Prefixo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2715"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2837"/>
         <source>Shortcut…</source>
         <translation>Atalho…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2720"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2842"/>
         <source>%1 Games</source>
         <translation>%1 Jogos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2657"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2779"/>
         <source>View Logs…</source>
         <translation>Ver Logs…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2706"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4682"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2828"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4826"/>
         <source>Clear History</source>
         <translation>Limpar Histórico</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2530"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2652"/>
         <source>Clone Settings To...</source>
         <translation>Clonar Configurações para...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2741"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2863"/>
         <source>Remove Game</source>
         <translation>Remover Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2742"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2864"/>
         <source>Remove %1 Games</source>
         <translation>Remover %1 Jogos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2522"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2644"/>
         <source>Apply Profile…</source>
         <translation>Aplicar Perfil…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2565"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5029"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2687"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5178"/>
         <source>Reset to Global Defaults</source>
         <translation>Restaurar Padrões Globais</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2550"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2672"/>
         <source>Set Categories…</source>
         <translation>Definir Categorias…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2555"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2677"/>
         <source>Set Tags…</source>
         <translation>Definir Tags…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2690"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2812"/>
         <source>Download Metadata…</source>
         <translation>Baixar Metadados…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2728"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2850"/>
         <source>Export Selected Game…</source>
         <translation>Exportar Jogo Selecionado…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2729"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2851"/>
         <source>Export %1 Selected Games…</source>
         <translation>Exportar %1 Jogos Selecionados…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3552"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3674"/>
         <source>Show Played</source>
         <translation>Mostrar Tempo Jogado</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3558"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3680"/>
         <source>Show ProtonDB</source>
         <translation>Mostrar ProtonDB</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3570"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3692"/>
         <source>Show Last Played</source>
         <translation>Mostrar Jogado por Último</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3576"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3698"/>
         <source>Show Platform</source>
         <translation>Mostrar Plataforma</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3588"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3710"/>
         <source>Show Wine</source>
         <translation>Mostrar Wine</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3594"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3716"/>
         <source>Show Install Dir</source>
         <translation>Mostrar Pasta de Instalação</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3612"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3734"/>
         <source>Show Tags</source>
         <translation>Mostrar Tags</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3620"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3742"/>
         <source>Configure Columns…</source>
         <translation>Configurar Colunas…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3626"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3748"/>
         <source>Reset Columns</source>
         <translation>Restaurar Colunas</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3635"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3757"/>
         <source>No Games Configured Yet</source>
         <translation>Nenhum Jogo Configurado Ainda</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3636"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3759"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3758"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3881"/>
         <source>No Games Match</source>
         <translation>Nenhum Jogo Corresponde</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3638"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3760"/>
         <source>1. Add a Steam Game · 2. Edit Its Settings · 3. Set Its Steam Launch Options to tkarcade %command%</source>
         <translation>1. Adicione um Jogo Steam · 2. Edite as Configurações · 3. Defina as Opções de Inicialização do Steam Como tkarcade %command%</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3640"/>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3762"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3884"/>
         <source>Clear the Filters to See the Rest of the Library.</source>
         <translation>Limpe os Filtros para Ver o Resto da Biblioteca.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3649"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3771"/>
         <source>Add Game...</source>
         <translation>Adicionar Jogo...</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3636"/>
         <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3758"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3759"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3880"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3881"/>
         <source>No Games Yet</source>
         <translation>Nenhum Jogo Ainda</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3641"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3761"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3763"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3883"/>
         <source>Add a Native Linux Game to Get Started.</source>
         <translation>Adicione um Jogo Nativo de Linux para Começar.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3780"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3902"/>
         <source>%1 Configured · %2 Steam Games Detected</source>
         <translation>%1 Configurados · %2 Jogos Steam Detectados</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3788"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3910"/>
         <source> · %1 Shown</source>
         <translation> · %1 Exibidos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3892"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4014"/>
         <source>Remove Games</source>
         <translation>Remover Jogos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3894"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3911"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4016"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4033"/>
         <source>Remove the Configuration for %1?</source>
         <translation>Remover a Configuração de %1?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3896"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4018"/>
         <source>Remove the Configurations for %1 Games?</source>
         <translation>Remover as Configurações de %1 Jogos?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4552"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4696"/>
         <source>Clean Up Leftovers</source>
         <translation>Limpar Sobras</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4553"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4697"/>
         <source>These Games Were Removed but Still Have Profiles, Logs or Artwork:</source>
         <translation>Estes Jogos Foram Removidos mas Ainda Têm Perfis, Logs ou Artes:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4567"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4711"/>
         <source>%1 Profile(s)</source>
         <translation>%1 Perfil(es)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4570"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4714"/>
         <source>Session Log</source>
         <translation>Log da Sessão</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4573"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4717"/>
         <source>Proton Log</source>
         <translation>Log do Proton</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4576"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4720"/>
         <source>%1 Session(s)</source>
         <translation>%1 Sessão(ões)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4579"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4723"/>
         <source>%1 Artwork File(s)</source>
         <translation>%1 Arquivo(s) de Arte</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4582"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4726"/>
         <source>Prefix</source>
         <translation>Prefixo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4645"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4789"/>
         <source>Also Delete the Proton/Wine Prefix (Large and Cannot Be Undone)</source>
         <translation>Apagar Também o Prefixo Proton/Wine (Grande e Não Pode Ser Desfeito)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1626"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4655"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1669"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4799"/>
         <source>Cleaned Leftovers for %1 Game(s).</source>
         <translation>Sobras Limpas para %1 Jogo(s).</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4657"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4801"/>
         <source>Cleaning Up the Prefixes…</source>
         <translation>Limpando os Prefixos…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4554"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4698"/>
         <source>Clean Selected</source>
         <translation>Limpar Selecionados</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1788"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2466"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1831"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2588"/>
         <source>Origin</source>
         <translation>Origem</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1797"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="1840"/>
         <source>Runtime</source>
         <translation>Runtime</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3564"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3686"/>
         <source>Show Origin</source>
         <translation>Mostrar Origem</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3582"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="3704"/>
         <source>Show Runtime</source>
         <translation>Mostrar Runtime</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4555"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4699"/>
         <source>Keep All</source>
         <translation>Manter Todos</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4667"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4811"/>
         <source>Delete %1 of Shader Cache for %2? Steam Rebuilds It on Demand.</source>
         <translation>Excluir %1 do Cache de Shaders de %2? O Steam Reconstrói sob Demanda.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4540"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4669"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4684"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4813"/>
         <source>Delete</source>
         <translation>Apagar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4683"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4827"/>
         <source>Clear Session History for %1? This Cannot Be Undone.</source>
         <translation>Limpar o Histórico de Sessões de %1? Isso Não Pode Ser Desfeito.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2245"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2358"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4685"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2288"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2480"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4829"/>
         <source>Clear</source>
         <translation>Limpar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4688"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4832"/>
         <source>Cleared %1 Session(s).</source>
         <translation>%1 Sessão(ões) Limpas.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4795"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4939"/>
         <source>Validate Game: %1</source>
         <translation>Validar Jogo: %1</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2250"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4080"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4397"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4460"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4797"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4820"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="2293"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4202"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4541"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4604"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4941"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4964"/>
         <source>Close</source>
         <translation>Fechar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4854"/>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4891"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4998"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5035"/>
         <source>Clone Settings</source>
         <translation>Clonar Configurações</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4859"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5003"/>
         <source>Clone into Game:</source>
         <translation>Clonar para o Jogo:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4876"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5020"/>
         <source>Clone</source>
         <translation>Clonar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4892"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5036"/>
         <source>Overwrite the Saved Settings for %1?</source>
         <translation>Sobrescrever as Configurações Salvas de %1?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4893"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5037"/>
         <source>Overwrite</source>
         <translation>Sobrescrever</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="4935"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5079"/>
         <source>Set Categories</source>
         <translation>Definir Categorias</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5033"/>
+        <location filename="../src/tkarcade/gui/qml/MainPage.qml" line="5182"/>
         <source>Reset</source>
         <translation>Redefinir</translation>
     </message>

@@ -1677,6 +1677,84 @@ def test_views_popover_recent_save_and_manage(qgui_app, xdg_env):
     assert real == []
 
 
+def test_collections_dialog_imports_selected(qgui_app, xdg_env, monkeypatch):
+    """Import Collections lists configured-source collections and adds the checked one."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+    from tkarcade import itch as I
+    from tkarcade import steam as S
+
+    steam = C.GameConfig()
+    steam.general.appid = "steam-570"
+    steam.general.name = "Steam Game"
+    steam.runtime.type = "proton"
+    C.save(steam)
+    itch = C.GameConfig()
+    itch.general.appid = "itch-cozy"
+    itch.general.name = "Cozy"
+    itch.store.kind = "itch"
+    itch.store.id = "101"
+    C.save(itch)
+    monkeypatch.setattr(
+        S,
+        "list_collections",
+        lambda: ([S.SteamCollection("RPG", ["570", "999"])], ""),
+    )
+    monkeypatch.setattr(
+        I,
+        "list_collections",
+        lambda: ([I.ItchCollection("7", "Cozy Games", ["101"])], ""),
+    )
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openCollectionsDialog()
+    dlg = _confirm_window(qgui_app, "collectionsDialog")
+    choices = {
+        item.objectName(): item
+        for item in _visual_items(dlg.contentItem())
+        if item.objectName().startswith("collectionChoice_")
+    }
+    assert len(choices) == 2
+    _click_item(choices["collectionChoice_0"])
+    assert _wait_for(lambda: dlg.property("acceptEnabled") is True)
+    _click(dlg, "dialogOk")
+    assert _wait_for(
+        lambda: (
+            C.load_imported_collections()
+            == [C.ImportedCollection("steam:rpg", "RPG", "steam", ["570", "999"])]
+        )
+    )
+    assert C.load("steam-570").general.categories == []
+    assert C.load("itch-cozy").general.categories == []
+
+    # The imported collection appears in Views and filters the library.
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    popup = win.findChild(QObject, "viewsPopup")
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    assert "viewsCollection_0" in items and "viewsCollectionRemove_0" in items
+    assert "viewsCollectionRefresh_0" in items and "viewsImportCollections" in items
+    _click_item(items["viewsCollection_0"])
+    assert _wait_for(lambda: proxy.property("collectionKey") == "steam:rpg")
+    assert proxy.rowCount() == 1
+
+    # Removing directly from the Views row clears the active filter too.
+    _click(win, "viewsButton")
+    QTest.qWait(100)
+    items = {item.objectName(): item for item in _visual_items(popup.property("contentItem"))}
+    _click_item(items["viewsCollectionRemove_0"])
+    assert _wait_for(lambda: C.load_imported_collections() == [])
+    assert _wait_for(lambda: proxy.property("collectionKey") == "")
+    assert proxy.rowCount() == 2
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+
+
 def test_bulk_edit_dialog_applies_fields(qgui_app, xdg_env):
     """Bulk Edit sets only the checked fields on the selection."""
     from PySide6.QtCore import QObject
