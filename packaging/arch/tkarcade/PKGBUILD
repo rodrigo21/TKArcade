@@ -1,7 +1,7 @@
 # Maintainer: Rodrigo Bezerra <rodrigobezerra21@gmail.com>
 
 pkgname=tkarcade
-pkgver=1.6.2
+pkgver=1.7.0
 pkgrel=1
 pkgdesc='Minimal Steam launch wrapper'
 arch=('any')
@@ -23,7 +23,7 @@ optdepends=('gamemode: Feral GameMode support'
 conflicts=('tkarcade-git')
 provides=("tkarcade=${pkgver}")
 source=("$pkgname-$pkgver.tar.gz::https://github.com/rodrigo21/TKArcade/archive/v$pkgver.tar.gz")
-sha256sums=('eb0a781d72a642c9b4b4ac801cef48fa81731c3daf3865412242d77da752ff61')
+sha256sums=('05d1621586698ee586cc457cefb6ac1928b2374bfc02293fa6a51d14d6d8e15a')
 
 build() {
     cd "TKArcade-$pkgver"
