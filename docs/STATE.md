@@ -293,8 +293,9 @@ commit; run `/handoff` only when stopping mid-task.
   audit stands at v1.7.0 (installed Mesa 26.3.2-2 still ships
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
-  `TKArcade-1.7.0.AppImage`. Real-display check remains the maintainer's
-  step. The Import Collections batch ran `scripts/check.sh --qml`
+  `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
+  2026-12-18 and were all ok (maintainer). The Import Collections batch
+  ran `scripts/check.sh --qml`
   (1037 passed, two QML batch re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen Views/Collections popup and Import
   Collections dialog screenshots clean, translations at 0 unfinished and
@@ -464,17 +465,17 @@ commit; run `/handoff` only when stopping mid-task.
   under `/usr`). Package builds run only when the maintainer opens the
   subject. Translations are active: new strings need a pt_BR entry and
   `tests/test_i18n.py` must stay green.
-- Local: the stable package `tkarcade` 1.6.2 is installed (it replaced
-  1.6.1, 1.6.0, 1.5.2, 1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0,
-  1.1.0 and 1.0.0; no `tkarcade-git` package), carrying
-  `/usr/share/licenses/tkarcade/LICENSE`; `linux-rt-upscaler`
-  1.2.0.post1 replaced 1.1.7.post6. The v1.7.0 release artifacts are
-  built but not installed and sit in
+- Local: the installed package is `tkarcade-git` `1.7.0.r2.gd289bea-1`
+  (it replaced stable `tkarcade` 1.6.2; no `tkarcade` package remains),
+  carrying `/usr/share/licenses/tkarcade-git/LICENSE`;
+  `linux-rt-upscaler` `1.2.0.post1-1` is installed (replaced
+  1.1.7.post6). The build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.7.0-1`, `tkarcade-git` `1.7.0.r0.g74652fe-1`,
-  `linux-rt-upscaler` `1.2.0.post1-1`,
-  `linux-rt-upscaler-git` `1.2.0.post1.r0.ga4ab631f-1` and
-  `pyproject-appimage` `4.3-1`). The v1.7.0 AppImage is
+  (`tkarcade` `1.7.0-1`, `tkarcade-git` `1.7.0.r2.gd289bea-1` installed,
+  plus the earlier `1.7.0.r0.g74652fe-1`; `linux-rt-upscaler`
+  `1.2.0.post1-1`, `linux-rt-upscaler-git`
+  `1.2.0.post1.r0.ga4ab631f-1` and `pyproject-appimage` `4.3-1` built,
+  not installed). The v1.7.0 AppImage is
   `packaging/appimage/dist/TKArcade-1.7.0.AppImage` (reports `1.7.0`);
   the build replaced the 1.6.2 AppImage in `dist` (the GitHub release
   asset stays). The v1.7.0 GitHub release is public with the package
