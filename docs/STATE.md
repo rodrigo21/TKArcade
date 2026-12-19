@@ -7,7 +7,7 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.6.2 tagged and pushed; tree clean. Landed Import
+- Branch: `main`; v1.7.0 tagged and pushed; tree clean. Landed Import
   Collections (`collections.toml` source IDs as Views filters, Steam
   `sharedconfig.vdf` and itch `butler.db` readers, sync on Views open,
   ↻ refresh and × remove per row; never categories/tags/sidebar). Before
@@ -59,7 +59,9 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.6.2` (2026-12-16), signed tag and public GitHub
+- Released: `v1.7.0` (2026-12-18), signed tag and public GitHub
+  release with the stable package and `TKArcade-1.7.0.AppImage`.
+  `v1.6.2` (2026-12-16), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.2.AppImage`.
   `v1.6.1` (2026-12-16), signed tag and public GitHub
   release with the stable package and `TKArcade-1.6.1.AppImage`.
@@ -279,7 +281,20 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the Import Collections batch ran `scripts/check.sh --qml`
+- Verified: the v1.7.0 release ran the full QML suite (1037 passed,
+  two QML batch re-run warnings) before the tag; the stable and `-git`
+  packages built (`tkarcade` 1.7.0-1 and `tkarcade-git`
+  1.7.0.r0.g74652fe-1; 1037 tests each), the upscaler and vendored
+  recipes built (`linux-rt-upscaler` 1.2.0.post1-1,
+  `linux-rt-upscaler-git` 1.2.0.post1.r0.ga4ab631f-1,
+  `pyproject-appimage` 4.3-1), and the AppImage built from the tag
+  reports `1.7.0` with `icoextract` 0.3.1 and `pefile` 2024.8.26 inside
+  (`--help` and `--dry-run --game-id local-smoke` pass). The preset
+  audit stands at v1.7.0 (installed Mesa 26.3.2-2 still ships
+  `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
+  release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
+  `TKArcade-1.7.0.AppImage`. Real-display check remains the maintainer's
+  step. The Import Collections batch ran `scripts/check.sh --qml`
   (1037 passed, two QML batch re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen Views/Collections popup and Import
   Collections dialog screenshots clean, translations at 0 unfinished and
@@ -453,16 +468,17 @@ commit; run `/handoff` only when stopping mid-task.
   1.6.1, 1.6.0, 1.5.2, 1.5.1, 1.5.0, 1.4.0, 1.3.2, 1.3.1, 1.2.0,
   1.1.0 and 1.0.0; no `tkarcade-git` package), carrying
   `/usr/share/licenses/tkarcade/LICENSE`; `linux-rt-upscaler`
-  1.2.0.post1 replaced 1.1.7.post6. The build artifacts sit in
+  1.2.0.post1 replaced 1.1.7.post6. The v1.7.0 release artifacts are
+  built but not installed and sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.6.2-1` and `linux-rt-upscaler` `1.2.0.post1-1`
-  installed; `tkarcade-git` `1.6.2.r1.gf4b48f4-1` and
-  `linux-rt-upscaler-git` `1.2.0.post1.r0.ga4ab631f-1` built, not
-  installed). The v1.6.2 AppImage is
-  `packaging/appimage/dist/TKArcade-1.6.2.AppImage` (reports `1.6.2`);
-  the build replaced the 1.6.1 AppImage in `dist` (the GitHub release
-  asset stays). The v1.6.2 GitHub release is public with the package
-  (`tkarcade-1.6.2-1-any.pkg.tar.zst`) and the AppImage.
+  (`tkarcade` `1.7.0-1`, `tkarcade-git` `1.7.0.r0.g74652fe-1`,
+  `linux-rt-upscaler` `1.2.0.post1-1`,
+  `linux-rt-upscaler-git` `1.2.0.post1.r0.ga4ab631f-1` and
+  `pyproject-appimage` `4.3-1`). The v1.7.0 AppImage is
+  `packaging/appimage/dist/TKArcade-1.7.0.AppImage` (reports `1.7.0`);
+  the build replaced the 1.6.2 AppImage in `dist` (the GitHub release
+  asset stays). The v1.7.0 GitHub release is public with the package
+  (`tkarcade-1.7.0-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
