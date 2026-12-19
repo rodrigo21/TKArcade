@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.7.0] - 2026-12-18
 
 ### Added
 - **Import Collections…** in the hamburger menu, Views popover and
