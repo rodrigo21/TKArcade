@@ -17,6 +17,8 @@ Breaking config changes are called out explicitly under `Changed`.
 - Steam launch-option backups keep only the ten newest copies, and
   validation results warm in chunks after each library refresh, so
   paints and the issues filter never block on validation probes.
+- The standalone game editor's footer fits its width on narrow screens,
+  so Cancel is no longer clipped while Launch and Save & Launch show.
 
 ### Changed
 - **Apply Profile…** in the game settings window now sits in the

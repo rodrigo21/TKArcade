@@ -2576,6 +2576,33 @@ def test_editor_launch_without_saving_reports_launch(qgui_app, xdg_env):
     _editor_finish(qgui_app, engine, [swin])
 
 
+def test_editor_footer_fits_at_minimum_width(qgui_app, xdg_env):
+    """Launch mode keeps Cancel inside the window at the minimum width."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    _save_one_game("local-doom", "Doom")
+    _root, engine, _model, _decided, _warnings = _load_editor(qgui_app, appid="local-doom")
+    swin = _editor_window(qgui_app, "Game Settings")
+    swin.setWidth(swin.minimumWidth())
+    QTest.qWait(60)
+    for name in (
+        "settingsLaunch",
+        "settingsSave",
+        "settingsSaveLaunch",
+        "settingsCancel",
+    ):
+        button = swin.findChild(QQuickItem, name)
+        assert button is not None, name
+        assert button.property("visible") is True, name
+        right = button.mapToScene(
+            QPointF(button.property("width"), button.property("height") / 2)
+        ).x()
+        assert right <= swin.width(), (name, right, swin.width())
+    _editor_finish(qgui_app, engine, [swin])
+
+
 def test_editor_hides_launch_buttons_without_a_command(qgui_app, xdg_env):
     """No game command to run: only Save / Cancel (can_launch false)."""
     from PySide6.QtQuick import QQuickItem

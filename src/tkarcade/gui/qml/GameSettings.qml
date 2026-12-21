@@ -21,7 +21,11 @@ Window {
                 ? qsTr("Game Settings — %1 (%2)").arg(loadedName).arg(editAppid)
                 : qsTr("Game Settings (%1)").arg(editAppid)))
     modality: Qt.WindowModal
-    minimumWidth: Kirigami.Units.gridUnit * 37
+    // The footer buttons must fit at minimum width (launch mode adds
+    // Launch and Save & Launch); the 6 covers the ColumnLayout's 3-unit
+    // margins on both sides.
+    minimumWidth: Math.max(Kirigami.Units.gridUnit * 37,
+        footerRow.implicitWidth + Kirigami.Units.smallSpacing * 6)
     minimumHeight: Kirigami.Units.gridUnit * 30
     // Fallback size until `fitToScreen` runs on open (a Window has no
     // screen when its bindings are first evaluated).
@@ -5559,6 +5563,7 @@ Window {
             elide: Text.ElideRight
         }
         RowLayout {
+            id: footerRow
             // Widgets QDialogButtonBox (GNOME/Breeze layout): the reset and
             // diff actions lead, the accept/cancel pair closes the row.
             Layout.fillWidth: true
