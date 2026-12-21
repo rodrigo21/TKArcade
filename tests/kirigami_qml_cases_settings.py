@@ -2868,3 +2868,354 @@ def test_prefs_wine_versions_manager(qgui_app, xdg_env, tmp_path):
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()
+
+
+def test_settings_dirty_close_prompts_save_discard_cancel(qgui_app, xdg_env):
+    """Dirty close asks Save/Discard/Cancel; Save writes, Discard drops."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-dirty"
+    cfg.general.name = "Dirty"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-dirty")
+    swin = _settings_window(qgui_app)
+    name = swin.findChild(QQuickItem, "settingsName")
+    name.setProperty("text", "Draft")
+    _click(swin, "settingsCancel")
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    assert swin.isVisible()
+    assert prompt.findChild(QQuickItem, "confirmSave").property("visible") is True
+    assert prompt.property("question") == "Save the Changes Before Closing?"
+
+    # Cancel on the prompt returns to the draft.
+    _click(prompt, "confirmCancel")
+    assert _wait_for(lambda: not prompt.isVisible())
+    assert swin.isVisible()
+    assert name.property("text") == "Draft"
+
+    # The window close button asks too; Discard closes without writing.
+    swin.close()
+    QTest.qWait(50)
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    assert swin.isVisible()
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: not swin.isVisible())
+    assert C.load("local-dirty").general.name == "Dirty"
+
+    # Save on the prompt persists and closes.
+    page.openGameSettings("local-dirty")
+    swin = _settings_window(qgui_app)
+    swin.findChild(QQuickItem, "settingsName").setProperty("text", "Saved")
+    swin.close()
+    QTest.qWait(50)
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    _click(prompt, "confirmSave")
+    assert _wait_for(lambda: not swin.isVisible())
+    assert C.load("local-dirty").general.name == "Saved"
+
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_settings_dirty_close_save_error_keeps_open(qgui_app, xdg_env):
+    """A validation error from the prompt's Save keeps the window open."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-invalid"
+    cfg.general.name = "Invalid"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-invalid")
+    swin = _settings_window(qgui_app)
+    swin.findChild(QQuickItem, "settingsDate").setProperty("text", "not-a-date")
+    _click(swin, "settingsCancel")
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    _click(prompt, "confirmSave")
+    assert _wait_for(lambda: not prompt.isVisible())
+    assert swin.isVisible()
+    error = swin.findChild(QQuickItem, "settingsError")
+    assert "Release Date" in error.property("text")
+    assert C.load("local-invalid").metadata.date == ""
+
+    _click(swin, "settingsCancel")
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: not swin.isVisible())
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_editor_dirty_escape_prompts_and_discard_cancels(qgui_app, xdg_env):
+    """Escape on a dirty standalone editor asks before cancelling."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    _save_one_game("local-doom", "Doom")
+    _root, engine, _model, decided, warnings = _load_editor(qgui_app, appid="local-doom")
+    swin = _editor_window(qgui_app, "Game Settings")
+    swin.findChild(QQuickItem, "settingsName").setProperty("text", "Doom II")
+    QTest.keyClick(swin, Qt.Key.Key_Escape)
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    assert decided == []
+    assert swin.isVisible()
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: decided == [("cancelled", "local-doom")])
+    assert C.load("local-doom").general.name == "Doom"
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    _editor_finish(qgui_app, engine, [swin])
+
+
+def test_editor_dirty_escape_save_reports_saved(qgui_app, xdg_env):
+    """The prompt's Save in the standalone editor reports saved."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    _save_one_game("local-doom", "Doom")
+    _root, engine, _model, decided, warnings = _load_editor(qgui_app, appid="local-doom")
+    swin = _editor_window(qgui_app, "Game Settings")
+    swin.findChild(QQuickItem, "settingsName").setProperty("text", "Doom III")
+    QTest.keyClick(swin, Qt.Key.Key_Escape)
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    _click(prompt, "confirmSave")
+    assert _wait_for(lambda: decided == [("saved", "local-doom")])
+    assert C.load("local-doom").general.name == "Doom III"
+    assert _wait_for(lambda: not swin.isVisible())
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    _editor_finish(qgui_app, engine, [swin])
+
+
+def _window_texts(window):
+    from PySide6.QtQuick import QQuickItem
+
+    return [
+        item.property("text")
+        for item in window.findChildren(QQuickItem)
+        if isinstance(item.property("text"), str)
+    ]
+
+
+def test_settings_changed_field_markers(qgui_app, xdg_env):
+    """Editing a field prefixes its label with the marker; reverting clears it."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-marker"
+    cfg.general.name = "Marker"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    dlg = win.findChild(QObject, "gameSettings")
+    page.openGameSettings("local-marker")
+    swin = _settings_window(qgui_app)
+    assert "Game Name:" in _window_texts(swin)
+    assert "● Game Name:" not in _window_texts(swin)
+
+    name = swin.findChild(QQuickItem, "settingsName")
+    name.setProperty("text", "Changed")
+    assert _wait_for(lambda: "● Game Name:" in _window_texts(swin), limit=80)
+    assert "Release Date:" in _window_texts(swin)
+    name.setProperty("text", "Marker")
+    assert _wait_for(lambda: "Game Name:" in _window_texts(swin), limit=80)
+    assert "● Game Name:" not in _window_texts(swin)
+
+    date = swin.findChild(QQuickItem, "settingsDate")
+    date.setProperty("text", "2024")
+    assert _wait_for(lambda: "● Release Date:" in _window_texts(swin), limit=80)
+    date.setProperty("text", "")
+    assert _wait_for(lambda: "Release Date:" in _window_texts(swin), limit=80)
+
+    menu = swin.findChild(QQuickItem, "settingsMenu")
+    menu.setProperty("checked", True)
+    assert _wait_for(lambda: "● Show Menu Before Launch" in _window_texts(swin), limit=80)
+    menu.setProperty("checked", False)
+    assert _wait_for(lambda: "Show Menu Before Launch" in _window_texts(swin), limit=80)
+
+    env_add = swin.findChild(QQuickItem, "envAdd")
+    env_add.clicked.emit()
+    assert _wait_for(lambda: "● Environment Variables" in _window_texts(swin), limit=80)
+    link_add = swin.findChild(QQuickItem, "settingsLinkAdd")
+    link_add.clicked.emit()
+    assert _wait_for(lambda: "● Links" in _window_texts(swin), limit=80)
+    dlg.finish("cancelled")
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_defaults_factory_reset_marks_and_prompts(qgui_app, xdg_env):
+    """Reset to Factory Defaults leaves a dirty template that prompts on close."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    template = C.load_defaults()
+    template.general.menu_timeout = 9
+    C.save_defaults(template)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    dlg.openDefaults()
+    dswin = _modal_window(qgui_app, ("Profiles — Default",))
+    assert dswin.findChild(QQuickItem, "settingsTimeout").property("value") == 9
+    _click(dswin, "settingsReset")
+    assert dswin.findChild(QQuickItem, "settingsTimeout").property("value") == 0
+    assert _wait_for(lambda: "● Menu Timeout (Seconds):" in _window_texts(dswin), limit=80)
+    assert C.load_defaults().general.menu_timeout == 9
+
+    dswin.close()
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    assert prompt.findChild(QQuickItem, "confirmSave").property("visible") is True
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: not dswin.isVisible())
+    assert C.load_defaults().general.menu_timeout == 9
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_prefs_changed_field_markers(qgui_app, xdg_env):
+    """Preferences marks edited controls and clears the marker on revert."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    prefs = C.Preferences()
+    prefs.library_backdrop = False
+    prefs.web_browser = ""
+    C.save_preferences(prefs)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dialog = win.findChild(QObject, "prefsDialog")
+    dialog.load()
+    dialog.open()
+    swin = _modal_window(qgui_app, ("Preferences",))
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 1)
+    QTest.qWait(120)
+    assert "Background Behind the Library" in _window_texts(swin)
+    _click(swin, "prefsLibraryBackdrop")
+    assert _wait_for(lambda: "● Background Behind the Library" in _window_texts(swin), limit=80)
+    _click(swin, "prefsLibraryBackdrop")
+    assert _wait_for(lambda: "Background Behind the Library" in _window_texts(swin), limit=80)
+    assert "● Background Behind the Library" not in _window_texts(swin)
+
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 3)
+    QTest.qWait(120)
+    browser = swin.findChild(QQuickItem, "prefsWebBrowser")
+    browser.setProperty("text", "/usr/bin/firefox")
+    assert _wait_for(lambda: "● Browser:" in _window_texts(swin), limit=80)
+    browser.setProperty("text", "")
+    assert _wait_for(lambda: "Browser:" in _window_texts(swin), limit=80)
+    assert "● Browser:" not in _window_texts(swin)
+    dialog.close()
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_prefs_dirty_close_prompts_save_discard_cancel(qgui_app, xdg_env):
+    """Preferences close asks Save/Discard/Cancel when edited."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    prefs = C.Preferences()
+    prefs.library_backdrop = False
+    C.save_preferences(prefs)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dialog = win.findChild(QObject, "prefsDialog")
+    dialog.load()
+    dialog.open()
+    swin = _modal_window(qgui_app, ("Preferences",))
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 1)
+    QTest.qWait(120)
+    check = swin.findChild(QQuickItem, "prefsLibraryBackdrop")
+    assert check.property("checked") is False
+    _click(swin, "prefsLibraryBackdrop")
+    assert check.property("checked") is True
+
+    _click(swin, "prefsCancel")
+    prompt = _confirm_window(qgui_app, "prefsUnsavedConfirm")
+    assert swin.isVisible()
+    assert prompt.findChild(QQuickItem, "confirmSave").property("visible") is True
+    assert prompt.property("question") == "Save the Changes Before Closing?"
+
+    # Cancel keeps the dialog and draft.
+    _click(prompt, "confirmCancel")
+    assert _wait_for(lambda: not prompt.isVisible())
+    assert swin.isVisible()
+    assert check.property("checked") is True
+
+    # Escape prompts; Discard closes without writing.
+    QTest.keyClick(swin, Qt.Key.Key_Escape)
+    prompt = _confirm_window(qgui_app, "prefsUnsavedConfirm")
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: not swin.isVisible())
+    assert C.load_preferences().library_backdrop is False
+
+    # Reopen, edit, close and choose Save: writes and closes.
+    dialog.load()
+    dialog.open()
+    swin = _modal_window(qgui_app, ("Preferences",))
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 1)
+    QTest.qWait(120)
+    _click(swin, "prefsLibraryBackdrop")
+    _click(swin, "prefsCancel")
+    prompt = _confirm_window(qgui_app, "prefsUnsavedConfirm")
+    _click(prompt, "confirmSave")
+    assert _wait_for(lambda: not swin.isVisible())
+    assert C.load_preferences().library_backdrop is True
+
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()

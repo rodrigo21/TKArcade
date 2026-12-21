@@ -29,6 +29,8 @@ Window {
     color: Kirigami.Theme.backgroundColor
 
     property var values: ({})
+    property var loadedValues: ({})
+    property string loadedSnapshot: ""
     property var backupInfo: ({"count": 0, "bytes": 0})
     property var page: null
     property var langCodes: []
@@ -93,7 +95,83 @@ Window {
     function open() {
         transientParent = Controls.ApplicationWindow.window
         gameModel.watchDialogKeys(prefsDialog)
+        markSaved()
         visible = true
+    }
+
+    // The Wine/Proton managers persist their keys as they act, not on this
+    // dialog's Save; leave them out of the draft comparison.
+    function prefsSnapshot() {
+        var copy = {}
+        for (var k in values) {
+            if (k === "wineVersions" || k === "wineDefault"
+                    || k === "protonDefault") {
+                continue
+            }
+            copy[k] = values[k]
+        }
+        return JSON.stringify(copy)
+    }
+
+    function markSaved() {
+        loadedSnapshot = prefsSnapshot()
+        loadedValues = JSON.parse(JSON.stringify(values))
+    }
+
+    function hasUnsavedChanges() {
+        return prefsSnapshot() !== loadedSnapshot
+    }
+
+    function marksPref(key) {
+        return JSON.stringify(values[key]) !== JSON.stringify(loadedValues[key])
+    }
+
+    function markPref(key, text) {
+        return marksPref(key) ? "● " + text : text
+    }
+
+    function askCloseDirty() {
+        if (prefsUnsavedConfirm.visible) {
+            return
+        }
+        prefsUnsavedConfirm.askUnsaved(prefsDialog)
+    }
+
+    function discardAndClose() {
+        markSaved()
+        close()
+    }
+
+    onClosing: function (close) {
+        if (!hasUnsavedChanges()) {
+            return
+        }
+        close.accepted = false
+        askCloseDirty()
+    }
+
+    function saveAndClose() {
+        // The Wine manager saves its list on every action; take those
+        // keys fresh so Save cannot write stale ones.
+        var fresh = gameModel.loadPrefs()
+        var oldLanguage = fresh.language ?? "system"
+        setPref("wineVersions", fresh.wineVersions ?? "")
+        setPref("wineDefault", fresh.wineDefault ?? "")
+        setPref("protonDefault", fresh.protonDefault ?? "")
+        if (!gameModel.savePrefs(values)) {
+            if (page !== null) {
+                page.notify(qsTr("Could Not Save Preferences."))
+            }
+            return false
+        }
+        var newLanguage = values.language ?? "system"
+        markSaved()
+        saved()
+        close()
+        if (newLanguage !== oldLanguage) {
+            languageChanged()
+        }
+        return true
     }
 
     function load() {
@@ -116,6 +194,7 @@ Window {
         langCombo.model = labels
         var at = langCodes.indexOf(values.language ?? "system")
         langCombo.currentIndex = at >= 0 ? at : 0
+        markSaved()
     }
 
     function setPref(key, value) {
@@ -191,7 +270,7 @@ Window {
                         width: parent.width
                         spacing: Kirigami.Units.largeSpacing
                         SectionBox {
-                            title: qsTr("Language")
+                            title: prefsDialog.markPref("language", qsTr("Language"))
                             Layout.fillWidth: true
                             AppComboBox {
                                 id: langCombo
@@ -209,7 +288,7 @@ Window {
                             Controls.CheckBox {
                                 objectName: "prefsShowPreview"
                                 Layout.fillWidth: true
-                                text: qsTr("Show Launch Command Preview")
+                                text: prefsDialog.markPref("showPreview", qsTr("Show Launch Command Preview"))
                                 checked: prefsDialog.values.showPreview ?? true
                                 onClicked: prefsDialog.setPref("showPreview", checked)
                                 Controls.ToolTip.text: qsTr("Live Preview Box at the Bottom of Game Dialogs.")
@@ -242,7 +321,7 @@ Window {
                                 Layout.fillWidth: true
                                 Controls.CheckBox {
                                     objectName: "prefsBackgroundPreview"
-                                    text: qsTr("Background Art in the Info Panel")
+                                    text: prefsDialog.markPref("backgroundPreview", qsTr("Background Art in the Info Panel"))
                                     checked: prefsDialog.values.backgroundPreview ?? false
                                     onClicked: prefsDialog.setPref("backgroundPreview", checked)
                                     Controls.ToolTip.text: qsTr("Shows the Selected Game's Background Art Inside the Info Panel.")
@@ -251,7 +330,7 @@ Window {
                                 Controls.CheckBox {
                                     id: backdropCheck
                                     objectName: "prefsLibraryBackdrop"
-                                    text: qsTr("Background Behind the Library")
+                                    text: prefsDialog.markPref("libraryBackdrop", qsTr("Background Behind the Library"))
                                     checked: prefsDialog.values.libraryBackdrop ?? false
                                     onClicked: prefsDialog.setPref("libraryBackdrop", checked)
                                     Controls.ToolTip.text: qsTr("Draws the Selected Game's Background Art Behind the Game List.")
@@ -259,7 +338,8 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Visibility:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "backdropVisibility", qsTr("Visibility:"))
                                     Controls.Slider {
                                         id: backdropSlider
                                         objectName: "prefsBackdropVisibility"
@@ -279,7 +359,7 @@ Window {
                                 }
                                 Controls.CheckBox {
                                     objectName: "prefsBackdropBold"
-                                    text: qsTr("Bold Library Text")
+                                    text: prefsDialog.markPref("backdropBold", qsTr("Bold Library Text"))
                                     checked: prefsDialog.values.backdropBold ?? false
                                     onClicked: prefsDialog.setPref("backdropBold", checked)
                                     Controls.ToolTip.text: qsTr("Uses a Heavier Font in the List and Cards.")
@@ -293,7 +373,8 @@ Window {
                                     onValueModified: prefsDialog.setPref("trashDays", value)
                                     Controls.ToolTip.text: qsTr("How Long Removed Games Stay Restorable. 0 Deletes Immediately.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Keep Removed Games (Days):")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "trashDays", qsTr("Keep Removed Games (Days):"))
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -369,11 +450,12 @@ Window {
                                     }
                                     Controls.ToolTip.text: qsTr("Steam Assets Are the Official Ones; SteamGridDB and IGDB Are Community Artwork. Their Keys Live in the API Keys Section. VNDB Covers Visual Novels and Needs No Key. Fetch Artwork Re-Downloads With the Chosen Source.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Artwork Source:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "artworkSource", qsTr("Artwork Source:"))
                                 }
                                 Controls.CheckBox {
                                     objectName: "prefsHideExplicit"
-                                    text: qsTr("Hide Explicit Artwork")
+                                    text: prefsDialog.markPref("hideExplicitArtwork", qsTr("Hide Explicit Artwork"))
                                     checked: prefsDialog.values.hideExplicitArtwork ?? false
                                     onClicked: prefsDialog.setPref("hideExplicitArtwork", checked)
                                     Controls.ToolTip.text: qsTr("Skip the Images VNDB and SteamGridDB Flag as Explicit or Violent. Downloads Only: Artwork Already Stored Stays. IGDB and Steam Offer No Flags.")
@@ -402,7 +484,8 @@ Window {
                                     }
                                     Controls.ToolTip.text: qsTr("SteamGridDB API Key for Community Artwork.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("SteamGridDB Key:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "sgdbApiKey", qsTr("SteamGridDB Key:"))
                                 }
                                 Controls.TextField {
                                     objectName: "prefsIgdbClientId"
@@ -416,7 +499,8 @@ Window {
                                     }
                                     Controls.ToolTip.text: qsTr("IGDB Reads a Free Twitch Application: Client ID From dev.twitch.tv, Which Asks for an OAuth Redirect URL; Any Public HTTPS Address Works, This App Never Redirects.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client ID:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "igdbClientId", qsTr("IGDB Client ID:"))
                                 }
                                 Controls.TextField {
                                     objectName: "prefsIgdbClientSecret"
@@ -431,7 +515,8 @@ Window {
                                     }
                                     Controls.ToolTip.text: qsTr("IGDB Client Secret: Kept in the Preferences File, Never Sent Anywhere Else.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("IGDB Client Secret:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "igdbClientSecret", qsTr("IGDB Client Secret:"))
                                 }
                             }
                         }
@@ -466,7 +551,8 @@ Window {
                                     }
                                     Controls.ToolTip.text: qsTr("Every Stored Image Is Written in This Format: Pasted URLs, Picked Files, Icons Extracted From .exe Files and Provider Downloads. Auto Prefers AVIF, Then WebP at Quality 90, Then JPEG at 90, Then PNG; Icons Never Use JPEG.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Format:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "artworkFormat", qsTr("Format:"))
                                 }
                                 Controls.SpinBox {
                                     id: qualitySpin
@@ -477,7 +563,8 @@ Window {
                                     onValueModified: prefsDialog.setPref("artworkQuality", value)
                                     Controls.ToolTip.text: qsTr("Quality for the Lossy Formats. Auto Uses It for AVIF and Keeps 90 for the WebP/JPEG Fallbacks.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Quality:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "artworkQuality", qsTr("Quality:"))
                                 }
                                 Controls.Label {
                                     Layout.fillWidth: true
@@ -543,7 +630,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
-                                    KirigamiLayouts.FormData.label: qsTr("Prefix Base:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "prefixBase", qsTr("Prefix Base:"))
                                     Controls.TextField {
                                         id: prefixBaseField
                                         objectName: "prefsPrefixBase"
@@ -681,7 +769,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
-                                    KirigamiLayouts.FormData.label: qsTr("Browser:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "webBrowser", qsTr("Browser:"))
                                     Controls.TextField {
                                         objectName: "prefsWebBrowser"
                                         Layout.fillWidth: true
@@ -709,7 +798,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.smallSpacing
-                                    KirigamiLayouts.FormData.label: qsTr("Download Mirror:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "downloadMirror", qsTr("Download Mirror:"))
                                     Controls.TextField {
                                         objectName: "prefsDownloadMirror"
                                         Layout.fillWidth: true
@@ -753,7 +843,7 @@ Window {
                                 Controls.CheckBox {
                                     id: trayCheck
                                     objectName: "prefsTray"
-                                    text: qsTr("Enable Status Bar Icon")
+                                    text: prefsDialog.markPref("trayEnable", qsTr("Enable Status Bar Icon"))
                                     checked: prefsDialog.values.trayEnable ?? false
                                     onClicked: prefsDialog.setPref("trayEnable", checked)
                                     Controls.ToolTip.text: qsTr("Keep TKArcade in the System Tray.")
@@ -764,26 +854,28 @@ Window {
                                     Layout.fillWidth: true
                                     enabled: trayCheck.checked
                                     model: [qsTr("Normal"), qsTr("Monochrome")]
-                                    KirigamiLayouts.FormData.label: qsTr("Tray Icon Style:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "trayIcon", qsTr("Tray Icon Style:"))
                                     currentIndex: prefsDialog.values.trayIcon === "mono" ? 1 : 0
                                     onActivated: (index) => prefsDialog.setPref(
                                         "trayIcon", index === 1 ? "mono" : "normal")
                                 }
                                 Controls.CheckBox {
-                                    text: qsTr("Minimize to Tray")
+                                    text: prefsDialog.markPref("minimizeToTray", qsTr("Minimize to Tray"))
                                     enabled: trayCheck.checked
                                     checked: prefsDialog.values.minimizeToTray ?? false
                                     onClicked: prefsDialog.setPref("minimizeToTray", checked)
                                 }
                                 Controls.CheckBox {
-                                    text: qsTr("Close to Tray")
+                                    text: prefsDialog.markPref("closeToTray", qsTr("Close to Tray"))
                                     enabled: trayCheck.checked
                                     checked: prefsDialog.values.closeToTray ?? false
                                     onClicked: prefsDialog.setPref("closeToTray", checked)
                                 }
                                 Controls.CheckBox {
                                     objectName: "prefsCloseToTrayOnGameStart"
-                                    text: qsTr("Close to Tray When a Game Starts")
+                                    text: prefsDialog.markPref("closeToTrayOnGameStart",
+                                        qsTr("Close to Tray When a Game Starts"))
                                     enabled: trayCheck.checked
                                     checked: prefsDialog.values.closeToTrayOnGameStart ?? false
                                     onClicked: prefsDialog.setPref(
@@ -791,7 +883,8 @@ Window {
                                 }
                                 Controls.CheckBox {
                                     id: quickCheck
-                                    text: qsTr("Show Recent Games in Tray Menu")
+                                    text: prefsDialog.markPref("trayQuickLaunch",
+                                        qsTr("Show Recent Games in Tray Menu"))
                                     enabled: trayCheck.checked
                                     checked: prefsDialog.values.trayQuickLaunch ?? false
                                     onClicked: prefsDialog.setPref("trayQuickLaunch", checked)
@@ -807,7 +900,8 @@ Window {
                                     onValueModified: prefsDialog.setPref("trayQuickCount", value)
                                     Controls.ToolTip.text: qsTr("How Many Recent Games to List.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Recent Games:")
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "trayQuickCount", qsTr("Recent Games:"))
                                 }
                             }
                         }
@@ -826,25 +920,7 @@ Window {
                 text: qsTr("Save")
                 // QDialogButtonBox(Save | Cancel): accept first, default.
                 highlighted: true
-                onClicked: {
-                    // The Wine manager saves its list on every action; take
-                    // those two keys fresh so Save cannot write stale ones.
-                    var fresh = gameModel.loadPrefs()
-                    var oldLanguage = fresh.language ?? "system"
-                    prefsDialog.setPref("wineVersions", fresh.wineVersions ?? "")
-                    prefsDialog.setPref("wineDefault", fresh.wineDefault ?? "")
-                    prefsDialog.setPref("protonDefault", fresh.protonDefault ?? "")
-                    if (gameModel.savePrefs(prefsDialog.values)) {
-                        var newLanguage = prefsDialog.values.language ?? "system"
-                        prefsDialog.saved()
-                        prefsDialog.close()
-                        if (newLanguage !== oldLanguage) {
-                            prefsDialog.languageChanged()
-                        }
-                    } else if (page !== null) {
-                        page.notify(qsTr("Could Not Save Preferences."))
-                    }
-                }
+                onClicked: prefsDialog.saveAndClose()
             }
             Controls.Button {
                 objectName: "prefsCancel"
@@ -907,9 +983,23 @@ Window {
                 return
             }
             prefsDialog.saved()
+            prefsDialog.markSaved()
             prefsDialog.reencodeBusy = true
             prefsDialog.reencodeStatus = qsTr("Re-encoding Artwork…")
             gameModel.reencodeArtwork()
+        }
+    }
+
+    ConfirmDialog {
+        id: prefsUnsavedConfirm
+        objectName: "prefsUnsavedConfirm"
+        onSaved: {
+            prefsUnsavedConfirm.close()
+            prefsDialog.saveAndClose()
+        }
+        onAccepted: {
+            prefsUnsavedConfirm.close()
+            prefsDialog.discardAndClose()
         }
     }
 }

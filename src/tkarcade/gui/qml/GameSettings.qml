@@ -229,6 +229,10 @@ Window {
     // JSON of the draft the preview was built from (see
     // refreshPreviewIfStale); "" until the first refresh.
     property string previewSnapshot: ""
+    // Clean draft baseline for the dirty check and changed-field markers.
+    property var loadedValues: ({})
+    property string changedSnapshot: ""
+    property var changedFields: ({})
     // Widgets _is_dark_theme: the status marks pick their palette from it.
     readonly property bool statusDark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
 
@@ -279,6 +283,7 @@ Window {
         if (runtimeType)
             fields.runtime_type = runtimeType
         pushToControls()
+        markClean()
         errorText = ""
         tabBar.currentIndex = 0
         gameModel.watchDialogKeys(gameSettings)
@@ -302,7 +307,7 @@ Window {
         fields = gameModel.loadProfileEditor(name)
         pushToControls()
         profilesBox.currentIndex = Math.max(0, profileChoices.indexOf(name))
-        lastLoaded = snapshot()
+        markClean()
         refreshNewerFlag()
         errorText = ""
         // Details first: the profile's shared Details fields are the opener.
@@ -331,12 +336,34 @@ Window {
         finished(outcome)
     }
 
+    function askCloseDirty() {
+        if (confirmDialog.visible && confirmPurpose === "closeDirty") {
+            return
+        }
+        confirmPurpose = "closeDirty"
+        confirmDialog.askUnsaved(gameSettings)
+    }
+
+    function requestClose() {
+        if (hasUnsavedChanges()) {
+            askCloseDirty()
+            return
+        }
+        finish("cancelled")
+    }
+
     onClosing: function (close) {
         // Window manager close / Escape: same as Cancel, never launch.
-        if (!outcomeReported) {
-            outcomeReported = true
-            finished("cancelled")
+        if (outcomeReported) {
+            return
         }
+        if (hasUnsavedChanges()) {
+            close.accepted = false
+            askCloseDirty()
+            return
+        }
+        outcomeReported = true
+        finished("cancelled")
     }
 
     onVisibleChanged: {
@@ -350,13 +377,13 @@ Window {
     function reload() {
         fields = gameModel.loadGame(editAppid)
         pushToControls()
+        markClean()
         refreshNewerFlag()
     }
 
     // Apply Profile wrote the saved config: reload and mark it clean.
     function reloadApplied() {
         reload()
-        lastLoaded = snapshot()
     }
 
     // Widgets _refresh_newer_flag: the live file, the active profile file
@@ -1326,7 +1353,6 @@ Window {
         if (f.load_warning) {
             settingsError.text = f.load_warning
         }
-        lastLoaded = snapshot()
     }
 
     function applyToolCheck(box, binary) {
@@ -1453,8 +1479,63 @@ Window {
         return (profileMode || !defaultsMode) && snapshot() !== lastLoaded
     }
 
+    // Closing checks every mode, including the Default template.
+    function hasUnsavedChanges() {
+        return snapshot() !== lastLoaded
+    }
+
+    function markClean() {
+        var cur = snapshot()
+        lastLoaded = cur
+        loadedValues = JSON.parse(cur)
+        changedSnapshot = cur
+        changedFields = ({})
+    }
+
+    function refreshChangedFields() {
+        var cur = snapshot()
+        if (cur === changedSnapshot) {
+            return
+        }
+        changedSnapshot = cur
+        var now = JSON.parse(cur)
+        var out = {}
+        for (var key in now) {
+            if (JSON.stringify(now[key]) !== JSON.stringify(loadedValues[key])) {
+                out[key] = true
+            }
+        }
+        changedFields = out
+    }
+
+    function fieldChanged(key) {
+        return changedFields[key] === true
+    }
+
+    function anyFieldChanged(keys) {
+        for (var i = 0; i < keys.length; i++) {
+            if (changedFields[keys[i]] === true) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function markField(key, text) {
+        return fieldChanged(key) ? "● " + text : text
+    }
+
+    function markFields(keys, text) {
+        return anyFieldChanged(keys) ? "● " + text : text
+    }
+
     function acceptConfirm() {
-        if (confirmPurpose === "discardGlobal") {
+        if (confirmPurpose === "closeDirty") {
+            confirmDialog.close()
+            confirmPurpose = ""
+            finish("cancelled")
+            return
+        } else if (confirmPurpose === "discardGlobal") {
             confirmDialog.close()
             openProfiles(pendingProfile)
         } else if (confirmPurpose === "deleteGlobal") {
@@ -1502,6 +1583,15 @@ Window {
             }
         }
         confirmPurpose = ""
+    }
+
+    function acceptConfirmSave() {
+        if (confirmPurpose !== "closeDirty") {
+            return
+        }
+        confirmDialog.close()
+        confirmPurpose = ""
+        save()
     }
 
     // Ask before downgrading a config written by a newer TKArcade
@@ -2820,7 +2910,7 @@ Window {
                 settingsError.text = qsTr("Could Not Save the Profile.")
                 return false
             }
-            lastLoaded = snapshot()
+            markClean()
             newerVersion = false
             return true
         }
@@ -2829,6 +2919,7 @@ Window {
                 settingsError.text = qsTr("Could Not Save the Defaults.")
                 return false
             }
+            markClean()
             newerVersion = false
             return true
         }
@@ -2853,7 +2944,7 @@ Window {
                 : qsTr("Could Not Save the Game.")
             return false
         }
-        lastLoaded = snapshot()
+        markClean()
         newerVersion = false
         var renamed = editAppid !== "" && created !== editAppid
         if (page !== null) {
@@ -3148,7 +3239,10 @@ Window {
         interval: 200
         repeat: true
         running: gameSettings.visible
-        onTriggered: gameSettings.refreshPreviewIfStale()
+        onTriggered: {
+            gameSettings.refreshChangedFields()
+            gameSettings.refreshPreviewIfStale()
+        }
     }
 
     ColumnLayout {
@@ -3360,7 +3454,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Game Name:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "name", qsTr("Game Name:"))
                                     Controls.TextField {
                                         id: nameField
                                         objectName: "settingsName"
@@ -3388,7 +3483,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Version:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "version", qsTr("Version:"))
                                     Controls.TextField {
                                         id: versionField
                                         objectName: "settingsVersion"
@@ -3404,7 +3500,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Release Date:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "date", qsTr("Release Date:"))
                                     Controls.TextField {
                                         id: dateField
                                         objectName: "settingsDate"
@@ -3420,7 +3517,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Status:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "status", qsTr("Status:"))
                                     AppComboBox {
                                         id: gameStatusBox
                                         objectName: "settingsStatus"
@@ -3448,7 +3546,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("State Tag:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "tag", qsTr("State Tag:"))
                                     Controls.TextField {
                                         id: tagField
                                         objectName: "settingsTag"
@@ -3463,7 +3562,8 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Categories:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "categories", qsTr("Categories:"))
                                     Controls.TextField {
                                         id: catsField
                                         objectName: "settingsCats"
@@ -3538,7 +3638,10 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Artwork:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markFields(
+                                        ["art_icon", "art_cover", "art_banner", "art_background",
+                                            "art_source", "art_provider", "steam_appid"],
+                                        qsTr("Artwork:"))
                                     // One banner, drawn whole: at this height
                                     // an icon or a cover crops or stretches,
                                     // and the wide shape is what the Artwork
@@ -3627,7 +3730,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Developer:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "developer", qsTr("Developer:"))
                                     Controls.TextField {
                                         id: developerField
                                         objectName: "settingsDeveloper"
@@ -3643,7 +3747,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Publisher:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "publisher", qsTr("Publisher:"))
                                     Controls.TextField {
                                         id: publisherField
                                         objectName: "settingsPublisher"
@@ -3659,7 +3764,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Genre:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "genre", qsTr("Genre:"))
                                     Controls.TextField {
                                         id: genreField
                                         objectName: "settingsGenre"
@@ -3675,7 +3781,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Series:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "series", qsTr("Series:"))
                                     Controls.TextField {
                                         id: seriesField
                                         objectName: "settingsSeries"
@@ -3691,7 +3798,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Tags:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "tags", qsTr("Tags:"))
                                     Controls.Button {
                                         id: tagsButton
                                         objectName: "settingsTags"
@@ -3714,7 +3822,8 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Age Ratings:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "age_ratings", qsTr("Age Ratings:"))
                                     Controls.Button {
                                         objectName: "settingsAgeRating"
                                         Layout.fillWidth: true
@@ -3735,7 +3844,8 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Region:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "region", qsTr("Region:"))
                                     AppComboBox {
                                         id: regionBox
                                         objectName: "settingsRegion"
@@ -3807,7 +3917,7 @@ Window {
 
                         SectionBox {
                             objectName: "settingsLinks"
-                            title: qsTr("Links")
+                            title: gameSettings.markFields(["links"], qsTr("Links"))
                             Layout.fillWidth: true
                             // Personal rows, like the notes: the template
                             // never carries them.
@@ -3885,7 +3995,7 @@ Window {
                         }
 
                         SectionBox {
-                            title: qsTr("Notes")
+                            title: gameSettings.markFields(["notes"], qsTr("Notes"))
                             Layout.fillWidth: true
                             // Notes are personal, not launch behaviour: the
                             // template never carries them.
@@ -3949,9 +4059,10 @@ Window {
                                     // here; Steam games use it to launch an
                                     // alternate one.
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: (fields.is_steam || false)
-                                        ? qsTr("Custom Executable (Override):")
-                                        : qsTr("Game Executable:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "custom_executable", (fields.is_steam || false)
+                                            ? qsTr("Custom Executable (Override):")
+                                            : qsTr("Game Executable:"))
                                     Controls.TextField {
                                         id: exeField
                                         objectName: "settingsExe"
@@ -4045,19 +4156,22 @@ Window {
                                     objectName: "settingsPrefix"
                                     placeholderText: qsTr("e.g. zink-run")
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Custom Command Prefix:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "custom_prefix", qsTr("Custom Command Prefix:"))
                                 }
                                 Controls.TextField {
                                     id: argsField
                                     objectName: "settingsArgs"
                                     placeholderText: qsTr("e.g. --fullscreen -v")
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Extra Launch Args:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "launch_args", qsTr("Extra Launch Args:"))
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    KirigamiLayouts.FormData.label: qsTr("Working Directory:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "launch_cwd", qsTr("Working Directory:"))
                                     Controls.TextField {
                                         id: cwdField
                                         objectName: "settingsCwd"
@@ -4076,14 +4190,15 @@ Window {
                                 Controls.CheckBox {
                                     id: menuCheck
                                     objectName: "settingsMenu"
-                                    text: qsTr("Show Menu Before Launch")
+                                    text: gameSettings.markField("show_menu", qsTr("Show Menu Before Launch"))
                                 }
                                 Controls.SpinBox {
                                     id: timeoutSpin
                                     objectName: "settingsTimeout"
                                     from: 0
                                     to: 600
-                                    KirigamiLayouts.FormData.label: qsTr("Menu Timeout (Seconds):")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "menu_timeout", qsTr("Menu Timeout (Seconds):"))
                                 }
                                 RowLayout {
                                     visible: editAppid !== ""
@@ -4145,7 +4260,8 @@ Window {
                                             qsTr("Wine")
                                         ]
                                     displayText: currentIndex >= 0 ? currentText : qsTr("Choose...")
-                                    KirigamiLayouts.FormData.label: qsTr("Runtime:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_type", qsTr("Runtime:"))
                                     // currentIndex, not activated: a profile
                                     // or a restored value changes the kind
                                     // without a click.
@@ -4176,7 +4292,8 @@ Window {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.wineAvailable
                                         && gameSettings.runtimeKind() === "wine"
-                                    KirigamiLayouts.FormData.label: qsTr("Wine Version:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_tool", qsTr("Wine Version:"))
                                     AppComboBox {
                                         id: wineVersionBox
                                         objectName: "settingsLocalWineVersion"
@@ -4192,7 +4309,8 @@ Window {
                                     visible: !gameSettings.wineAvailable
                                         && gameSettings.runtimeKind() === "wine"
                                         && wineVersionBox.currentIndex === wineVersionBox.count - 1
-                                    KirigamiLayouts.FormData.label: qsTr("Custom Path:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_tool", qsTr("Custom Path:"))
                                     Controls.TextField {
                                         id: localWineField
                                         objectName: "settingsLocalWine"
@@ -4214,7 +4332,8 @@ Window {
                                     Layout.fillWidth: true
                                     visible: !gameSettings.wineAvailable
                                         && gameSettings.runtimeKind() === "umu"
-                                    KirigamiLayouts.FormData.label: qsTr("Proton:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_tool", qsTr("Proton:"))
                                     AppComboBox {
                                         id: protonBox
                                         objectName: "settingsLocalProton"
@@ -4226,7 +4345,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: gameSettings.wineAvailable
-                                    KirigamiLayouts.FormData.label: qsTr("Compat Tool:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_tool", qsTr("Compat Tool:"))
                                     AppComboBox {
                                         id: wineToolBox
                                         objectName: "wineTool"
@@ -4256,7 +4376,8 @@ Window {
                                     visible: (!defaultsMode || profileMode)
                                         && !(fields.is_steam || false)
                                         && gameSettings.runtimeKind() === "native"
-                                    KirigamiLayouts.FormData.label: qsTr("Steam Runtime:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_steam_runtime", qsTr("Steam Runtime:"))
                                     AppComboBox {
                                         id: srBox
                                         objectName: "settingsSteamRuntime"
@@ -4340,9 +4461,10 @@ Window {
                                     // <base>/<folder> path the launch uses.
                                     visible: gameSettings.wineAvailable
                                         || gameSettings.runtimeKind() !== "native"
-                                    KirigamiLayouts.FormData.label: gameSettings.wineAvailable
-                                        ? qsTr("Custom Prefix Dir:")
-                                        : qsTr("Wine Prefix:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "runtime_prefix", gameSettings.wineAvailable
+                                            ? qsTr("Custom Prefix Dir:")
+                                            : qsTr("Wine Prefix:"))
                                     Kirigami.ActionTextField {
                                         id: rtPrefixField
                                         objectName: "winePrefix"
@@ -4546,7 +4668,8 @@ Window {
                                     id: exactPrefixCheck
                                     objectName: "winePrefixExact"
                                     visible: gameSettings.localWindowsRuntime && !defaultsMode
-                                    text: qsTr("Use This as the Exact WINEPREFIX (Imported)")
+                                    text: gameSettings.markField("runtime_prefix_exact",
+                                        qsTr("Use This as the Exact WINEPREFIX (Imported)"))
                                     Controls.ToolTip.text: qsTr("Another Launcher Owns This Prefix: TKArcade Never Moves or Deletes It.")
                                     Controls.ToolTip.visible: hovered
                                     onToggled: {
@@ -4561,13 +4684,15 @@ Window {
                                     id: ptFresh
                                     objectName: "ptFresh"
                                     visible: gameSettings.wineAvailable
-                                    text: qsTr("Delete Prefix Before Launch (Fresh Start)")
+                                    text: gameSettings.markField("fresh_prefix",
+                                        qsTr("Delete Prefix Before Launch (Fresh Start)"))
                                     Controls.ToolTip.text: qsTr("Deletes the Compatdata Prefix So Steam Recreates It. WIPES Saves Inside the Prefix — Rely on Cloud or Ludusavi Backups!")
                                     Controls.ToolTip.visible: hovered
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("Winetricks Verbs:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "winetricks_verbs", qsTr("Winetricks Verbs:"))
                                     Controls.TextField {
                                         id: rtVerbs
                                         objectName: "ptVerbs"
@@ -4644,18 +4769,21 @@ Window {
                                 Layout.fillWidth: true
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("DXVK:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "graphics_dxvk", qsTr("DXVK:"))
                                     Controls.CheckBox {
                                         id: gfxDxvk
                                         objectName: "settingsGraphicsDxvk"
-                                        text: qsTr("D3D9/10/11 Through DXVK")
+                                        text: gameSettings.markField("graphics_dxvk",
+                                            qsTr("D3D9/10/11 Through DXVK"))
                                         onCheckedChanged: gfxStatus = gameSettings.gfxStatusText()
                                     }
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: gfxDxvk.checked
-                                    KirigamiLayouts.FormData.label: qsTr("DXVK Version:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "graphics_dxvk_version", qsTr("DXVK Version:"))
                                     AppComboBox {
                                         id: gfxDxvkVersion
                                         objectName: "settingsDxvkVersion"
@@ -4672,11 +4800,12 @@ Window {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    KirigamiLayouts.FormData.label: qsTr("D3D12 Layer:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "graphics_vkd3d", qsTr("D3D12 Layer:"))
                                     Controls.CheckBox {
                                         id: gfxVkd3dProton
                                         objectName: "settingsGraphicsVkd3dProton"
-                                        text: qsTr("vkd3d-proton")
+                                        text: gameSettings.markField("graphics_vkd3d", qsTr("vkd3d-proton"))
                                         onCheckedChanged: {
                                             if (checked) {
                                                 gfxVkd3dWine.checked = false
@@ -4687,7 +4816,7 @@ Window {
                                     Controls.CheckBox {
                                         id: gfxVkd3dWine
                                         objectName: "settingsGraphicsVkd3dWine"
-                                        text: qsTr("vkd3d")
+                                        text: gameSettings.markField("graphics_vkd3d", qsTr("vkd3d"))
                                         Controls.ToolTip.text: qsTr("Wine's Builtin vkd3d Has Lower D3D12 Compatibility Than vkd3d-proton.")
                                         Controls.ToolTip.visible: hovered
                                         onCheckedChanged: {
@@ -4701,7 +4830,8 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: gfxVkd3dProton.checked
-                                    KirigamiLayouts.FormData.label: qsTr("vkd3d-proton Version:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "graphics_vkd3d_version", qsTr("vkd3d-proton Version:"))
                                     AppComboBox {
                                         id: gfxVkd3dVersion
                                         objectName: "settingsVkd3dVersion"
@@ -4760,7 +4890,8 @@ Window {
                                     Controls.CheckBox {
                                         id: ptLog
                                         objectName: "ptLog"
-                                        text: qsTr("Capture Proton Log (Disk-Heavy)")
+                                        text: gameSettings.markField("proton_log",
+                                            qsTr("Capture Proton Log (Disk-Heavy)"))
                                         Controls.ToolTip.text: qsTr("Sets PROTON_LOG=1 with a per-game Log Dir (Proton Only).")
                                         Controls.ToolTip.visible: hovered
                                         Layout.fillWidth: true
@@ -4793,7 +4924,8 @@ Window {
                                     model: knownDebugLabels
                                     Controls.ToolTip.text: qsTr("Sets WINEDEBUG for Wine/Proton Output.")
                                     Controls.ToolTip.visible: hovered
-                                    KirigamiLayouts.FormData.label: qsTr("Wine Debug:")
+                                    KirigamiLayouts.FormData.label: gameSettings.markField(
+                                        "winedebug", qsTr("Wine Debug:"))
                                 }
                             }
                         }
@@ -4804,7 +4936,7 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 SectionBox {
-                    title: qsTr("Environment Variables")
+                    title: gameSettings.markFields(["env_vars"], qsTr("Environment Variables"))
                     fillHeight: true
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -4953,37 +5085,42 @@ Window {
                             id: ppPre
                             objectName: "ppPre"
                             Layout.fillWidth: true
-                            KirigamiLayouts.FormData.label: qsTr("Pre-Launch Command:")
+                            KirigamiLayouts.FormData.label: gameSettings.markField(
+                                "pre_command", qsTr("Pre-Launch Command:"))
                         }
                         Controls.TextField {
                             id: ppPreArgs
                             objectName: "ppPreArgs"
                             Layout.fillWidth: true
-                            KirigamiLayouts.FormData.label: qsTr("Pre-Launch Arguments:")
+                            KirigamiLayouts.FormData.label: gameSettings.markField(
+                                "pre_args", qsTr("Pre-Launch Arguments:"))
                         }
                         Controls.TextField {
                             id: ppPost
                             objectName: "ppPost"
                             Layout.fillWidth: true
-                            KirigamiLayouts.FormData.label: qsTr("Post-Exit Command:")
+                            KirigamiLayouts.FormData.label: gameSettings.markField(
+                                "post_command", qsTr("Post-Exit Command:"))
                         }
                         Controls.TextField {
                             id: ppPostArgs
                             objectName: "ppPostArgs"
                             Layout.fillWidth: true
-                            KirigamiLayouts.FormData.label: qsTr("Post-Exit Arguments:")
+                            KirigamiLayouts.FormData.label: gameSettings.markField(
+                                "post_args", qsTr("Post-Exit Arguments:"))
                         }
                         Controls.SpinBox {
                             id: ppTimeout
                             objectName: "ppTimeout"
                             from: 1
                             to: 3600
-                            KirigamiLayouts.FormData.label: qsTr("Timeout (Seconds):")
+                            KirigamiLayouts.FormData.label: gameSettings.markField(
+                                "pp_timeout", qsTr("Timeout (Seconds):"))
                         }
                         Controls.CheckBox {
                             id: ppShell
                             objectName: "ppShell"
-                            text: qsTr("Run in Shell (bash -c)")
+                            text: gameSettings.markField("run_in_shell", qsTr("Run in Shell (bash -c)"))
                         }
                     }
                 }
@@ -5018,7 +5155,8 @@ Window {
                                     Controls.CheckBox {
                                         id: perfFeral
                                         objectName: "perfFeral"
-                                        text: qsTr("Enable Feral GameMode (gamemoderun)")
+                                        text: gameSettings.markField("gamemode_feral",
+                                            qsTr("Enable Feral GameMode (gamemoderun)"))
                                         Controls.ToolTip.text: qsTr("Optimizes CPU and GPU Governors While the Game Runs. Mutually Exclusive with CachyOS game-performance.")
                                         Controls.ToolTip.visible: hovered
                                         onCheckedChanged: {
@@ -5030,7 +5168,8 @@ Window {
                                     Controls.CheckBox {
                                         id: perfCachy
                                         objectName: "perfCachy"
-                                        text: qsTr("Enable CachyOS game-performance")
+                                        text: gameSettings.markField("gamemode_cachy",
+                                            qsTr("Enable CachyOS game-performance"))
                                         Controls.ToolTip.text: qsTr("Applies the CachyOS Gaming Performance Profile. Mutually Exclusive with Feral GameMode.")
                                         Controls.ToolTip.visible: hovered
                                         onCheckedChanged: {
@@ -5050,13 +5189,14 @@ Window {
                                     Controls.CheckBox {
                                         id: mhEnable
                                         objectName: "mhEnable"
-                                        text: qsTr("Enable MangoHud")
+                                        text: gameSettings.markField("mangohud_enable", qsTr("Enable MangoHud"))
                                     }
                                     Controls.TextField {
                                         id: mhArgs
                                         objectName: "mhArgs"
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("MangoHud Options:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "mangohud_args", qsTr("MangoHud Options:"))
                                     }
                                     // Kirigami keeps the FPS cap the widgets
                                     // r240 dropped from its dialog.
@@ -5065,11 +5205,13 @@ Window {
                                         objectName: "mhFps"
                                         from: 0
                                         to: 999
-                                        KirigamiLayouts.FormData.label: qsTr("FPS Limit (0 = Off):")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "mangohud_fps", qsTr("FPS Limit (0 = Off):"))
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("MangoHud Configuration:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "mangohud_config", qsTr("MangoHud Configuration:"))
                                         AppComboBox {
                                             id: mhConf
                                             objectName: "mhConf"
@@ -5093,7 +5235,8 @@ Window {
                                     Controls.CheckBox {
                                         id: rtEnable
                                         objectName: "rtEnable"
-                                        text: qsTr("Enable RT Upscaler (linux-rt-upscaler)")
+                                        text: gameSettings.markField("rt_enable",
+                                            qsTr("Enable RT Upscaler (linux-rt-upscaler)"))
                                         Controls.ToolTip.text: qsTr("SRCNN Upscaling for X11/XWayland Windows; Forces PROTON_ENABLE_WAYLAND=0.")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5101,7 +5244,8 @@ Window {
                                         id: rtArgs
                                         objectName: "rtArgs"
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Upscaler Options:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "rt_args", qsTr("Upscaler Options:"))
                                         placeholderText: qsTr("-m 4x24 (See upscale --help-all)")
                                     }
                                 }
@@ -5140,11 +5284,13 @@ Window {
                                         objectName: "dispOut"
                                         placeholderText: qsTr("Auto = Current Output")
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Output:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "display_output", qsTr("Output:"))
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Mode:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "display_mode", qsTr("Mode:"))
                                         AppComboBox {
                                             id: dmodeBox
                                             objectName: "dmodeBox"
@@ -5164,7 +5310,8 @@ Window {
                                     // content width instead of stretching.
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Provider:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "display_provider", qsTr("Provider:"))
                                         AppComboBox {
                                             id: dispProv
                                             objectName: "dispProv"
@@ -5184,7 +5331,8 @@ Window {
                                         objectName: "dipRow"
                                         visible: false
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Dip Delay:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "dip_seconds", qsTr("Dip Delay:"))
                                         Controls.Slider {
                                             id: dipSlider
                                             objectName: "dipSlider"
@@ -5208,11 +5356,12 @@ Window {
                                     Controls.CheckBox {
                                         id: gsEnable
                                         objectName: "gsEnable"
-                                        text: qsTr("Enable Gamescope")
+                                        text: gameSettings.markField("gamescope_enable", qsTr("Enable Gamescope"))
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Gamescope Options:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "gamescope_args", qsTr("Gamescope Options:"))
                                         Controls.TextField {
                                             id: gsArgs
                                             objectName: "gsArgs"
@@ -5264,7 +5413,7 @@ Window {
                                     Controls.CheckBox {
                                         id: ntLaunch
                                         objectName: "ntLaunch"
-                                        text: qsTr("Notify on Launch")
+                                        text: gameSettings.markField("notify_on_launch", qsTr("Notify on Launch"))
                                         Controls.ToolTip.text: qsTr("Show a Transient Summary Notification When the Game Starts.")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5280,7 +5429,8 @@ Window {
                                     Controls.CheckBox {
                                         id: seInhibit
                                         objectName: "seInhibit"
-                                        text: qsTr("Inhibit Idle Suspend While Playing")
+                                        text: gameSettings.markField("inhibit_idle",
+                                            qsTr("Inhibit Idle Suspend While Playing"))
                                         Controls.ToolTip.text: qsTr("Holds a logind Idle Lock During the Session. Sleep Lock Is Not Included (Needs Privileges).")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5296,14 +5446,16 @@ Window {
                                     Controls.CheckBox {
                                         id: nlDisable
                                         objectName: "nlDisable"
-                                        text: qsTr("Disable Night Light While the Game Is Running (Restored on Exit)")
+                                        text: gameSettings.markField("nl_disable",
+                                            qsTr("Disable Night Light While the Game Is Running (Restored on Exit)"))
                                     }
                                     AppComboBox {
                                         id: nlProv
                                         objectName: "nlProv"
                                         Layout.fillWidth: true
                                         model: [qsTr("Automatic"), qsTr("Plasma"), qsTr("GNOME"), qsTr("Disabled")]
-                                        KirigamiLayouts.FormData.label: qsTr("Provider:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "nl_provider", qsTr("Provider:"))
                                     }
                                 }
                             }
@@ -5317,7 +5469,8 @@ Window {
                                     Controls.CheckBox {
                                         id: blockInternet
                                         objectName: "blockInternet"
-                                        text: qsTr("Block Internet While the Game Runs")
+                                        text: gameSettings.markField("block_internet",
+                                            qsTr("Block Internet While the Game Runs"))
                                         Controls.ToolTip.text: qsTr("Runs the Game in an Unprivileged Network Namespace (unshare -Urn). Multiplayer, Achievements and Online Services Will Not Work.")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5344,7 +5497,8 @@ Window {
                                     Layout.fillWidth: true
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Output Sink:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "audio_sink", qsTr("Output Sink:"))
                                         AppComboBox {
                                             id: auSinkBox
                                             objectName: "auSink"
@@ -5371,20 +5525,24 @@ Window {
                                         id: luEnable
                                         objectName: "luEnable"
                                         text: defaultsMode
-                                            ? qsTr("Enable Ludusavi for New Games")
-                                            : qsTr("Enable Ludusavi for This Game")
+                                            ? gameSettings.markField("ludusavi_enable",
+                                                qsTr("Enable Ludusavi for New Games"))
+                                            : gameSettings.markField("ludusavi_enable",
+                                                qsTr("Enable Ludusavi for This Game"))
                                     }
                                     Controls.CheckBox {
                                         id: luRestore
                                         objectName: "luRestore"
-                                        text: qsTr("Restore Backup Before Launch")
+                                        text: gameSettings.markField("ludusavi_restore",
+                                            qsTr("Restore Backup Before Launch"))
                                         Controls.ToolTip.text: qsTr("Unchecked = --no-restore")
                                         Controls.ToolTip.visible: hovered
                                     }
                                     Controls.CheckBox {
                                         id: luBackup
                                         objectName: "luBackup"
-                                        text: qsTr("Back up After Exit")
+                                        text: gameSettings.markField("ludusavi_backup",
+                                            qsTr("Back up After Exit"))
                                         Controls.ToolTip.text: qsTr("Unchecked = --no-backup")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5401,12 +5559,14 @@ Window {
                                             ? qsTr("Empty = %1").arg(fields.name)
                                             : qsTr("Leave Empty to Detect the Game from Steam")
                                         Layout.fillWidth: true
-                                        KirigamiLayouts.FormData.label: qsTr("Game Name Override:")
+                                        KirigamiLayouts.FormData.label: gameSettings.markField(
+                                            "ludusavi_name", qsTr("Game Name Override:"))
                                     }
                                     Controls.CheckBox {
                                         id: luGui
                                         objectName: "luGui"
-                                        text: qsTr("Show Prompts (--gui)")
+                                        text: gameSettings.markField("ludusavi_gui",
+                                            qsTr("Show Prompts (--gui)"))
                                         Controls.ToolTip.text: qsTr("With Prompts Enabled, Restore and Backup Can Be Declined per Session.")
                                         Controls.ToolTip.visible: hovered
                                     }
@@ -5624,7 +5784,7 @@ Window {
                 objectName: "settingsCancel"
                 text: qsTr("Cancel")
                 icon.name: gameModel.iconName(["window-close", "dialog-cancel"])
-                onClicked: gameSettings.finish("cancelled")
+                onClicked: gameSettings.requestClose()
             }
         }
     }
@@ -6681,7 +6841,8 @@ Window {
                             Layout.fillWidth: true
                             RowLayout {
                                 Layout.fillWidth: true
-                                KirigamiLayouts.FormData.label: qsTr("Artwork Source AppID:")
+                                KirigamiLayouts.FormData.label: gameSettings.markField(
+                                    "art_source", qsTr("Artwork Source AppID:"))
                                 Controls.TextField {
                                     id: artSourceField
                                     objectName: "artSource"
@@ -6715,7 +6876,8 @@ Window {
                             }
                             RowLayout {
                                 Layout.fillWidth: true
-                                KirigamiLayouts.FormData.label: qsTr("Download From:")
+                                KirigamiLayouts.FormData.label: gameSettings.markField(
+                                    "art_provider", qsTr("Download From:"))
                                 AppComboBox {
                                     id: artProviderCombo
                                     objectName: "artProvider"

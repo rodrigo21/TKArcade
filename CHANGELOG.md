@@ -24,6 +24,11 @@ Breaking config changes are called out explicitly under `Changed`.
 - **Apply Profile…** in the game settings window now sits in the
   bottom button row with **Diff vs Defaults** and **Reset to Global
   Defaults**, instead of above the tabs.
+- Closing the game settings or Preferences window with unsaved changes
+  now asks Save / Discard / Cancel instead of discarding silently;
+  Save writes and closes, Discard drops the draft, Cancel keeps the
+  window open. Fields changed since the loaded or last-saved state show
+  a `●` marker before their label, checkbox text or group title.
 
 ## [1.7.0] - 2026-12-18
 

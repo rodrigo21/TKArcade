@@ -565,6 +565,10 @@ to five lines with the window and scrolls longer text.
 The window opens at half the screen width and the full usable height.
 The footer shows the wrapper summary and a launch-command preview. The
 chosen status appears as a colored disc in the list and a pill on cards.
+Closing the window (Cancel, Escape or the close button) with unsaved
+changes asks Save, Discard or Cancel. Fields changed since the window
+loaded or last saved show a `●` before their label; reverting removes
+the marker.
 
 ### Profiles and Global Defaults
 
@@ -686,7 +690,9 @@ Preferences has five tabs:
 The artwork source and API keys are global defaults; each game's
 Artwork tab can override the source for its own downloads. The Proton
 default is a dialog preselection only: a Steam game launches with
-Steam's own compat choice.
+Steam's own compat choice. Closing Preferences with unsaved changes
+asks Save, Discard or Cancel; changed fields show a `●` marker before
+their label.
 
 ## Version manager
 

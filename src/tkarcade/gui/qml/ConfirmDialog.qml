@@ -48,6 +48,20 @@ Window {
         visible = true
     }
 
+    // The close prompt: keep the edits with Save, discard them with
+    // Discard, or leave the window open with Cancel.
+    function askUnsaved(parentWindow) {
+        title = qsTr("Unsaved Changes")
+        question = qsTr("Save the Changes Before Closing?")
+        detail = qsTr("Unsaved Changes Will Be Discarded.")
+        warning = ""
+        acceptText = qsTr("Discard")
+        rejectText = qsTr("Cancel")
+        softIcon = true
+        saveVisible = true
+        open(parentWindow)
+    }
+
     ColumnLayout {
         id: body
         anchors.fill: parent
@@ -65,7 +79,8 @@ Window {
         // Enter hits the default button like the widgets QMessageBox.
         Keys.onReturnPressed: (event) => {
             event.accepted = true
-            gameModel.pressDefault(confirmDialog, ["confirmOk"])
+            gameModel.pressDefault(confirmDialog, confirmDialog.saveVisible
+                ? ["confirmSave"] : ["confirmOk"])
         }
         RowLayout {
             Layout.fillWidth: true
@@ -121,13 +136,14 @@ Window {
             Controls.Button {
                 objectName: "confirmSave"
                 visible: confirmDialog.saveVisible
+                highlighted: confirmDialog.saveVisible
                 text: qsTr("Save")
                 onClicked: confirmDialog.saved()
             }
             Controls.Button {
                 objectName: "confirmOk"
                 text: confirmDialog.acceptText
-                highlighted: true
+                highlighted: !confirmDialog.saveVisible
                 onClicked: confirmDialog.accepted()
             }
             Controls.Button {

@@ -229,6 +229,8 @@ the newer record; the bodies stay untouched.
   and the Origins/Categories-only sidebar.
 - `decisions/import-collections.md` — on-demand selective import of
   Steam and itch.io collections into categories.
+- `decisions/unsaved-changes.md` — the Save/Discard/Cancel prompt when
+  closing the game settings or Preferences with a dirty draft.
 - `decisions/info-panel.md` — the right-docked game info sheet
   (click the Game column or card), `[ui] info_panel`, and
   `[ui] background_preview` repurposed from hover tooltip to panel
