@@ -256,6 +256,13 @@ def test_artwork_panel_resolves_each_kind_once(qgui_app, xdg_env, monkeypatch, t
     cover.write_bytes(_png_payload())
     artwork._write_manifest("local-doom", "cover", "sgdb")
     model = _model(qgui_app)
+    import time
+
+    for _ in range(200):  # drain the validation warming worker first
+        qgui_app.processEvents()
+        if not model._issues_busy:
+            break
+        time.sleep(0.02)
     loads: list[str] = []
     resolves: list[str] = []
     real_load = cfgmod.load

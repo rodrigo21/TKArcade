@@ -15,6 +15,11 @@ def test_prefix_name_state_reuses_the_index(qgui_app, xdg_env, monkeypatch):
         cfg.general.name = appid
         C.save(cfg)
     model = GameListModel()
+    for _ in range(200):  # let the validation warming worker drain first
+        qgui_app.processEvents()
+        if not model._issues_busy:
+            break
+        time.sleep(0.02)
     calls = []
     real = C.load
     monkeypatch.setattr(C, "load", lambda appid: calls.append(appid) or real(appid))
@@ -1529,10 +1534,19 @@ def test_issue_cache_follows_a_preferences_change(qgui_app, xdg_env, monkeypatch
         lambda appid: calls.append(appid) or real(appid),
     )
     model = GameListModel()
+    # Let the background warming worker drain, then count from a warm cache.
+    import time
+
+    for _ in range(200):
+        qgui_app.processEvents()
+        if not model._issues_busy and "local-doom" in model._issues_cache:
+            break
+        time.sleep(0.02)
+    calls.clear()
     model.gameIssues("local-doom")
-    assert calls == ["local-doom"]
+    assert calls == []
     prefs = C.load_preferences()
     prefs.show_dependency_status = not prefs.show_dependency_status
     C.save_preferences(prefs)
     model.gameIssues("local-doom")
-    assert calls == ["local-doom", "local-doom"]
+    assert calls == ["local-doom"]

@@ -7,7 +7,9 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `audit-fixes`; the twelve audit fixes are implemented,
+- Branch: `issues-worker`; the validation-warming fix is
+  implemented, verified, and awaits maintainer approval to land.
+  Before it, the twelve audit fixes are implemented,
   verified, and await maintainer approval to land. v1.7.0 tagged and
   pushed; the tree carries the audit-fixes diff. Landed Import
   Collections (`collections.toml` source IDs as Views filters, Steam
@@ -303,7 +305,10 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The audit-fixes batch ran
+  2026-12-18 and were all ok (maintainer). The issues-worker batch ran
+  `scripts/check.sh --qml` (1043
+  passed, two QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, `git diff --check` clean. The audit-fixes batch ran
   `scripts/check.sh --qml` (1042 passed,
   two QML batch re-run warnings), ruff/format clean, pyright 0
   errors, `git diff --check` clean. The Import Collections batch

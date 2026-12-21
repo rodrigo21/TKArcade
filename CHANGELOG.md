@@ -15,8 +15,8 @@ Breaking config changes are called out explicitly under `Changed`.
   downloads, config updates from concurrent writers are serialized per
   game, and the metadata cache writes atomically.
 - Steam launch-option backups keep only the ten newest copies, and
-  validation results are warmed in a background thread after each
-  library refresh instead of on the GUI thread.
+  validation results warm in chunks after each library refresh, so
+  paints and the issues filter never block on validation probes.
 
 ## [1.7.0] - 2026-12-18
 

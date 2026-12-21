@@ -247,6 +247,14 @@ def _popup_open(window: QObject) -> bool:
     return False
 
 
+def _issue_key(appid: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Cache signature of one report: game file + preferences file state."""
+    return (
+        GameListModel._file_signature(cfgmod.game_file(appid)),
+        GameListModel._file_signature(xdg.preferences_file()),
+    )
+
+
 class GameListModel(QAbstractTableModel):
     """Configured games for QML (id, name and source roles)."""
 
@@ -360,8 +368,8 @@ class GameListModel(QAbstractTableModel):
     # Tarball export/import worker result (message for the user).
     exportFinished = Signal(str)
     importFinished = Signal(str)
-    # (Validation warming runs in chunks on the GUI thread via QTimer;
-    # see `_warm_issues_step`.)
+    # Validation warming runs in chunks on the GUI thread, a few
+    # reports per event-loop turn (see `_kick_issues_worker`).
 
     # How often the running records are re-read, and how long a
     # terminating launcher gets before its process group is SIGKILLed.
@@ -2943,15 +2951,23 @@ class GameListModel(QAbstractTableModel):
         Validation probes tools and files per game. Computing a few
         reports per event-loop turn keeps the window responsive while
         warming every row, instead of the delegates and the issues
-        filter paying for all of them in one paint. A cold miss on
-        the GUI thread still computes (dialog/tests stay correct).
-        Chunking on this thread, not a worker thread, keeps every Qt
-        call on the thread that owns the model.
+        filter paying for all of them in one paint. Chunking on this
+        thread, not a worker thread, keeps every Qt call on the thread
+        that owns the model — and in-process model churn (tests) never
+        leaves a stray thread validating against a later fixture.
         """
         if self._closing or self._issues_busy or not self._rows:
             return
+        warm: list[str] = []
+        for row in self._rows:
+            appid = str(row[0])
+            cached = self._issues_cache.get(appid)
+            if cached is None or cached[0] != _issue_key(appid):
+                warm.append(appid)
+        if not warm:
+            return
         self._issues_busy = True
-        self._warm_ids = [str(row[0]) for row in self._rows]
+        self._warm_ids = warm
         QTimer.singleShot(0, self._warm_issues_step)
 
     def _warm_issues_step(self) -> None:
@@ -2975,17 +2991,19 @@ class GameListModel(QAbstractTableModel):
             )
             self.refreshed.emit()
 
-    def _issue_report(self, appid: str) -> list[tuple[str, str]]:
+    def _issue_report(self, appid: str, wait: bool = True) -> list[tuple[str, str]]:
         # Validation reads the game's TOML and the preferences (layer
         # defaults, tool paths); a change in either invalidates the result.
-        # A profile file edited on disk waits for Reload.
-        key = (
-            self._file_signature(cfgmod.game_file(appid)),
-            self._file_signature(xdg.preferences_file()),
-        )
+        # A profile file edited on disk waits for Reload. With wait=False
+        # a cold miss kicks the chunked warming and reads as no issues
+        # until it lands, so paints and the filter never block on probes.
+        key = _issue_key(appid)
         cached = self._issues_cache.get(appid)
         if cached is not None and cached[0] == key:
             return cached[1]
+        if not wait:
+            self._kick_issues_worker()
+            return []
         from ..launcher import validate_issues
 
         try:
@@ -2995,8 +3013,12 @@ class GameListModel(QAbstractTableModel):
         self._issues_cache[appid] = (key, report)
         return report
 
+    def cached_issue_report(self, appid: str) -> list[tuple[str, str]]:
+        """Cache-only validation report for the filter proxy (never blocks)."""
+        return self._issue_report(appid, wait=False)
+
     def _issue_level(self, appid: str) -> str:
-        levels = {severity for severity, _message in self._issue_report(appid)}
+        levels = {severity for severity, _message in self._issue_report(appid, wait=False)}
         if "error" in levels:
             return "error"
         return "warning" if "warning" in levels else ""
@@ -3005,12 +3027,12 @@ class GameListModel(QAbstractTableModel):
         prefix = f"{appid}: "
         return "\n".join(
             f"{severity.capitalize()}: {message.removeprefix(prefix)}"
-            for severity, message in self._issue_report(appid)
+            for severity, message in self._issue_report(appid, wait=False)
         )
 
     @Slot(str, result=list)
     def gameIssues(self, appid: str) -> list[str]:
-        """Cached validation issues (powers the issues-only filter)."""
+        """Validation issues for one game (sync on a cold cache)."""
         return [message for _severity, message in self._issue_report(appid)]
 
     @Slot(result="QVariantList")

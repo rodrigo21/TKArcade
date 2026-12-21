@@ -864,7 +864,7 @@ class GameFilterModel(QSortFilterProxyModel):
         if not self._issues:
             return True
         try:
-            return bool(model.gameIssues(str(appid)))
+            return bool(model.cached_issue_report(str(appid)))
         except Exception:
             return False
 

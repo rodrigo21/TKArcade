@@ -3116,7 +3116,7 @@ def test_issues_only_filter(qgui_app, xdg_env):
     assert page is not None
     proxy.setProperty("issuesOnly", True)
     qgui_app.processEvents()
-    assert proxy.rowCount() == 2
+    assert _wait_for(lambda: proxy.rowCount() == 2), "issues filter never narrowed"
     from tkarcade.gui.model import GameListModel
 
     shown = {
@@ -3158,7 +3158,9 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
     assert _rendered_names(table, proxy) == ["Bad", "Good", "Warn"]
     cells = [_table_delegate(table, proxy, row, 1) for row in range(3)]
     badges = [cell.findChild(QQuickItem, "issueBadge") for cell in cells]
-    assert [badge.property("visible") for badge in badges] == [True, False, True]
+    assert _wait_for(
+        lambda: [badge.property("visible") for badge in badges] == [True, False, True]
+    ), "issue badges never appeared"
     assert "dialog-error" in str(badges[0].property("source"))
     assert "dialog-warning" in str(badges[2].property("source"))
     tips = [cell.findChild(QObject, "issueBadgeTip") for cell in cells]
@@ -3178,7 +3180,9 @@ def test_issue_badge_shows_severity(qgui_app, xdg_env):
     cards = {card.property("gameId"): card for card in _delegate_rows(layout)}
     order = ("local-bad", "local-good", "local-warn")
     card_badges = [cards[appid].findChild(QQuickItem, "cardIssueBadge") for appid in order]
-    assert [badge.property("visible") for badge in card_badges] == [True, False, True]
+    assert _wait_for(
+        lambda: [badge.property("visible") for badge in card_badges] == [True, False, True]
+    ), "card issue badges never appeared"
     assert "dialog-error" in str(card_badges[0].property("source"))
     assert "dialog-warning" in str(card_badges[2].property("source"))
     card_tips = [cards[appid].findChild(QObject, "cardIssueBadgeTip") for appid in order]
@@ -3215,7 +3219,8 @@ def test_issue_badge_opens_validation(qgui_app, xdg_env):
     cell = _table_delegate(table, proxy, 0, 1)
     assert cell is not None
     badge = cell.findChild(QQuickItem, "issueBadge")
-    assert badge is not None and badge.property("visible") is True
+    assert badge is not None
+    assert _wait_for(lambda: badge.property("visible") is True), "issue badge never appeared"
     QTest.mouseClick(
         win,
         Qt.MouseButton.LeftButton,
@@ -3236,7 +3241,8 @@ def test_issue_badge_opens_validation(qgui_app, xdg_env):
     layout = win.findChild(QQuickItem, "cardLayout")
     cards = {card.property("gameId"): card for card in _delegate_rows(layout)}
     card_badge = cards["local-bad"].findChild(QQuickItem, "cardIssueBadge")
-    assert card_badge is not None and card_badge.property("visible") is True
+    assert card_badge is not None
+    assert _wait_for(lambda: card_badge.property("visible") is True), "card badge never appeared"
     QTest.mouseClick(
         win,
         Qt.MouseButton.LeftButton,

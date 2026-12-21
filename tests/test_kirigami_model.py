@@ -2810,6 +2810,12 @@ def test_issue_roles_expose_level_and_tip(qgui_app, xdg_env):
         C.save(cfg)
     model = GameListModel()
     model.refresh()
+    # Role reads never block on a cold cache; wait for the worker to land.
+    for _ in range(200):
+        qgui_app.processEvents()
+        if {"local-bad", "local-warn"} <= model._issues_cache.keys():
+            break
+        time.sleep(0.02)
     rows = {
         model.data(model.index(row, 0), GameListModel.IdRole): model.index(row, 0)
         for row in range(model.rowCount())
@@ -2819,6 +2825,42 @@ def test_issue_roles_expose_level_and_tip(qgui_app, xdg_env):
     tip = model.data(rows["local-bad"], GameListModel.IssuesTipRole)
     assert "Error: custom_executable not found" in tip
     assert "local-bad:" not in tip
+
+
+def _wait_issue_cache(app, model, appid):
+    for _ in range(200):
+        app.processEvents()
+        if appid in model._issues_cache:
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"issue cache never filled for {appid}")
+
+
+def test_issue_roles_do_not_block_on_a_cold_cache(qgui_app, xdg_env):
+    """Cold-cache role reads return empty at once; the worker fills them in."""
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-bad"
+    cfg.general.custom_executable = "/nonexistent/game"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    model = GameListModel()
+    _wait_issue_cache(qgui_app, model, "local-bad")
+    index = model.index(0, 0)
+    assert model.data(index, GameListModel.IssueLevelRole) == "error"
+
+    model._issues_cache.clear()
+    model._issues_busy = True  # hold the worker off: reads must not block
+    assert model.data(index, GameListModel.IssueLevelRole) == ""
+    assert model.cached_issue_report("local-bad") == []
+    model._issues_busy = False
+    model._kick_issues_worker()
+    _wait_issue_cache(qgui_app, model, "local-bad")
+    assert model.data(index, GameListModel.IssueLevelRole) == "error"
+
+    model._issues_cache.clear()
+    assert model.gameIssues("local-bad") != []  # the sync path still computes
 
 
 def test_tray_recents_rows(qgui_app, xdg_env, monkeypatch):
@@ -3402,14 +3444,26 @@ def test_issue_cache_survives_a_background_refresh(qgui_app, xdg_env, monkeypatc
 
     monkeypatch.setattr(launcher, "validate_issues", counted)
     model = GameListModel()
+
+    def drain():
+        for _ in range(200):
+            qgui_app.processEvents()
+            if not model._issues_busy:
+                break
+            time.sleep(0.02)
+
+    drain()
+    calls.clear()
     assert model.gameIssues("local-doom") == []
-    assert calls == ["local-doom"]
+    assert calls == []
     model.refresh()  # the slot backgroundDone is connected to
+    drain()
+    assert model.gameIssues("local-doom") == []
+    assert calls == []
+    model.reload()  # explicit Reload forgets everything
+    drain()
     assert model.gameIssues("local-doom") == []
     assert calls == ["local-doom"]
-    model.reload()  # explicit Reload forgets everything
-    assert model.gameIssues("local-doom") == []
-    assert calls == ["local-doom", "local-doom"]
 
 
 def test_category_slots_reuse_the_refresh_pass(qgui_app, xdg_env, monkeypatch):
