@@ -32,6 +32,38 @@ def test_model_del_stops_the_polling_timers(qgui_app, xdg_env):
     assert model._kill_timer.isActive() is False
 
 
+def test_warming_timer_is_model_owned_and_stopped_before_delete(qgui_app, xdg_env):
+    """Validation warming uses a child QTimer that dies with the model."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from tkarcade.gui.model import GameListModel
+
+    for index in range(8):
+        cfg = C.GameConfig()
+        cfg.general.appid = f"local-warm-{index}"
+        cfg.general.name = f"Warm {index}"
+        cfg.general.custom_executable = "/bin/true"
+        C.save(cfg)
+
+    model = GameListModel()
+    assert model._warm_timer.parent() == model
+    assert model._warm_timer.isSingleShot() is True
+    assert model._warm_timer.isActive() is True  # 8 games: another chunk queued
+    assert model._issues_busy is True
+    model._stop_timers()
+    assert model._warm_timer.isActive() is False
+    model.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qgui_app.processEvents()
+
+    # A pending chunk must not fire into a model deleted from the C++ side.
+    model2 = GameListModel()
+    assert model2._warm_timer.isActive() is True
+    model2.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qgui_app.processEvents()
+
+
 def test_palette_search_returns_actions_and_matching_games(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 

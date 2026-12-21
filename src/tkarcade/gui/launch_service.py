@@ -73,7 +73,7 @@ def load_running(host: GameListModel) -> dict[str, dict[str, object]]:
 
 def stop_timers(host: GameListModel) -> None:
     host._closing = True
-    for timer in (host._running_timer, host._kill_timer):
+    for timer in (host._running_timer, host._kill_timer, host._warm_timer):
         try:
             timer.stop()
         except RuntimeError:

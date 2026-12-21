@@ -460,6 +460,12 @@ class GameListModel(QAbstractTableModel):
         self._kill_timer = QTimer(self)
         self._kill_timer.setSingleShot(True)
         self._kill_timer.timeout.connect(self._force_kill)
+        # Validation warming reschedules through a model-owned timer: a
+        # static singleShot outlives a destroyed wrapper and crashes the
+        # Python 3.12 CI when it fires into the deleted model.
+        self._warm_timer = QTimer(self)
+        self._warm_timer.setSingleShot(True)
+        self._warm_timer.timeout.connect(self._warm_issues_step)
         # Timers outlive a Python-side test teardown if left running: the
         # event loop may deliver a queued timeout after the C++ object is
         # gone. Stop them with the object they belong to, and let the
@@ -627,6 +633,7 @@ class GameListModel(QAbstractTableModel):
             self._closing = True
             self._running_timer.stop()
             self._kill_timer.stop()
+            self._warm_timer.stop()
         except Exception:
             pass
 
@@ -2968,7 +2975,7 @@ class GameListModel(QAbstractTableModel):
             return
         self._issues_busy = True
         self._warm_ids = warm
-        QTimer.singleShot(0, self._warm_issues_step)
+        self._warm_timer.start(0)
 
     def _warm_issues_step(self) -> None:
         """Compute the next few validation reports, then reschedule."""
@@ -2980,7 +2987,7 @@ class GameListModel(QAbstractTableModel):
         for appid in chunk:
             self._issue_report(appid)
         if self._warm_ids:
-            QTimer.singleShot(0, self._warm_issues_step)
+            self._warm_timer.start(0)
             return
         self._issues_busy = False
         if self._rows:

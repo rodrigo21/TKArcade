@@ -22,6 +22,10 @@ Breaking config changes are called out explicitly under `Changed`.
   (case-insensitive) both in the Categories field and in the Add
   Categories picker; accepting the picker and saving write the sorted
   list.
+- Validation warming reschedules through a `QTimer` owned by the game
+  model and stopped with its polling timers, so a pending chunk can no
+  longer fire into a destroyed model and crash the Python 3.12 CI
+  between tests.
 - Importing an export tarball names any imported games that carry
   pre/post launch commands, in the GUI result and on the CLI, so a
   shared backup cannot run a foreign hook unnoticed on first Play.

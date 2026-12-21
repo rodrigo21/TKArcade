@@ -7,7 +7,9 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `sort-settings-categories`; the alphabetical categories fix in
+- Branch: `main`; the validation warming timer-owner fix is verified
+  locally and on two hosted runs and is landing with this commit.
+  Before it, the alphabetical categories fix in
   the game settings field and Add Categories picker is implemented,
   verified, and awaits maintainer approval to land. Before it, the
   non-modal parallel settings windows and Ctrl+S Save shortcut are
@@ -316,7 +318,14 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The sorted settings
+  2026-12-18 and were all ok (maintainer). The validation warming
+  timer-owner batch ran `tests/test_kirigami_model.py::test_warming_timer_is_model_owned_and_stopped_before_delete`
+  plus three crash-anomaly cases (4 passed), the hosted selection locally
+  on Python 3.14 (1005 passed, 39 deselected, coverage 81.56%),
+  `scripts/check.sh --qml` (1044 passed, seven QML batch re-run
+  warnings), ruff/format clean, pyright 0 errors, `git diff --check`
+  clean; hosted `checks` runs 50909693501 and 50910078001 passed 3.12,
+  3.14 and lint. The sorted settings
   categories batch ran `scripts/check.sh --qml` (1043 passed, seven QML
   batch re-run warnings), ruff/format clean, pyright 0 errors, the new
   categories-order QML case passed, `tests/test_docs.py` and
