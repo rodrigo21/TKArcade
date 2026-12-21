@@ -18,6 +18,11 @@ Breaking config changes are called out explicitly under `Changed`.
   validation results warm in chunks after each library refresh, so
   paints and the issues filter never block on validation probes.
 
+### Changed
+- **Apply Profile…** in the game settings window now sits in the
+  bottom button row with **Diff vs Defaults** and **Reset to Global
+  Defaults**, instead of above the tabs.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

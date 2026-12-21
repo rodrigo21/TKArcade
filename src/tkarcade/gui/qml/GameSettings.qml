@@ -3168,8 +3168,8 @@ Window {
             event.accepted = true
             gameModel.pressDefault(gameSettings, ["settingsSaveLaunch", "settingsSave"])
         }
-        // Profile is a preset of the whole config, not of one tab: its
-        // controls sit above the TabBar and stay reachable everywhere.
+        // Profile is a preset of the whole config, not of one tab: the
+        // selector sits above the TabBar and stays reachable everywhere.
         RowLayout {
             objectName: "settingsProfilesBar"
             Layout.fillWidth: true
@@ -3205,19 +3205,6 @@ Window {
                         qsTr("Delete"))
                     confirmDialog.open(gameSettings)
                 }
-            }
-        }
-        RowLayout {
-            objectName: "settingsApplyProfileBar"
-            Layout.fillWidth: true
-            visible: editAppid !== ""
-            Controls.Button {
-                objectName: "settingsApplyProfile"
-                text: qsTr("Apply Profile…")
-                onClicked: gameSettings.applyProfileRequested(editAppid)
-            }
-            Item {
-                Layout.fillWidth: true
             }
         }
         Controls.TabBar {
@@ -5575,6 +5562,12 @@ Window {
             // Widgets QDialogButtonBox (GNOME/Breeze layout): the reset and
             // diff actions lead, the accept/cancel pair closes the row.
             Layout.fillWidth: true
+            Controls.Button {
+                objectName: "settingsApplyProfile"
+                visible: editAppid !== ""
+                text: qsTr("Apply Profile…")
+                onClicked: gameSettings.applyProfileRequested(editAppid)
+            }
             Controls.Button {
                 objectName: "diffButton"
                 // Widgets offered Diff vs Defaults for a game only: the
