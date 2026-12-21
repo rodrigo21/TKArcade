@@ -171,7 +171,14 @@ def _import_message(path: str) -> str:
         imported = cfgmod.import_configs(path)
     except Exception as e:
         return f"Import Failed: {e}"
-    return f"Imported {len(imported)} Game(s)"
+    message = f"Imported {len(imported)} Game(s)"
+    hooked = cfgmod.games_with_hooks(imported)
+    if hooked:
+        message += (
+            f"; {len(hooked)} Carry Pre/Post Launch Commands — "
+            f"Review Before Playing: {', '.join(hooked)}"
+        )
+    return message
 
 
 def import_tarball(host: GameListModel, path: str) -> str:

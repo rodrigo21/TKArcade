@@ -23,6 +23,7 @@ from typing import cast
 
 from . import config as cfgmod
 from . import steam as steammod
+from .artwork_net import read_capped
 
 log = logging.getLogger("tkarcade.vndb")
 
@@ -275,7 +276,7 @@ def _post(
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("vndb request failed: %s", e)
         return None

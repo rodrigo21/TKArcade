@@ -6,12 +6,50 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 from pathlib import Path
 
 
 def safe_stem(name: str) -> str:
     """Filesystem-safe stem: crafted AppIDs cannot escape their dir."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", name).strip("._") or "unknown"
+
+
+def write_atomic_bytes(path: Path, data: bytes) -> None:
+    """Write via temp file, fsync and rename so a crash never truncates it.
+
+    A symlinked target keeps pointing at its file (dotfiles setups);
+    an existing file's mode is preserved, a new one keeps the temp
+    file's owner-only mode. No sweep of old temp files: a concurrent
+    writer's temp is live, and an orphan from a crash is small.
+    """
+    path = Path(path)
+    if path.is_symlink():
+        path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp_path = Path(tmp)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        try:
+            os.chmod(tmp, path.stat().st_mode & 0o777)
+        except OSError:
+            pass  # new file: keep mkstemp's owner-only mode
+        os.replace(tmp, path)
+        try:
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass  # a filesystem without directory fsync still keeps the rename
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def folder_stem(name: str) -> str:

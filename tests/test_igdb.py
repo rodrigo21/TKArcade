@@ -17,7 +17,7 @@ class _Resp:
     def __exit__(self, *exc):
         return False
 
-    def read(self):
+    def read(self, size=-1):
         return json.dumps(self._payload).encode("utf-8")
 
 

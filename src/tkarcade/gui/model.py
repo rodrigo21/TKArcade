@@ -315,6 +315,10 @@ class GameListModel(QAbstractTableModel):
     BannerRole: int
     ROLE_NAMES: tuple[str, ...]
     ROLE_NAMES_BY_ID: dict[int, str]
+    # Role id -> row tuple index, and the rowData keys; both built once
+    # below the class, after the role constants exist.
+    _ROLE_COLUMNS: dict[int, int]
+    _ROW_KEYS: tuple[str, ...]
 
     refreshed = Signal()
     browseFinished = Signal(str)
@@ -356,6 +360,8 @@ class GameListModel(QAbstractTableModel):
     # Tarball export/import worker result (message for the user).
     exportFinished = Signal(str)
     importFinished = Signal(str)
+    # (Validation warming runs in chunks on the GUI thread via QTimer;
+    # see `_warm_issues_step`.)
 
     # How often the running records are re-read, and how long a
     # terminating launcher gets before its process group is SIGKILLed.
@@ -378,6 +384,8 @@ class GameListModel(QAbstractTableModel):
         self._issues_cache: dict[
             str, tuple[tuple[tuple[int, int], tuple[int, int]], list[tuple[str, str]]]
         ] = {}
+        self._issues_busy = False
+        self._warm_ids: list[str] = []
         # Names and prefix owners are rebuilt on refresh, then read from
         # the field editor on every keystroke.
         self._names_cache: dict[str, str] | None = None
@@ -523,68 +531,15 @@ class GameListModel(QAbstractTableModel):
             return self._issue_level(str(row[0]))
         if role == GameListModel.IssuesTipRole:
             return self._issue_tip(str(row[0]))
-        cols = {
-            GameListModel.IdRole: 0,
-            GameListModel.NameRole: 1,
-            GameListModel.OriginRole: 2,
-            GameListModel.PlayedRole: 3,
-            GameListModel.TierRole: 4,
-            GameListModel.TierBgRole: 5,
-            GameListModel.TierFgRole: 6,
-            GameListModel.IconRole: 7,
-            GameListModel.PlayedSecsRole: 8,
-            GameListModel.PlayedTipRole: 9,
-            GameListModel.LastPlayedRole: 10,
-            GameListModel.LastSecsRole: 11,
-            GameListModel.PlatformRole: 12,
-            GameListModel.RuntimeRole: 13,
-            GameListModel.WineRole: 14,
-            GameListModel.InstallDirRole: 15,
-            GameListModel.CategoryRole: 16,
-            GameListModel.CoverRole: 17,
-            GameListModel.ReleaseDateRole: 18,
-            GameListModel.InstalledAtRole: 19,
-            GameListModel.StatusRole: 20,
-            GameListModel.StatusBgRole: 21,
-            GameListModel.StatusFgRole: 22,
-            GameListModel.TagsRole: 23,
-            GameListModel.BannerRole: 24,
-        }
-        return row[cols[role]] if role in cols else None
+        column = GameListModel._ROLE_COLUMNS.get(role)
+        return row[column] if column is not None else None
 
     @Slot(int, result="QVariantMap")
     def rowData(self, row: int) -> dict[str, object]:
         """Display roles for one source row (feeds the proxy rowData)."""
-        keys = (
-            "gameId",
-            "gameName",
-            "gameOrigin",
-            "gamePlayed",
-            "gameTier",
-            "gameTierBg",
-            "gameTierFg",
-            "gameIcon",
-            "gamePlayedSecs",
-            "gamePlayedTip",
-            "gameLastPlayed",
-            "gameLastSecs",
-            "gamePlatform",
-            "gameRuntime",
-            "gameWine",
-            "gameInstallDir",
-            "gameCategory",
-            "gameCover",
-            "gameReleaseDate",
-            "gameInstalledAt",
-            "gameStatus",
-            "gameStatusBg",
-            "gameStatusFg",
-            "gameTags",
-            "gameBanner",
-        )
         if not 0 <= row < len(self._rows):
             return {}
-        data: dict[str, object] = dict(zip(keys, self._rows[row], strict=True))
+        data: dict[str, object] = dict(zip(GameListModel._ROW_KEYS, self._rows[row], strict=True))
         data["gameRunning"] = self.isRunning(str(self._rows[row][0]))
         return data
 
@@ -639,6 +594,7 @@ class GameListModel(QAbstractTableModel):
         if running_changed:
             self.runningChanged.emit()
         self.refreshed.emit()
+        self._kick_issues_worker()
 
     @Slot()
     def reload(self) -> None:
@@ -2981,6 +2937,44 @@ class GameListModel(QAbstractTableModel):
             return (0, 0)
         return (stat.st_mtime_ns, stat.st_size)
 
+    def _kick_issues_worker(self) -> None:
+        """Warm the validation cache in chunks after a refresh.
+
+        Validation probes tools and files per game. Computing a few
+        reports per event-loop turn keeps the window responsive while
+        warming every row, instead of the delegates and the issues
+        filter paying for all of them in one paint. A cold miss on
+        the GUI thread still computes (dialog/tests stay correct).
+        Chunking on this thread, not a worker thread, keeps every Qt
+        call on the thread that owns the model.
+        """
+        if self._closing or self._issues_busy or not self._rows:
+            return
+        self._issues_busy = True
+        self._warm_ids = [str(row[0]) for row in self._rows]
+        QTimer.singleShot(0, self._warm_issues_step)
+
+    def _warm_issues_step(self) -> None:
+        """Compute the next few validation reports, then reschedule."""
+        if self._closing:
+            self._issues_busy = False
+            self._warm_ids = []
+            return
+        chunk, self._warm_ids = self._warm_ids[:5], self._warm_ids[5:]
+        for appid in chunk:
+            self._issue_report(appid)
+        if self._warm_ids:
+            QTimer.singleShot(0, self._warm_issues_step)
+            return
+        self._issues_busy = False
+        if self._rows:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(len(self._rows) - 1, self.columnCount() - 1),
+                [GameListModel.IssueLevelRole, GameListModel.IssuesTipRole],
+            )
+            self.refreshed.emit()
+
     def _issue_report(self, appid: str) -> list[tuple[str, str]]:
         # Validation reads the game's TOML and the preferences (layer
         # defaults, tool paths); a change in either invalidates the result.
@@ -3282,3 +3276,19 @@ def _install_roles() -> tuple[dict[int, str], tuple[str, ...]]:
 
 
 GameListModel.ROLE_NAMES_BY_ID, GameListModel.ROLE_NAMES = _install_roles()
+
+# Row-tuple layout: every role except the three computed ones, in table
+# order. Built once here so `data()` never rebuilds the mapping per call.
+GameListModel._ROW_KEYS = tuple(
+    name
+    for attr, name in GameListModel._ROLE_TABLE
+    if attr not in ("RunningRole", "IssueLevelRole", "IssuesTipRole")
+)
+GameListModel._ROLE_COLUMNS = {
+    getattr(GameListModel, attr): index
+    for index, (attr, _name) in enumerate(
+        entry
+        for entry in GameListModel._ROLE_TABLE
+        if entry[0] not in ("RunningRole", "IssueLevelRole", "IssuesTipRole")
+    )
+}

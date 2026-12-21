@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from . import steam as steammod
 from . import xdg
+from .artwork_net import read_capped
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,7 +99,7 @@ def fetch(appid: str, timeout: int = 15) -> str | None:
         return None
     try:
         with urllib.request.urlopen(ENDPOINT.format(appid=numeric), timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("release date fetch failed for %s: %s", appid, e)
         return None

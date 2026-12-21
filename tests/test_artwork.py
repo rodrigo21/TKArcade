@@ -995,6 +995,22 @@ def test_get_never_reads_past_the_limit(monkeypatch, xdg_env):
     assert art._get("https://cdn/huge.png", limit=64) == (b"x" * 64, "")
 
 
+def test_read_capped_refuses_an_oversize_body():
+    """Network JSON readers share the artwork cap: oversize bodies raise."""
+    import pytest
+
+    class FakeResponse:
+        def __init__(self, body):
+            self._body = body
+
+        def read(self, size=-1):
+            return self._body[:size]
+
+    assert art.read_capped(FakeResponse(b"x" * 8), limit=8) == b"x" * 8
+    with pytest.raises(ValueError):
+        art.read_capped(FakeResponse(b"x" * 64), limit=8)
+
+
 def test_image_suffix_detects_avif(xdg_env):
     """AVIF is an ISO-BMFF file whose brand list names it."""
     avif = b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1" + b"0" * 8

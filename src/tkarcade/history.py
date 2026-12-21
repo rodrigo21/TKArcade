@@ -6,9 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
-import os
 import re
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -134,16 +132,9 @@ def clear_all(path: Path | str) -> None:
 
 def _rewrite_log_bytes(path: Path, data: bytes) -> None:
     """Atomically rewrite the launcher log bytes (temp file + replace)."""
-    fd, tmp = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent if path.parent.exists() else None
-    )
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    from . import xdg
+
+    xdg.write_atomic_bytes(path, data)
 
 
 def _rewrite_log(path: Path, text: str) -> None:

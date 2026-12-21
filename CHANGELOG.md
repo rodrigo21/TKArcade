@@ -3,6 +3,21 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- The Arch packages depend on `python-zstandard`, so vkd3d-proton
+  `.tar.zst` archives unpack on Python below 3.14.
+- Importing an export tarball names any imported games that carry
+  pre/post launch commands, in the GUI result and on the CLI, so a
+  shared backup cannot run a foreign hook unnoticed on first Play.
+- Metadata provider answers are read with the same 8 MB cap as artwork
+  downloads, config updates from concurrent writers are serialized per
+  game, and the metadata cache writes atomically.
+- Steam launch-option backups keep only the ten newest copies, and
+  validation results are warmed in a background thread after each
+  library refresh instead of on the GUI thread.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

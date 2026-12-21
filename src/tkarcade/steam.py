@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -773,6 +774,23 @@ def _new_backup_dir() -> Path:
     return backup_dir
 
 
+#: Launch-option backup dirs kept; older ones are pruned after a write.
+LAUNCH_OPTION_BACKUPS_KEEP = 10
+
+
+def _prune_launch_option_backups(keep: int = LAUNCH_OPTION_BACKUPS_KEEP) -> None:
+    """Drop all but the newest launch-option backup dirs (best effort)."""
+    from . import xdg
+
+    base = xdg.app_state_dir() / "backups" / "steam"
+    try:
+        dirs = sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: p.name)
+    except OSError:
+        return
+    for old in dirs[:-keep] if keep > 0 else dirs:
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def _prepare_launch_options_files(
     paths: list[tuple[Path, str]],
     numeric: str,
@@ -848,6 +866,7 @@ def set_launch_options(
     written, error = _write_launch_options_files(prepared, backup_dir)
     if written:
         _LAUNCH_OPTIONS_CACHE.clear()
+        _prune_launch_option_backups()
     if error:
         return False, error
     return True, str(backup_dir)

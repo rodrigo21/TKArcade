@@ -9,8 +9,10 @@ Games without a file fall back to the defaults template at load time.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import datetime
+import fcntl
 import functools
 import hashlib
 import json
@@ -18,7 +20,6 @@ import logging
 import os
 import re
 import shutil
-import tempfile
 import time
 import tomllib
 import unicodedata
@@ -29,7 +30,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     import tarfile
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable, Iterator, Mapping
 from urllib.parse import urlparse
 
 from . import xdg
@@ -920,39 +921,8 @@ def _render_toml(data: Mapping[str, Mapping[str, object]]) -> str:
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """Write via temp file, fsync and rename so a crash never truncates it."""
-    path = Path(path)
-    if path.is_symlink():
-        # A dotfiles symlink must keep pointing at its target: replace the
-        # target atomically, not the link.
-        path = path.resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # No sweep of old temp files: a concurrent writer's temp is live, and
-    # deleting it makes that os.replace fail. An orphan from a crash is
-    # harmless and small.
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        try:
-            os.chmod(tmp, path.stat().st_mode & 0o777)
-        except OSError:
-            pass  # new file: keep mkstemp's owner-only mode
-        os.replace(tmp, path)
-        try:
-            dir_fd = os.open(path.parent, os.O_RDONLY)
-            try:
-                os.fsync(dir_fd)
-            finally:
-                os.close(dir_fd)
-        except OSError:
-            pass  # a filesystem without directory fsync still keeps the rename
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    """Write text atomically (see `xdg.write_atomic_bytes`)."""
+    xdg.write_atomic_bytes(Path(path), text.encode("utf-8"))
 
 
 def game_file(appid: str) -> Path:
@@ -2967,18 +2937,35 @@ def installed_stamp(path: Path) -> str:
     return datetime.datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
 
 
+@contextlib.contextmanager  # pyright: ignore[reportDeprecated]
+def _game_lock(appid: str) -> Iterator[None]:
+    """Serialize load-mutate-save for one game across threads and processes."""
+    lock_dir = xdg.app_state_dir() / "locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = lock_dir / f"{xdg.safe_stem(appid)}.lock"
+    with lock_path.open("a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def update(appid: str, mutate: Callable[[GameConfig], bool]) -> bool:
     """Re-read, mutate and save one config for background writers.
 
     A worker that loaded a config before a network call would otherwise
     rewrite its stale snapshot over whatever the GUI saved meanwhile.
-    The mutation runs on a fresh read and returns whether to save.
+    The mutation runs on a fresh read under a per-game lock, so two
+    writers (GUI threads, the editor subprocess, the launcher) cannot
+    interleave load and save and lose the first change.
     """
-    cfg = load(appid)
-    if not mutate(cfg):
-        return False
-    save(cfg)
-    return True
+    with _game_lock(appid):
+        cfg = load(appid)
+        if not mutate(cfg):
+            return False
+        save(cfg)
+        return True
 
 
 def save(cfg: GameConfig) -> Path:
@@ -3467,3 +3454,21 @@ def import_configs(src: str | Path) -> list[str]:
             return _extract_import_archive(tar, base)
     except (tarfile.TarError, EOFError) as e:
         raise ValueError(f"invalid archive: {e}") from e
+
+
+def games_with_hooks(appids: Iterable[str]) -> list[str]:
+    """Imported games whose config runs a pre/post launch command.
+
+    An export tarball is a config backup a user may receive from someone
+    else; naming the hooked games on import keeps the first Play from
+    silently running a foreign shell command.
+    """
+    hooked: list[str] = []
+    for appid in appids:
+        try:
+            cfg = load(appid)
+        except Exception:
+            continue
+        if cfg.pre_post.pre_command.strip() or cfg.pre_post.post_command.strip():
+            hooked.append(appid)
+    return hooked

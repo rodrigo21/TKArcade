@@ -7,7 +7,9 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; v1.7.0 tagged and pushed; tree clean. Landed Import
+- Branch: `audit-fixes`; the twelve audit fixes are implemented,
+  verified, and await maintainer approval to land. v1.7.0 tagged and
+  pushed; the tree carries the audit-fixes diff. Landed Import
   Collections (`collections.toml` source IDs as Views filters, Steam
   `sharedconfig.vdf` and itch `butler.db` readers, sync on Views open,
   ↻ refresh and × remove per row; never categories/tags/sidebar). Before
@@ -78,7 +80,14 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-two batches. The latest: Import
+- Landed: two hundred and thirty-three batches. The latest: the twelve
+  audit fixes (Arch `python-zstandard` dependency, import hook
+  warning, capped network JSON reads, per-game config write lock,
+  atomic metadata cache, pyright gate over every module including
+  `collection_service`, chunked validation warming, Steam backup
+  prune to ten, one atomic writer, one ICO parser, hoisted role
+  columns; the QML driver already batched subprocesses, only its
+  marker text was stale). Before it: Import
   Collections (`collections.toml` source IDs, Steam/itch readers, Views
   Collections section, sync on open, ↻ refresh, × remove). Before it:
   Views and smart views (`views.toml`, header Views popover, Recent,
@@ -294,7 +303,10 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The Import Collections batch
+  2026-12-18 and were all ok (maintainer). The audit-fixes batch ran
+  `scripts/check.sh --qml` (1042 passed,
+  two QML batch re-run warnings), ruff/format clean, pyright 0
+  errors, `git diff --check` clean. The Import Collections batch
   ran `scripts/check.sh --qml`
   (1037 passed, two QML batch re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen Views/Collections popup and Import

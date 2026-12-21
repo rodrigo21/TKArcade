@@ -26,6 +26,7 @@ from typing import cast
 from . import config as cfgmod
 from . import steam as steammod
 from . import xdg
+from .artwork_net import read_capped
 
 log = logging.getLogger("tkarcade.igdb")
 
@@ -177,7 +178,7 @@ def _token(client_id: str, secret: str, timeout: int = 15) -> str:
     request = urllib.request.Request(TOKEN_URL, data=body, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload_obj = json.loads(response.read().decode("utf-8"))
+            payload_obj = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("igdb token request failed: %s", e)
         return ""
@@ -210,7 +211,7 @@ def _query(body: str, timeout: int = 15, retry: bool = True) -> list[dict[str, o
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_capped(response).decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code in (401, 403) and retry:
             # Twitch revoked or rotated the token: a cached one would fail

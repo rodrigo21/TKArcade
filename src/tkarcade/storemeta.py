@@ -18,6 +18,7 @@ from typing import cast
 
 from . import releasedate as rdmod
 from . import steam as steammod
+from .artwork_net import read_capped
 
 log = logging.getLogger("tkarcade.storemeta")
 
@@ -147,7 +148,7 @@ def fetch(
         return None
     try:
         with urllib.request.urlopen(ENDPOINT.format(appid=numeric), timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("metadata fetch failed for %s: %s", appid, e)
         return None
@@ -176,7 +177,7 @@ def search(query: str, timeout: int = 15) -> list[dict[str, object]]:
         return []
     try:
         with urllib.request.urlopen(SEARCH_ENDPOINT.format(term=term), timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("metadata search failed for %r: %s", query, e)
         return []

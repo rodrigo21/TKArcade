@@ -222,8 +222,8 @@ def download(
     fetched = normalize_fields(fetched)
     path = cache_path(provider, game_id)
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
+        cfgmod.write_atomic(
+            path,
             json.dumps(
                 {
                     "version": CACHE_VERSION,
@@ -233,7 +233,6 @@ def download(
                     "data": fetched,
                 }
             ),
-            encoding="utf-8",
         )
     except Exception as e:
         log.debug("metadata cache write failed: %s", e)

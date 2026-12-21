@@ -247,3 +247,17 @@ def test_remove_launch_options_only_clears_the_exact_tkarcade_value(xdg_env, mon
     b = (root / "userdata/u2/config/localconfig.vdf").read_text(encoding="utf-8")
     assert S._launch_options_from_text(a, "570") is None
     assert S._launch_options_from_text(b, "570") == "gamemoderun %command%"
+
+
+def test_launch_option_backups_prune_to_newest_ten(xdg_env):
+    from tkarcade import steam as S
+    from tkarcade import xdg
+
+    base = xdg.app_state_dir() / "backups" / "steam"
+    for day in range(1, 13):
+        folder = base / f"202601{day:02d}-000000"
+        folder.mkdir(parents=True)
+        (folder / "localconfig.vdf").write_text("x", encoding="utf-8")
+    S._prune_launch_option_backups()
+    remaining = sorted(p.name for p in base.iterdir())
+    assert remaining == [f"202601{day:02d}-000000" for day in range(3, 13)]

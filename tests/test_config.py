@@ -445,6 +445,48 @@ def test_export_import_roundtrip(xdg_env, tmp_path):
     assert C.load_tags() == ["Co-op", "Retro"]
 
 
+def test_imported_hook_games_are_named(xdg_env, tmp_path):
+    """An imported config with a pre/post command is flagged by name."""
+    hooked = C.GameConfig()
+    hooked.general.appid = "local-hook"
+    hooked.pre_post.pre_command = "/bin/true"
+    C.save(hooked)
+    plain = C.GameConfig()
+    plain.general.appid = "local-plain"
+    C.save(plain)
+    dest = tmp_path / "backup.tar.gz"
+    C.export_configs(dest)
+    C.game_file("local-hook").unlink()
+    C.game_file("local-plain").unlink()
+    imported = C.import_configs(dest)
+    assert C.games_with_hooks(imported) == ["local-hook"]
+
+
+def test_update_lock_keeps_simultaneous_writers(xdg_env):
+    """Two threaded updates to one game keep both changes."""
+    import threading
+    import time
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-race"
+    C.save(cfg)
+
+    def writer(key):
+        def mutate(current):
+            time.sleep(0.05)  # widen the load-save window
+            current.env.vars[key] = "1"
+            return True
+
+        C.update("local-race", mutate)
+
+    threads = [threading.Thread(target=writer, args=(key,)) for key in ("A", "B")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert C.load("local-race").env.vars == {"A": "1", "B": "1"}
+
+
 def test_export_import_includes_artwork(xdg_env, tmp_path):
     """Include Artwork adds grids, the manifest and manual slots; import restores them."""
     import tarfile

@@ -73,3 +73,13 @@ def test_ambient_instructions_include_state_and_map():
     assert "docs/STATE.md" in instructions
     assert "docs/README.md" in instructions
     assert "docs/GIT.md" in instructions
+
+
+def test_pyright_include_covers_every_module():
+    """The strict gate must list every source module, new ones included."""
+    import tomllib
+
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    included = set(config["tool"]["pyright"]["include"])
+    modules = {str(p.relative_to(ROOT)) for p in (ROOT / "src").rglob("*.py")}
+    assert included == modules, f"pyright gate drift: {sorted(included ^ modules)}"

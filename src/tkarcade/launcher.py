@@ -1276,6 +1276,13 @@ def _cmd_import(src: str) -> int:
         print(f"tkarcade: import failed: {e}", file=sys.stderr)
         return 16
     print(f"Imported {len(imported)} game(s): {', '.join(imported)}")
+    hooked = cfgmod.games_with_hooks(imported)
+    if hooked:
+        print(
+            "tkarcade: warning: imported game(s) carry pre/post launch "
+            f"commands; review before playing: {', '.join(hooked)}",
+            file=sys.stderr,
+        )
     return 0
 
 

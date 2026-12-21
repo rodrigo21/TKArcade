@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import struct
-import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -42,6 +40,7 @@ __all__ = [
     "best_ico_frame",
     "ico_png_frame",
     "image_suffix",
+    "read_capped",
 ]
 
 
@@ -106,6 +105,18 @@ def _declared_length(response: Any) -> int | None:
         return int(headers.get("Content-Length"))
     except (TypeError, ValueError):
         return None
+
+
+def read_capped(response: Any, limit: int = JSON_LIMIT) -> bytes:
+    """Read a response body, refusing one over `limit` bytes.
+
+    Network JSON readers share this cap with `_get`: a broken server or
+    proxy that streams gigabytes must not reach memory whole.
+    """
+    body = response.read(limit + 1)
+    if len(body) > limit:
+        raise ValueError(f"response over {limit} bytes")
+    return body
 
 
 def _get(
@@ -186,26 +197,13 @@ def ico_png_frame(blob: bytes) -> bytes | None:
     frame is unwrapped here and stored as a normal image. Icons with only
     BMP frames return None (the caller falls back to the jpg).
     """
-    if len(blob) < 22 or blob[:4] != b"\x00\x00\x01\x00":
+    entries = _ico_entries(blob)
+    if entries is None:
         return None
-    try:
-        count = struct.unpack("<H", blob[4:6])[0]
-    except struct.error:
+    png = [(area, frame) for area, _entry, frame in entries if frame[:8] == b"\x89PNG\r\n\x1a\n"]
+    if not png:
         return None
-    best: tuple[int, bytes] | None = None
-    for index in range(count):
-        offset = 6 + index * 16
-        entry = blob[offset : offset + 16]
-        if len(entry) < 16:
-            continue
-        width, height, _colors, _res, _planes, _bpp, size, start = struct.unpack("<BBBBHHII", entry)
-        frame = blob[start : start + size]
-        if frame[:8] != b"\x89PNG\r\n\x1a\n":
-            continue
-        area = (width or 256) * (height or 256)
-        if best is None or area > best[0]:
-            best = (area, frame)
-    return best[1] if best else None
+    return max(png)[1]
 
 
 def _ico_entries(blob: bytes) -> list[tuple[int, bytes, bytes]] | None:
@@ -266,19 +264,9 @@ def best_ico_frame(blob: bytes) -> tuple[bytes, str]:
 
 def _write_atomic(path: Path, body: bytes) -> None:
     """Write an image through a temp file so a failed write keeps the old one."""
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(body)
-        try:
-            os.chmod(tmp, path.stat().st_mode & 0o777)
-        except OSError:
-            pass  # new file: keep mkstemp's owner-only mode
-        os.replace(tmp, path)
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    from . import xdg
+
+    xdg.write_atomic_bytes(path, body)
 
 
 def _stored_suffix(url: str, body: bytes) -> str:

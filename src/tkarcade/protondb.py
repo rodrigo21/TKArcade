@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast
 
 from . import steam as steammod
 from . import xdg
+from .artwork_net import read_capped
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -80,7 +81,7 @@ def fetch(appid: str, target: str = "", timeout: int = 15) -> dict[str, object] 
         return None
     try:
         with urllib.request.urlopen(ENDPOINT.format(appid=numeric), timeout=timeout) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            data = json.loads(read_capped(response).decode("utf-8"))
     except Exception as e:
         log.debug("protondb fetch failed for %s: %s", appid, e)
         return None

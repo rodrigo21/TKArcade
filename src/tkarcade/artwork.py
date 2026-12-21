@@ -108,6 +108,7 @@ from .artwork_net import (
     best_ico_frame,
     ico_png_frame,
     image_suffix,
+    read_capped,
 )
 from .artwork_providers import (
     _OFFICIAL_FILES,
@@ -305,6 +306,7 @@ __all__ = [
     "manual_path",
     "normalize_name",
     "provider_for",
+    "read_capped",
     "read_manifest",
     "record_exe_icon",
     "replace_image",

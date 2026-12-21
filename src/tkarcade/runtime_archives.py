@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
 from . import runtimes, xdg
+from .artwork_net import read_capped
 
 log = logging.getLogger("tkarcade.runtime_archives")
 
@@ -139,7 +140,7 @@ def latest_release(
     )
     try:
         with open_url(request, timeout=_TIMEOUT) as response:
-            data = json.load(response)
+            data = json.loads(read_capped(response).decode("utf-8"))
     except ArchiveError:
         raise
     except Exception as e:
@@ -165,7 +166,7 @@ def releases(
     )
     try:
         with open_url(request, timeout=_TIMEOUT) as response:
-            data = json.load(response)
+            data = json.loads(read_capped(response).decode("utf-8"))
     except ArchiveError:
         raise
     except Exception as e:
@@ -312,11 +313,9 @@ def sources() -> dict[str, dict[str, object]]:
 
 
 def _write_sources(data: dict[str, dict[str, object]]) -> None:
-    root = xdg.runtimes_dir()
-    root.mkdir(parents=True, exist_ok=True)
-    part = _sources_path().with_name(".sources.json.part")
-    part.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
-    os.replace(part, _sources_path())
+    xdg.write_atomic_bytes(
+        _sources_path(), json.dumps(data, indent=2, sort_keys=True).encode("utf-8")
+    )
 
 
 def _record_source(

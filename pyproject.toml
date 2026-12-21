@@ -77,7 +77,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = ["--tb=short", "--no-header"]
 markers = [
-  "qml: offscreen QML suite (slow: one short-lived subprocess per case)",
+  "qml: offscreen QML suite (slow: batched isolated subprocesses)",
   "gui: loads Kirigami/QML or the native tray; hosted CI skips it",
 ]
 
@@ -145,6 +145,7 @@ include = [
   "src/tkarcade/gui/artwork_service.py",
   "src/tkarcade/gui/filter.py",
   "src/tkarcade/gui/cleanup_service.py",
+  "src/tkarcade/gui/collection_service.py",
   "src/tkarcade/gui/editor_service.py",
   "src/tkarcade/gui/edit.py",
   "src/tkarcade/gui/i18n.py",
