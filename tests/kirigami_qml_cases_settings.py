@@ -2352,6 +2352,62 @@ def test_settings_library_fields_flow(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_settings_categories_sorted(qgui_app, xdg_env):
+    """Categories show, pick and save alphabetically regardless of stored order."""
+    from PySide6.QtCore import QMetaObject, QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-order"
+    cfg.general.name = "Order"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    cfg.general.categories = ["Retro", "Puzzle", "Action"]
+    C.save(cfg)
+    other = C.GameConfig()
+    other.general.appid = "local-other-cat"
+    other.general.name = "Other"
+    other.general.custom_executable = "/bin/true"
+    other.runtime.type = "native"
+    other.general.categories = ["Alpha"]
+    C.save(other)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-order")
+    swin = _settings_window(qgui_app)
+    dlg = win.findChild(QObject, "gameSettings")
+    cats = swin.findChild(QQuickItem, "settingsCats")
+    assert cats.property("text") == "Action, Puzzle, Retro"
+
+    assert QMetaObject.invokeMethod(dlg, "openCatsPicker") is True
+    QTest.qWait(150)
+    picker = win.findChild(QObject, "settingsCatsPicker")
+    assert picker.property("catRows").toVariant() == [
+        {"name": "Action", "state": 2},
+        {"name": "Alpha", "state": 0},
+        {"name": "Puzzle", "state": 2},
+        {"name": "Retro", "state": 2},
+    ]
+    picker.setProperty("newCategories", "Beta")
+    assert QMetaObject.invokeMethod(picker, "accepted") is True
+    qgui_app.processEvents()
+    assert cats.property("text") == "Action, Beta, Puzzle, Retro"
+
+    cats.setProperty("text", "Retro, Action, action")
+    dlg.save()
+    qgui_app.processEvents()
+    assert C.load("local-order").general.categories == ["Action", "Retro"]
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_settings_audio_sink_flow(qgui_app, xdg_env, monkeypatch):
     """The sink picker labels the Description and stores the node name.
 

@@ -569,7 +569,9 @@ chosen status appears as a colored disc in the list and a pill on cards.
 Closing the window (Cancel, Escape or the close button) with unsaved
 changes asks Save, Discard or Cancel. Fields changed since the window
 loaded or last saved show a `●` before their label; reverting removes
-the marker. Settings windows are non-modal: opening Edit for another
+the marker. Categories are listed and saved alphabetically in the
+field and in the Add Categories picker. Settings windows are
+non-modal: opening Edit for another
 game while one is open creates a parallel window, and two windows sit
 side by side when the screen fits their minimum widths. Editing an
 already open game focuses its window instead of duplicating it.

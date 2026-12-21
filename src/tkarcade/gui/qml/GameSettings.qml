@@ -703,39 +703,44 @@ Window {
         }
     }
 
+    function sortedCategories(values) {
+        var out = []
+        var seen = {}
+        for (var i = 0; i < values.length; i++) {
+            var name = String(values[i] || "").trim()
+            var key = name.toLowerCase()
+            if (name === "" || seen[key]) {
+                continue
+            }
+            seen[key] = true
+            out.push(name)
+        }
+        out.sort(function(a, b) {
+            var al = a.toLowerCase()
+            var bl = b.toLowerCase()
+            return al < bl ? -1 : (al > bl ? 1 : 0)
+        })
+        return out
+    }
+
     // Rows are the categories in use plus the names already typed in the
     // field, checked when the field carries them (case-insensitive, like
-    // the library filter).
+    // the library filter). The list is alphabetical like the sidebar.
     function openCatsPicker() {
         var typed = String(catsField.text || "").split(",")
-        var keys = []
-        var names = []
-        var checked = []
+        var checkedKeys = {}
         for (var i = 0; i < typed.length; i++) {
             var name = typed[i].trim()
-            if (name === "") {
-                continue
+            if (name !== "") {
+                checkedKeys[name.toLowerCase()] = true
             }
-            var key = name.toLowerCase()
-            if (keys.indexOf(key) >= 0) {
-                continue
-            }
-            keys.push(key)
-            names.push(name)
-            checked.push(key)
         }
-        var cats = gameModel.allCategories()
-        for (var j = 0; j < cats.length; j++) {
-            if (keys.indexOf(cats[j].toLowerCase()) >= 0) {
-                continue
-            }
-            names.push(cats[j])
-        }
+        var names = sortedCategories(typed.concat(gameModel.allCategories()))
         var rows = []
         for (var k = 0; k < names.length; k++) {
             rows.push({
                 "name": names[k],
-                "state": checked.indexOf(names[k].toLowerCase()) >= 0 ? 2 : 0
+                "state": checkedKeys[names[k].toLowerCase()] === true ? 2 : 0
             })
         }
         catsPicker.catRows = rows
@@ -1282,7 +1287,7 @@ Window {
         prefixField.text = f.custom_prefix || ""
         argsField.text = f.launch_args || ""
         cwdField.text = f.launch_cwd || ""
-        catsField.text = (f.categories || []).join(", ")
+        catsField.text = gameSettings.sortedCategories(f.categories || []).join(", ")
         versionField.text = f.version || ""
         dateField.text = f.date || ""
         tagField.text = f.tag || ""
@@ -1412,7 +1417,8 @@ Window {
             "custom_prefix": prefixField.text,
             "launch_args": argsField.text,
             "launch_cwd": cwdField.text,
-            "categories": catsField.text,
+            "categories": gameSettings.sortedCategories(
+                String(catsField.text || "").split(",")).join(", "),
             "version": versionField.text,
             "date": dateField.text,
             "tag": tagField.text,
@@ -6221,7 +6227,7 @@ Window {
         objectName: "settingsCatsPicker"
         title: qsTr("Add Categories")
         onPicked: function(rows) {
-            catsField.text = gameSettings.checkedNames(rows).join(", ")
+            catsField.text = gameSettings.sortedCategories(gameSettings.checkedNames(rows)).join(", ")
         }
     }
 
