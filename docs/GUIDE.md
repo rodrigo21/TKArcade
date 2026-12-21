@@ -248,8 +248,9 @@ The view switcher offers:
 - **Cards** — 2–6 per row, four by default; covers keep their 2:3 frame.
 
 Ctrl+1/Ctrl+2 switch views; Ctrl+F focuses the filter, F5 reloads,
-Ctrl+, opens Preferences and Ctrl+K opens the **Command Palette**. The view, list art, column count and sort order
-are remembered.
+Ctrl+, opens Preferences, Ctrl+S saves the open game settings or
+Preferences and Ctrl+K opens the **Command Palette**. The view, list art,
+column count and sort order are remembered.
 
 ### Keyboard shortcuts
 
@@ -568,7 +569,10 @@ chosen status appears as a colored disc in the list and a pill on cards.
 Closing the window (Cancel, Escape or the close button) with unsaved
 changes asks Save, Discard or Cancel. Fields changed since the window
 loaded or last saved show a `●` before their label; reverting removes
-the marker.
+the marker. Settings windows are non-modal: opening Edit for another
+game while one is open creates a parallel window, and two windows sit
+side by side when the screen fits their minimum widths. Editing an
+already open game focuses its window instead of duplicating it.
 
 ### Profiles and Global Defaults
 

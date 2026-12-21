@@ -206,6 +206,14 @@ Window {
         values = copy
     }
 
+    Shortcut {
+        objectName: "prefsSaveShortcut"
+        sequence: "Ctrl+S"
+        context: Qt.WindowShortcut
+        enabled: prefsDialog.visible
+        onActivated: prefsDialog.saveAndClose()
+    }
+
     ColumnLayout {
         id: body
         anchors.fill: parent

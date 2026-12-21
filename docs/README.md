@@ -231,6 +231,9 @@ the newer record; the bodies stay untouched.
   Steam and itch.io collections into categories.
 - `decisions/unsaved-changes.md` — the Save/Discard/Cancel prompt when
   closing the game settings or Preferences with a dirty draft.
+- `decisions/multiple-settings-windows.md` — non-modal, parallel game
+  settings windows, duplicate focus, side-by-side/cascade placement and
+  Apply Profile reloading every matching window.
 - `decisions/info-panel.md` — the right-docked game info sheet
   (click the Game column or card), `[ui] info_panel`, and
   `[ui] background_preview` repurposed from hover tooltip to panel

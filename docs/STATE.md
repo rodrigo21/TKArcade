@@ -7,7 +7,9 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `unsaved-changes-prompt`; the Save/Discard/Cancel close
+- Branch: `multi-settings-windows`; the non-modal parallel settings
+  windows and Ctrl+S Save shortcut are implemented, verified, and await
+  maintainer approval to land. Before it, the Save/Discard/Cancel close
   prompt and `●` changed-field markers for game settings and
   Preferences are implemented, verified, and await maintainer approval
   to land. Before it, the editor footer
@@ -312,7 +314,14 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The unsaved-changes prompt
+  2026-12-18 and were all ok (maintainer). The multiple settings
+  windows batch ran `scripts/check.sh --qml` (1043 passed, seven QML
+  batch re-run warnings), ruff/format clean, pyright 0 errors, the new
+  multi-window QML case and two Ctrl+S shortcut cases passed,
+  `tests/test_docs.py` and
+  `tests/test_i18n.py` passed, offscreen parallel settings windows
+  screenshot check clean (two drafts/markers, duplicate Edit focused
+  the open window), `git diff --check` clean. The unsaved-changes prompt
   batch ran `scripts/check.sh --qml` (1043 passed, seven QML batch
   re-run warnings), ruff/format clean, pyright 0 errors, the eight new
   QML cases passed, `tests/test_docs.py` and `tests/test_i18n.py`

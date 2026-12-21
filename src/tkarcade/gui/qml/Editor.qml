@@ -76,6 +76,7 @@ Window {
                 decided(mode === "firstrun" ? "launch" : "cancelled", appid)
                 return
             }
+            settings.modality = Qt.WindowModal
             settings.finished.connect(function (outcome) {
                 // A name edit can move a local game's ID: report the one
                 // the settings dialog ended with.

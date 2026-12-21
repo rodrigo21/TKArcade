@@ -33,6 +33,7 @@ Window {
         ["Ctrl+1 / Ctrl+2", qsTr("Switch between list and cards")],
         ["F5 or Ctrl+R", qsTr("Reload the library")],
         ["Ctrl+,", qsTr("Preferences")],
+        ["Ctrl+S", qsTr("Save the open game settings or Preferences")],
         ["Ctrl+K", qsTr("Open the command palette (games and actions)")],
         ["Ctrl+Q", qsTr("Quit")],
         ["F1", qsTr("This help")]

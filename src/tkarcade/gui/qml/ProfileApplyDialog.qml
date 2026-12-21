@@ -82,7 +82,7 @@ DialogWindow {
         "general.categories": qsTr("Categories")
     })
 
-    function openFor(ids) {
+    function openFor(ids, parentWindow) {
         appids = (ids || []).slice()
         single = appids.length === 1
         steamOnly = !single && gameModel.appidsAllSteam(appids)
@@ -92,7 +92,7 @@ DialogWindow {
         multiGroups = ["commands", "performance", "system", "runtime", "graphics", "audio", "details"]
         showUnchanged = false
         load()
-        open(Controls.ApplicationWindow.window)
+        open(parentWindow || Controls.ApplicationWindow.window)
     }
 
     function load() {

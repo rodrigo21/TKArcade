@@ -5216,6 +5216,7 @@ def test_help_dialog(qgui_app, xdg_env):
     # source tables are the contract.
     keys = [row[0] for row in help_dialog.property("libraryShortcuts").toVariant()]
     assert "Ctrl+F" in keys and "Shift+Enter or Space" in keys and "F1" in keys
+    assert "Ctrl+S" in keys
     panel_keys = [row[0] for row in help_dialog.property("panelShortcuts").toVariant()]
     assert "Tab / Shift+Tab" in panel_keys
     close_btn = help_dialog.findChild(QObject, "helpClose")

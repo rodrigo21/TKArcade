@@ -20,7 +20,7 @@ Window {
             : (loadedName !== ""
                 ? qsTr("Game Settings — %1 (%2)").arg(loadedName).arg(editAppid)
                 : qsTr("Game Settings (%1)").arg(editAppid)))
-    modality: Qt.WindowModal
+    modality: Qt.NonModal
     // The footer buttons must fit at minimum width (launch mode adds
     // Launch and Save & Launch); the 6 covers the ColumnLayout's 3-unit
     // margins on both sides.
@@ -55,6 +55,9 @@ Window {
     // runtime inferred from the launch command already selected.
     property int initialTab: 0
     property string preselectRuntime: ""
+    // Tile position among the open settings windows (see tileRect).
+    property int slotIndex: 0
+    property int slotCount: 1
     // Bottom blocks, persisted in the preferences like the widgets
     // preview flag (toggled from their centered title checkboxes). They
     // start collapsed: reference material, not editing space.
@@ -244,18 +247,52 @@ Window {
     // panel/taskbar is out), centered: seven tabs and the artwork previews
     // no longer fit a small fixed window. Called on open, when the window
     // knows its screen.
+    // One centered half-screen window; two split the work area left/right
+    // when both fit; more (or a narrow screen) cascade. Returns
+    // [x, y, width, height] relative to the usable area.
+    function tileRect(aw, ah, index, count) {
+        var minW = minimumWidth
+        var minH = minimumHeight
+        if (count <= 1) {
+            var w = Math.max(minW, Math.round(aw / 2))
+            var h = Math.max(minH, ah)
+            return [Math.round((aw - w) / 2), Math.round((ah - h) / 2), w, h]
+        }
+        if (count === 2 && aw >= minW * 2) {
+            var half = Math.floor(aw / 2)
+            return [index === 0 ? 0 : aw - half, 0, half, Math.max(minH, ah)]
+        }
+        var cw = Math.max(minW, Math.round(aw / 2))
+        var ch = Math.max(minH, ah)
+        var offset = Kirigami.Units.gridUnit * 2
+        if (count === 2) {
+            return [
+                Math.min(Math.round((aw - cw) / 2) + index * offset,
+                    Math.max(0, aw - cw)),
+                Math.round((ah - ch) / 2),
+                cw,
+                ch
+            ]
+        }
+        return [
+            Math.min(index * offset, Math.max(0, aw - cw)),
+            Math.min(index * offset, Math.max(0, ah - ch)),
+            cw,
+            ch
+        ]
+    }
+
     function fitToScreen() {
         // The Screen attached property, not gameSettings.screen: the
         // window has no screen yet when the open path runs, and the
         // work area (panel/taskbar excluded) only exists there.
         var aw = Screen.availableWidth > 0 ? Screen.availableWidth : Screen.width
         var ah = Screen.availableHeight > 0 ? Screen.availableHeight : Screen.height
-        var w = Math.max(minimumWidth, Math.round(aw / 2))
-        var h = Math.max(minimumHeight, ah)
-        width = w
-        height = h
-        x = Screen.virtualX + Math.round((aw - w) / 2)
-        y = Screen.virtualY + Math.round((ah - h) / 2)
+        var rect = tileRect(aw, ah, slotIndex, slotCount)
+        width = rect[2]
+        height = rect[3]
+        x = Screen.virtualX + rect[0]
+        y = Screen.virtualY + rect[1]
     }
 
     function openFor(appid) {
@@ -3243,6 +3280,14 @@ Window {
             gameSettings.refreshChangedFields()
             gameSettings.refreshPreviewIfStale()
         }
+    }
+
+    Shortcut {
+        objectName: "settingsSaveShortcut"
+        sequence: "Ctrl+S"
+        context: Qt.WindowShortcut
+        enabled: gameSettings.visible
+        onActivated: gameSettings.save()
     }
 
     ColumnLayout {

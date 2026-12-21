@@ -829,6 +829,17 @@ def _settings_window(qgui_app):
     raise AssertionError(f"settings window never showed (have {titles})")
 
 
+def _settings_windows(qgui_app):
+    """Every visible settings top-level window, primary or extra."""
+    from PySide6.QtGui import QGuiApplication
+
+    return [
+        w
+        for w in QGuiApplication.topLevelWindows()
+        if w.isVisible() and w.objectName() == "gameSettings"
+    ]
+
+
 def _search_window(qgui_app, artwork=False):
     """The Search Data window of the open game dialog, on the asked tab.
 

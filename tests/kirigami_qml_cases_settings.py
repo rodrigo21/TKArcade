@@ -36,6 +36,7 @@ from kirigami_qml_helpers import (
     _settings_field_columns,
     _settings_tab,
     _settings_window,
+    _settings_windows,
     _settle_focus,
     _table_rows,
     _vertical_bar,
@@ -518,7 +519,7 @@ def test_settings_edit_saves_name(qgui_app, xdg_env):
     click("titleEdit", win)
     assert page.settingsOpen() is True
     swin = _settings_window(qgui_app)
-    assert swin.property("modality") == Qt.WindowModality.WindowModal
+    assert swin.property("modality") == Qt.WindowModality.NonModal
     name = swin.findChild(QQuickItem, "settingsName")
     assert name.property("text") == "Doom"
     name.setProperty("text", "Doom II")
@@ -3151,6 +3152,165 @@ def test_prefs_changed_field_markers(qgui_app, xdg_env):
     assert _wait_for(lambda: "Browser:" in _window_texts(swin), limit=80)
     assert "● Browser:" not in _window_texts(swin)
     dialog.close()
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_multiple_settings_windows_compare_and_close(qgui_app, xdg_env):
+    """Two games open in parallel, duplicate Edit focuses, each draft stays."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, name in (("local-compare-a", "Alpha"), ("local-compare-b", "Beta")):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    dlg = win.findChild(QObject, "gameSettings")
+    prim = win.findChild(QObject, "profileApplyDialog")
+    assert page.settingsOpen() is False
+
+    page.openGameSettings("local-compare-a")
+    assert _wait_for(lambda: len(_settings_windows(qgui_app)) == 1)
+    assert page.settingsOpen() is True
+    page.openGameSettings("local-compare-b")
+    assert _wait_for(lambda: len(_settings_windows(qgui_app)) == 2)
+
+    def by_appid(appid):
+        for window in _settings_windows(qgui_app):
+            if window.property("editAppid") == appid:
+                return window
+        return None
+
+    wa = by_appid("local-compare-a")
+    wb = by_appid("local-compare-b")
+    assert wa is not None and wb is not None and wa is not wb
+    assert "Alpha" in wa.title() and "Alpha" not in wb.title()
+    assert wa.property("slotCount") == 2 and wb.property("slotCount") == 2
+    assert {wa.property("slotIndex"), wb.property("slotIndex")} == {0, 1}
+
+    # Both windows keep independent drafts.
+    wa.findChild(QQuickItem, "settingsName").setProperty("text", "Alpha Draft")
+    wb.findChild(QQuickItem, "settingsName").setProperty("text", "Beta Draft")
+    assert wa.findChild(QQuickItem, "settingsName").property("text") == "Alpha Draft"
+    assert wb.findChild(QQuickItem, "settingsName").property("text") == "Beta Draft"
+
+    # Re-requesting an open game focuses the existing window, no duplicate.
+    page.openGameSettings("local-compare-a")
+    QTest.qWait(80)
+    assert len(_settings_windows(qgui_app)) == 2
+
+    # Applying a profile reloads the matching open window only.
+    prim.applied.emit(["local-compare-a"])
+    assert _wait_for(lambda: wa.findChild(QQuickItem, "settingsName").property("text") == "Alpha")
+    assert wb.findChild(QQuickItem, "settingsName").property("text") == "Beta Draft"
+
+    # Closing the primary leaves the extra window open and recentered.
+    _click(wa, "settingsCancel")
+    assert _wait_for(lambda: len(_settings_windows(qgui_app)) == 1)
+    assert page.settingsOpen() is True
+    assert by_appid("local-compare-b") is wb
+    assert wb.property("slotCount") == 1
+
+    # The extra window keeps the shared dirty-close prompt.
+    wb.close()
+    prompt = _confirm_window(qgui_app, "settingsConfirm")
+    _click(prompt, "confirmOk")
+    assert _wait_for(lambda: len(_settings_windows(qgui_app)) == 0)
+    assert page.settingsOpen() is False
+    assert C.load("local-compare-a").general.name == "Alpha"
+    assert C.load("local-compare-b").general.name == "Beta"
+
+    # Synthetic placement: centered alone, left/right pair, narrow fallback.
+    def tile(aw, ah, index, count):
+        value = dlg.tileRect(aw, ah, index, count)
+        return value.toVariant() if hasattr(value, "toVariant") else value
+
+    assert tile(1920, 1080, 0, 1) == [480, 0, 960, 1080]
+    assert tile(1920, 1080, 0, 2) == [0, 0, 960, 1080]
+    assert tile(1920, 1080, 1, 2) == [960, 0, 960, 1080]
+    min_w = dlg.property("minimumWidth")
+    narrow0 = tile(1280, 720, 0, 2)
+    narrow1 = tile(1280, 720, 1, 2)
+    assert narrow0[2] == min_w and narrow1[2] == min_w
+    assert narrow1[0] > narrow0[0]
+    cascade1 = tile(1920, 1080, 1, 3)
+    cascade2 = tile(1920, 1080, 2, 3)
+    assert 0 < cascade1[0] < cascade2[0]
+
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_settings_ctrl_s_saves(qgui_app, xdg_env):
+    """Ctrl+S activates the game settings Save button."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-shortcut"
+    cfg.general.name = "Shortcut"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-shortcut")
+    swin = _settings_window(qgui_app)
+    swin.findChild(QQuickItem, "settingsName").setProperty("text", "Saved by Key")
+    _settle_focus(swin)
+    QTest.keyClick(swin, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    assert _wait_for(lambda: C.load("local-shortcut").general.name == "Saved by Key")
+    assert _wait_for(lambda: not swin.isVisible())
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_prefs_ctrl_s_saves(qgui_app, xdg_env):
+    """Ctrl+S activates the Preferences Save button."""
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    prefs = C.Preferences()
+    prefs.library_backdrop = False
+    C.save_preferences(prefs)
+
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    dialog = win.findChild(QObject, "prefsDialog")
+    dialog.load()
+    dialog.open()
+    swin = _modal_window(qgui_app, ("Preferences",))
+    swin.findChild(QQuickItem, "prefsTabs").setProperty("currentIndex", 1)
+    QTest.qWait(120)
+    _click(swin, "prefsLibraryBackdrop")
+    _settle_focus(swin)
+    QTest.keyClick(swin, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    assert _wait_for(lambda: C.load_preferences().library_backdrop is True)
+    assert _wait_for(lambda: not swin.isVisible())
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

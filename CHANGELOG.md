@@ -5,6 +5,16 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+- Multiple game settings windows can be open at once for comparing two
+  games: settings windows are non-modal, a second game opens a parallel
+  window, two windows tile side by side when they fit (cascading on
+  narrow screens or with three or more), and asking Edit on an already
+  open game focuses its window instead of duplicating it. Apply Profile
+  reloads every open window for the affected games.
+- **Ctrl+S** activates **Save** in the game settings and Preferences
+  windows.
+
 ### Fixed
 - The Arch packages depend on `python-zstandard`, so vkd3d-proton
   `.tar.zst` archives unpack on Python below 3.14.

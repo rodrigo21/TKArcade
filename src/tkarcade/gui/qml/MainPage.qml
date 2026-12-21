@@ -3936,8 +3936,16 @@ Kirigami.Page {
 
     GameSettings {
         id: gameSettings
-        onApplyProfileRequested: (appid) => profileApplyDialog.openFor([appid])
+        onApplyProfileRequested: (appid) => profileApplyDialog.openFor([appid], gameSettings)
+        onFinished: (outcome) => Qt.callLater(gamesPage.arrangeSettingsWindows)
     }
+
+    Component {
+        id: extraSettingsComponent
+        GameSettings {}
+    }
+
+    property var extraSettings: []
 
     AddDialog {
         id: addGameDialog
@@ -3954,36 +3962,137 @@ Kirigami.Page {
         id: profileApplyDialog
         page: gamesPage
         onApplied: (ids) => {
-            if (gameSettings.visible && ids.indexOf(gameSettings.editAppid) >= 0) {
-                gameSettings.reloadApplied()
+            var wins = settingsWindowList()
+            for (var i = 0; i < wins.length; ++i) {
+                if (!wins[i].defaultsMode && ids.indexOf(wins[i].editAppid) >= 0) {
+                    wins[i].reloadApplied()
+                }
             }
         }
     }
 
+    function settingsWindowList() {
+        var out = []
+        if (gameSettings.visible)
+            out.push(gameSettings)
+        for (var i = 0; i < extraSettings.length; ++i) {
+            if (extraSettings[i] && extraSettings[i].visible)
+                out.push(extraSettings[i])
+        }
+        return out
+    }
+
+    function findSettingsWindow(appid, defaults) {
+        var wins = settingsWindowList()
+        for (var i = 0; i < wins.length; ++i) {
+            if (defaults) {
+                if (wins[i].defaultsMode)
+                    return wins[i]
+            } else if (!wins[i].defaultsMode && wins[i].editAppid === appid) {
+                return wins[i]
+            }
+        }
+        return null
+    }
+
+    function focusSettingsWindow(win) {
+        win.requestActivate()
+        win.raise()
+    }
+
+    function createExtraSettings() {
+        var win = extraSettingsComponent.createObject(null)
+        win.page = gamesPage
+        win.transientParent = Controls.ApplicationWindow.window
+        win.applyProfileRequested.connect(function(appid) {
+            profileApplyDialog.openFor([appid], win)
+        })
+        win.finished.connect(function(outcome) {
+            removeExtraSettings(win)
+        })
+        extraSettings = extraSettings.concat([win])
+        return win
+    }
+
+    function removeExtraSettings(win) {
+        var idx = extraSettings.indexOf(win)
+        if (idx >= 0) {
+            var copy = extraSettings.slice()
+            copy.splice(idx, 1)
+            extraSettings = copy
+        }
+        Qt.callLater(function() {
+            if (win)
+                win.destroy()
+            gamesPage.arrangeSettingsWindows()
+        })
+    }
+
+    function allocateSettingsWindow() {
+        if (!gameSettings.visible)
+            return gameSettings
+        return createExtraSettings()
+    }
+
+    function arrangeSettingsWindows() {
+        var wins = settingsWindowList()
+        for (var i = 0; i < wins.length; ++i) {
+            wins[i].slotIndex = i
+            wins[i].slotCount = wins.length
+            wins[i].fitToScreen()
+        }
+    }
+
+    Component.onDestruction: {
+        for (var i = 0; i < extraSettings.length; ++i) {
+            if (extraSettings[i])
+                extraSettings[i].destroy()
+        }
+        extraSettings = []
+    }
+
     function openGameSettings(appid) {
-        gameSettings.page = gamesPage
-        gameSettings.transientParent = Controls.ApplicationWindow.window
-        gameSettings.openFor(appid)
+        var existing = findSettingsWindow(appid, false)
+        if (existing !== null) {
+            focusSettingsWindow(existing)
+            return
+        }
+        var win = allocateSettingsWindow()
+        win.page = gamesPage
+        win.transientParent = Controls.ApplicationWindow.window
+        win.openFor(appid)
+        arrangeSettingsWindows()
     }
 
     function openNewGameSettings(runtimeType, draft) {
-        gameSettings.page = gamesPage
-        gameSettings.transientParent = Controls.ApplicationWindow.window
-        gameSettings.openNew(runtimeType, draft)
+        var win = allocateSettingsWindow()
+        win.page = gamesPage
+        win.transientParent = Controls.ApplicationWindow.window
+        win.openNew(runtimeType, draft)
+        arrangeSettingsWindows()
     }
 
     function openItchGameSettings(storeId) {
-        gameSettings.page = gamesPage
-        gameSettings.transientParent = Controls.ApplicationWindow.window
-        gameSettings.openNew("", gameModel.itchDraft(storeId))
+        var win = allocateSettingsWindow()
+        win.page = gamesPage
+        win.transientParent = Controls.ApplicationWindow.window
+        win.openNew("", gameModel.itchDraft(storeId))
+        arrangeSettingsWindows()
     }
 
     // The Global Defaults editor (same window in defaults mode), reachable
     // from the tray and the header button like the widgets Settings menu.
     function openDefaultsSettings() {
-        gameSettings.page = gamesPage
-        gameSettings.transientParent = Controls.ApplicationWindow.window
-        gameSettings.openDefaults()
+        var existing = findSettingsWindow("", true)
+        if (existing !== null) {
+            focusSettingsWindow(existing)
+            return
+        }
+        var win = allocateSettingsWindow()
+        win.page = gamesPage
+        win.transientParent = Controls.ApplicationWindow.window
+        win.openDefaults()
+        arrangeSettingsWindows()
     }
 
     function openHistory() {
@@ -3992,7 +4101,7 @@ Kirigami.Page {
     }
 
     function settingsOpen() {
-        return gameSettings.visible
+        return settingsWindowList().length > 0
     }
 
     ConfirmDialog {
