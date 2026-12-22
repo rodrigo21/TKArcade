@@ -12,6 +12,7 @@ a single item larger than the whole budget is refused instead.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import TYPE_CHECKING
 
 from . import config as cfgmod
@@ -21,6 +22,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 log = logging.getLogger("tkarcade.cache_budget")
+
+#: Serializes the walk+evict decision between parallel fetch workers.
+_LOCK = threading.Lock()
 
 
 def budget_bytes() -> int:
@@ -91,7 +95,9 @@ def ensure_room(incoming: int) -> bool:
 
     Evicts least recently touched owner groups (oldest newest-mtime
     first) until the downloadable total plus the incoming item fits
-    the budget. With the budget off this is a no-op True.
+    the budget. With the budget off this is a no-op True. The
+    walk+evict decision is serialized; writes landing after it can
+    still overshoot by the in-flight items.
     """
     budget = budget_bytes()
     if budget <= 0:
@@ -103,16 +109,17 @@ def ensure_room(incoming: int) -> bool:
             budget,
         )
         return False
-    groups = _groups()
-    total = sum(size for _mtime, _files, size in groups)
-    for _mtime, files, size in groups:
-        if total + incoming <= budget:
-            break
-        for path in files:
-            try:
-                path.unlink()
-            except OSError as e:
-                log.debug("cache budget: cannot evict %s: %s", path, e)
-        log.debug("cache budget: evicted %d file(s), %d bytes", len(files), size)
-        total -= size
-    return total + incoming <= budget
+    with _LOCK:
+        groups = _groups()
+        total = sum(size for _mtime, _files, size in groups)
+        for _mtime, files, size in groups:
+            if total + incoming <= budget:
+                break
+            for path in files:
+                try:
+                    path.unlink()
+                except OSError as e:
+                    log.debug("cache budget: cannot evict %s: %s", path, e)
+            log.debug("cache budget: evicted %d file(s), %d bytes", len(files), size)
+            total -= size
+        return total + incoming <= budget

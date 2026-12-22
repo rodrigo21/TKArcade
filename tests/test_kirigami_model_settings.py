@@ -230,6 +230,31 @@ def test_leftover_row_reports_artwork_size_and_date(qgui_app, xdg_env, tmp_path)
     assert int(rows[0]["artwork_latest"]) == stamp
 
 
+def test_cache_info_refreshes_on_each_request(qgui_app, xdg_env):
+    """Reopening Preferences re-walks instead of serving session-old totals."""
+    from tkarcade import xdg
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    assert model.cacheInfo() == {"artwork": 0, "providers": 0}
+    for _ in range(200):
+        qgui_app.processEvents()
+        if model._cache_info is not None and not model._cache_info_busy:
+            break
+        time.sleep(0.01)
+    assert model._cache_info == {"artwork": 0, "providers": 0}
+    path = xdg.app_cache_dir() / "grids" / "x.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * 100)
+    assert model.cacheInfo() == {"artwork": 0, "providers": 0}  # last known, re-walk kicked
+    for _ in range(200):
+        qgui_app.processEvents()
+        if model._cache_info["artwork"] == 100:
+            break
+        time.sleep(0.01)
+    assert model._cache_info["artwork"] == 100
+
+
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
     from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.model import GameListModel

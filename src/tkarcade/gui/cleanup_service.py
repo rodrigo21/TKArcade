@@ -491,16 +491,17 @@ def cache_usage() -> dict[str, int]:
 
 
 def cache_info(host: GameListModel) -> dict[str, int]:
-    """Last computed cache totals; a miss walks them in the background.
+    """Last computed cache totals; every call re-walks in the background.
 
     ``dir_size`` can touch thousands of files, so the preferences page
-    must never wait for it: the first call returns zeros and the walk
-    reports back through ``cacheInfoReady``.
+    must never wait for it: return the last known totals (zeros first
+    time) and let the walk report fresh numbers through
+    ``cacheInfoReady`` — reopening Preferences never shows stale ones.
     """
-    if host._cache_info is not None:
-        return dict(host._cache_info)
     request_cache_info(host)
-    return {"artwork": 0, "providers": 0}
+    return (
+        dict(host._cache_info) if host._cache_info is not None else {"artwork": 0, "providers": 0}
+    )
 
 
 def request_cache_info(host: GameListModel) -> None:

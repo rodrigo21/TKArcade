@@ -50,3 +50,39 @@ def test_artwork_store_respects_budget(xdg_env, monkeypatch):
     assert ac._store("local-doom", "cover", "https://x/cover.jpg") is None
     monkeypatch.setattr(B, "budget_bytes", lambda: 0)
     assert ac._store("local-doom", "cover", "https://x/cover.jpg") is not None
+
+
+def test_ensure_room_serializes_concurrent_calls(xdg_env, monkeypatch):
+    """A second caller waits for the first walk+evict decision."""
+    import threading
+
+    old = _seed("grids/steam-1-cover.jpg", 600, 1_000_000)
+    _seed("grids/steam-2-cover.jpg", 300, 2_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    entered = threading.Event()
+    release = threading.Event()
+    real_groups = B._groups
+
+    def blocking_groups():
+        entered.set()
+        release.wait(5)
+        return real_groups()
+
+    monkeypatch.setattr(B, "_groups", blocking_groups)
+    results: dict[str, bool] = {}
+
+    def call(name: str) -> None:
+        results[name] = B.ensure_room(200)
+
+    first = threading.Thread(target=call, args=("a",))
+    first.start()
+    assert entered.wait(5)
+    second = threading.Thread(target=call, args=("b",))
+    second.start()
+    second.join(0.3)
+    assert second.is_alive()
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert results == {"a": True, "b": True}
+    assert not old.exists()

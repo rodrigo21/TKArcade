@@ -14,6 +14,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the cache-totals fixes landed and pushed: Preferences
+  cache totals re-walk on every open instead of serving session-old
+  numbers, and the budget walk/evict decision is serialized between
+  parallel fetch workers.
   Before it, the cache-budget fixes landed and pushed: an opt-in
   downloadable-cache budget (0 = off, 1024 MiB when enabled) evicting
   the oldest artwork/provider groups and refusing oversized writes;
@@ -129,8 +133,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty batches. The latest: the cache
-  budget (`[ui] cache_budget_mb`, 0 = off; one 1024 MiB default limit
+- Landed: two hundred and forty-one batches. The latest: the
+  cache-totals fixes (cache totals re-walk on every Preferences open,
+  budget decision serialized between fetch workers). Before it: the
+  cache budget (`[ui] cache_budget_mb`, 0 = off; one 1024 MiB default limit
   shared by oldest-first eviction and write refusal, manual artwork
   and the IGDB token exempt). Before it: the cache-usage display
   (Preferences → Library cache totals walked
@@ -393,7 +399,10 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The cache-budget batch ran
+  2026-12-18 and were all ok (maintainer). The cache-totals batch ran
+  `scripts/check.sh --qml` (1071 passed, eight QML batch re-run
+  warnings), ruff/format clean, pyright 0 errors, `git diff --check`
+  clean; the venv was refreshed after the commit. The cache-budget batch ran
   `scripts/check.sh --qml` (1069 passed, eight QML batch re-run
   warnings), ruff/format clean, pyright 0 errors, offscreen
   Preferences budget-row screenshot clean at minimum width,
