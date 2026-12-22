@@ -1802,6 +1802,17 @@ def test_trash_collision_zero_days_and_expiry(xdg_env):
     assert C.trashed_games() == []
 
 
+def test_cache_budget_preference_clamps_and_roundtrips(xdg_env):
+    assert C.clamp_cache_budget_mb(-5) == 0
+    assert C.clamp_cache_budget_mb(10**9) == 65536
+    assert C.clamp_cache_budget_mb("junk") == 0
+    prefs = C.load_preferences()
+    assert prefs.cache_budget_mb == 0
+    prefs.cache_budget_mb = 2048
+    C.save_preferences(prefs)
+    assert C.load_preferences().cache_budget_mb == 2048
+
+
 def test_trash_days_preference_clamps(xdg_env):
     prefs = C.load_preferences()
     prefs.trash_days = 7

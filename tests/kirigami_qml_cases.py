@@ -2536,6 +2536,7 @@ def test_prefs_save_roundtrip(qgui_app, xdg_env):
     assert swin.findChild(QQuickItem, "prefsImportBackupsInfo") is not None
     assert swin.findChild(QQuickItem, "prefsImportBackupsClear") is not None
     assert swin.findChild(QQuickItem, "prefsCacheInfo") is not None
+    assert swin.findChild(QQuickItem, "prefsCacheBudgetMb") is not None
     # The section forms keep their label column at every allowed width
     # (WidgetsFormLayout pins wideMode), so the window minimum must fit
     # them: shrink to the minimum and check that no row runs past the edge.

@@ -1,0 +1,52 @@
+"""Downloadable-cache budget: eviction order and write refusal."""
+
+import os
+
+from tkarcade import cache_budget as B
+from tkarcade import xdg
+
+
+def _seed(rel: str, size: int, mtime: float):
+    path = xdg.app_cache_dir() / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * size)
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def test_budget_off_never_evicts(xdg_env):
+    old = _seed("grids/steam-1-cover.jpg", 600, 1_000_000)
+    assert B.budget_bytes() == 0
+    assert B.ensure_room(10**9) is True
+    assert old.is_file()
+
+
+def test_ensure_room_evicts_oldest_downloadable_only(xdg_env, monkeypatch):
+    old = _seed("grids/steam-1-cover.jpg", 600, 1_000_000)
+    new = _seed("grids/steam-2-cover.jpg", 300, 2_000_000)
+    provider = _seed("protondb/steam-2.json", 100, 2_000_000)
+    manual = _seed("artwork/steam-1/icon.png", 5000, 500_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.ensure_room(200) is True
+    assert not old.exists()
+    assert new.is_file()
+    assert provider.is_file()
+    assert manual.is_file()
+
+
+def test_ensure_room_refuses_item_larger_than_budget(xdg_env, monkeypatch):
+    old = _seed("grids/steam-1-cover.jpg", 600, 1_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.ensure_room(1001) is False
+    assert old.is_file()
+
+
+def test_artwork_store_respects_budget(xdg_env, monkeypatch):
+    from tkarcade import artwork_cache as ac
+
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 50
+    monkeypatch.setattr(ac, "_get", lambda url, **kw: (png, ""))
+    monkeypatch.setattr(B, "budget_bytes", lambda: 10)
+    assert ac._store("local-doom", "cover", "https://x/cover.jpg") is None
+    monkeypatch.setattr(B, "budget_bytes", lambda: 0)
+    assert ac._store("local-doom", "cover", "https://x/cover.jpg") is not None

@@ -419,6 +419,33 @@ Window {
                                             ((prefsDialog.cacheInfo.providers ?? 0) / 1048576).toFixed(1))
                                     }
                                 }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    KirigamiLayouts.FormData.label: prefsDialog.markPref(
+                                        "cacheBudgetMb", qsTr("Cache Budget:"))
+                                    Controls.CheckBox {
+                                        objectName: "prefsCacheBudgetEnabled"
+                                        text: qsTr("Limit Cache Size")
+                                        checked: (prefsDialog.values.cacheBudgetMb ?? 0) > 0
+                                        onClicked: prefsDialog.setPref(
+                                            "cacheBudgetMb",
+                                            checked ? Math.max(prefsDialog.values.cacheBudgetMb ?? 0, 1024) : 0)
+                                        Controls.ToolTip.text: qsTr("Oldest Downloaded Artwork and Provider Entries Are Removed Once the Total Passes the Budget. Manual Artwork Is Never Removed.")
+                                        Controls.ToolTip.visible: hovered
+                                    }
+                                    Controls.SpinBox {
+                                        objectName: "prefsCacheBudgetMb"
+                                        enabled: (prefsDialog.values.cacheBudgetMb ?? 0) > 0
+                                        from: 1
+                                        to: 65536
+                                        stepSize: 128
+                                        value: prefsDialog.values.cacheBudgetMb ?? 0
+                                        onValueModified: prefsDialog.setPref("cacheBudgetMb", value)
+                                    }
+                                    Controls.Label {
+                                        text: qsTr("MB")
+                                    }
+                                }
                             }
                         }
                     }

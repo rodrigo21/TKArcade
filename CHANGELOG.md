@@ -9,6 +9,10 @@ Breaking config changes are called out explicitly under `Changed`.
 - Preferences → Library shows the artwork and provider cache sizes,
   and Clean Up Leftovers rows show each removed game's cached artwork
   size and newest file date.
+- Optional cache budget in Preferences → Library: when enabled, the
+  oldest downloaded artwork/provider entries are evicted once the
+  total passes the limit, and oversized new downloads are refused
+  instead of cached. Manual artwork is never touched.
 
 ### Fixed
 - Importing a config archive now refuses archives past size caps

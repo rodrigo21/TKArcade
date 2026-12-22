@@ -11,8 +11,8 @@ import time
 import urllib.request
 from typing import TYPE_CHECKING, cast
 
+from . import cache_budget, xdg
 from . import steam as steammod
-from . import xdg
 from .artwork_net import read_capped
 
 if TYPE_CHECKING:
@@ -126,12 +126,11 @@ def refresh(appid: str) -> str | None:
     if date is None:
         return None
     path = cache_path(appid)
+    text = json.dumps({"saved": int(time.time()), "date": date})
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps({"saved": int(time.time()), "date": date}),
-            encoding="utf-8",
-        )
+        if cache_budget.ensure_room(len(text.encode("utf-8"))):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
     except Exception as e:
         log.debug("release date cache write failed: %s", e)
     return date

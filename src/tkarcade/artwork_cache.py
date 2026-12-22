@@ -15,9 +15,9 @@ import json
 import logging
 from pathlib import Path
 
+from . import cache_budget, xdg
 from . import config as cfgmod
 from . import steam as steammod
-from . import xdg
 from .artwork_net import (
     _CACHE_SUFFIXES,
     _MANUAL_SUFFIXES,
@@ -700,6 +700,14 @@ def _store(appid: str, kind: str, url: str) -> Path | None:
         log.warning("artwork: %s did not return an image", url)
         return None
     suffix = _stored_suffix(url, body)
+    dest = grid_path(appid, kind).with_suffix(suffix)
+    try:
+        current = dest.stat().st_size if dest.is_file() else 0
+    except OSError:
+        current = 0
+    if not cache_budget.ensure_room(max(0, len(body) - current)):
+        log.warning("artwork: cache budget full; not storing %s", url)
+        return None
     return replace_image(grid_path(appid, kind), body, suffix)
 
 

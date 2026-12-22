@@ -612,6 +612,9 @@ class Preferences:
     # Removed game configs sit in the trash for this many days (0 = delete
     # at once); restoring is manual from the Removed Games dialog.
     trash_days: int = 30
+    # Downloadable-cache budget in MiB (0 = off): eviction and write
+    # refusal share this one limit; manual artwork is exempt.
+    cache_budget_mb: int = 0
     tray_enable: bool = False
     tray_icon: str = "normal"  # normal|mono
     minimize_to_tray: bool = False
@@ -948,6 +951,14 @@ def clamp_trash_days(value: object) -> int:
         return min(TRASH_DAYS_MAX, max(0, int(value)))  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return TRASH_DAYS_DEFAULT
+
+
+def clamp_cache_budget_mb(value: object) -> int:
+    """Downloadable-cache budget in MiB, clamped to 0-65536 (0 = off)."""
+    try:
+        return min(65536, max(0, int(value)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
 
 
 def trash_dir() -> Path:
@@ -2487,6 +2498,7 @@ def load_preferences() -> Preferences:
     out.hidden_games_mode = hidden_mode if hidden_mode in ("hide", "separate", "only") else "hide"
     out.show_dependency_status = _as_bool(ui.get("show_dependency_status", False), False)
     out.trash_days = clamp_trash_days(ui.get("trash_days", 30))
+    out.cache_budget_mb = clamp_cache_budget_mb(ui.get("cache_budget_mb", 0))
     out.tray_enable = _as_bool(ui.get("tray_enable", False), False)
     out.tray_icon = str(ui.get("tray_icon", "normal") or "normal")
     if out.tray_icon not in ("normal", "mono"):
@@ -2784,6 +2796,7 @@ def save_preferences(prefs: Preferences) -> Path:
             else "hide",
             "show_dependency_status": bool(prefs.show_dependency_status),
             "trash_days": clamp_trash_days(prefs.trash_days),
+            "cache_budget_mb": clamp_cache_budget_mb(prefs.cache_budget_mb),
             "tray_enable": bool(prefs.tray_enable),
             "tray_icon": prefs.tray_icon if prefs.tray_icon in ("normal", "mono") else "normal",
             "minimize_to_tray": bool(prefs.minimize_to_tray),

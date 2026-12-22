@@ -1,0 +1,118 @@
+# pyright: strict
+"""Downloadable-cache budget: one limit for eviction and write refusal.
+
+The budget (`[ui] cache_budget_mb`, 0 = off) covers only what can be
+downloaded again: grid artwork plus the ProtonDB, release-date and
+metadata provider JSONs. Manual artwork (picked by the user) and the
+IGDB token are never counted and never evicted. When a write would
+cross the budget, the least recently touched owner groups go first;
+a single item larger than the whole budget is refused instead.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+from . import config as cfgmod
+from . import xdg
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+log = logging.getLogger("tkarcade.cache_budget")
+
+
+def budget_bytes() -> int:
+    """The configured budget in bytes (0 = off, unreadable prefs = off)."""
+    try:
+        mb = cfgmod.load_preferences().cache_budget_mb
+    except Exception:
+        return 0
+    return mb * 1024 * 1024 if mb > 0 else 0
+
+
+def _provider_dirs() -> tuple[str, ...]:
+    from . import metadata as metamod
+
+    return ("protondb", "steam-release", *metamod.cache_dirs())
+
+
+def _grid_entries() -> list[tuple[str, Path]]:
+    """(owner key, file) per grid artwork file; dotfiles excluded."""
+    try:
+        files = [p for p in (xdg.app_cache_dir() / "grids").iterdir() if p.is_file()]
+    except OSError:
+        return []
+    entries: list[tuple[str, Path]] = []
+    for path in files:
+        if path.name.startswith("."):
+            continue
+        stem = path.name.rsplit(".", 1)[0] if "." in path.name else path.name
+        for suffix in ("-icon", "-banner", "-background", "-exe"):
+            if stem.endswith(suffix):
+                stem = stem[: -len(suffix)]
+                break
+        entries.append((stem, path))
+    return entries
+
+
+def _provider_entries() -> list[tuple[str, Path]]:
+    """(owner key, file) per provider JSON; the IGDB token excluded."""
+    base = xdg.app_cache_dir()
+    entries: list[tuple[str, Path]] = []
+    for dirname in _provider_dirs():
+        try:
+            files = [p for p in (base / dirname).glob("*.json") if p.is_file()]
+        except OSError:
+            continue
+        entries.extend(
+            (f"provider:{path.stem}", path) for path in files if path.name != ".token.json"
+        )
+    return entries
+
+
+def _groups() -> list[tuple[float, list[Path], int]]:
+    """(newest mtime, files, bytes) per evictable owner, oldest first."""
+    grouped: dict[str, tuple[float, list[Path], int]] = {}
+    for key, path in (*_grid_entries(), *_provider_entries()):
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        newest, files, total = grouped.get(key, (0.0, [], 0))
+        files.append(path)
+        grouped[key] = (max(newest, st.st_mtime), files, total + st.st_size)
+    return sorted(grouped.values(), key=lambda group: group[0])
+
+
+def ensure_room(incoming: int) -> bool:
+    """Make room for `incoming` new bytes; False when the item cannot fit.
+
+    Evicts least recently touched owner groups (oldest newest-mtime
+    first) until the downloadable total plus the incoming item fits
+    the budget. With the budget off this is a no-op True.
+    """
+    budget = budget_bytes()
+    if budget <= 0:
+        return True
+    if incoming > budget:
+        log.warning(
+            "cache budget: item of %d bytes exceeds the %d-byte budget; not caching",
+            incoming,
+            budget,
+        )
+        return False
+    groups = _groups()
+    total = sum(size for _mtime, _files, size in groups)
+    for _mtime, files, size in groups:
+        if total + incoming <= budget:
+            break
+        for path in files:
+            try:
+                path.unlink()
+            except OSError as e:
+                log.debug("cache budget: cannot evict %s: %s", path, e)
+        log.debug("cache budget: evicted %d file(s), %d bytes", len(files), size)
+        total -= size
+    return total + incoming <= budget

@@ -16,8 +16,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
+from . import cache_budget, igdb, storemeta, vndb, xdg
 from . import config as cfgmod
-from . import igdb, storemeta, vndb, xdg
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -221,19 +221,18 @@ def download(
         return data or None
     fetched = normalize_fields(fetched)
     path = cache_path(provider, game_id)
+    payload = json.dumps(
+        {
+            "version": CACHE_VERSION,
+            "saved": int(time.time()),
+            "target": wanted,
+            "release": wanted_release,
+            "data": fetched,
+        }
+    )
     try:
-        cfgmod.write_atomic(
-            path,
-            json.dumps(
-                {
-                    "version": CACHE_VERSION,
-                    "saved": int(time.time()),
-                    "target": wanted,
-                    "release": wanted_release,
-                    "data": fetched,
-                }
-            ),
-        )
+        if cache_budget.ensure_room(len(payload.encode("utf-8"))):
+            cfgmod.write_atomic(path, payload)
     except Exception as e:
         log.debug("metadata cache write failed: %s", e)
     return fetched

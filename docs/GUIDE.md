@@ -694,8 +694,9 @@ Preferences has five tabs:
 - **Library** — Background Art in the Info Panel, Background Behind
   the Library with Visibility, Bold Library Text, Keep Removed Games
   (Days, default 30; 0 deletes at once), Import Backups (count, size
-  and Clear) and Caches (artwork and provider sizes, computed in the
-  background).
+  and Clear), Caches (artwork and provider sizes, computed in the
+  background) and Cache Budget (downloadable-cache limit in MB,
+  0 = off; manual artwork is exempt).
 - **Artwork** — Artwork Source, Hide Explicit Artwork, API Keys
   (SteamGridDB, IGDB), Stored Images (Format, Quality, Re-encode).
 - **Runtime** — Prefix, Wine & Proton defaults, Graphics Layers
