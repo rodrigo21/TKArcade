@@ -234,6 +234,10 @@ the newer record; the bodies stay untouched.
 - `decisions/multiple-settings-windows.md` — non-modal, parallel game
   settings windows, duplicate focus, side-by-side/cascade placement and
   Apply Profile reloading every matching window.
+- `decisions/hidden-games.md` — the per-game `[general] hidden` flag,
+  the hamburger Hidden Games modes (hide/separate/only), the separate
+  section header, the Only Hidden empty state and the rule that
+  launch/CLI/export stay unaffected.
 - `decisions/info-panel.md` — the right-docked game info sheet
   (click the Game column or card), `[ui] info_panel`, and
   `[ui] background_preview` repurposed from hover tooltip to panel

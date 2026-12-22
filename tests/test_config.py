@@ -2293,3 +2293,52 @@ def test_export_and_global_backups_keep_secrets_private(xdg_env, tmp_path):
     path.chmod(0o600)
     C.import_configs(archive)
     assert backup.stat().st_mode & 0o777 == 0o600
+
+
+def test_hidden_game_flag_roundtrips_but_stays_out_of_profiles_and_templates(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-hidden"
+    cfg.general.name = "Hidden"
+    cfg.general.hidden = True
+    C.save(cfg)
+    assert C.load("local-hidden").general.hidden is True
+    assert "[general]" in C.game_file("local-hidden").read_text(encoding="utf-8")
+    assert "hidden = true" in C.game_file("local-hidden").read_text(encoding="utf-8")
+
+    profile = C.GameConfig()
+    profile.general.hidden = True
+    C.save_global_profile("With Hidden", profile)
+    assert "hidden" not in C.global_profile_file("With Hidden").read_text(encoding="utf-8")
+    assert C.load_global_profile("With Hidden").general.hidden is False
+
+    template = C.load_defaults()
+    template.general.hidden = True
+    C.save_defaults(template)
+    assert "hidden" not in C.xdg.defaults_file().read_text(encoding="utf-8")
+    assert C.load_defaults().general.hidden is False
+
+    plain = C.GameConfig()
+    plain.general.appid = "local-visible"
+    plain.general.name = "Visible"
+    C.save(plain)
+    assert C.diff_vs_defaults(C.load("local-hidden")) == C.diff_vs_defaults(C.load("local-visible"))
+
+    clone = C.GameConfig()
+    clone.general.appid = "local-clone"
+    clone.general.name = "Clone"
+    C.save(clone)
+    C.clone_game("local-hidden", "local-clone")
+    assert C.load("local-clone").general.hidden is False
+
+
+def test_hidden_games_mode_preference_roundtrips_and_validates(xdg_env):
+    assert C.load_preferences().hidden_games_mode == "hide"
+    prefs = C.Preferences()
+    prefs.hidden_games_mode = "separate"
+    C.save_preferences(prefs)
+    assert C.load_preferences().hidden_games_mode == "separate"
+    raw = C.xdg.preferences_file()
+    raw.write_text(
+        raw.read_text(encoding="utf-8").replace('"separate"', '"bogus"'), encoding="utf-8"
+    )
+    assert C.load_preferences().hidden_games_mode == "hide"

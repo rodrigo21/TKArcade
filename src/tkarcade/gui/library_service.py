@@ -47,6 +47,7 @@ def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[s
         "appid": g.appid,
         "load_warning": warning or "",
         "name": g.name,
+        "hidden": bool(g.hidden),
         "version": cfg.metadata.version,
         "date": cfg.metadata.date,
         "tag": cfg.metadata.tag,
@@ -189,8 +190,11 @@ def template_game(host: GameListModel, appid: str) -> dict[str, object]:
     try:
         cfg = cfgmod.load_defaults()
         cfg.general.appid = appid
-        if appid and steammod.is_local_family(appid):
-            keep_local_identity(cfg, cfgmod.load(appid))
+        if appid:
+            live = cfgmod.load(appid)
+            cfg.general.hidden = live.general.hidden
+            if steammod.is_local_family(appid):
+                keep_local_identity(cfg, live)
     except Exception as e:
         log.warning("templateGame(%s) failed: %s", appid, e)
         return {}
@@ -339,6 +343,36 @@ def clone_game_to(host: GameListModel, src: str, dest: str, force: bool) -> str:
     return msg
 
 
+def set_games_hidden(host: GameListModel, appids: Iterable[str], hidden: bool) -> str:
+    """Set the library-hidden flag on games; visual state only."""
+    ids = [str(a) for a in appids or [] if str(a)]
+    if not ids:
+        return "Select a Game First."
+    value = bool(hidden)
+    changed = 0
+    errors = 0
+    for appid in ids:
+
+        def mutate(cfg: cfgmod.GameConfig) -> bool:
+            if cfg.general.hidden == value:
+                return False
+            cfg.general.hidden = value
+            return True
+
+        try:
+            if cfgmod.update(appid, mutate):
+                changed += 1
+        except Exception as e:
+            errors += 1
+            log.warning("set_hidden(%s) failed: %s", appid, e)
+    host.refresh()
+    if errors and changed == 0:
+        return "Could Not Update the Hidden State."
+    if value:
+        return f"Hidden {changed} Game(s)." if changed else "No Games Hidden."
+    return f"Unhidden {changed} Game(s)." if changed else "No Games Shown."
+
+
 def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
     """Reset live configs to the Global Defaults template (keeps profiles)."""
     ids = [str(a) for a in appids or []]
@@ -349,8 +383,10 @@ def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
         try:
             cfg = cfgmod.load_defaults()
             cfg.general.appid = appid
+            live = cfgmod.load(appid)
+            cfg.general.hidden = live.general.hidden
             if steammod.is_local_family(appid):
-                keep_local_identity(cfg, cfgmod.load(appid))
+                keep_local_identity(cfg, live)
             cfgmod.save(cfg)
             count += 1
         except Exception as e:

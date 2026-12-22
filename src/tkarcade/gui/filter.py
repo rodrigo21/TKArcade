@@ -8,11 +8,14 @@ its roles through the source model.
 from __future__ import annotations
 
 import logging
+import weakref
 from typing import cast
 
 from PySide6.QtCore import (
     Property,
     QAbstractItemModel,
+    QAbstractTableModel,
+    QByteArray,
     QModelIndex,
     QObject,
     QPersistentModelIndex,
@@ -106,6 +109,8 @@ class GameFilterModel(QSortFilterProxyModel):
         prefs = cfgmod.load_preferences()
         self._tags = cfgmod.normalize_tags(prefs.tag_filter)
         self._tag_match_any = bool(prefs.tag_match_any)
+        self._source_ref: weakref.ReferenceType[GameListModel] | None = None
+        self._source_mode = "hide"
         self._order, self._hidden = self._load_columns()
         self._widths = self._load_widths()
         saved_role = str(getattr(prefs, "sort_role", "gameName") or "gameName")
@@ -116,9 +121,28 @@ class GameFilterModel(QSortFilterProxyModel):
         # the empty state and the footer react to a filter change.
         for signal in (self.rowsInserted, self.rowsRemoved, self.modelReset, self.layoutChanged):
             signal.connect(self._emit_filtered_count)
+        self._view_model = GameViewRowsModel(self)
+        for signal in (self.rowsInserted, self.rowsRemoved, self.modelReset, self.layoutChanged):
+            signal.connect(self._view_model.rebuild)
+        self.dataChanged.connect(self._view_model.forward_data_changed)
+
+    viewModel = Property(QObject, lambda self: self._view_model, constant=True)
 
     def _emit_filtered_count(self, *_args: object) -> None:
         self.filteredCountChanged.emit()
+
+    def _game_source(self) -> GameListModel | None:
+        """Live source model without Shiboken's leaking sourceModel() wrapper."""
+        return self._source_ref() if self._source_ref is not None else None
+
+    def hidden_mode(self) -> str:
+        return self._source_mode
+
+    @Slot()
+    def _on_source_hidden_mode_changed(self) -> None:
+        source = self._game_source()
+        if source is not None:
+            self._source_mode = str(source.hiddenGamesMode)
 
     def _filtered_count(self) -> int:
         return self.rowCount()
@@ -334,7 +358,7 @@ class GameFilterModel(QSortFilterProxyModel):
             logical = order[index.column()]
             if logical == 0:
                 return str(index.row() + 1)
-            model = cast("GameListModel | None", self.sourceModel())
+            model = self._game_source()
             sidx = super().mapToSource(index)
             if model is None or not sidx.isValid():
                 return None
@@ -572,16 +596,28 @@ class GameFilterModel(QSortFilterProxyModel):
             log.debug("save tag state failed: %s", e)
 
     def setSourceModel(self, model: QAbstractItemModel | None) -> None:
-        old = cast("GameListModel | None", self.sourceModel())
+        old = self._game_source()
         if old is not None:
-            try:
-                old.refreshed.disconnect(self._prune_tag_selection)
-            except (RuntimeError, TypeError):
-                pass
+            for signal, slot in (
+                (old.refreshed, self._prune_tag_selection),
+                (old.hiddenGamesChanged, self._on_source_hidden_mode_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
         super().setSourceModel(cast("QAbstractItemModel", model))
-        self.sortBy(self._sort_role, self._sort_descending)
         if model is not None:
-            cast("GameListModel", model).refreshed.connect(self._prune_tag_selection)
+            source = cast("GameListModel", model)
+            self._source_ref = weakref.ref(source)
+            self._source_mode = str(source.hiddenGamesMode)
+            source.refreshed.connect(self._prune_tag_selection)
+            source.hiddenGamesChanged.connect(self._on_source_hidden_mode_changed)
+        else:
+            self._source_ref = None
+            self._source_mode = "hide"
+        self.sortBy(self._sort_role, self._sort_descending)
+        self._view_model.rebuild()
 
     @Slot()
     def _prune_tag_selection(self) -> None:
@@ -592,7 +628,7 @@ class GameFilterModel(QSortFilterProxyModel):
             self._clear_active_view()
             self.invalidate()
             self.collectionChanged.emit()
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None or not self._tags:
             return
         known = {str(tag).lower() for tag in model.allTags()}
@@ -727,7 +763,7 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot(int, result="QVariantMap")
     def rowData(self, row: int) -> dict[str, object]:
         """Display roles for one proxy row (QML table delegates)."""
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None or not 0 <= row < self.rowCount():
             return {}
         try:
@@ -749,7 +785,7 @@ class GameFilterModel(QSortFilterProxyModel):
     @Slot(str, result=int)
     def indexOf(self, appid: str) -> int:
         """Proxy row for an AppID (-1 when filtered out). Drives selection."""
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None:
             return -1
         row = model.rowForId(appid)
@@ -770,7 +806,7 @@ class GameFilterModel(QSortFilterProxyModel):
         """Sort by a role name (header clicks); numeric-aware."""
         role = roleName if roleName in GameListModel.ROLE_NAMES else "gameName"
         changed = role != self._sort_role or bool(descending) != self._sort_descending
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         ids = (
             {bytes(v.data()).decode(): k for k, v in model.roleNames().items()}
             if model is not None
@@ -808,7 +844,7 @@ class GameFilterModel(QSortFilterProxyModel):
     def lessThan(
         self, left: QModelIndex | QPersistentModelIndex, right: QModelIndex | QPersistentModelIndex
     ) -> bool:
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None:
             return False
         role = self._sort_role_id
@@ -831,7 +867,7 @@ class GameFilterModel(QSortFilterProxyModel):
     def filterAcceptsRow(
         self, source_row: int, source_parent: QModelIndex | QPersistentModelIndex
     ) -> bool:
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None:
             return False
         index = model.index(source_row, 0, source_parent)
@@ -934,7 +970,7 @@ class GameFilterModel(QSortFilterProxyModel):
         selection itself does not narrow the counts. Keys are lowercase so
         the caller matches whatever casing the store shows.
         """
-        model = cast("GameListModel | None", self.sourceModel())
+        model = self._game_source()
         if model is None:
             return {}
         counts: dict[str, int] = {}
@@ -968,3 +1004,296 @@ class GameFilterModel(QSortFilterProxyModel):
                 key = label.lower()
                 counts[key] = counts.get(key, 0) + 1
         return counts
+
+
+class GameViewRowsModel(QAbstractTableModel):
+    """View-only rows over GameFilterModel for separate hidden games.
+
+    In separate mode the filtered game rows are split into visible and
+    hidden groups with a synthetic header/filler so the list and grid can
+    render a **Hidden Games** section. Synthetic rows carry no AppID and
+    are not selectable; the source filter model keeps only real rows.
+    """
+
+    SECTION_ROLE = int(Qt.ItemDataRole.UserRole) + 1000
+    ROW_NUMBER_ROLE = SECTION_ROLE + 1
+    _HEADER = 1
+    _FILLER = 2
+    _STRING_ROLES = frozenset(
+        {
+            GameListModel.IdRole,
+            GameListModel.NameRole,
+            GameListModel.OriginRole,
+            GameListModel.PlayedRole,
+            GameListModel.TierRole,
+            GameListModel.TierBgRole,
+            GameListModel.TierFgRole,
+            GameListModel.IconRole,
+            GameListModel.PlayedTipRole,
+            GameListModel.LastPlayedRole,
+            GameListModel.PlatformRole,
+            GameListModel.RuntimeRole,
+            GameListModel.WineRole,
+            GameListModel.InstallDirRole,
+            GameListModel.CategoryRole,
+            GameListModel.CoverRole,
+            GameListModel.IssueLevelRole,
+            GameListModel.IssuesTipRole,
+            GameListModel.ReleaseDateRole,
+            GameListModel.InstalledAtRole,
+            GameListModel.StatusRole,
+            GameListModel.StatusBgRole,
+            GameListModel.StatusFgRole,
+            GameListModel.BannerRole,
+        }
+    )
+
+    viewLayoutChanged = Signal()
+    _entries: list[tuple[int, int]] = []
+    _id_rows: dict[str, int] = {}
+    _row_numbers: dict[int, int] = {}
+    _columns = 0
+    _separate = False
+    _header_row = -1
+    _hidden_start = -1
+    _hidden_count = 0
+
+    def __init__(self, parent: GameFilterModel) -> None:
+        self._entries = []
+        self._id_rows = {}
+        self._row_numbers = {}
+        self._columns = 0
+        self._separate = False
+        self._header_row = -1
+        self._hidden_start = -1
+        self._hidden_count = 0
+        super().__init__(parent)
+
+    def _filter(self) -> GameFilterModel | None:
+        parent = self.parent()
+        return parent if isinstance(parent, GameFilterModel) else None
+
+    def _get_columns(self) -> int:
+        return self._columns
+
+    def _set_columns(self, value: int) -> None:
+        try:
+            columns = max(0, int(value))
+        except (TypeError, ValueError):
+            columns = 0
+        if columns == self._columns:
+            return
+        self._columns = columns
+        self.rebuild()
+
+    columns = Property(int, _get_columns, _set_columns, notify=viewLayoutChanged)
+
+    def _get_separate(self) -> bool:
+        return self._separate
+
+    separateHidden = Property(bool, _get_separate, notify=viewLayoutChanged)
+
+    def _get_header_row(self) -> int:
+        return self._header_row
+
+    headerRow = Property(int, _get_header_row, notify=viewLayoutChanged)
+
+    def _get_hidden_start(self) -> int:
+        return self._hidden_start
+
+    hiddenStart = Property(int, _get_hidden_start, notify=viewLayoutChanged)
+
+    def _get_hidden_count(self) -> int:
+        return self._hidden_count
+
+    hiddenCount = Property(int, _get_hidden_count, notify=viewLayoutChanged)
+
+    def _separate_entries(
+        self, model: GameFilterModel, count: int
+    ) -> tuple[list[tuple[int, int]], int, int, int] | None:
+        visible: list[int] = []
+        hidden: list[int] = []
+        for row in range(count):
+            index = model.index(row, 0)
+            if bool(model.data(index, GameListModel.HiddenRole)):
+                hidden.append(row)
+            else:
+                visible.append(row)
+        if not hidden:
+            return None
+        if self._columns > 0:
+            fillers = (-len(visible)) % self._columns
+            entries = (
+                [(0, row) for row in visible]
+                + [(self._FILLER, -1)] * fillers
+                + [(0, row) for row in hidden]
+            )
+            return entries, -1, len(visible) + fillers, len(hidden)
+        entries = (
+            [(0, row) for row in visible] + [(self._HEADER, -1)] + [(0, row) for row in hidden]
+        )
+        return entries, len(visible), len(visible) + 1, len(hidden)
+
+    def _rebuild_entries(self) -> None:
+        model = self._filter()
+        entries: list[tuple[int, int]] = []
+        header_row = -1
+        hidden_start = -1
+        hidden_count = 0
+        separate = False
+        count = model.rowCount() if model is not None else 0
+        if model is not None:
+            if model.hidden_mode() == "separate":
+                separated = self._separate_entries(model, count)
+                if separated is not None:
+                    entries, header_row, hidden_start, hidden_count = separated
+                    separate = True
+                    count = 0
+            if not entries:
+                entries = [(0, row) for row in range(count)]
+        id_rows: dict[str, int] = {}
+        row_numbers: dict[int, int] = {}
+        if model is not None:
+            number = 0
+            for view_row, (kind, source_row) in enumerate(entries):
+                if kind == 0:
+                    number += 1
+                    row_numbers[view_row] = number
+                    appid = model.idAt(source_row)
+                    if appid:
+                        id_rows[appid] = view_row
+        self._entries = entries
+        self._id_rows = id_rows
+        self._row_numbers = row_numbers
+        self._separate = separate
+        self._header_row = header_row
+        self._hidden_start = hidden_start
+        self._hidden_count = hidden_count
+
+    def rebuild(self, *_args: object) -> None:
+        self.beginResetModel()
+        try:
+            self._rebuild_entries()
+        finally:
+            self.endResetModel()
+        self.viewLayoutChanged.emit()
+
+    def forward_data_changed(
+        self,
+        top_left: QModelIndex | QPersistentModelIndex,
+        bottom_right: QModelIndex | QPersistentModelIndex,
+        roles: list[int] | None = None,
+    ) -> None:
+        if not top_left.isValid() or not bottom_right.isValid():
+            return
+        if not roles or GameListModel.HiddenRole in roles:
+            self.rebuild()
+            return
+        lo, hi = sorted((top_left.row(), bottom_right.row()))
+        for view_row, (kind, source_row) in enumerate(self._entries):
+            if kind != 0 or not lo <= source_row <= hi:
+                continue
+            left = self.index(view_row, top_left.column())
+            right = self.index(view_row, bottom_right.column())
+            if left.isValid() and right.isValid():
+                self.dataChanged.emit(left, right, roles)
+
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
+        return 0 if (parent is not None and parent.isValid()) else len(self._entries)
+
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
+        model = self._filter()
+        if parent is not None and parent.isValid():
+            return 0
+        return model.columnCount() if model is not None else 0
+
+    def index(
+        self, row: int, column: int, parent: QModelIndex | QPersistentModelIndex | None = None
+    ) -> QModelIndex:
+        if parent is not None and parent.isValid():
+            return QModelIndex()
+        if 0 <= row < len(self._entries) and 0 <= column < self.columnCount():
+            return self.createIndex(row, column)
+        return QModelIndex()
+
+    def headerData(self, section: int, orientation: Qt.Orientation, role: int = 0) -> object:
+        model = self._filter()
+        return model.headerData(section, orientation, role) if model is not None else None
+
+    def flags(self, index: QModelIndex | QPersistentModelIndex) -> Qt.ItemFlag:
+        if not index.isValid() or not 0 <= index.row() < len(self._entries):
+            return Qt.ItemFlag.NoItemFlags
+        kind, _source_row = self._entries[index.row()]
+        if kind != 0:
+            return Qt.ItemFlag.ItemIsEnabled
+        return (
+            Qt.ItemFlag.ItemIsEnabled
+            | Qt.ItemFlag.ItemIsSelectable
+            | Qt.ItemFlag.ItemNeverHasChildren
+        )
+
+    @staticmethod
+    def _fake_value(role: int) -> object:
+        if role == GameViewRowsModel.SECTION_ROLE:
+            return 0
+        if role in (GameListModel.RunningRole, GameListModel.HiddenRole):
+            return False
+        if role == GameListModel.TagsRole:
+            return []
+        if role in (GameListModel.PlayedSecsRole, GameListModel.LastSecsRole):
+            return 0
+        if role in GameViewRowsModel._STRING_ROLES:
+            return ""
+        return None
+
+    def data(
+        self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole
+    ) -> object:
+        if not index.isValid():
+            return None
+        row = index.row()
+        if not 0 <= row < len(self._entries):
+            return None
+        kind, source_row = self._entries[row]
+        if role == self.SECTION_ROLE:
+            return kind
+        if role == self.ROW_NUMBER_ROLE:
+            return self._row_numbers.get(row, 0)
+        if kind == 0:
+            model = self._filter()
+            if model is None:
+                return None
+            return model.data(model.index(source_row, index.column()), role)
+        if role == Qt.ItemDataRole.DisplayRole:
+            return ""
+        return self._fake_value(role)
+
+    def roleNames(self) -> dict[int, QByteArray]:
+        model = self._filter()
+        names = dict(model.roleNames()) if model is not None else {}
+        names[self.SECTION_ROLE] = QByteArray(b"gameSection")
+        names[self.ROW_NUMBER_ROLE] = QByteArray(b"gameRowNumber")
+        return names
+
+    @Slot(int, result=str)
+    def idAt(self, row: int) -> str:
+        if 0 <= row < len(self._entries):
+            kind, source_row = self._entries[row]
+            if kind == 0:
+                model = self._filter()
+                return model.idAt(source_row) if model is not None else ""
+        return ""
+
+    @Slot(str, result=int)
+    def indexOf(self, appid: str) -> int:
+        return self._id_rows.get(str(appid), -1)
+
+    @Slot(int, result="QModelIndex")
+    def proxyIndex(self, row: int) -> QModelIndex:
+        if 0 <= row < len(self._entries):
+            return self.index(row, 0)
+        return QModelIndex()
+
+    @Slot(result=int)
+    def count(self) -> int:
+        return len(self._entries)

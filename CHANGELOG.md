@@ -14,6 +14,19 @@ Breaking config changes are called out explicitly under `Changed`.
   reloads every open window for the affected games.
 - **Ctrl+S** activates **Save** in the game settings and Preferences
   windows.
+- Games can be hidden from the library without uninstalling or deleting
+  them: right-click **Hide Game(s)** / **Unhide Game(s)** or use the
+  **Hidden from the Library** checkbox in Details. The hamburger
+  **Hidden Games** submenu chooses **Don't Show**, **Show Hidden Last**
+  or **Only Hidden** (**Show Hidden Last** groups hidden games under a
+  full-width **Hidden Games (N)** band, mutes hidden rows/cards and shows
+  an eye-off badge (icon only); **Only Hidden** shows hidden games alone at
+  full contrast, with a **No Hidden Games** empty state when there are
+  none, eye-off markers in list/cards/info panel). Hidden games stay
+  launchable via Steam, shortcuts and CLI; hidden games leave
+  every GUI library surface, counts, search/Ctrl+K, validation batch,
+  History and tray recents unless shown, and **Only Hidden** hides the
+  non-hidden games from all of those surfaces.
 
 ### Fixed
 - The Arch packages depend on `python-zstandard`, so vkd3d-proton

@@ -1149,6 +1149,8 @@ def test_game_card_binds_roles(qgui_app):
             "gameStatus": "",
             "gameStatusBg": "",
             "gameStatusFg": "",
+            "gameHidden": False,
+            "gameSection": 0,
         },
     )
     real = [w for w in warnings if "graphics scene" not in w]
@@ -1936,6 +1938,8 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Clear History",
         "Shortcut…",
         "Export Selected Game…",
+        "Hide Game",
+        "Unhide Game",
         "Remove Game",
     ]
     assert page.property("gameMenuOpen") is True

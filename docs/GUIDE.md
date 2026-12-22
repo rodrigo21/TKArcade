@@ -570,8 +570,19 @@ Closing the window (Cancel, Escape or the close button) with unsaved
 changes asks Save, Discard or Cancel. Fields changed since the window
 loaded or last saved show a `●` before their label; reverting removes
 the marker. Categories are listed and saved alphabetically in the
-field and in the Add Categories picker. Settings windows are
-non-modal: opening Edit for another
+field and in the Add Categories picker. Right-click **Hide Game** (or
+**Unhide Game** when shown) and the Details checkbox **Hidden from the
+Library** toggle a non-destructive hidden flag; the hamburger menu's
+**Hidden Games** submenu chooses **Don't Show**, **Show Hidden Last** or
+**Only Hidden**. **Show Hidden Last** puts visible games first and lists
+hidden games under a tinted **Hidden Games (N)** band in list and cards;
+those hidden rows and cards are muted and carry an eye-off badge (icon only)
+while keeping normal selection and actions. **Only Hidden** shows hidden
+games alone across the library at full contrast, or a **No Hidden Games**
+empty state with no Add/Import buttons when there are none. Hidden games stay installed, launchable via
+Steam/shortcuts/CLI and present in configs/export; when shown they
+play/edit normally with the eye-off marker. Settings windows
+are non-modal: opening Edit for another
 game while one is open creates a parallel window, and two windows sit
 side by side when the screen fits their minimum widths. Editing an
 already open game focuses its window instead of duplicating it.

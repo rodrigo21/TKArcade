@@ -291,6 +291,7 @@ class GameListModel(QAbstractTableModel):
         ("StatusFgRole", "gameStatusFg"),
         ("TagsRole", "gameTags"),
         ("BannerRole", "gameBanner"),
+        ("HiddenRole", "gameHidden"),
     )
     # Declared for the type checker; values generated below the class.
     IdRole: int
@@ -321,6 +322,7 @@ class GameListModel(QAbstractTableModel):
     StatusFgRole: int
     TagsRole: int
     BannerRole: int
+    HiddenRole: int
     ROLE_NAMES: tuple[str, ...]
     ROLE_NAMES_BY_ID: dict[int, str]
     # Role id -> row tuple index, and the rowData keys; both built once
@@ -329,6 +331,7 @@ class GameListModel(QAbstractTableModel):
     _ROW_KEYS: tuple[str, ...]
 
     refreshed = Signal()
+    hiddenGamesChanged = Signal()
     browseFinished = Signal(str)
     displayModesFinished = Signal(list)
     coverageFinished = Signal(str, str)
@@ -392,6 +395,8 @@ class GameListModel(QAbstractTableModel):
         self._issues_cache: dict[
             str, tuple[tuple[tuple[int, int], tuple[int, int]], list[tuple[str, str]]]
         ] = {}
+        self._hidden_ids: list[str] = []
+        self._hidden_games_mode = self._load_hidden_mode()
         self._issues_busy = False
         self._warm_ids: list[str] = []
         # Names and prefix owners are rebuilt on refresh, then read from
@@ -509,6 +514,53 @@ class GameListModel(QAbstractTableModel):
 
     hasTags = Property(bool, _has_tags, notify=refreshed)
 
+    @staticmethod
+    def _load_hidden_mode() -> str:
+        try:
+            mode = str(cfgmod.load_preferences().hidden_games_mode or "hide")
+        except Exception:
+            return "hide"
+        return mode if mode in ("hide", "separate", "only") else "hide"
+
+    def _get_hidden_games_mode(self) -> str:
+        return self._hidden_games_mode
+
+    def _set_hidden_games_mode(self, mode: str) -> None:
+        value = str(mode or "hide")
+        if value not in ("hide", "separate", "only"):
+            value = "hide"
+        if value == self._hidden_games_mode:
+            return
+        self._hidden_games_mode = value
+        try:
+            prefs = cfgmod.load_preferences()
+            prefs.hidden_games_mode = value
+            cfgmod.save_preferences(prefs)
+        except Exception as e:
+            log.warning("save hidden mode failed: %s", e)
+        self.hiddenGamesChanged.emit()
+        self.refresh()
+
+    hiddenGamesMode = Property(
+        str, _get_hidden_games_mode, _set_hidden_games_mode, notify=hiddenGamesChanged
+    )
+
+    def _get_hidden_ids(self) -> list[str]:
+        return list(self._hidden_ids)
+
+    hiddenIds = Property(list, _get_hidden_ids, notify=refreshed)
+
+    def _is_app_visible(self, appid: str) -> bool:
+        mode = self._hidden_games_mode
+        if mode == "separate":
+            return True
+        hidden = str(appid) in self._hidden_ids
+        return hidden if mode == "only" else not hidden
+
+    @Slot("QVariantList", bool, result=str)
+    def setHiddenGames(self, appids: Iterable[str], hidden: bool) -> str:
+        return library_service.set_games_hidden(self, appids, hidden)
+
     def roleNames(self) -> dict[int, QByteArray]:
         # game-prefixed: bare Qt6 delegate properties must never collide
         # with the delegate item's own properties (name/source do).
@@ -566,11 +618,28 @@ class GameListModel(QAbstractTableModel):
         self._names_cache = names
         return names
 
+    def _sync_hidden_mode(self) -> None:
+        mode = self._load_hidden_mode()
+        if mode != self._hidden_games_mode:
+            self._hidden_games_mode = mode
+            self.hiddenGamesChanged.emit()
+
+    def _collect_hidden_ids(
+        self, appids: list[str], configs: dict[str, cfgmod.GameConfig | None]
+    ) -> list[str]:
+        out: list[str] = []
+        for appid in appids:
+            gcfg = configs.get(appid)
+            if gcfg is not None and gcfg.general.hidden:
+                out.append(appid)
+        return out
+
     @Slot()
     def refresh(self) -> None:
         """Reload rows from disk (Steam names first, local names merged)."""
         if self._closing:
             return
+        self._sync_hidden_mode()
         # Captured before parsing: a line appended mid-read changes the
         # signature again and the next poll refreshes.
         self._log_sig = self._log_signature()
@@ -579,6 +648,12 @@ class GameListModel(QAbstractTableModel):
         self._steam_detected = len(steammod.list_games())
         appids, configs, names = _refresh_inputs()
         self._names_cache = names
+        self._hidden_ids = self._collect_hidden_ids(appids, configs)
+        hidden_set = set(self._hidden_ids)
+        if self._hidden_games_mode == "hide":
+            appids = [appid for appid in appids if appid not in hidden_set]
+        elif self._hidden_games_mode == "only":
+            appids = [appid for appid in appids if appid in hidden_set]
         try:
             stats = histmod.summarize(histmod.parse_log(xdg.log_file()))
         except Exception:
@@ -755,6 +830,7 @@ class GameListModel(QAbstractTableModel):
             status_fg,
             tags,
             str(banner) if banner else "",
+            bool(gcfg.general.hidden) if gcfg is not None else False,
         )
 
     @staticmethod
@@ -2527,6 +2603,8 @@ class GameListModel(QAbstractTableModel):
         """Every configured game with issues, for the whole-library report."""
         reports: list[dict[str, object]] = []
         for appid in cfgmod.list_appids():
+            if not self._is_app_visible(appid):
+                continue
             prefix = f"{appid}: "
             issues = [
                 message.removeprefix(prefix) for _severity, message in self._issue_report(appid)
@@ -2556,6 +2634,8 @@ class GameListModel(QAbstractTableModel):
 
         ids: list[str] = []
         for appid in cfgmod.list_appids():
+            if not self._is_app_visible(appid):
+                continue
             try:
                 if missing_install(appid):
                     ids.append(appid)

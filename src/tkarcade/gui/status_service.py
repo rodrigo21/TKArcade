@@ -417,7 +417,11 @@ def history_summary(host: GameListModel) -> list[dict[str, object]]:
         return []
     rows = sorted(stats.values(), key=lambda s: s.last, reverse=True)
     out: list[dict[str, object]] = []
-    for s in rows[:500]:
+    for s in rows:
+        if not host._is_app_visible(s.appid):
+            continue
+        if len(out) >= 500:
+            break
         try:
             cfg = cfgmod.load(s.appid)
         except Exception:

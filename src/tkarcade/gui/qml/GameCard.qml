@@ -26,7 +26,10 @@ Kirigami.Card {
     required property string gameStatus
     required property string gameStatusBg
     required property string gameStatusFg
+    required property bool gameHidden
+    required property int gameSection
     property bool selected: false
+    property bool hiddenMuted: false
     // Preferences → Library: the hover tooltip shows the background art.
     // Preferences → Library: the footer text sits on the backdrop art.
     property bool boldText: false
@@ -62,6 +65,7 @@ Kirigami.Card {
 
     banner {
         objectName: "cardBanner"
+        opacity: gameCard.hiddenMuted ? 0.55 : 1
         source: gameCover !== "" ? "file://" + gameCover
             : (gameIcon !== "" ? "file://" + gameIcon : "")
         // Every cover uses the same 2:3 frame, so the grid rows stay
@@ -82,6 +86,7 @@ Kirigami.Card {
         titleAlignment: Qt.AlignBottom | Qt.AlignLeft
     }
     contentItem: ColumnLayout {
+        opacity: gameCard.hiddenMuted ? 0.68 : 1
         Controls.Label {
             objectName: "cardPlayed"
             Layout.fillWidth: true
@@ -217,6 +222,37 @@ Kirigami.Card {
             objectName: "cardIssueBadgeTip"
             visible: cardIssueHover.hovered
             text: gameCard.gameIssuesTip
+        }
+    }
+
+    // Hidden-from-library marker, opposite the status badge.
+    Rectangle {
+        objectName: "cardHiddenBadge"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: Kirigami.Units.smallSpacing
+        anchors.topMargin: gameCard.gameIssueLevel !== ""
+            ? height + Kirigami.Units.smallSpacing * 2
+            : Kirigami.Units.smallSpacing
+        visible: gameCard.gameHidden
+        width: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
+        height: width
+        radius: 4
+        color: Kirigami.Theme.backgroundColor
+        border.width: 1
+        border.color: Kirigami.Theme.disabledTextColor
+        Accessible.name: qsTr("Hidden Game")
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            source: gameModel.iconName(["view-hidden", "hide-symbolic", "password-show-off"])
+            color: Kirigami.Theme.textColor
+            width: Kirigami.Units.iconSizes.small
+            height: width
+        }
+        Controls.ToolTip.text: qsTr("Hidden Game")
+        Controls.ToolTip.visible: hiddenHover.hovered
+        HoverHandler {
+            id: hiddenHover
         }
     }
 

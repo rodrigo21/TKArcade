@@ -3628,3 +3628,152 @@ def test_background_done_refreshes_on_the_gui_thread(qgui_app, xdg_env):
         qgui_app.processEvents()
         time.sleep(0.01)
     assert model.threads == [threading.get_ident()]
+
+
+def test_hidden_games_modes_filter_everywhere(qgui_app, xdg_env, monkeypatch):
+    from tkarcade import xdg
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
+
+    cases = (
+        ("local-visible", "Zulu", False, ["Action"]),
+        ("local-hidden", "Alpha", True, ["BetaCat"]),
+    )
+    for appid, name, hidden, cats in cases:
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.hidden = hidden
+        cfg.general.categories = cats
+        cfg.general.custom_executable = "/nonexistent/hidden-missing"
+        C.save(cfg)
+    xdg.log_file().parent.mkdir(parents=True, exist_ok=True)
+    xdg.log_file().write_text(
+        "2026-01-02T10:00:00 appid=local-visible exit=0 dur=10 cmd=tkarcade\n"
+        "2026-01-03T10:00:00 appid=local-hidden exit=0 dur=10 cmd=tkarcade\n",
+        encoding="utf-8",
+    )
+
+    model = GameListModel()
+    monkeypatch.setattr(model, "_issue_report", lambda appid: [("error", "bad")])
+    monkeypatch.setattr(model, "_kick_issues_worker", lambda: None)
+    qgui_app.processEvents()
+
+    def game_ids():
+        return [
+            model.data(model.index(r, 0), GameListModel.IdRole) for r in range(model.rowCount())
+        ]
+
+    assert model.hiddenGamesMode == "hide"
+    assert model.hiddenIds == ["local-hidden"]
+    assert game_ids() == ["local-visible"]
+    assert model._is_app_visible("local-hidden") is False
+    assert [row["appid"] for row in model.historySummary()] == ["local-visible"]
+    assert [row[0] for row in model.trayRecentGames()] == ["local-visible"]
+    assert not [row for row in model.paletteSearch("alpha") if row["kind"] == "game"]
+    assert model.uninstalledGames() == ["local-visible"]
+    assert [row["id"] for row in model.validateAllReports()] == ["local-visible"]
+
+    model.hiddenGamesMode = "separate"
+    assert C.load_preferences().hidden_games_mode == "separate"
+    assert sorted(game_ids()) == ["local-hidden", "local-visible"]
+    assert {row["appid"] for row in model.historySummary()} == {
+        "local-visible",
+        "local-hidden",
+    }
+    assert sorted(row[0] for row in model.trayRecentGames()) == [
+        "local-hidden",
+        "local-visible",
+    ]
+    assert model._is_app_visible("local-hidden") is True
+    assert "local-hidden" in [row["id"] for row in model.paletteSearch("alpha")]
+    assert sorted(model.uninstalledGames()) == ["local-hidden", "local-visible"]
+    assert sorted(row["id"] for row in model.validateAllReports()) == [
+        "local-hidden",
+        "local-visible",
+    ]
+    hidden_row = game_ids().index("local-hidden")
+    assert model.data(model.index(hidden_row, 0), GameListModel.HiddenRole) is True
+
+    proxy = GameFilterModel()
+    proxy.setSourceModel(model)
+    view = proxy.property("viewModel")
+    assert view is not None
+    assert view.rowCount() == 3
+    assert [view.idAt(r) for r in range(view.rowCount())] == [
+        "local-visible",
+        "",
+        "local-hidden",
+    ]
+    assert view.separateHidden is True
+    assert view.headerRow == 1
+    assert view.hiddenStart == 2
+    assert view.hiddenCount == 1
+    role_ids = {bytes(v.data()).decode(): k for k, v in view.roleNames().items()}
+    assert "gameSection" in role_ids and "gameRowNumber" in role_ids
+    row_number_role = role_ids["gameRowNumber"]
+    section_role = role_ids["gameSection"]
+    assert [view.data(view.index(r, 0), row_number_role) for r in range(view.rowCount())] == [
+        1,
+        0,
+        2,
+    ]
+    assert [view.data(view.index(r, 0), section_role) for r in range(view.rowCount())] == [0, 1, 0]
+    view.columns = 2
+    assert view.columns == 2
+    assert [view.idAt(r) for r in range(view.rowCount())] == [
+        "local-visible",
+        "",
+        "local-hidden",
+    ]
+    assert view.hiddenStart == 2
+    assert [view.data(view.index(r, 0), row_number_role) for r in range(view.rowCount())] == [
+        1,
+        0,
+        2,
+    ]
+    assert model.setHiddenGames(["local-hidden"], False) == "Unhidden 1 Game(s)."
+    assert view.separateHidden is False
+    assert view.hiddenCount == 0
+    assert [view.idAt(r) for r in range(view.rowCount())] == [
+        "local-hidden",
+        "local-visible",
+    ]
+    assert [view.data(view.index(r, 0), row_number_role) for r in range(view.rowCount())] == [1, 2]
+    assert model.setHiddenGames(["local-hidden"], True) == "Hidden 1 Game(s)."
+    assert view.separateHidden is True
+    assert view.hiddenCount == 1
+
+    model.hiddenGamesMode = "only"
+    assert C.load_preferences().hidden_games_mode == "only"
+    assert model.hiddenIds == ["local-hidden"]
+    assert game_ids() == ["local-hidden"]
+    assert model._is_app_visible("local-hidden") is True
+    assert model._is_app_visible("local-visible") is False
+    assert [row["appid"] for row in model.historySummary()] == ["local-hidden"]
+    assert [row[0] for row in model.trayRecentGames()] == ["local-hidden"]
+    assert [row["id"] for row in model.paletteSearch("alpha") if row["kind"] == "game"] == [
+        "local-hidden"
+    ]
+    assert not [row for row in model.paletteSearch("zulu") if row["kind"] == "game"]
+    assert model.uninstalledGames() == ["local-hidden"]
+    assert [row["id"] for row in model.validateAllReports()] == ["local-hidden"]
+    proxy.sortBy("gameName", True)
+    assert proxy.rowCount() == 1
+    assert proxy.idAt(0) == "local-hidden"
+    assert view.rowCount() == 1
+    assert view.separateHidden is False
+    assert view.idAt(0) == "local-hidden"
+
+    assert model.setHiddenGames(["local-hidden"], False) == "Unhidden 1 Game(s)."
+    assert model.hiddenIds == []
+    assert model.rowCount() == 0
+    model.hiddenGamesMode = "hide"
+    assert sorted(game_ids()) == ["local-hidden", "local-visible"]
+    assert model._is_app_visible("local-visible") is True
+    assert model.setHiddenGames(["local-hidden"], True) == "Hidden 1 Game(s)."
+    assert game_ids() == ["local-visible"]
+    assert model.hiddenIds == ["local-hidden"]
+    model.hiddenGamesMode = "only"
+    assert game_ids() == ["local-hidden"]
+    model._stop_timers()

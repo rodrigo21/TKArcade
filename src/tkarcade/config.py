@@ -180,6 +180,7 @@ class GeneralConfig:
     #: CSV of EDIT_UNLOCKABLE_FIELDS the user unlocked for editing. Empty
     #: means the id and the name are locked (the default).
     edit_unlocked: str = ""
+    hidden: bool = False  # hidden from the library (visual state only)
 
 
 #: Manual game metadata: provider-filled values use the same keys later.
@@ -606,6 +607,7 @@ class Preferences:
     library_view: str = "list"  # list|cards
     list_art: str = "icon"  # icon|banner
     card_columns: int = 4  # 2..6
+    hidden_games_mode: str = "hide"  # hide|separate|only
     show_dependency_status: bool = False
     # Removed game configs sit in the trash for this many days (0 = delete
     # at once); restoring is manual from the Removed Games dialog.
@@ -1216,6 +1218,7 @@ _PROFILE_DROP_GENERAL = (
     "profile",
     "installed_at",
     "edit_unlocked",
+    "hidden",
 )
 _PROFILE_DROP_RUNTIME = (
     "prefix",
@@ -1476,6 +1479,7 @@ def clone_game(src_appid: str, dest_appid: str) -> None:
     shutil.copyfile(live, game_file(dest))
     cfg = load(dest)  # reads the copy; invalid TOML loads as fresh built-ins
     cfg.general.appid = dest_appid
+    cfg.general.hidden = False
     save(cfg)
 
 
@@ -1600,6 +1604,7 @@ _TEMPLATE_DROP_GENERAL = (
     "profile",
     "installed_at",
     "edit_unlocked",
+    "hidden",
 )
 
 
@@ -1827,6 +1832,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "launch_cwd",
         "installed_at",
         "edit_unlocked",
+        "hidden",
     },
     "metadata": {
         "version",
@@ -2340,6 +2346,7 @@ def _build(data: dict[str, Any], cfg: GameConfig) -> GameConfig:
     cfg.general.launch_cwd = str(g.get("launch_cwd", ""))
     cfg.general.installed_at = str(g.get("installed_at", "")).strip()
     cfg.general.edit_unlocked = normalize_edit_unlocked(g.get("edit_unlocked", ""))
+    cfg.general.hidden = _as_bool(g.get("hidden", False), False)
     st = _section(data, "store")
     cfg.store.kind = str(st.get("kind", "")).strip().casefold()
     cfg.store.id = str(st.get("id", "")).strip()
@@ -2469,6 +2476,8 @@ def load_preferences() -> Preferences:
         out.card_columns = max(2, min(6, int(ui.get("card_columns", 4))))
     except (TypeError, ValueError):
         out.card_columns = 4
+    hidden_mode = str(ui.get("hidden_games_mode", "hide") or "hide").strip().lower()
+    out.hidden_games_mode = hidden_mode if hidden_mode in ("hide", "separate", "only") else "hide"
     out.show_dependency_status = _as_bool(ui.get("show_dependency_status", False), False)
     out.trash_days = clamp_trash_days(ui.get("trash_days", 30))
     out.tray_enable = _as_bool(ui.get("tray_enable", False), False)
@@ -2763,6 +2772,9 @@ def save_preferences(prefs: Preferences) -> Path:
             else "list",
             "list_art": prefs.list_art if prefs.list_art in ("icon", "banner") else "icon",
             "card_columns": max(2, min(6, int(prefs.card_columns))),
+            "hidden_games_mode": prefs.hidden_games_mode
+            if prefs.hidden_games_mode in ("hide", "separate", "only")
+            else "hide",
             "show_dependency_status": bool(prefs.show_dependency_status),
             "trash_days": clamp_trash_days(prefs.trash_days),
             "tray_enable": bool(prefs.tray_enable),
@@ -2999,6 +3011,7 @@ def diff_vs_defaults(cfg: GameConfig) -> str:
         general.pop("active_profile", None)
         general.pop("profile", None)
         general.pop("installed_at", None)
+        general.pop("hidden", None)
         # Store identity belongs to one game and is never a default.
         section.pop("store", None)
     return "\n".join(

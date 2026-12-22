@@ -37,6 +37,7 @@ Kirigami.OverlaySheet {
     property string tagsText: ""
     property string categoriesText: ""
     property bool running: false
+    property bool gameHidden: false
     // Art URLs resolved in refresh(): slot calls in bindings are
     // not reactive, so visibility/sources bind to these instead.
     property string bannerUrl: ""
@@ -108,6 +109,7 @@ Kirigami.OverlaySheet {
         }
         var rowNo = gameModel.rowForId(gameId)
         var row = rowNo >= 0 ? gameModel.rowData(rowNo) : ({})
+        gameHidden = row.gameHidden === true
         var statusWord = {
             "abandoned": qsTr("Abandoned"),
             "beaten": qsTr("Beaten"),
@@ -321,14 +323,32 @@ Kirigami.OverlaySheet {
     header: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
 
-        Kirigami.Heading {
-            objectName: "gameInfoName"
+        RowLayout {
             Layout.fillWidth: true
-            level: 2
-            type: Kirigami.Heading.Type.Primary
-            elide: Text.ElideRight
-            text: sheet.gameId !== ""
-                ? (gameModel.gameNames([sheet.gameId])[0] ?? sheet.gameId) : ""
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Heading {
+                objectName: "gameInfoName"
+                Layout.fillWidth: true
+                level: 2
+                type: Kirigami.Heading.Type.Primary
+                elide: Text.ElideRight
+                text: sheet.gameId !== ""
+                    ? (gameModel.gameNames([sheet.gameId])[0] ?? sheet.gameId) : ""
+            }
+            Kirigami.Icon {
+                objectName: "infoHiddenBadge"
+                visible: sheet.gameHidden
+                Accessible.name: qsTr("Hidden Game")
+                source: gameModel.iconName(["view-hidden", "hide-symbolic", "password-show-off"])
+                color: Kirigami.Theme.textColor
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                Controls.ToolTip.text: qsTr("Hidden Game")
+                Controls.ToolTip.visible: infoHiddenHover.hovered
+                HoverHandler {
+                    id: infoHiddenHover
+                }
+            }
         }
         Controls.Label {
             objectName: "gameInfoSubtitle"

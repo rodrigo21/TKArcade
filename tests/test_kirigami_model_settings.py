@@ -38,6 +38,7 @@ def test_model_role_names_are_game_prefixed(qgui_app):
         b"gameBanner",
         b"gameCategory",
         b"gameCover",
+        b"gameHidden",
         b"gameIcon",
         b"gameId",
         b"gameInstallDir",

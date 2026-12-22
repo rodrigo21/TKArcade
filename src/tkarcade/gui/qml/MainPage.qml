@@ -375,6 +375,31 @@ Kirigami.Page {
                                 text: qsTr("History...")
                                 onTriggered: gamesPage.openHistory()
                             }
+                            Controls.Menu {
+                                objectName: "menuHiddenGames"
+                                title: qsTr("Hidden Games")
+                                Controls.MenuItem {
+                                    objectName: "menuHiddenHide"
+                                    text: qsTr("Don't Show")
+                                    checkable: true
+                                    checked: gameModel.hiddenGamesMode === "hide"
+                                    onTriggered: gamesPage.setHiddenGamesMode("hide")
+                                }
+                                Controls.MenuItem {
+                                    objectName: "menuHiddenSeparate"
+                                    text: qsTr("Show Hidden Last")
+                                    checkable: true
+                                    checked: gameModel.hiddenGamesMode === "separate"
+                                    onTriggered: gamesPage.setHiddenGamesMode("separate")
+                                }
+                                Controls.MenuItem {
+                                    objectName: "menuHiddenOnly"
+                                    text: qsTr("Only Hidden")
+                                    checkable: true
+                                    checked: gameModel.hiddenGamesMode === "only"
+                                    onTriggered: gamesPage.setHiddenGamesMode("only")
+                                }
+                            }
                             Controls.MenuSeparator {
                             }
                             // Widgets Tools menu, same order: Validate
@@ -510,6 +535,9 @@ Kirigami.Page {
             / Math.max(1, cardColumns))
     // Footer and content height beyond the 2:3 banner; every card shares it.
     readonly property real cardHeight: cardWidth * 1.5 + Kirigami.Units.gridUnit * 4.8
+    // Full-width Hidden Games header band above the hidden card group.
+    readonly property real hiddenHeaderHeight: Kirigami.Units.gridUnit * 2
+    readonly property var gameView: gameFilter.viewModel
     // TableView caches its row heights: the banner mode doubles them.
     // Deferred: a direct forceLayout() runs before the delegates rebind
     // their implicitHeight and caches the old height again.
@@ -517,9 +545,32 @@ Kirigami.Page {
         Qt.callLater(gameTable.forceLayout)
         gameModel.saveLibraryView(viewMode, listArt, cardColumns)
     }
-    onCardColumnsChanged: gameModel.saveLibraryView(viewMode, listArt, cardColumns)
+    onCardColumnsChanged: {
+        gamesPage.syncViewColumns()
+        gameModel.saveLibraryView(viewMode, listArt, cardColumns)
+    }
     property var selectedIds: []
     readonly property var localSelectedIds: gameModel.localGameIds(selectedIds)
+    readonly property var selectedHiddenIds: {
+        var hidden = gameModel.hiddenIds
+        var out = []
+        for (var i = 0; i < selectedIds.length; ++i) {
+            if (hidden.indexOf(selectedIds[i]) >= 0) {
+                out.push(selectedIds[i])
+            }
+        }
+        return out
+    }
+    readonly property var selectedVisibleIds: {
+        var hidden = gameModel.hiddenIds
+        var out = []
+        for (var i = 0; i < selectedIds.length; ++i) {
+            if (hidden.indexOf(selectedIds[i]) < 0) {
+                out.push(selectedIds[i])
+            }
+        }
+        return out
+    }
     // Display preferences own their own copies: the games page outlives
     // the Preferences dialog, which announces a successful save.
     property bool libraryBackdrop: false
@@ -547,6 +598,8 @@ Kirigami.Page {
     // re-select the first row behind the user's back.
     property bool selectionCleared: false
     property int hoveredRow: -1
+    readonly property bool onlyHiddenEmpty:
+        gameModel.hiddenGamesMode === "only" && gameModel.hiddenIds.length === 0
     property string sortRole: gameFilter.librarySortRole
     property bool sortDescending: gameFilter.librarySortDescending
     property string notice: ""
@@ -576,6 +629,7 @@ Kirigami.Page {
     property int titleFilterWant: Math.min(1200, Math.max(300, gamesPage.width * 0.5))
 
     onViewModeChanged: {
+        gamesPage.syncViewColumns()
         gameModel.saveLibraryView(viewMode, listArt, cardColumns)
         if (viewMode === "list") {
             // `selectedIds` is the only source of truth: the TableView clears
@@ -586,21 +640,27 @@ Kirigami.Page {
         }
     }
 
+    function syncViewColumns() {
+        if (gameView) {
+            gameView.columns = viewMode === "cards" ? cardColumns : 0
+        }
+    }
+
     function applySelectionToTable() {
         gameTable.selectionModel.clearSelection()
         for (var i = 0; i < selectedIds.length; i++) {
-            var row = gameFilter.indexOf(selectedIds[i])
+            var row = gameView.indexOf(selectedIds[i])
             if (row >= 0) {
                 gameTable.selectionModel.select(
-                    gameFilter.proxyIndex(row),
+                    gameView.proxyIndex(row),
                     QQmlModels.ItemSelectionModel.Select | selectFlags())
             }
         }
         if (selectedIds.length > 0) {
-            var first = gameFilter.indexOf(selectedIds[0])
+            var first = gameView.indexOf(selectedIds[0])
             if (first >= 0) {
                 gameTable.selectionModel.setCurrentIndex(
-                    gameFilter.proxyIndex(first),
+                    gameView.proxyIndex(first),
                     QQmlModels.ItemSelectionModel.NoUpdate)
             }
         }
@@ -954,55 +1014,83 @@ Kirigami.Page {
 
     // Keyboard parity with QTableView: select, then bring the row into
     // view.
+    function firstGameRow() {
+        for (var i = 0; i < gameView.count(); ++i) {
+            if (gameView.idAt(i) !== "") {
+                return i
+            }
+        }
+        return -1
+    }
+
+    function lastGameRow() {
+        for (var i = gameView.count() - 1; i >= 0; --i) {
+            if (gameView.idAt(i) !== "") {
+                return i
+            }
+        }
+        return -1
+    }
+
+    // Keyboard parity with QTableView: select, then bring the row into
+    // view.
     function tableSelectAndReveal(row) {
+        if (row < 0 || row >= gameView.count() || gameView.idAt(row) === "") {
+            return
+        }
         tableSingleSelect(row)
         ensureTableRowVisible(row)
     }
 
     function tableSingleSelect(row) {
-        if (row < 0 || row >= gameFilter.rowCount()) {
+        if (row < 0 || row >= gameView.count() || gameView.idAt(row) === "") {
             return
         }
-        var gid = gameFilter.idAt(row)
+        var gid = gameView.idAt(row)
         selectedIds = [gid]
         selectionCleared = false
         anchorId = gid
-        var index = gameFilter.proxyIndex(row)
+        var index = gameView.proxyIndex(row)
         gameTable.selectionModel.setCurrentIndex(
             index,
             QQmlModels.ItemSelectionModel.ClearAndSelect | selectFlags())
     }
 
     function tableToggleRow(row) {
-        if (row < 0 || row >= gameFilter.rowCount()) {
+        if (row < 0 || row >= gameView.count() || gameView.idAt(row) === "") {
             return
         }
-        var index = gameFilter.proxyIndex(row)
+        var index = gameView.proxyIndex(row)
         gameTable.selectionModel.setCurrentIndex(
             index, QQmlModels.ItemSelectionModel.Toggle | selectFlags())
     }
 
     function tableRangeSelect(row) {
-        var anchor = gameFilter.indexOf(anchorId)
-        if (anchor < 0 || row < 0 || row >= gameFilter.rowCount()) {
+        var anchor = gameView.indexOf(anchorId)
+        if (anchor < 0 || row < 0 || row >= gameView.count() || gameView.idAt(row) === "") {
             return
         }
         var from = Math.min(anchor, row)
         var to = Math.max(anchor, row)
         var range = []
+        var rows = []
         for (var r = from; r <= to; r++) {
-            range.push(gameFilter.idAt(r))
+            var id = gameView.idAt(r)
+            if (id !== "") {
+                range.push(id)
+                rows.push(r)
+            }
         }
         selectedIds = range
         selectionCleared = false
         gameTable.selectionModel.clearSelection()
-        for (var s = from; s <= to; s++) {
+        for (var s = 0; s < rows.length; s++) {
             gameTable.selectionModel.select(
-                gameFilter.proxyIndex(s),
+                gameView.proxyIndex(rows[s]),
                 QQmlModels.ItemSelectionModel.Select | selectFlags())
         }
         gameTable.selectionModel.setCurrentIndex(
-            gameFilter.proxyIndex(row), QQmlModels.ItemSelectionModel.NoUpdate)
+            gameView.proxyIndex(row), QQmlModels.ItemSelectionModel.NoUpdate)
     }
 
     function tablePageRows() {
@@ -1015,10 +1103,35 @@ Kirigami.Page {
     }
 
     function moveTableSelection(delta) {
-        var current = gameTable.selectionModel.currentIndex
-        var row = current !== undefined && current.valid ? current.row : 0
-        row = Math.max(0, Math.min(gameFilter.rowCount() - 1, row + delta))
-        tableSelectAndReveal(row)
+        var currentRow = -1
+        if (viewMode === "list") {
+            var current = gameTable.selectionModel.currentIndex
+            if (current !== undefined && current.valid && gameView.idAt(current.row) !== "") {
+                currentRow = current.row
+            }
+        }
+        if (currentRow < 0 && selectedIds.length > 0) {
+            currentRow = gameView.indexOf(selectedIds[0])
+        }
+        var step = delta < 0 ? -1 : 1
+        var remaining = Math.abs(delta)
+        var target = currentRow >= 0 && gameView.idAt(currentRow) !== "" ? currentRow : -1
+        while (remaining > 0) {
+            var next = target < 0
+                ? (step > 0 ? 0 : gameView.count() - 1)
+                : target + step
+            while (next >= 0 && next < gameView.count() && gameView.idAt(next) === "") {
+                next += step
+            }
+            if (next < 0 || next >= gameView.count()) {
+                break
+            }
+            target = next
+            remaining -= 1
+        }
+        if (target >= 0 && target < gameView.count() && gameView.idAt(target) !== "") {
+            tableSelectAndReveal(target)
+        }
     }
 
     function select(gid) {
@@ -1033,8 +1146,11 @@ Kirigami.Page {
     // applySelectionToTable.
     function selectAllGames() {
         var ids = []
-        for (var i = 0; i < gameFilter.rowCount(); i++) {
-            ids.push(gameFilter.idAt(i))
+        for (var i = 0; i < gameView.count(); i++) {
+            var id = gameView.idAt(i)
+            if (id !== "") {
+                ids.push(id)
+            }
         }
         selectedIds = ids
         selectionCleared = false
@@ -1057,7 +1173,7 @@ Kirigami.Page {
     }
 
     function syncIndexes(gid) {
-        var row = gameFilter.indexOf(gid)
+        var row = gameView.indexOf(gid)
         if (gamesPage.viewMode === "list") {
             tableSingleSelect(row)
         }
@@ -1077,13 +1193,13 @@ Kirigami.Page {
         selectionCleared = kept.length === 0
         anchorId = gid
         if (gamesPage.viewMode === "list") {
-            tableToggleRow(gameFilter.indexOf(gid))
+            tableToggleRow(gameView.indexOf(gid))
         }
     }
 
     function extendSelect(gid) {
-        var anchor = gameFilter.indexOf(anchorId)
-        var target = gameFilter.indexOf(gid)
+        var anchor = gameView.indexOf(anchorId)
+        var target = gameView.indexOf(gid)
         if (anchor < 0 || target < 0) {
             select(gid)
             return
@@ -1096,7 +1212,10 @@ Kirigami.Page {
         var to = Math.max(anchor, target)
         var range = []
         for (var row = from; row <= to; row++) {
-            range.push(gameFilter.idAt(row))
+            var id = gameView.idAt(row)
+            if (id !== "") {
+                range.push(id)
+            }
         }
         selectedIds = range
         selectionCleared = false
@@ -1118,13 +1237,16 @@ Kirigami.Page {
         // the table mirror back when the list view is the one on screen.
         var kept = []
         for (var i = 0; i < selectedIds.length; i++) {
-            if (gameFilter.indexOf(selectedIds[i]) >= 0) {
+            if (gameView.indexOf(selectedIds[i]) >= 0) {
                 kept.push(selectedIds[i])
             }
         }
         selectedIds = kept
-        if (selectedIds.length === 0 && !selectionCleared && gameFilter.rowCount() > 0) {
-            select(gameFilter.idAt(0))
+        if (selectedIds.length === 0 && !selectionCleared && gameView.count() > 0) {
+            var first = firstGameRow()
+            if (first >= 0) {
+                select(gameView.idAt(first))
+            }
         } else if (viewMode === "list") {
             gamesPage.applySelectionToTable()
         }
@@ -1522,6 +1644,7 @@ Kirigami.Page {
 
     Component.onCompleted: {
         gamesPage.reloadDisplayPrefs()
+        gamesPage.syncViewColumns()
         gamesPage.refreshColumnOrder()
         gamesPage.refreshColumnWidths()
         // Fresh profile (nothing fitted yet): show content, capped.
@@ -1611,6 +1734,13 @@ Kirigami.Page {
             parts.push("t:" + seen[s] + (times > 1 ? "x" + times : ""))
         }
         console.log("TKARCADE_GEOMETRY " + parts.join(" "))
+    }
+
+    Connections {
+        target: gameView
+        function onModelReset() {
+            gamesPage.ensureSelection()
+        }
     }
 
     Connections {
@@ -2154,6 +2284,21 @@ Kirigami.Page {
             return out
         }
 
+        function sameRowList(oldRows, newRows) {
+            if (oldRows.length !== newRows.length) {
+                return false
+            }
+            for (var i = 0; i < oldRows.length; i++) {
+                if (String(oldRows[i].name) !== String(newRows[i].name)
+                        || String(oldRows[i].color || "") !== String(newRows[i].color || "")) {
+                    return false
+                }
+                oldRows[i].count = newRows[i].count
+                oldRows[i].checked = newRows[i].checked
+            }
+            return true
+        }
+
         function reload() {
             var tags = gameModel.allTags()
             var counts = tagFilterPopup.counts
@@ -2168,7 +2313,9 @@ Kirigami.Page {
                     "checked": selected.indexOf(tags[i]) >= 0
                 })
             }
-            tagFilterPopup.rows = out
+            if (!tagFilterPopup.sameRowList(tagFilterPopup.rows, out)) {
+                tagFilterPopup.rows = out
+            }
         }
 
         onOpened: {
@@ -2858,6 +3005,34 @@ Kirigami.Page {
         Controls.MenuSeparator {
         }
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuHide"
+            visible: gamesPage.selectedVisibleIds.length > 0
+            text: gamesPage.selectedVisibleIds.length <= 1
+                ? qsTr("Hide Game")
+                : qsTr("Hide %1 Games").arg(gamesPage.selectedVisibleIds.length)
+            onTriggered: {
+                var msg = gameModel.setHiddenGames(gamesPage.selectedVisibleIds, true)
+                if (msg !== "") {
+                    gamesPage.notify(msg)
+                }
+            }
+        }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuUnhide"
+            visible: gamesPage.selectedHiddenIds.length > 0
+            text: gamesPage.selectedHiddenIds.length <= 1
+                ? qsTr("Unhide Game")
+                : qsTr("Unhide %1 Games").arg(gamesPage.selectedHiddenIds.length)
+            onTriggered: {
+                var msg = gameModel.setHiddenGames(gamesPage.selectedHiddenIds, false)
+                if (msg !== "") {
+                    gamesPage.notify(msg)
+                }
+            }
+        }
+        Controls.MenuItem {
             objectName: "menuRemove"
             text: gamesPage.selectedIds.length === 1
                 ? qsTr("Remove Game")
@@ -3155,7 +3330,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: gameFilter
+            model: gameView
             // The view owns the arrow keys (the widgets QTableView had
             // focus): the built-in navigation would move the current
             // index behind the page's own selection bookkeeping.
@@ -3167,7 +3342,7 @@ Kirigami.Page {
                 objectName: "tableHScroll"
                 policy: Controls.ScrollBar.AsNeeded
             }            selectionModel: QQmlModels.ItemSelectionModel {
-                model: gameFilter
+                model: gameView
             }
             columnWidthProvider: function(column) {
                 return gamesPage.tableColumnWidth(gameFilter.columnLogical(column))
@@ -3177,6 +3352,11 @@ Kirigami.Page {
                 required property int row
                 required property int column
                 property int logical: gameFilter.columnLogical(column)
+                readonly property int sectionKind: model?.gameSection ?? 0
+                readonly property bool gameRow: sectionKind === 0
+                readonly property bool hiddenMuted: gameRow && gameView.separateHidden
+                    && (model?.gameHidden ?? false)
+                readonly property bool hiddenDimmed: hiddenMuted && !isSelected
                 implicitWidth: {
                     // Match the visible cell: text paints outside a wrong
                     // box, but clicks do not land. Keep in sync with the
@@ -3206,13 +3386,39 @@ Kirigami.Page {
                 // selection instead of the solid highlight.
                 readonly property bool hasBannerArt:
                     gamesPage.listArt === "banner" && (model?.gameBanner ?? "") !== ""
+                // Full-width seam for the Hidden Games section row.
+                Rectangle {
+                    objectName: "hiddenGamesHeaderBand"
+                    anchors.fill: parent
+                    visible: rowCell.sectionKind === 1
+                    color: Kirigami.Theme.alternateBackgroundColor
+                    opacity: 0.55
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 1
+                    visible: rowCell.sectionKind === 1
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.18
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    visible: rowCell.sectionKind === 1
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.18
+                }
                 // The banner is the Game column's background, its own
                 // proportion kept: 2.14:1 at the 8u row height. The cell
                 // clips it at the column edge; the name starts over the
                 // art, which a scrim keeps readable.
                 Item {
                     anchors.fill: parent
-                    visible: logical === 1
+                    visible: rowCell.gameRow && logical === 1
                         && gamesPage.listArt === "banner"
                         && (model?.gameBanner ?? "") !== ""
                     clip: true
@@ -3236,31 +3442,41 @@ Kirigami.Page {
                         opacity: 0.5
                     }
                 }
+                // Hidden rows get a quiet wash so they read apart from the
+                // visible group while staying in place for selection.
+                Rectangle {
+                    objectName: "rowHiddenTint"
+                    anchors.fill: parent
+                    visible: rowCell.hiddenMuted
+                    color: Kirigami.Theme.alternateBackgroundColor
+                    opacity: 0.45
+                }
                 // Running row: positive wash, so it reads on a dark theme.
                 // Declared first so the selection and hover washes paint
                 // over it; the outline lives in the name column.
                 Rectangle {
                     objectName: "rowRunningTint"
                     anchors.fill: parent
-                    visible: model?.gameRunning ?? false
+                    visible: rowCell.gameRow && (model?.gameRunning ?? false)
                     color: Kirigami.Theme.positiveBackgroundColor
                     opacity: 0.55
                 }
                 Rectangle {
                     objectName: "rowSelectionTint"
                     anchors.fill: parent
-                    visible: isSelected
+                    visible: rowCell.gameRow && isSelected
                     color: Kirigami.Theme.highlightColor
                     opacity: rowCell.hasBannerArt ? 0.4 : 1
                 }
                 // TKS-style hover: light wash behind unselected rows.
                 Rectangle {
                     anchors.fill: parent
-                    visible: !isSelected && gamesPage.hoveredRow === row
+                    visible: rowCell.gameRow && !isSelected && gamesPage.hoveredRow === row
                     color: Kirigami.Theme.highlightColor
                     opacity: 0.25
                 }
                 HoverHandler {
+                    enabled: rowCell.gameRow
                     onHoveredChanged: {
                         if (hovered) {
                             gamesPage.hoveredRow = row
@@ -3272,17 +3488,19 @@ Kirigami.Page {
                 // number gutter: vertical-header look (Button set,
                 // like the column titles), clicks still select the row
                 Item {
-                    visible: logical === 0
+                    visible: rowCell.gameRow && logical === 0
                     anchors.fill: parent
                     Kirigami.Theme.colorSet: Kirigami.Theme.Button
                     Kirigami.Theme.inherit: false
                     Rectangle {
                         anchors.fill: parent
-                        color: isSelected ? Kirigami.Theme.highlightColor : Kirigami.Theme.backgroundColor
+                        color: isSelected ? Kirigami.Theme.highlightColor
+                            : (rowCell.hiddenMuted ? Kirigami.Theme.alternateBackgroundColor
+                                : Kirigami.Theme.backgroundColor)
                     }
                     Rectangle {
                         anchors.fill: parent
-                        visible: !isSelected && gamesPage.hoveredRow === row
+                        visible: rowCell.gameRow && !isSelected && gamesPage.hoveredRow === row
                         color: Kirigami.Theme.highlightColor
                         opacity: 0.25
                     }
@@ -3291,17 +3509,19 @@ Kirigami.Page {
                     Rectangle {
                         objectName: "rowRunningTintCell"
                         anchors.fill: parent
-                        visible: !isSelected && (model?.gameRunning ?? false)
+                        visible: rowCell.gameRow && !isSelected && (model?.gameRunning ?? false)
                         color: Kirigami.Theme.positiveBackgroundColor
                         opacity: 0.55
                     }
                     Controls.Label {
+                        objectName: "rowNumber"
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.bold: true
                         color: isSelected ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                        text: row + 1
+                        opacity: rowCell.hiddenDimmed ? 0.6 : 1
+                        text: model?.gameRowNumber ?? (row + 1)
                     }
                     RowClickHandler {
                         page: gamesPage
@@ -3311,7 +3531,7 @@ Kirigami.Page {
                 // game: icon plus name
                 Item {
                     id: nameCell
-                    visible: logical === 1
+                    visible: rowCell.gameRow && logical === 1
                     anchors.fill: parent
                     // The running frame overhangs into the gutter column,
                     // whose delegate is a sibling painted later: raise this
@@ -3356,6 +3576,7 @@ Kirigami.Page {
                                 objectName: "rowIcon"
                                 anchors.fill: parent
                                 visible: !parent.useBanner && (model?.gameIcon ?? "") !== ""
+                                opacity: rowCell.hiddenDimmed ? 0.55 : 1
                                 source: visible ? "file://" + model?.gameIcon : ""
                                 // Fill the 32x32 cell: official Steam art is
                                 // the client icon (square) or a 460x215
@@ -3368,6 +3589,7 @@ Kirigami.Page {
                             Kirigami.Icon {
                                 anchors.centerIn: parent
                                 visible: !parent.useBanner && (model?.gameIcon ?? "") === ""
+                                opacity: rowCell.hiddenDimmed ? 0.55 : 1
                                 source: gameModel.iconName(["input-gamepad", "applications-games"])
                                 width: 20
                                 height: 20
@@ -3380,6 +3602,7 @@ Kirigami.Page {
                             font.bold: gamesPage.boldLibraryText
                             text: model?.gameName ?? ""
                             color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            opacity: rowCell.hiddenDimmed ? 0.6 : 1
                             elide: Text.ElideRight
                         }
                         // Completion status: the same colored disc and
@@ -3392,6 +3615,7 @@ Kirigami.Page {
                             width: Kirigami.Units.iconSizes.small
                             height: width
                             radius: width / 2
+                            opacity: rowCell.hiddenDimmed ? 0.6 : 1
                             color: model?.gameStatusBg ?? "transparent"
                             Accessible.name: gamesPage.statusLabel(model?.gameStatus ?? "")
                             StatusGlyph {
@@ -3450,14 +3674,69 @@ Kirigami.Page {
                                 text: model?.gameIssuesTip ?? ""
                             }
                         }
+                        Rectangle {
+                            objectName: "rowHiddenBadge"
+                            visible: model?.gameHidden ?? false
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                + Kirigami.Units.smallSpacing * 2
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                + Kirigami.Units.smallSpacing * 2
+                            radius: 4
+                            color: Kirigami.Theme.backgroundColor
+                            border.width: 1
+                            border.color: Kirigami.Theme.disabledTextColor
+                            Accessible.name: qsTr("Hidden Game")
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                source: gameModel.iconName(
+                                    ["view-hidden", "hide-symbolic", "password-show-off"])
+                                color: Kirigami.Theme.textColor
+                                width: Kirigami.Units.iconSizes.small
+                                height: width
+                            }
+                            HoverHandler {
+                                id: rowHiddenHover
+                            }
+                            Controls.ToolTip {
+                                objectName: "rowHiddenBadgeTip"
+                                visible: rowHiddenHover.hovered
+                                text: qsTr("Hidden Game")
+                            }
+                        }
                     }
+                }
+                // Section header row (separate hidden mode): a full-width
+                // band with the game column carrying the title and count.
+                Kirigami.Icon {
+                    objectName: "hiddenGamesHeaderIcon"
+                    visible: rowCell.sectionKind === 1 && logical === 1
+                    anchors.left: parent.left
+                    anchors.leftMargin: Kirigami.Units.smallSpacing
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: gameModel.iconName(
+                        ["view-hidden", "hide-symbolic", "password-show-off"])
+                    color: Kirigami.Theme.textColor
+                    width: Kirigami.Units.iconSizes.small
+                    height: width
+                }
+                Controls.Label {
+                    objectName: "hiddenGamesHeader"
+                    visible: rowCell.sectionKind === 1 && logical === 1
+                    anchors.fill: parent
+                    anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                        + Kirigami.Units.iconSizes.small
+                    verticalAlignment: Text.AlignVCenter
+                    font.bold: true
+                    elide: Text.ElideRight
+                    text: qsTr("Hidden Games") + " (" + gameView.hiddenCount + ")"
                 }
                 // plain text columns (App ID, Source and the library
                 // columns: Last Played, Platform, Runtime, Wine, Install
                 // Dir)
                 Controls.Label {
                     objectName: "cellText" + logical
-                    visible: [2, 5, 6, 7, 8, 9, 10, 11, 12, 13].indexOf(logical) >= 0
+                    visible: rowCell.gameRow && [2, 5, 6, 7, 8, 9, 10, 11, 12, 13].indexOf(logical) >= 0
                     anchors.fill: parent
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: Kirigami.Units.smallSpacing
@@ -3496,6 +3775,7 @@ Kirigami.Page {
                         return ""
                     }
                     color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    opacity: rowCell.hiddenDimmed ? 0.6 : 1
                     elide: Text.ElideRight
                     RowClickHandler {
                         page: gamesPage
@@ -3511,13 +3791,14 @@ Kirigami.Page {
                 }
                 // played (with session tooltip)
                 Controls.Label {
-                    visible: logical === 3
+                    visible: rowCell.gameRow && logical === 3
                     anchors.fill: parent
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: Kirigami.Units.smallSpacing
                     font.bold: gamesPage.boldLibraryText
                     text: model?.gamePlayed ?? ""
                     color: gamesPage.selectedIds.indexOf(model?.gameId ?? '') >= 0 && !rowCell.hasBannerArt ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    opacity: rowCell.hiddenDimmed ? 0.6 : 1
                     elide: Text.ElideRight
                     RowClickHandler {
                         page: gamesPage
@@ -3531,8 +3812,9 @@ Kirigami.Page {
                 }
                 // ProtonDB tier badge
                 Controls.ToolButton {
-                    visible: logical === 4
+                    visible: rowCell.gameRow && logical === 4
                     anchors.fill: parent
+                    opacity: rowCell.hiddenDimmed ? 0.65 : 1
                     text: model?.gameTier ?? ""
                     font.bold: true
                     background: Rectangle {
@@ -3588,10 +3870,10 @@ Kirigami.Page {
                     gamesPage.openIdRename(gamesPage.primarySelected)
                 } else if (event.key === Qt.Key_Home) {
                     event.accepted = true
-                    gamesPage.tableSelectAndReveal(0)
+                    gamesPage.tableSelectAndReveal(gamesPage.firstGameRow())
                 } else if (event.key === Qt.Key_End) {
                     event.accepted = true
-                    gamesPage.tableSelectAndReveal(gameFilter.rowCount() - 1)
+                    gamesPage.tableSelectAndReveal(gamesPage.lastGameRow())
                 } else if (event.key === Qt.Key_PageUp) {
                     event.accepted = true
                     gamesPage.moveTableSelectionPage(-1)
@@ -3753,20 +4035,25 @@ Kirigami.Page {
         anchors.centerIn: parent
         objectName: "emptyListMessage"
         visible: gamesPage.viewMode === "list" && gameFilter.filteredCount === 0
-        text: gameModel.totalCount === 0
-            ? qsTr("No Games Configured Yet")
-            : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
-        explanation: gameModel.totalCount === 0
-            ? qsTr("1. Add a Steam Game · 2. Edit Its Settings · 3. Set Its Steam Launch Options to tkarcade %command%")
-            : gamesPage.filtersActive()
-                ? qsTr("Clear the Filters to See the Rest of the Library.")
-                : qsTr("Add a Native Linux Game to Get Started.")
+        text: gamesPage.onlyHiddenEmpty
+            ? qsTr("No Hidden Games")
+            : gameModel.totalCount === 0
+                ? qsTr("No Games Configured Yet")
+                : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
+        explanation: gamesPage.onlyHiddenEmpty
+            ? qsTr("Hide a Game from Its Context Menu or Details to Find It Here.")
+            : gameModel.totalCount === 0
+                ? qsTr("1. Add a Steam Game · 2. Edit Its Settings · 3. Set Its Steam Launch Options to tkarcade %command%")
+                : gamesPage.filtersActive()
+                    ? qsTr("Clear the Filters to See the Rest of the Library.")
+                    : qsTr("Add a Native Linux Game to Get Started.")
     }
     RowLayout {
+        objectName: "emptyListActions"
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 80
         visible: gamesPage.viewMode === "list" && gameFilter.filteredCount === 0
-            && gameModel.totalCount === 0
+            && gameModel.totalCount === 0 && !gamesPage.onlyHiddenEmpty
         Controls.Button {
             text: qsTr("Add Game...")
             onClicked: addGameDialog.open()
@@ -3836,7 +4123,7 @@ Kirigami.Page {
                 gamesPage.moveTableSelection(delta)
             }
         }
-        model: gameFilter
+        model: gameView
         flow: GridView.LeftToRight
         // We own the arrow keys (Keys.onPressed above); the grid's
         // built-in navigation would fight over the selection.
@@ -3844,6 +4131,7 @@ Kirigami.Page {
         leftMargin: Kirigami.Units.largeSpacing
         topMargin: Kirigami.Units.largeSpacing
         bottomMargin: Kirigami.Units.largeSpacing
+            + (gameView.separateHidden ? gamesPage.hiddenHeaderHeight : 0)
         cellWidth: gamesPage.cardWidth + Kirigami.Units.largeSpacing
         cellHeight: gamesPage.cardHeight + Kirigami.Units.largeSpacing
         Controls.ScrollBar.vertical: Controls.ScrollBar {
@@ -3856,6 +4144,15 @@ Kirigami.Page {
             + (cardVBar.visible ? cardVBar.width : 0)
         onCountChanged: gamesPage.ensureSelection()
         delegate: GameCard {
+            id: cardDelegate
+            readonly property int sectionKind: gameSection
+            hiddenMuted: sectionKind === 0 && gameHidden && gameView.separateHidden
+            opacity: sectionKind === 2 ? 0 : 1
+            enabled: sectionKind === 0
+            transform: Translate {
+                y: cardDelegate.sectionKind === 0 && cardDelegate.gameHidden
+                    && gameView.separateHidden ? gamesPage.hiddenHeaderHeight : 0
+            }
             width: gamesPage.cardWidth
             height: gamesPage.cardHeight
             cardWidth: gamesPage.cardWidth
@@ -3872,16 +4169,91 @@ Kirigami.Page {
             onValidateRequested: (gid) => gamesPage.openValidateDialog(gid)
         }
     }
+    // Full-width Hidden Games header between the visible and hidden card
+    // groups (separate mode). Hidden cards are translated down by its
+    // height; the GridView's bottom margin carries the same offset.
+    Item {
+        id: cardHeaderLayer
+        anchors.fill: parent
+        clip: true
+        visible: cardGrid.visible && gameView.separateHidden
+        readonly property real bandX: cardGrid.leftMargin
+        readonly property real bandWidth:
+            Math.max(0, cardGrid.width - cardGrid.leftMargin - cardGrid.rightMargin)
+        readonly property real bandY: cardGrid.topMargin
+            + Math.floor(gameView.hiddenStart / Math.max(1, gamesPage.cardColumns))
+                * cardGrid.cellHeight
+            - cardGrid.contentY
+        Rectangle {
+            objectName: "hiddenCardsHeaderBand"
+            visible: cardGrid.visible && gameView.separateHidden
+            x: cardHeaderLayer.bandX
+            y: cardHeaderLayer.bandY
+            width: cardHeaderLayer.bandWidth
+            height: gamesPage.hiddenHeaderHeight
+            color: Kirigami.Theme.alternateBackgroundColor
+            opacity: 0.55
+        }
+        Rectangle {
+            visible: cardGrid.visible && gameView.separateHidden
+            x: cardHeaderLayer.bandX
+            y: cardHeaderLayer.bandY
+            width: cardHeaderLayer.bandWidth
+            height: 1
+            color: Kirigami.Theme.textColor
+            opacity: 0.18
+        }
+        Rectangle {
+            visible: cardGrid.visible && gameView.separateHidden
+            x: cardHeaderLayer.bandX
+            y: cardHeaderLayer.bandY + gamesPage.hiddenHeaderHeight - 1
+            width: cardHeaderLayer.bandWidth
+            height: 1
+            color: Kirigami.Theme.textColor
+            opacity: 0.18
+        }
+        Kirigami.Icon {
+            objectName: "hiddenCardsHeaderIcon"
+            visible: cardGrid.visible && gameView.separateHidden
+            x: cardHeaderLayer.bandX + Kirigami.Units.smallSpacing
+            y: cardHeaderLayer.bandY
+                + (gamesPage.hiddenHeaderHeight - height) / 2
+            source: gameModel.iconName(
+                ["view-hidden", "hide-symbolic", "password-show-off"])
+            color: Kirigami.Theme.textColor
+            width: Kirigami.Units.iconSizes.small
+            height: width
+        }
+        Controls.Label {
+            objectName: "hiddenCardsHeader"
+            visible: cardGrid.visible && gameView.separateHidden
+            x: cardHeaderLayer.bandX + Kirigami.Units.smallSpacing * 2
+                + Kirigami.Units.iconSizes.small
+            y: cardHeaderLayer.bandY
+            width: Math.max(0, cardHeaderLayer.bandWidth
+                - Kirigami.Units.smallSpacing * 3 - Kirigami.Units.iconSizes.small)
+            height: gamesPage.hiddenHeaderHeight
+            verticalAlignment: Text.AlignVCenter
+            font.bold: true
+            elide: Text.ElideRight
+            color: Kirigami.Theme.textColor
+            text: qsTr("Hidden Games") + " (" + gameView.hiddenCount + ")"
+        }
+    }
     Kirigami.PlaceholderMessage {
         anchors.centerIn: parent
         objectName: "emptyCardsMessage"
         visible: gamesPage.viewMode === "cards" && gameFilter.filteredCount === 0
-        text: gameModel.totalCount === 0
-            ? qsTr("No Games Yet")
-            : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
-        explanation: gameModel.totalCount === 0 || !gamesPage.filtersActive()
-            ? qsTr("Add a Native Linux Game to Get Started.")
-            : qsTr("Clear the Filters to See the Rest of the Library.")
+        text: gamesPage.onlyHiddenEmpty
+            ? qsTr("No Hidden Games")
+            : gameModel.totalCount === 0
+                ? qsTr("No Games Yet")
+                : gamesPage.filtersActive() ? qsTr("No Games Match") : qsTr("No Games Yet")
+        explanation: gamesPage.onlyHiddenEmpty
+            ? qsTr("Hide a Game from Its Context Menu or Details to Find It Here.")
+            : gameModel.totalCount === 0 || !gamesPage.filtersActive()
+                ? qsTr("Add a Native Linux Game to Get Started.")
+                : qsTr("Clear the Filters to See the Rest of the Library.")
     }
 
     footer: RowLayout {
@@ -4093,6 +4465,14 @@ Kirigami.Page {
         win.transientParent = Controls.ApplicationWindow.window
         win.openDefaults()
         arrangeSettingsWindows()
+    }
+
+    function setHiddenGamesMode(mode) {
+        gameModel.hiddenGamesMode = mode
+        if (infoSheetLoader.item && infoPanelGid !== ""
+                && gameFilter.indexOf(infoPanelGid) < 0) {
+            infoSheetLoader.item.close()
+        }
     }
 
     function openHistory() {

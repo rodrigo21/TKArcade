@@ -7,7 +7,11 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; the validation warming timer-owner fix is verified
+- Branch: `hidden-games`; hidden games with the Hamburger **Hidden
+  Games** modes (hide/separate/only, with the separate **Hidden Games**
+  header in list and cards), right-click/Details toggles, eye-off markers
+  and the Only Hidden empty state bring the batch to verified, awaiting
+  maintainer approval to land. Before it, the validation warming timer-owner fix is verified
   locally and on two hosted runs and is landing with this commit.
   Before it, the alphabetical categories fix in
   the game settings field and Add Categories picker is implemented,
@@ -318,7 +322,16 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The validation warming
+  2026-12-18 and were all ok (maintainer). The hidden-games batch ran
+  `scripts/check.sh --qml` (1047 passed, eight QML batch re-run warnings),
+  ruff/format clean, pyright 0 errors, hidden-flag config roundtrip and
+  hidden-games modes model/QML cases passed (Show Hidden Last full-width
+  band with count, continuous numbering, muted hidden rows/cards and
+  icon-only eye-off badge, Only Hidden empty state), `tests/test_docs.py`
+  and `tests/test_i18n.py` passed, pt_BR catalog 1401 strings compiled,
+  offscreen screenshots of Show Hidden Last list/cards with the band,
+  muted hidden row/card and icon-only eye-off badge plus Only Hidden and
+  empty states clean, `git diff --check` clean. The validation warming
   timer-owner batch ran `tests/test_kirigami_model.py::test_warming_timer_is_model_owned_and_stopped_before_delete`
   plus three crash-anomaly cases (4 passed), the hosted selection locally
   on Python 3.14 (1005 passed, 39 deselected, coverage 81.56%),

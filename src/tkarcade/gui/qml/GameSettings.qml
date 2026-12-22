@@ -1288,6 +1288,7 @@ Window {
         argsField.text = f.launch_args || ""
         cwdField.text = f.launch_cwd || ""
         catsField.text = gameSettings.sortedCategories(f.categories || []).join(", ")
+        hiddenCheck.checked = !!f.hidden
         versionField.text = f.version || ""
         dateField.text = f.date || ""
         tagField.text = f.tag || ""
@@ -1419,6 +1420,7 @@ Window {
             "launch_cwd": cwdField.text,
             "categories": gameSettings.sortedCategories(
                 String(catsField.text || "").split(",")).join(", "),
+            "hidden": !defaultsMode && hiddenCheck.checked,
             "version": versionField.text,
             "date": dateField.text,
             "tag": tagField.text,
@@ -3627,6 +3629,18 @@ Window {
                                         Controls.ToolTip.text: qsTr("Add Categories")
                                         Controls.ToolTip.visible: hovered
                                         onClicked: gameSettings.openCatsPicker()
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: !defaultsMode
+                                    Controls.CheckBox {
+                                        id: hiddenCheck
+                                        objectName: "settingsHidden"
+                                        text: gameSettings.markField(
+                                            "hidden", qsTr("Hidden from the Library"))
+                                        Controls.ToolTip.text: qsTr("Keeps the Game Installed and Launchable; Only the Library Hides It")
+                                        Controls.ToolTip.visible: hovered
                                     }
                                 }
                                 RowLayout {

@@ -3374,6 +3374,261 @@ def test_prefs_ctrl_s_saves(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_hidden_games_modes_filter_and_markers(qgui_app, xdg_env):
+    """Hidden modes, the separate section header, badges and empty state."""
+    from kirigami_qml_helpers import _delegate_rows, _qml_list, _visual_items
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    for appid, name, hidden in (
+        ("local-zulu", "Zulu", False),
+        ("local-alpha", "Alpha", True),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.hidden = hidden
+        cfg.general.custom_executable = "/bin/true"
+        cfg.runtime.type = "native"
+        C.save(cfg)
+
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    model = engine.rootContext().contextProperty("gameModel")
+    view = proxy.property("viewModel")
+    table = win.findChild(QQuickItem, "gameTable")
+    layout = win.findChild(QQuickItem, "cardLayout")
+    burger = win.findChild(QQuickItem, "hamburgerButton")
+    assert "Hidden Games" in _qml_list(burger.property("menuEntryTexts"))
+    hide_menu = win.findChild(QObject, "menuHiddenHide")
+    separate_menu = win.findChild(QObject, "menuHiddenSeparate")
+    only_menu = win.findChild(QObject, "menuHiddenOnly")
+    assert hide_menu.property("text") == "Don't Show"
+    assert separate_menu.property("text") == "Show Hidden Last"
+    assert only_menu.property("text") == "Only Hidden"
+    assert view is not None and view.rowCount() == 1
+
+    assert proxy.rowCount() == 1
+    assert [proxy.idAt(r) for r in range(proxy.rowCount())] == ["local-zulu"]
+    assert [view.idAt(r) for r in range(view.rowCount())] == ["local-zulu"]
+
+    model.setProperty("hiddenGamesMode", "separate")
+    QTest.qWait(150)
+    assert C.load_preferences().hidden_games_mode == "separate"
+    assert separate_menu.property("checked") is True
+    assert proxy.rowCount() == 2
+    assert view.columns == 0
+    assert view.rowCount() == 3
+    assert view.headerRow == 1
+    assert view.hiddenStart == 2
+    assert view.separateHidden is True
+    assert [view.idAt(r) for r in range(view.rowCount())] == [
+        "local-zulu",
+        "",
+        "local-alpha",
+    ]
+    headers = [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "hiddenGamesHeader" and item.isVisible()
+    ]
+    assert len(headers) == 1
+    assert headers[0].property("text") == "Hidden Games (1)"
+    bands = [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "hiddenGamesHeaderBand" and item.property("visible")
+    ]
+    assert bands
+    numbers = sorted(
+        int(item.property("text"))
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "rowNumber" and item.isVisible()
+    )
+    assert numbers == [1, 2]
+    badges = [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "rowHiddenBadge" and item.isVisible()
+    ]
+    assert badges
+    tints = [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "rowHiddenTint" and item.property("visible")
+    ]
+    assert tints
+
+    page.select("local-zulu")
+    page.moveTableSelection(1)
+    qgui_app.processEvents()
+    assert page.property("selectedIds").toVariant() == ["local-alpha"]
+    page.openGameMenu("local-alpha")
+    qgui_app.processEvents()
+    hide_item = win.findChild(QObject, "menuHide")
+    unhide_item = win.findChild(QObject, "menuUnhide")
+    assert hide_item.property("visible") is False
+    assert unhide_item.property("visible") is True
+    assert unhide_item.property("text") == "Unhide Game"
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    QTest.qWait(50)
+
+    page.select("local-zulu")
+    page.openGameMenu("local-zulu")
+    qgui_app.processEvents()
+    hide_item = win.findChild(QObject, "menuHide")
+    unhide_item = win.findChild(QObject, "menuUnhide")
+    assert hide_item.property("visible") is True
+    assert hide_item.property("text") == "Hide Game"
+    assert unhide_item.property("visible") is False
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    QTest.qWait(50)
+
+    page.setProperty("viewMode", "cards")
+    page.setProperty("cardColumns", 2)
+    QTest.qWait(150)
+    assert view.columns == 2
+    assert view.hiddenStart == 2
+    assert view.rowCount() == 3
+    assert [view.idAt(r) for r in range(view.rowCount())] == [
+        "local-zulu",
+        "",
+        "local-alpha",
+    ]
+    cards = _delegate_rows(layout)
+    assert len(cards) == 2
+    alpha_card = next(c for c in cards if c.property("gameId") == "local-alpha")
+    assert alpha_card.property("gameHidden") is True
+    assert alpha_card.property("hiddenMuted") is True
+    card_badge = alpha_card.findChild(QQuickItem, "cardHiddenBadge")
+    assert card_badge is not None and card_badge.property("visible") is True
+    card_header = win.findChild(QQuickItem, "hiddenCardsHeader")
+    assert card_header is not None and card_header.property("visible") is True
+    assert card_header.property("text") == "Hidden Games (1)"
+    assert win.findChild(QQuickItem, "hiddenCardsHeaderBand").property("visible") is True
+
+    page.setProperty("viewMode", "list")
+    QTest.qWait(150)
+    assert view.columns == 0
+    assert view.headerRow == 1
+    assert view.hiddenStart == 2
+    assert view.rowCount() == 3
+
+    model.setProperty("hiddenGamesMode", "only")
+    QTest.qWait(150)
+    assert C.load_preferences().hidden_games_mode == "only"
+    assert only_menu.property("checked") is True
+    assert proxy.rowCount() == 1
+    assert view.rowCount() == 1
+    assert view.separateHidden is False
+    assert view.idAt(0) == "local-alpha"
+    assert not [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "hiddenGamesHeader" and item.isVisible()
+    ]
+    assert not [
+        item
+        for item in _visual_items(table.property("contentItem"))
+        if item.objectName() == "rowHiddenTint" and item.property("visible")
+    ]
+    page.setProperty("viewMode", "cards")
+    page.setProperty("cardColumns", 2)
+    QTest.qWait(150)
+    cards = _delegate_rows(layout)
+    assert [c.property("gameId") for c in cards] == ["local-alpha"]
+    assert cards[0].property("hiddenMuted") is False
+    assert win.findChild(QQuickItem, "hiddenCardsHeader").property("visible") is False
+
+    page.setProperty("viewMode", "list")
+    QTest.qWait(150)
+    page.select("local-alpha")
+    page.moveTableSelection(1)
+    qgui_app.processEvents()
+    assert page.property("selectedIds").toVariant() == ["local-alpha"]
+    page.openGameMenu("local-alpha")
+    qgui_app.processEvents()
+    hide_item = win.findChild(QObject, "menuHide")
+    unhide_item = win.findChild(QObject, "menuUnhide")
+    assert hide_item.property("visible") is False
+    assert unhide_item.property("visible") is True
+    assert unhide_item.property("text") == "Unhide Game"
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    QTest.qWait(50)
+
+    model.setHiddenGames(["local-alpha"], False)
+    QTest.qWait(120)
+    assert proxy.rowCount() == 0
+    assert view.rowCount() == 0
+    assert page.property("onlyHiddenEmpty") is True
+    empty = win.findChild(QQuickItem, "emptyListMessage")
+    assert empty.property("text") == "No Hidden Games"
+    assert win.findChild(QQuickItem, "emptyListActions").property("visible") is False
+
+    model.setProperty("hiddenGamesMode", "hide")
+    QTest.qWait(120)
+    assert proxy.rowCount() == 2
+    assert view.rowCount() == 2
+    assert view.separateHidden is False
+    assert [proxy.idAt(r) for r in range(proxy.rowCount())] == ["local-alpha", "local-zulu"]
+    page.select("local-zulu")
+    page.openGameMenu("local-zulu")
+    qgui_app.processEvents()
+    hide_item = win.findChild(QObject, "menuHide")
+    unhide_item = win.findChild(QObject, "menuUnhide")
+    assert hide_item.property("visible") is True
+    assert hide_item.property("text") == "Hide Game"
+    assert unhide_item.property("visible") is False
+    QTest.keyClick(win, Qt.Key.Key_Escape)
+    QTest.qWait(50)
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_settings_hidden_checkbox_hides_and_marks(qgui_app, xdg_env):
+    """The Details checkbox is draft state; Save hides the game."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-checkhide"
+    cfg.general.name = "Check Hide"
+    cfg.general.custom_executable = "/bin/true"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-checkhide")
+    swin = _settings_window(qgui_app)
+    check = swin.findChild(QQuickItem, "settingsHidden")
+    assert check is not None and check.property("checked") is False
+    check.setProperty("checked", True)
+    assert _wait_for(
+        lambda: (
+            "Hidden from the Library" in str(check.property("text"))
+            and str(check.property("text")).startswith("● ")
+        ),
+        limit=80,
+    )
+    _click(swin, "settingsSave")
+    assert _wait_for(lambda: not swin.isVisible())
+    assert C.load("local-checkhide").general.hidden is True
+    assert _wait_for(lambda: proxy.rowCount() == 0)
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_prefs_dirty_close_prompts_save_discard_cancel(qgui_app, xdg_env):
     """Preferences close asks Save/Discard/Cancel when edited."""
     from PySide6.QtCore import QObject, Qt
