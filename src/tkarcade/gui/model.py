@@ -430,6 +430,9 @@ class GameListModel(QAbstractTableModel):
         self._prefix_size_busy: set[str] = set()
         # Live running records by AppID (the launcher owns the files).
         self._running: dict[str, dict[str, object]] = {}
+        # Play pressed but the launcher record not written yet; the
+        # guard in launch_service.play treats these as running too.
+        self._starting: dict[str, float] = {}
         # Global log signature at the last refresh, so the poll notices a
         # session line written after the game (and its post-hook) ends.
         self._log_sig: tuple[int, int] | None = None

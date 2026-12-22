@@ -604,6 +604,22 @@ def test_model_play_refuses_already_running_local(qgui_app, xdg_env, monkeypatch
     assert calls == []
 
 
+def test_model_play_refuses_while_starting(qgui_app, xdg_env, monkeypatch):
+    """A second Play before the launcher record exists is still refused."""
+    from tkarcade import launcher as L
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    calls = []
+    monkeypatch.setattr(L, "launch_local_detached", lambda appid: calls.append(appid))
+    assert model.play("local-doom") is True
+    assert model.play("local-doom") is False
+    assert calls == ["local-doom"]
+    model._starting["local-doom"] = time.monotonic() - 61  # expired startup window
+    assert model.play("local-doom") is True
+    assert calls == ["local-doom", "local-doom"]
+
+
 def test_save_game_keeps_concurrent_writer_change(qgui_app, xdg_env, monkeypatch):
     """A background update landing during the dialog save must survive it."""
     import threading
@@ -733,6 +749,7 @@ def test_model_play_reports_launch(qgui_app, xdg_env, monkeypatch):
         raise OSError("spawn failed")
 
     monkeypatch.setattr(L, "launch_local_detached", boom)
+    model._starting["local-doom"] = time.monotonic() - 61  # startup window expired
     assert model.play("local-doom") is False
     assert reports[-1][0] is False
     assert reports[-1][3] == "spawn failed"

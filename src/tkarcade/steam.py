@@ -869,6 +869,14 @@ def _write_launch_options_files(
             fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "wb") as handle:
                 handle.write(original)
+            # Steam may have rewritten this file while earlier profiles
+            # were written; never land the stale dump over its text.
+            if path.read_bytes() != original:
+                if written:
+                    return written, (
+                        f"Updated {written} Steam profile(s), then Steam Changed {path}; Skipped."
+                    )
+                return 0, f"Steam Changed {path} Meanwhile; Nothing Written."
             from . import config as cfgmod
 
             cfgmod.write_atomic(path, updated)

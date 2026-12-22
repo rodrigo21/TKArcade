@@ -11,6 +11,7 @@ model as host (running state, timers and signals stay on the model).
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from .. import config as cfgmod
@@ -23,6 +24,25 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("tkarcade.kirigami")
 
+#: How long a just-pressed Play counts as running while the launcher
+#: is still starting (its record appears only once the game spawns).
+STARTING_SECONDS = 60.0
+
+
+def _starting_active(host: GameListModel, appid: str) -> bool:
+    """True while a Play pressed for `appid` is still starting up.
+
+    Expired entries are dropped here so the guard in `play` stays the
+    only reader of the startup window.
+    """
+    started_at = host._starting.get(appid)
+    if started_at is None:
+        return False
+    if time.monotonic() - started_at > STARTING_SECONDS:
+        host._starting.pop(appid, None)
+        return False
+    return True
+
 
 def play(host: GameListModel, appid: str) -> bool:
     """Play routing: Steam ids via the client, local ids direct."""
@@ -30,7 +50,9 @@ def play(host: GameListModel, appid: str) -> bool:
     try:
         # A second Play for a running local/itch game would spawn a
         # second launcher on the same prefix; Steam dedups its own path.
-        if kind != "steam" and runningmod.read(appid):
+        # Pressing Play during launcher startup counts as running too:
+        # the record only appears once the game actually spawns.
+        if kind != "steam" and (_starting_active(host, appid) or runningmod.read(appid)):
             host.launchReported.emit(False, kind, host._display_name(appid), "")
             return False
         if kind == "steam":
@@ -58,10 +80,12 @@ def play(host: GameListModel, appid: str) -> bool:
                 host.launchReported.emit(False, kind, host._display_name(appid), error)
                 return False
         launchermod.launch_local_detached(appid)
+        host._starting[appid] = time.monotonic()
         # Steam handoffs report nothing: the client owns the launch.
         host.launchReported.emit(True, kind, host._display_name(appid), "")
         return True
     except Exception as e:  # never crash the list on a launch failure
+        host._starting.pop(appid, None)
         log.warning("play(%s) failed: %s", appid, e)
         host.launchReported.emit(False, kind, host._display_name(appid), str(e))
         return False
@@ -94,6 +118,8 @@ def refresh_running(host: GameListModel) -> None:
     )
     changed = running.keys() != host._running.keys()
     host._running = running
+    for appid in [a for a in host._starting if a in running]:
+        del host._starting[appid]
     pending = host._kill_record
     if pending is not None:
         live = running.get(str(pending.get("appid")))

@@ -220,6 +220,41 @@ def test_set_launch_options_aborts_when_steam_changed_the_file(xdg_env, monkeypa
     )
 
 
+def test_set_launch_options_rechecks_each_file_before_writing(xdg_env, monkeypatch, tmp_path):
+    """A Steam rewrite landing after profile 1 spares profile 2."""
+    from tkarcade import config as C
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", "old-a")
+    _write_localconfig(root, "u2", "570", "old-b")
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    files = [
+        root / "userdata/u1/config/localconfig.vdf",
+        root / "userdata/u2/config/localconfig.vdf",
+    ]
+    real_write = C.write_atomic
+
+    def tampering_write(path, text):
+        real_write(path, text)
+        for other in files:
+            if other != path:
+                other.write_text(
+                    other.read_text(encoding="utf-8")
+                    .replace("old-a", "steam-new")
+                    .replace("old-b", "steam-new"),
+                    encoding="utf-8",
+                )
+
+    monkeypatch.setattr(C, "write_atomic", tampering_write)
+    ok, detail = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
+    assert not ok and "Updated 1" in detail
+    options = {
+        p: S._all_launch_options_from_text(p.read_text(encoding="utf-8")).get("570") for p in files
+    }
+    assert sorted(options.values()) == ["steam-new", S.TKARCADE_LAUNCH_OPTIONS]
+
+
 def test_launch_options_status_parses_each_file_once(xdg_env, monkeypatch, tmp_path):
     """Two games in one profile share a single localconfig parse."""
     from tkarcade import steam as S
