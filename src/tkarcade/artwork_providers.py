@@ -46,6 +46,7 @@ from .artwork_cache import (
     grid_path,
     is_cleared,
     is_kind_cleared,
+    is_kind_evicted,
     manual_path,
     provider_for,
     read_manifest,
@@ -477,14 +478,20 @@ def _official_candidates(appid: str, kind: str, info: Mapping[str, object] | Non
 
 
 def _missing_kinds(gid: str, kinds: Iterable[str], force: bool) -> list[str]:
-    """Kinds to download: the missing ones, minus the ones the user cleared.
+    """Kinds to download: the missing ones, minus cleared and budget-evicted.
 
-    A cleared kind stays out until Fetch Artwork forces the download; the
-    other kinds keep filling as usual.
+    A cleared kind stays out until Fetch Artwork forces the download; a
+    budget-evicted kind stays out for the automatic background pass too,
+    so eviction is not undone on the next window open. The other kinds
+    keep filling as usual.
     """
     wanted: list[str] = []
     for kind in kinds:
-        if not force and (is_kind_cleared(gid, kind) or cached_path(gid, kind) is not None):
+        if not force and (
+            is_kind_cleared(gid, kind)
+            or is_kind_evicted(gid, kind)
+            or cached_path(gid, kind) is not None
+        ):
             continue
         wanted.append(kind)
     return wanted

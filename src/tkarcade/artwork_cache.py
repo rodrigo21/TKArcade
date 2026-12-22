@@ -37,6 +37,7 @@ __all__ = [
     "ART_KINDS",
     "CLEARED_KEY",
     "CLEARED_KINDS_KEY",
+    "EVICTED_KEY",
     "EXE_ICON_KEY",
     "EXE_ICON_VERSION",
     "FETCH_KINDS",
@@ -77,10 +78,12 @@ __all__ = [
     "image_size_token",
     "is_cleared",
     "is_kind_cleared",
+    "is_kind_evicted",
     "live_cache_keys",
     "manifest_path",
     "manual_dir",
     "manual_path",
+    "mark_evicted_key",
     "provider_for",
     "read_manifest",
     "replace_image",
@@ -149,6 +152,12 @@ CLEARED_KEY = "cleared"
 #: shows nothing — Steam's own art, the exe icon and the cover/banner
 #: fallbacks included — until Fetch Artwork is pressed.
 CLEARED_KINDS_KEY = "cleared_kinds"
+
+#: Sidecar key: kinds the cache budget evicted. The background fetch
+#: skips them like cleared ones, so an eviction is not undone on the
+#: next window open; fallbacks still resolve, and Fetch Artwork (force)
+#: brings the art back.
+EVICTED_KEY = "evicted"
 
 #: Sidecar key: the local executable an icon was extracted from, with its
 #: stat, so a changed executable is re-extracted and an unchanged one is not.
@@ -281,13 +290,14 @@ def _write_manifest(appid: str, kind: str, provider: str) -> None:
     data = read_manifest(appid)
     data[kind] = {"provider": provider}
     data.pop(CLEARED_KEY, None)
-    marked = data.get(CLEARED_KINDS_KEY)
-    if isinstance(marked, list):
-        left = [item for item in cast("list[object]", marked) if item != kind]
-        if left:
-            data[CLEARED_KINDS_KEY] = left
-        else:
-            data.pop(CLEARED_KINDS_KEY, None)
+    for list_key in (CLEARED_KINDS_KEY, EVICTED_KEY):
+        marked = data.get(list_key)
+        if isinstance(marked, list):
+            left = [item for item in cast("list[object]", marked) if item != kind]
+            if left:
+                data[list_key] = left
+            else:
+                data.pop(list_key, None)
     try:
         _store_manifest(appid, data)
     except Exception as e:
@@ -328,12 +338,44 @@ def is_kind_cleared(appid: str, kind: str) -> bool:
     return isinstance(marked, list) and kind in marked
 
 
+def is_kind_evicted(appid: str, kind: str) -> bool:
+    """True when the cache budget evicted this kind (background fetch skips it)."""
+    marked = read_manifest(appid).get(EVICTED_KEY)
+    return isinstance(marked, list) and kind in marked
+
+
+def mark_evicted_key(key: str, kinds: Iterable[str]) -> None:
+    """Mark the kinds the budget evicted for the grid owner `key`.
+
+    `key` is the grids/ file stem (the manifest's own stem), so no
+    AppID lookup is needed.
+    """
+    wanted = [kind for kind in kinds if kind in ART_KINDS]
+    if not wanted:
+        return
+    data = read_manifest(key)
+    existing = data.get(EVICTED_KEY)
+    current = (
+        [str(item) for item in cast("list[object]", existing)] if isinstance(existing, list) else []
+    )
+    merged = current + [kind for kind in wanted if kind not in current]
+    if merged == existing:
+        return
+    data[EVICTED_KEY] = merged
+    try:
+        _store_manifest(key, data)
+    except Exception as e:
+        log.debug("artwork evicted mark write failed: %s", e)
+
+
 def unmark_cleared(appid: str, kinds: Iterable[str] = ()) -> None:
-    """Drop the cleared marks: an explicit fetch or pick asked for the art."""
+    """Drop the cleared and evicted marks: an explicit fetch asked for the art."""
     data = read_manifest(appid)
     changed = bool(data.pop(CLEARED_KEY, None))
-    marked = data.get(CLEARED_KINDS_KEY)
-    if isinstance(marked, list):
+    for list_key in (CLEARED_KINDS_KEY, EVICTED_KEY):
+        marked = data.get(list_key)
+        if not isinstance(marked, list):
+            continue
         left = (
             [item for item in cast("list[object]", marked) if str(item) not in kinds]
             if kinds
@@ -342,9 +384,9 @@ def unmark_cleared(appid: str, kinds: Iterable[str] = ()) -> None:
         if left != marked:
             changed = True
         if left:
-            data[CLEARED_KINDS_KEY] = left
+            data[list_key] = left
         else:
-            data.pop(CLEARED_KINDS_KEY, None)
+            data.pop(list_key, None)
     if not changed:
         return
     try:

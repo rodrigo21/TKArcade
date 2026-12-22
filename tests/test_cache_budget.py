@@ -109,6 +109,52 @@ def test_eviction_keeps_the_manifest_and_cleared_mark(xdg_env, monkeypatch):
     assert ac.stored_sgdb_id(gid) == "4242"
 
 
+def test_eviction_marks_evicted_kinds_and_auto_fetch_skips_them(xdg_env, monkeypatch):
+    from tkarcade import artwork_cache as ac
+    from tkarcade.artwork_providers import _missing_kinds
+
+    gid = "steam-570"
+    cover = ac.grid_path(gid, "cover").with_suffix(".jpg")
+    icon = ac.grid_path(gid, "icon").with_suffix(".png")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"x" * 400)
+    icon.write_bytes(b"x" * 300)
+    os.utime(cover, (1_000_000, 1_000_000))
+    os.utime(icon, (1_000_000, 1_000_000))
+    _seed("grids/steam-2.png", 300, 2_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.ensure_room(450) is True
+    assert ac.is_kind_evicted(gid, "cover") is True
+    assert ac.is_kind_evicted(gid, "icon") is True
+    assert ac.is_cleared(gid) is False
+    assert _missing_kinds("570", ("icon", "cover", "banner"), force=False) == ["banner"]
+    assert set(_missing_kinds("570", ("icon", "cover", "banner"), force=True)) == {
+        "icon",
+        "cover",
+        "banner",
+    }
+
+
+def test_manual_save_or_fetch_clears_the_evicted_mark(xdg_env, monkeypatch):
+    from tkarcade import artwork_cache as ac
+
+    gid = "steam-570"
+    cover = ac.grid_path(gid, "cover").with_suffix(".jpg")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"x" * 600)
+    os.utime(cover, (1_000_000, 1_000_000))
+    _seed("grids/steam-2.png", 300, 2_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.ensure_room(500) is True
+    assert ac.is_kind_evicted(gid, "cover") is True
+    ac._write_manifest(gid, "cover", "steam")
+    assert ac.is_kind_evicted(gid, "cover") is False
+    ac.mark_evicted_key(gid, ["cover", "icon"])
+    ac.unmark_cleared(gid)
+    assert ac.is_kind_evicted(gid, "cover") is False
+    assert ac.is_kind_evicted(gid, "icon") is False
+
+
 def test_room_for_counts_only_net_growth(xdg_env, monkeypatch):
     """Rewriting a file frees its current size before the budget check."""
     existing = _seed("protondb/steam-570.json", 900, 2_000_000)

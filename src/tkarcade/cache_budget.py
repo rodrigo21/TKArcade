@@ -82,8 +82,8 @@ def _provider_entries() -> list[tuple[str, Path]]:
     return entries
 
 
-def _groups() -> list[tuple[float, list[Path], int]]:
-    """(newest mtime, files, bytes) per evictable owner, oldest first."""
+def _groups() -> list[tuple[str, float, list[Path], int]]:
+    """(owner key, newest mtime, files, bytes) per evictable owner, oldest first."""
     grouped: dict[str, tuple[float, list[Path], int]] = {}
     for key, path in (*_grid_entries(), *_provider_entries()):
         try:
@@ -93,7 +93,41 @@ def _groups() -> list[tuple[float, list[Path], int]]:
         newest, files, total = grouped.get(key, (0.0, [], 0))
         files.append(path)
         grouped[key] = (max(newest, st.st_mtime), files, total + st.st_size)
-    return sorted(grouped.values(), key=lambda group: group[0])
+    return [
+        (key, newest, files, total)
+        for key, (newest, files, total) in sorted(grouped.items(), key=lambda item: item[1][0])
+    ]
+
+
+def _grid_kinds(files: list[Path]) -> list[str]:
+    """Art kinds represented by the evicted grid files of one owner."""
+    kinds: list[str] = []
+    for path in files:
+        name = path.name
+        stem = name.rsplit(".", 1)[0] if "." in name else name
+        if stem.endswith("-icon"):
+            kind = "icon"
+        elif stem.endswith("-banner"):
+            kind = "banner"
+        elif stem.endswith("-background"):
+            kind = "background"
+        elif stem.endswith("-exe"):
+            continue  # extracted locally, not a downloadable fetch kind
+        else:
+            kind = "cover"
+        if kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+def _record_evicted(key: str, files: list[Path]) -> None:
+    """Remember the eviction in the kept manifest so auto-fetch skips it."""
+    kinds = _grid_kinds(files)
+    if not kinds:
+        return
+    from . import artwork_cache
+
+    artwork_cache.mark_evicted_key(key, kinds)
 
 
 def ensure_room(incoming: int) -> bool:
@@ -117,8 +151,8 @@ def ensure_room(incoming: int) -> bool:
         return False
     with _LOCK:
         groups = _groups()
-        total = sum(size for _mtime, _files, size in groups)
-        for _mtime, files, size in groups:
+        total = sum(size for _key, _mtime, _files, size in groups)
+        for key, _mtime, files, size in groups:
             if total + incoming <= budget:
                 break
             for path in files:
@@ -126,6 +160,8 @@ def ensure_room(incoming: int) -> bool:
                     path.unlink()
                 except OSError as e:
                     log.debug("cache budget: cannot evict %s: %s", path, e)
+            if not key.startswith("provider:"):
+                _record_evicted(key, files)
             log.debug("cache budget: evicted %d file(s), %d bytes", len(files), size)
             total -= size
         return total + incoming <= budget
