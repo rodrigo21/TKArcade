@@ -20,7 +20,9 @@ NAME="TKArcade-${VER}.AppImage"
 # with "Text file busy" (unlinking a running file is fine on Linux).
 rm -f "$OUT_DIR"/TKArcade*.AppImage
 WORK_DIR="$(mktemp -d)"
-trap 'rm -rf "$WORK_DIR"' EXIT
+# Separate dir: pyproject-appimage removes an existing --work-dir first.
+TOOL_DIR="$(mktemp -d)"
+trap 'rm -rf "$WORK_DIR" "$TOOL_DIR"' EXIT
 
 # The 2026 continuous appimagetool rejects the 0700 directories inside the
 # Python base image; 1.9.0 only warns, so the bundle still builds. Drop the
@@ -32,15 +34,13 @@ APPIMAGETOOL_SHA256="46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06
 # and no local-file support), so fetch it here, verify the pinned digest
 # and hand the bundler the verified copy over a loopback-only HTTP server
 # that lives just for this build.
-TOOL_DIR="$WORK_DIR/tool"
-mkdir -p "$TOOL_DIR"
 curl -fsSL -o "$TOOL_DIR/appimagetool.AppImage" "$APPIMAGETOOL_URL"
 echo "$APPIMAGETOOL_SHA256  $TOOL_DIR/appimagetool.AppImage" | sha256sum -c -
 
 PORT="$(python3 -c 'import socket; sock = socket.socket(); sock.bind(("127.0.0.1", 0)); print(sock.getsockname()[1]); sock.close()')"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$TOOL_DIR" >/dev/null 2>&1 &
 SERVER_PID=$!
-trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$WORK_DIR"' EXIT
+trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$WORK_DIR" "$TOOL_DIR"' EXIT
 for _ in $(seq 1 50); do
     curl -fsI "http://127.0.0.1:$PORT/appimagetool.AppImage" >/dev/null 2>&1 && break
     sleep 0.1
