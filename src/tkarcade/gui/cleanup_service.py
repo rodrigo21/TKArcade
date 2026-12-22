@@ -263,12 +263,23 @@ def leftover_row(
     proton_log = (xdg.games_log_dir() / xdg.safe_stem(appid)).is_dir()
     game_stats = stats.get(appid)
     history = int(game_stats.runs) if game_stats is not None else 0
+    artwork_bytes = 0
+    artwork_latest = 0.0
     try:
-        artwork = len(artmod.cache_files(appid)) + sum(
-            1
+        cached = list(artmod.cache_files(appid))
+        cached += [
+            path
             for name in ("protondb", "steam-release", *metamod.cache_dirs())
-            if (xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json").is_file()
-        )
+            if (path := xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json").is_file()
+        ]
+        artwork = len(cached)
+        for path in cached:
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            artwork_bytes += st.st_size
+            artwork_latest = max(artwork_latest, st.st_mtime)
     except Exception:
         artwork = 0
     prefix = host._removed_prefixes.get(appid, "")
@@ -286,6 +297,8 @@ def leftover_row(
         "proton_log": proton_log,
         "history": history,
         "artwork": artwork,
+        "artwork_bytes": artwork_bytes,
+        "artwork_latest": artwork_latest,
         "profiles": profiles,
         "prefix": prefix,
     }
@@ -462,4 +475,50 @@ def clean_leftovers(
     return -1
 
 
-#: (appid, final message) after a guarded prefix delete.
+def cache_usage() -> dict[str, int]:
+    """Byte totals for the artwork and provider caches (best effort).
+
+    Artwork covers the grids and manual slots; providers covers the
+    ProtonDB, release-date and metadata JSON caches. Runtime archives
+    waiting in the cache dir are a separate, already-reported total.
+    """
+    base = xdg.app_cache_dir()
+    provider_dirs = ("protondb", "steam-release", *metamod.cache_dirs())
+    return {
+        "artwork": steammod.dir_size(base / "grids") + steammod.dir_size(base / "artwork"),
+        "providers": sum(steammod.dir_size(base / name) for name in provider_dirs),
+    }
+
+
+def cache_info(host: GameListModel) -> dict[str, int]:
+    """Last computed cache totals; a miss walks them in the background.
+
+    ``dir_size`` can touch thousands of files, so the preferences page
+    must never wait for it: the first call returns zeros and the walk
+    reports back through ``cacheInfoReady``.
+    """
+    if host._cache_info is not None:
+        return dict(host._cache_info)
+    request_cache_info(host)
+    return {"artwork": 0, "providers": 0}
+
+
+def request_cache_info(host: GameListModel) -> None:
+    if host._cache_info_busy:
+        return
+    host._cache_info_busy = True
+    threading.Thread(target=cache_info_worker, args=(host,), daemon=True).start()
+
+
+def cache_info_worker(host: GameListModel) -> None:
+    try:
+        usage = cache_usage()
+    except Exception as e:
+        log.debug("cache_info failed: %s", e)
+        usage = {"artwork": 0, "providers": 0}
+    host._cache_info = usage
+    host._cache_info_busy = False
+    try:
+        host.cacheInfoReady.emit(usage["artwork"], usage["providers"])
+    except Exception:
+        pass

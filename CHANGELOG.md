@@ -5,6 +5,11 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+- Preferences → Library shows the artwork and provider cache sizes,
+  and Clean Up Leftovers rows show each removed game's cached artwork
+  size and newest file date.
+
 ### Fixed
 - Importing a config archive now refuses archives past size caps
   (20 MB per member, 1 GB total) and game config names that collide

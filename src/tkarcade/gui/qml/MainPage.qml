@@ -5209,7 +5209,13 @@ Kirigami.Page {
                 parts.push(qsTr("%1 Session(s)").arg(row.history))
             }
             if ((row.artwork ?? 0) > 0) {
-                parts.push(qsTr("%1 Artwork File(s)").arg(row.artwork))
+                var art = qsTr("%1 Artwork File(s) · %2 MB").arg(row.artwork).arg(
+                    ((row.artwork_bytes ?? 0) / 1048576).toFixed(1))
+                if ((row.artwork_latest ?? 0) > 0) {
+                    art += qsTr(" · Newest %1").arg(
+                        new Date(row.artwork_latest * 1000).toLocaleDateString())
+                }
+                parts.push(art)
             }
             if (row.prefix !== "") {
                 parts.push(qsTr("Prefix"))

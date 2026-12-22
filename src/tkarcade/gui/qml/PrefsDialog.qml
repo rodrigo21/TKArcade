@@ -32,6 +32,7 @@ Window {
     property var loadedValues: ({})
     property string loadedSnapshot: ""
     property var backupInfo: ({"count": 0, "bytes": 0})
+    property var cacheInfo: ({})
     property var page: null
     property var langCodes: []
     // The page re-reads display preferences after a successful save: the
@@ -89,6 +90,9 @@ Window {
         function onArtworkReencoded(message) {
             prefsDialog.reencodeBusy = false
             prefsDialog.reencodeStatus = message
+        }
+        function onCacheInfoReady(artwork, providers) {
+            prefsDialog.cacheInfo = ({ "artwork": artwork, "providers": providers })
         }
     }
 
@@ -184,6 +188,7 @@ Window {
         qualitySpin.value = values.artworkQuality ?? 85
         trashDaysSpin.value = values.trashDays ?? 30
         backupInfo = gameModel.importBackupInfo()
+        cacheInfo = gameModel.cacheInfo()
         var opts = gameModel.languageOptions()
         langCodes = []
         var labels = []
@@ -400,6 +405,18 @@ Window {
                                         text: qsTr("Clear")
                                         enabled: (prefsDialog.backupInfo.count ?? 0) > 0
                                         onClicked: clearBackupsConfirm.open(prefsDialog)
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    KirigamiLayouts.FormData.label: qsTr("Caches:")
+                                    Controls.Label {
+                                        objectName: "prefsCacheInfo"
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: qsTr("Artwork %1 MB · Provider %2 MB").arg(
+                                            ((prefsDialog.cacheInfo.artwork ?? 0) / 1048576).toFixed(1)).arg(
+                                            ((prefsDialog.cacheInfo.providers ?? 0) / 1048576).toFixed(1))
                                     }
                                 }
                             }

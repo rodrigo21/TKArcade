@@ -59,15 +59,6 @@ Post-1.0; no behaviour change.
 - [ ] **`.itch.toml` launch actions.** Read multiple actions from the
   optional manifest and offer a picker; no installed game uses it yet.
 
-## Library
-
-- [ ] **Artwork/provider cache quota.** Fetched artwork and provider
-  caches under the XDG cache grow without bound (auto-fetch on add
-  stores icon/cover/banner per game; nothing reports the total or
-  evicts). Smallest step when it matters: show cache totals in
-  Preferences and let the leftover cleanup dialog purge by age/name;
-  no automatic eviction policy without a separate decision.
-
 ## 2.0
 
 - [ ] **Drop the TKSteamLaunch config import.** Remove

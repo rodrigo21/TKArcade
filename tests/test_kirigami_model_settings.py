@@ -190,6 +190,46 @@ def test_clean_prefixes_worker_holds_the_game_lock(qgui_app, xdg_env, tmp_path, 
     assert not prefix.exists()
 
 
+def test_cache_usage_totals(xdg_env):
+    from tkarcade import xdg
+    from tkarcade.gui import cleanup_service
+
+    def write(rel, size):
+        path = xdg.app_cache_dir() / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * size)
+
+    write("grids/a.png", 100)
+    write("artwork/local-doom/icon.png", 50)
+    write("protondb/local-doom.json", 10)
+    write("steam-release/local-doom.json", 5)
+    write("igdb-meta/local-doom.json", 7)
+    assert cleanup_service.cache_usage() == {"artwork": 150, "providers": 22}
+
+
+def test_leftover_row_reports_artwork_size_and_date(qgui_app, xdg_env, tmp_path):
+    import os
+
+    from tkarcade import artwork as art
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    C.save(cfg)
+    cached = art.grid_path("local-doom", "cover")
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    cached.write_bytes(b"x" * 10)
+    stamp = 1767225600  # 2026-01-01
+    os.utime(cached, (stamp, stamp))
+    model = GameListModel()
+    model.removeGames(["local-doom"])
+    rows = model.leftoverData(["local-doom"])
+    assert rows
+    assert rows[0]["artwork_bytes"] == 10
+    assert int(rows[0]["artwork_latest"]) == stamp
+
+
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
     from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.model import GameListModel

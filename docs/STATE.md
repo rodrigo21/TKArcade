@@ -14,6 +14,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the cache-usage fixes landed and pushed: Preferences →
+  Library shows artwork/provider cache sizes walked in the background,
+  and Clean Up Leftovers rows show cached artwork bytes and newest
+  file date.
   Before it, the AppImage tool checksum landed and pushed: the build
   script downloads the pinned appimagetool 1.9.0, verifies its SHA-256
   and serves the verified copy to pyproject-appimage over loopback.
@@ -121,8 +125,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-eight batches. The latest: the
-  AppImage tool checksum (pinned SHA-256 for appimagetool 1.9.0,
+- Landed: two hundred and thirty-nine batches. The latest: the
+  cache-usage display (Preferences → Library cache totals walked
+  off-thread, leftover rows show artwork bytes and newest date; no
+  automatic eviction). Before it: the AppImage tool checksum
+  (pinned SHA-256 for appimagetool 1.9.0,
   verified download served to the bundler over loopback; the TODO
   item closed). Before it: the prune/cache/prefix guards (empty
   config no longer blocks pruning,
@@ -379,7 +386,12 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The AppImage checksum batch
+  2026-12-18 and were all ok (maintainer). The cache-usage batch ran
+  `scripts/check.sh --qml` (1064 passed, eight QML batch re-run
+  warnings), ruff/format clean, pyright 0 errors, offscreen
+  Preferences/Cleanup screenshots clean at minimum width,
+  `git diff --check` clean; the venv was refreshed after the commit.
+  The AppImage checksum batch
   verified the download-verify-serve flow in isolation (`bash -n`,
   `sha256sum -c` against the pinned digest, loopback GET through
   `requests` matching the digest), `tests/test_docs.py` passed,

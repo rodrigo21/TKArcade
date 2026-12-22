@@ -366,6 +366,8 @@ class GameListModel(QAbstractTableModel):
     runtimeReleases = Signal(str, list, str)
     # A background shader-cache walk finished (appid, human size).
     shaderSizeReady = Signal(str, str)
+    # A background artwork/provider cache walk finished (bytes, bytes).
+    cacheInfoReady = Signal(int, int)
     # A background Steam launch-options probe finished (appid).
     steamStatusReady = Signal(str)
     # Tarball export/import worker result (message for the user).
@@ -428,6 +430,9 @@ class GameListModel(QAbstractTableModel):
         self._shader_size_busy: set[str] = set()
         self._prefix_sizes: dict[str, str] = {}
         self._prefix_size_busy: set[str] = set()
+        # Artwork/provider cache totals, walked off the GUI thread.
+        self._cache_info: dict[str, int] | None = None
+        self._cache_info_busy = False
         # Live running records by AppID (the launcher owns the files).
         self._running: dict[str, dict[str, object]] = {}
         # Play pressed but the launcher record not written yet; the
@@ -2709,6 +2714,10 @@ class GameListModel(QAbstractTableModel):
         except Exception:
             count, total = 0, 0
         return {"count": count, "bytes": total}
+
+    @Slot(result="QVariantMap")
+    def cacheInfo(self) -> dict[str, int]:
+        return cleanup_service.cache_info(self)
 
     @Slot(result=int)
     def clearImportBackups(self) -> int:
