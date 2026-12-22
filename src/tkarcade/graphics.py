@@ -14,7 +14,9 @@ Stdlib only: the launcher installs the layer at launch.
 
 from __future__ import annotations
 
+import filecmp
 import json
+import shutil
 from pathlib import Path
 from typing import cast
 
@@ -146,12 +148,15 @@ def install(prefix: Path, layer: str, prefs: object, version: str = "") -> tuple
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / src.name
         try:
-            data = src.read_bytes()
-            # Size first: an unchanged DLL is the usual case and skips the
-            # second read entirely.
-            same = dest.is_file() and dest.stat().st_size == len(data) and dest.read_bytes() == data
+            # Size first: an unchanged DLL is the usual case. The compare
+            # streams both files instead of holding them in memory.
+            same = (
+                dest.is_file()
+                and dest.stat().st_size == src.stat().st_size
+                and filecmp.cmp(src, dest, shallow=False)
+            )
             if not same:
-                dest.write_bytes(data)
+                shutil.copyfile(src, dest)
         except OSError as e:
             return False, [f"{kind}: could not install {src.name}: {e}"]
         copied.append(dest.relative_to(prefix).as_posix())

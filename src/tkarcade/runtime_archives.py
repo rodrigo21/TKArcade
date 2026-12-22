@@ -474,28 +474,37 @@ def remove_version(kind: str, name: str) -> str:
 KEEP_VERSIONS = 3
 
 
-def _protected_versions() -> dict[str, set[str]]:
-    """Version names a prune must never delete: the defaults and game pins."""
+def _protected_versions() -> dict[str, set[str]] | None:
+    """Version names a prune must never delete: the defaults and game pins.
+
+    None when any input is unreadable. A corrupt TOML does not raise in
+    `cfgmod.load` (it falls back to defaults with empty pins), so the
+    parse check runs first: pruning with an incomplete protected set
+    could delete the default build or a game's pin.
+    """
     from . import config as cfgmod
 
     protected: dict[str, set[str]] = {"dxvk": set(), "vkd3d": set()}
+    if cfgmod.toml_error(xdg.preferences_file()) is not None:
+        log.warning("protected versions: preferences do not parse; prune skipped")
+        return None
     try:
         prefs = cfgmod.load_preferences()
         protected["dxvk"].add(prefs.dxvk_default)
         protected["vkd3d"].add(prefs.vkd3d_default)
-    except Exception as e:
-        # Without the defaults the prune could delete the default build.
-        log.warning("protected versions: could not load preferences: %s", e)
-    try:
         appids = cfgmod.list_appids()
     except Exception as e:
-        log.warning("protected versions: could not list games: %s", e)
-        appids = []
+        log.warning("protected versions: could not load inputs: %s", e)
+        return None
     for appid in appids:
+        if cfgmod.toml_error(cfgmod.game_file(appid)) is not None:
+            log.warning("protected versions: %s does not parse; prune skipped", appid)
+            return None
         try:
             cfg = cfgmod.load(appid)
-        except Exception:
-            continue
+        except Exception as e:
+            log.warning("protected versions: could not load %s: %s", appid, e)
+            return None
         protected["dxvk"].add(cfg.graphics.dxvk_version)
         protected["vkd3d"].add(cfg.graphics.vkd3d_version)
     return {kind: {name for name in names if name} for kind, names in protected.items()}
@@ -512,6 +521,8 @@ def prune_versions(keep: int = KEEP_VERSIONS) -> list[str]:
     if keep <= 0:
         return []
     protected = _protected_versions()
+    if protected is None:
+        return []
     entries = sources()
     removed: list[str] = []
     for kind in runtimes.GRAPHICS_DLLS:

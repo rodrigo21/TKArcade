@@ -28,6 +28,11 @@ def play(host: GameListModel, appid: str) -> bool:
     """Play routing: Steam ids via the client, local ids direct."""
     kind = steammod.origin(appid)
     try:
+        # A second Play for a running local/itch game would spawn a
+        # second launcher on the same prefix; Steam dedups its own path.
+        if kind != "steam" and runningmod.read(appid):
+            host.launchReported.emit(False, kind, host._display_name(appid), "")
+            return False
         if kind == "steam":
             numeric = steammod.steam_appid(appid)
             if not numeric:

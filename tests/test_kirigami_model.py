@@ -592,6 +592,60 @@ def test_model_play_routes(qgui_app, xdg_env, monkeypatch, tmp_path):
     assert calls == ["local-doom"]
 
 
+def test_model_play_refuses_already_running_local(qgui_app, xdg_env, monkeypatch):
+    from tkarcade import launcher as L
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    calls = []
+    monkeypatch.setattr(L, "launch_local_detached", lambda appid: calls.append(appid))
+    with running.Record("local-doom"):
+        assert model.play("local-doom") is False
+    assert calls == []
+
+
+def test_save_game_keeps_concurrent_writer_change(qgui_app, xdg_env, monkeypatch):
+    """A background update landing during the dialog save must survive it."""
+    import threading
+
+    from tkarcade.gui import editor_service
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "steam-213"
+    cfg.general.name = "Portal"
+    C.save(cfg)
+    model = GameListModel()
+    started = threading.Event()
+    workers = []
+
+    def mutate(cfg):
+        cfg.metadata.tags = ["worker-tag"]
+        return True
+
+    def worker():
+        started.set()
+        C.update("steam-213", mutate)
+
+    real_apply = editor_service.apply_map
+
+    def slow_apply(cfg, data, previous_name=""):
+        real_apply(cfg, data, previous_name)
+        thread = threading.Thread(target=worker)
+        workers.append(thread)
+        thread.start()
+        assert started.wait(5)
+        time.sleep(0.2)  # the worker now waits on the per-game lock
+
+    monkeypatch.setattr(editor_service, "apply_map", slow_apply)
+    assert model.saveGame("steam-213", {"menu_timeout": 7}) == "steam-213"
+    for thread in workers:
+        thread.join(5)
+    saved = C.load("steam-213")
+    assert saved.general.menu_timeout == 7
+    assert saved.metadata.tags == ["Worker-tag"]  # canonicalized on save
+
+
 def test_launch_local_detached_spawns(xdg_env, monkeypatch):
     import subprocess
     import sys

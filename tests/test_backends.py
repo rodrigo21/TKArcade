@@ -789,7 +789,7 @@ def test_list_games_cached_per_process(monkeypatch, tmp_path):
 def test_launch_options_real_world_shape(monkeypatch, tmp_path, xdg_env):
     # Faithful to real localconfig.vdf: lowercase "apps" node and a nested
     # "cloud" block between the AppID and its LaunchOptions.
-    from tkarcade.steam import _launch_options_from_text
+    from tkarcade.steam import _all_launch_options_from_text, steam_appid
 
     body = (
         '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n'
@@ -797,11 +797,12 @@ def test_launch_options_real_world_shape(monkeypatch, tmp_path, xdg_env):
         ' "synchronized"\n}\n"LaunchOptions" "/opt/tkarcade --menu %command%"\n'
         '}\n"64"\n{\n"LastPlayed" "2"\n}\n}\n}\n}\n}\n}\n'
     )
-    assert _launch_options_from_text(body, "63") == "/opt/tkarcade --menu %command%"
-    assert _launch_options_from_text(body, "steam-63") == "/opt/tkarcade --menu %command%"
-    assert _launch_options_from_text(body, "64") is None
-    assert _launch_options_from_text(body, "65") is None
-    assert _launch_options_from_text(body, "local-doom") is None
+    options = _all_launch_options_from_text(body)
+    assert options.get(steam_appid("63")) == "/opt/tkarcade --menu %command%"
+    assert options.get(steam_appid("steam-63")) == "/opt/tkarcade --menu %command%"
+    assert options.get("64") is None
+    assert options.get("65") is None
+    assert steam_appid("local-doom") == ""
 
 
 def test_launch_options_lowercase_apps_status(monkeypatch, tmp_path, xdg_env):

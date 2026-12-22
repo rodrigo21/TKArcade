@@ -20,10 +20,10 @@ from pathlib import Path
 from .. import config as cfgmod
 from .. import steam as steammod
 from .. import xdg
+from ..backends import split_args
 from . import library_service, runtime_service
 from .library_service import validate_local_game
 from .metadata_service import apply_metadata_fields
-from .runtime_service import _split_args
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -257,9 +257,9 @@ def apply_map(cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: st
                 env_vars[key] = str(row.get("value", ""))
     cfg.env.vars = env_vars
     cfg.pre_post.pre_command = str(data.get("pre_command", "")).strip()
-    cfg.pre_post.pre_args = _split_args(str(data.get("pre_args", "")))
+    cfg.pre_post.pre_args = split_args(str(data.get("pre_args", "")))
     cfg.pre_post.post_command = str(data.get("post_command", "")).strip()
-    cfg.pre_post.post_args = _split_args(str(data.get("post_args", "")))
+    cfg.pre_post.post_args = split_args(str(data.get("post_args", "")))
     try:
         cfg.pre_post.timeout = max(
             1, min(3600, int(cast("int | float | str", data.get("pp_timeout", 60) or 60)))
@@ -308,7 +308,7 @@ def apply_map(cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: st
         nl_provider if nl_provider in ("auto", "plasma", "gnome", "off") else "auto"
     )
     cfg.runtime.fresh_prefix = bool(data.get("fresh_prefix", False))
-    cfg.runtime.winetricks_verbs = _split_args(str(data.get("winetricks_verbs", "")))
+    cfg.runtime.winetricks_verbs = split_args(str(data.get("winetricks_verbs", "")))
     cfg.audio.sink = str(data.get("audio_sink", "")).strip()
     cfg.debug.proton_log = bool(data.get("proton_log", False))
     cfg.debug.winedebug = str(data.get("winedebug", ""))

@@ -36,7 +36,6 @@ __all__ = [
     "_largest_first_ico",
     "_stored_suffix",
     "_url_exists",
-    "_write_atomic",
     "best_ico_frame",
     "ico_png_frame",
     "image_suffix",
@@ -260,13 +259,6 @@ def best_ico_frame(blob: bytes) -> tuple[bytes, str]:
     if frame[:8] == b"\x89PNG\r\n\x1a\n":
         return frame, ".png"
     return _largest_first_ico(blob), ".ico"
-
-
-def _write_atomic(path: Path, body: bytes) -> None:
-    """Write an image through a temp file so a failed write keeps the old one."""
-    from . import xdg
-
-    xdg.write_atomic_bytes(path, body)
 
 
 def _stored_suffix(url: str, body: bytes) -> str:

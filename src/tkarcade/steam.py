@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -392,7 +393,9 @@ def _is_steam_tool(installdir: str) -> bool:
 
 _GAMES_CACHE: dict[tuple[str, str], list[tuple[str, str]]] = {}
 _LIBRARY_PATHS_CACHE: dict[tuple[str, str], list[Path]] = {}
-_LAUNCH_OPTIONS_CACHE: dict[tuple[str, int, int, str], tuple[str, str | None]] = {}
+# LaunchOptions per localconfig file signature: numeric AppID -> options.
+_LAUNCH_OPTIONS_CACHE: dict[tuple[str, int, int], dict[str, str | None]] = {}
+_LAUNCH_OPTIONS_LOCK = threading.Lock()
 _ACF_CACHE: dict[tuple[str, int, int], tuple[str, str, str]] = {}
 
 
@@ -598,6 +601,54 @@ def find_game_icon(appid: str, landscape: bool = False, portrait: bool = False) 
     return None
 
 
+def _all_launch_options_from_text(text: str) -> dict[str, str | None]:
+    """Every AppID's LaunchOptions in one localconfig text ({} on failure)."""
+    data = loads_kv1(text)
+    if data is None:
+        return {}
+    try:
+        store = cast("dict[str, object]", data["UserLocalConfigStore"])
+        software = cast("dict[str, object]", store["Software"])
+        valve = cast("dict[str, object]", software["Valve"])
+        steam = cast("dict[str, object]", valve["Steam"])
+        apps = cast("dict[str, object]", steam.get("Apps", steam.get("apps", {})))
+    except (KeyError, TypeError, AttributeError):
+        return {}
+    out: dict[str, str | None] = {}
+    for numeric, entry in apps.items():
+        if isinstance(entry, dict) and "LaunchOptions" in entry:
+            out[str(numeric)] = str(cast("dict[str, object]", entry)["LaunchOptions"])
+    return out
+
+
+def _launch_options_map(path: Path) -> dict[str, str | None] | None:
+    """Cached LaunchOptions map for one localconfig file (None: unreadable).
+
+    Keyed by file signature, so every game in the profile shares one
+    parse; the lock makes cold-cache probes from several threads parse
+    the file once instead of once per thread.
+    """
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    hit = _LAUNCH_OPTIONS_CACHE.get(key)
+    if hit is not None:
+        return hit
+    with _LAUNCH_OPTIONS_LOCK:
+        hit = _LAUNCH_OPTIONS_CACHE.get(key)
+        if hit is not None:
+            return hit
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            return None
+        options = _all_launch_options_from_text(text)
+        _LAUNCH_OPTIONS_CACHE[key] = options
+        return options
+
+
 def launch_options_status(appid: str) -> tuple[str, str]:
     """Check Steam launch options for tkarcade. Read-only.
 
@@ -615,25 +666,13 @@ def launch_options_status(appid: str) -> tuple[str, str]:
         except Exception:
             continue
         for profile in profiles:
-            localconfig = profile / "config" / "localconfig.vdf"
-            try:
-                st = localconfig.stat()
-            except OSError:
+            options_map = _launch_options_map(profile / "config" / "localconfig.vdf")
+            if options_map is None:
                 continue
-            key = (str(localconfig), st.st_mtime_ns, st.st_size, numeric)
-            cached = _LAUNCH_OPTIONS_CACHE.get(key)
-            if cached is None:
-                try:
-                    text = localconfig.read_text(encoding="utf-8", errors="replace")
-                except Exception:
-                    continue
-                options = _launch_options_from_text(text, appid)
-                ok = options is not None and "tkarcade" in options.lower()
-                cached = ("ok", options) if ok else ("missing", "")
-                _LAUNCH_OPTIONS_CACHE[key] = cached
             found_any = True
-            if cached[0] == "ok":
-                return "ok", cached[1] or ""
+            options = options_map.get(numeric)
+            if options is not None and "tkarcade" in options.lower():
+                return "ok", options
     if found_any:
         return "missing", ""
     return "unknown", ""
@@ -712,11 +751,12 @@ def _prepare_launch_options_file(
     import vdf  # pyright: ignore[reportMissingTypeStubs]
 
     original = path.read_bytes()
-    with path.open(encoding="utf-8") as handle:
-        loaded: object = cast(
-            "object",
-            vdf.load(handle),  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
-        )
+    # Parse the bytes just read: re-opening the path could hand back a
+    # newer file than the backup below, and Steam writes this file often.
+    loaded: object = cast(
+        "object",
+        vdf.load(io.StringIO(original.decode("utf-8"))),  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+    )
     data = loaded
     apps = _steam_apps_node(data)
     if apps is None:
@@ -744,14 +784,14 @@ def _prepare_launch_options_file(
 
 def raw_launch_options(appid: str) -> str:
     """The raw LaunchOptions text for a Steam game ('' when absent)."""
-    if not steam_appid(appid):
+    numeric = steam_appid(appid)
+    if not numeric:
         return ""
     for path, _profile in _localconfig_files():
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+        options_map = _launch_options_map(path)
+        if options_map is None:
             continue
-        options = _launch_options_from_text(text, appid)
+        options = options_map.get(numeric)
         if options is not None:
             return options
     return ""
@@ -812,6 +852,15 @@ def _prepare_launch_options_files(
 def _write_launch_options_files(
     prepared: list[tuple[Path, str, bytes, str]], backup_dir: Path
 ) -> tuple[int, str]:
+    # Steam writes localconfig.vdf itself; a file changed since prepare
+    # must abort the whole write instead of losing Steam's newer text.
+    for path, _profile_name, original, _updated in prepared:
+        try:
+            current = path.read_bytes()
+        except OSError as e:
+            return 0, f"Could Not Update {path}: {e}"
+        if current != original:
+            return 0, f"Steam Changed {path} Meanwhile; Nothing Written."
     written = 0
     for path, profile_name, original, updated in prepared:
         try:
@@ -921,24 +970,3 @@ def shortcut_exe(appid: str) -> str:
                 if isinstance(value, int) and (value & 0xFFFFFFFF) == wanted:
                     return _clean_exe(entry.get("Exe"))
     return ""
-
-
-def _launch_options_from_text(text: str, appid: str) -> str | None:
-    appid = steam_appid(appid)
-    if not appid:
-        return None
-    data = loads_kv1(text)
-    if data is None:
-        return None
-    try:
-        store = cast("dict[str, object]", data["UserLocalConfigStore"])
-        software = cast("dict[str, object]", store["Software"])
-        valve = cast("dict[str, object]", software["Valve"])
-        steam = cast("dict[str, object]", valve["Steam"])
-        apps = cast("dict[str, object]", steam.get("Apps", steam.get("apps", {})))
-        entry = apps.get(appid, {})
-    except (KeyError, TypeError, AttributeError):
-        return None
-    if isinstance(entry, dict) and "LaunchOptions" in entry:
-        return str(cast("dict[str, object]", entry)["LaunchOptions"])
-    return None

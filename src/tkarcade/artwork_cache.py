@@ -27,7 +27,6 @@ from .artwork_net import (
     URL_IMAGE_LIMIT,
     _get,
     _stored_suffix,
-    _write_atomic,
     ico_png_frame,
     image_suffix,
 )
@@ -86,7 +85,6 @@ __all__ = [
     "read_manifest",
     "replace_image",
     "store_igdb_id",
-    "store_manual",
     "store_manual_bytes",
     "store_sgdb_id",
     "store_vndb_id",
@@ -568,25 +566,6 @@ def _drop_other_suffixes(dest: Path) -> None:
                 pass
 
 
-def store_manual(appid: str, kind: str, src: str) -> Path | None:
-    """Copy an image into the manual slot. None on any failure."""
-    if kind not in MANUAL_KINDS:
-        return None
-    try:
-        origin = Path(src).expanduser()
-        if not origin.is_file() or origin.suffix.lower() not in _MANUAL_SUFFIXES:
-            return None
-        dest = _manual_dest(appid, kind, origin.suffix.lower())
-        import shutil
-
-        shutil.copyfile(origin, dest)
-        _drop_other_suffixes(dest)
-        return dest
-    except Exception as e:
-        log.debug("store_manual failed: %s", e)
-        return None
-
-
 def store_manual_bytes(appid: str, kind: str, data: bytes) -> Path | None:
     """Store an image already in memory into the manual slot."""
     if kind not in MANUAL_KINDS:
@@ -596,7 +575,7 @@ def store_manual_bytes(appid: str, kind: str, data: bytes) -> Path | None:
         return None
     try:
         dest = _manual_dest(appid, kind, suffix)
-        _write_atomic(dest, data)
+        xdg.write_atomic_bytes(dest, data)
         _drop_other_suffixes(dest)
         return dest
     except Exception as e:
@@ -734,7 +713,7 @@ def replace_image(path: Path, body: bytes, suffix: str) -> Path | None:
     dest = Path(path).with_suffix(suffix)
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        _write_atomic(dest, body)
+        xdg.write_atomic_bytes(dest, body)
     except Exception as e:
         log.warning("artwork: could not write %s: %s", dest, e)
         return None

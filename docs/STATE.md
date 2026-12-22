@@ -14,6 +14,12 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the audit-hardening fixes landed and pushed: import
+  tarball size caps and safe-stem rejection, the Steam localconfig
+  prepare/write race, the runtime prune guard for unreadable configs,
+  already-running Play refusal, locked game-settings save, prefix
+  cleanup recheck, single-parse Steam launch-options cache, streaming
+  graphics DLL compare and the dead `store_manual`/`split_args` removal.
   Before it, the validation warming timer-owner fix landed, verified
   locally and on two hosted runs.
   Before it, the alphabetical categories fix in
@@ -104,7 +110,14 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-four batches. The latest: hidden games
+- Landed: two hundred and thirty-five batches. The latest: the
+  audit-hardening fixes (import tarball caps and safe-stem rejection,
+  Steam localconfig stale-write guard, runtime prune skip on
+  unreadable configs, already-running Play refusal, locked
+  game-settings save, prefix cleanup recheck, per-file launch-options
+  cache with single-flight parse, streaming graphics DLL compare,
+  dead `store_manual`/`_split_args`/`_write_atomic` removal). Before
+  it: hidden games
   (per-game `[general] hidden`, modes `hide`/`separate`/`only`, Show
   Hidden Last full-width count band with continuous numbering, muted
   hidden rows/cards and icon-only eye-off badge, Only Hidden empty state,
@@ -346,7 +359,10 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The hidden-games batch ran
+  2026-12-18 and were all ok (maintainer). The audit-hardening batch
+  ran `scripts/check.sh --qml` (1056 passed, eight QML batch re-run
+  warnings), ruff/format clean, pyright 0 errors, `git diff --check`
+  clean; the venv was refreshed after the commit. The hidden-games batch ran
   `scripts/check.sh --qml` (1047 passed, eight QML batch re-run warnings),
   ruff/format clean, pyright 0 errors, hidden-flag config roundtrip and
   hidden-games modes model/QML cases passed (Show Hidden Last full-width

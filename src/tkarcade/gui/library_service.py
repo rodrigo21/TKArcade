@@ -212,6 +212,38 @@ def rename_game_id(host: GameListModel, old: str, new: str) -> dict[str, object]
     return {"id": new.strip(), "error": ""}
 
 
+def _save_existing_locked(
+    host: GameListModel, appid: str, data: dict[str, object]
+) -> tuple[cfgmod.GameConfig, bool, str, bool, str] | None:
+    """Load, apply and save an existing game under its per-game lock.
+
+    A background writer (metadata, artwork) landing between the load
+    and the save would otherwise be overwritten by the stale snapshot.
+    Returns (cfg, is_new, old_name, follows_id, old_link); None on failure.
+    """
+    with cfgmod._game_lock(appid):
+        cfg = host._load_or_new(appid)
+        if cfg is None:
+            return None
+        is_new = not cfgmod.game_file(appid).is_file()
+        follows_id = False
+        old_name = ""
+        if not steammod.is_steam_id(appid):
+            old_name = cfg.general.name
+            # A local ID that still follows the name moves with it; a
+            # hand-picked ID stays put (Change Game ID is available).
+            follows_id = appid == cfgmod.local_id_base(old_name)
+            cfg.general.name = str(data.get("name", "")).strip()
+        old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
+        host._apply_map(cfg, data, old_name)
+        try:
+            cfgmod.save(cfg)
+        except Exception as e:
+            log.warning("saveGame(%s) failed: %s", appid, e)
+            return None
+        return cfg, is_new, old_name, follows_id, old_link
+
+
 def save_game(host: GameListModel, appid: str, values: Mapping[str, object] | None) -> str:
     """Persist the General-section fields. Returns the id, or ''."""
     data: dict[str, object] = dict(values or {})
@@ -229,26 +261,19 @@ def save_game(host: GameListModel, appid: str, values: Mapping[str, object] | No
         appid = cfg.general.appid
         follows_id = False
         old_name = ""
-    else:
-        cfg = host._load_or_new(appid)
-        if cfg is None:
+        is_new = not cfgmod.game_file(appid).is_file()
+        old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
+        host._apply_map(cfg, data, old_name)
+        try:
+            cfgmod.save(cfg)
+        except Exception as e:
+            log.warning("saveGame(%s) failed: %s", appid, e)
             return ""
-        follows_id = False
-        old_name = ""
-        if not steammod.is_steam_id(appid):
-            old_name = cfg.general.name
-            # A local ID that still follows the name moves with it; a
-            # hand-picked ID stays put (Change Game ID is available).
-            follows_id = appid == cfgmod.local_id_base(old_name)
-            cfg.general.name = str(data.get("name", "")).strip()
-    is_new = not cfgmod.game_file(appid).is_file()
-    old_link = cfgmod.normalize_steam_appid(cfg.metadata.steam_appid)
-    host._apply_map(cfg, data, old_name)
-    try:
-        cfgmod.save(cfg)
-    except Exception as e:
-        log.warning("saveGame(%s) failed: %s", appid, e)
-        return ""
+    else:
+        saved = _save_existing_locked(host, appid, data)
+        if saved is None:
+            return ""
+        cfg, is_new, old_name, follows_id, old_link = saved
     name_changed = cfg.general.name.strip() != old_name.strip()
     if auto_id and follows_id and name_changed:
         appid = host._follow_name_id(appid, cfg, old_name)

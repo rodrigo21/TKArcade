@@ -3376,6 +3376,40 @@ def _cache_member_name(name: str) -> str:
     return ""
 
 
+#: Caps for an import tarball: accepted members, per-member and total bytes.
+#: 20 MB per member matches the artwork size the app itself stores.
+_IMPORT_MAX_MEMBERS = 20_000
+_IMPORT_MAX_MEMBER_BYTES = 20 * 1024 * 1024
+_IMPORT_MAX_TOTAL_BYTES = 1024 * 1024 * 1024
+
+
+def _check_import_members(members: list[tarfile.TarInfo]) -> None:
+    """Refuse an import archive past the size caps or with colliding stems.
+
+    A games/ stem that `safe_stem` would rewrite (``a b`` -> ``a_b``)
+    would load through a different game's file, so it is refused here
+    instead of landing on disk under a name nothing can address.
+    """
+    if len(members) > _IMPORT_MAX_MEMBERS:
+        raise ValueError("archive has too many files")
+    total = 0
+    seen: set[str] = set()
+    for member in members:
+        if member.size > _IMPORT_MAX_MEMBER_BYTES:
+            raise ValueError(f"archive member too large: {member.name}")
+        total += max(member.size, 0)
+        if total > _IMPORT_MAX_TOTAL_BYTES:
+            raise ValueError("archive expands past the size cap")
+        if member.name in seen:
+            raise ValueError(f"duplicate archive member: {member.name}")
+        seen.add(member.name)
+        if (
+            member.name.startswith("games/")
+            and xdg.safe_stem(Path(member.name).stem) != Path(member.name).stem
+        ):
+            raise ValueError(f"unsafe game config name: {member.name}")
+
+
 #: Global stores an export always carries; an import keeps a local copy.
 _IMPORT_GLOBAL_FILES = (
     "defaults.toml",
@@ -3423,18 +3457,22 @@ def _require_import_backup() -> None:
 def _extract_import_archive(tar: tarfile.TarFile, base: Path) -> list[str]:
     members: list[tarfile.TarInfo] = []
     cache_members: list[tarfile.TarInfo] = []
-    for member in tar.getmembers():
+    # Iterate instead of getmembers(): a header bomb is refused while
+    # scanning, before its member list can grow without bound.
+    for member in tar:
         name = member.name
         cached = _cache_member_name(name)
         if cached:
             if member.isfile():
                 member.name = cached
                 cache_members.append(member)
-            continue
-        if _import_config_member(member):
+        elif _import_config_member(member):
             members.append(member)
+        if len(members) + len(cache_members) > _IMPORT_MAX_MEMBERS:
+            raise ValueError("archive has too many files")
     if not members:
         raise ValueError("archive contains no TKArcade configs")
+    _check_import_members(members + cache_members)
     _require_import_backup()
     _keep_global_stores(members, base)
     tar.extractall(path=base, members=members, filter="data")

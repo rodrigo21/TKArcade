@@ -26,8 +26,8 @@ from .. import history as histmod
 from .. import protondb as pdbmod
 from .. import steam as steammod
 from .. import xdg
+from ..backends import split_args
 from ..backends.notify import format_duration
-from .runtime_service import _split_args
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -102,7 +102,7 @@ def dep_path_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
         ("pre_hook", cfg.pre_post.pre_command),
         ("post_hook", cfg.pre_post.post_command),
     ):
-        parts = _split_args(str(command or "").strip())
+        parts = split_args(str(command or "").strip())
         if not parts:
             continue
         first = parts[0]

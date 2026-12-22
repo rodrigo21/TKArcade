@@ -142,6 +142,22 @@ def test_leftover_prefix_option_deletes_owned_prefix(qgui_app, xdg_env, tmp_path
     assert not prefix.exists()
 
 
+def test_clean_prefixes_worker_skips_a_live_game(qgui_app, xdg_env, tmp_path):
+    """A game restored after queueing keeps its prefix."""
+    from tkarcade.gui import runtime_service
+    from tkarcade.gui.model import GameListModel
+
+    prefix = tmp_path / "pfx"
+    (prefix / "drive_c").mkdir(parents=True)
+    (prefix / "save.dat").write_text("saves", encoding="utf-8")
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    C.save(cfg)
+    model = GameListModel()
+    runtime_service.clean_prefixes_worker(model, set(), [("local-doom", str(prefix))])
+    assert (prefix / "save.dat").is_file()
+
+
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
     from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.model import GameListModel

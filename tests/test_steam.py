@@ -169,9 +169,9 @@ def test_set_launch_options_deduplicates_roots_and_backs_up_originals(
     ok, backup_dir = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
     assert ok
     assert (
-        S._launch_options_from_text(
-            (root / "userdata/u1/config/localconfig.vdf").read_text(), "570"
-        )
+        S._all_launch_options_from_text(
+            (root / "userdata/u1/config/localconfig.vdf").read_text()
+        ).get("570")
         == S.TKARCADE_LAUNCH_OPTIONS
     )
     backups = list((xdg.app_state_dir() / "backups" / "steam").rglob("*localconfig.vdf"))
@@ -192,7 +192,54 @@ def test_set_launch_options_prepares_all_profiles_before_writing(xdg_env, monkey
     monkeypatch.setattr(S, "_localconfig_files", lambda: [(good, "u1"), (bad, "bad")])
     ok, detail = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
     assert not ok and "Could Not Update" in detail
-    assert S._launch_options_from_text(good.read_text(encoding="utf-8"), "570") == "old-a"
+    assert S._all_launch_options_from_text(good.read_text(encoding="utf-8")).get("570") == "old-a"
+
+
+def test_set_launch_options_aborts_when_steam_changed_the_file(xdg_env, monkeypatch, tmp_path):
+    """A write landing after Steam rewrote localconfig must not clobber it."""
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", "old-a")
+    good = root / "userdata/u1/config/localconfig.vdf"
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    real_prepare = S._prepare_launch_options_file
+
+    def tampering_prepare(path, numeric, value, only_value=None):
+        result = real_prepare(path, numeric, value, only_value=only_value)
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("old-a", "steam-new"), encoding="utf-8"
+        )
+        return result
+
+    monkeypatch.setattr(S, "_prepare_launch_options_file", tampering_prepare)
+    ok, detail = S.set_launch_options("steam-570", S.TKARCADE_LAUNCH_OPTIONS)
+    assert not ok and "Meanwhile" in detail
+    assert (
+        S._all_launch_options_from_text(good.read_text(encoding="utf-8")).get("570") == "steam-new"
+    )
+
+
+def test_launch_options_status_parses_each_file_once(xdg_env, monkeypatch, tmp_path):
+    """Two games in one profile share a single localconfig parse."""
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", S.TKARCADE_LAUNCH_OPTIONS)
+    monkeypatch.setattr(S, "steam_roots", lambda: [root])
+    S._LAUNCH_OPTIONS_CACHE.clear()
+    calls = 0
+    real_loads = S.loads_kv1
+
+    def counting_loads(text):
+        nonlocal calls
+        calls += 1
+        return real_loads(text)
+
+    monkeypatch.setattr(S, "loads_kv1", counting_loads)
+    assert S.launch_options_status("steam-570") == ("ok", S.TKARCADE_LAUNCH_OPTIONS)
+    assert S.launch_options_status("steam-620") == ("missing", "")
+    assert calls == 1
 
 
 def test_steam_collections_read_legacy_tags_and_records(xdg_env, monkeypatch, tmp_path):
@@ -245,8 +292,8 @@ def test_remove_launch_options_only_clears_the_exact_tkarcade_value(xdg_env, mon
     assert ok
     a = (root / "userdata/u1/config/localconfig.vdf").read_text(encoding="utf-8")
     b = (root / "userdata/u2/config/localconfig.vdf").read_text(encoding="utf-8")
-    assert S._launch_options_from_text(a, "570") is None
-    assert S._launch_options_from_text(b, "570") == "gamemoderun %command%"
+    assert S._all_launch_options_from_text(a).get("570") is None
+    assert S._all_launch_options_from_text(b).get("570") == "gamemoderun %command%"
 
 
 def test_launch_option_backups_prune_to_newest_ten(xdg_env):

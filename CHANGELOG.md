@@ -3,6 +3,25 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- Importing a config archive now refuses archives past size caps
+  (20 MB per member, 1 GB total) and game config names that collide
+  after sanitization, instead of expanding them without bound.
+- Installing or removing TKArcade's Steam Launch Options no longer
+  overwrites changes Steam itself made to `localconfig.vdf` while the
+  write was being prepared.
+- Runtime version pruning now skips entirely when the preferences or
+  any game config cannot be read, instead of deleting the default or
+  a pinned DXVK/vkd3d-proton build.
+- Playing a local or itch.io game that is already running is refused
+  instead of spawning a second launcher on the same prefix.
+- Saving game settings no longer overwrites changes written by
+  background metadata or artwork updates while the dialog was open.
+- Leftover prefix cleanup rechecks whether the game is live again
+  before deleting its prefix.
+
 ## [1.8.0] - 2026-12-22
 
 ### Added

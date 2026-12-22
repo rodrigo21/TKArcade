@@ -244,12 +244,12 @@ def test_source_appid_wins_over_the_game_own_art(xdg_env, tmp_path):
     assert art.resolve("local-doom", "cover") == (own, "cache")
     # The game's own manual slot still wins: it is the most specific
     # choice the user can make.
-    manual = art.store_manual("local-doom", "icon", str(_image(tmp_path, "m.png")))
+    manual = art.store_manual_bytes("local-doom", "icon", _image(tmp_path, "m.png").read_bytes())
     assert art.resolve("local-doom", "icon", "480") == (manual, "manual")
 
 
 def test_resolve_manual_slot_beats_everything(xdg_env, tmp_path):
-    manual = art.store_manual("81", "icon", str(_image(tmp_path, "m.png")))
+    manual = art.store_manual_bytes("81", "icon", _image(tmp_path, "m.png").read_bytes())
     assert manual is not None
     assert art.resolve("81", "icon") == (manual, "manual")
 
@@ -270,7 +270,7 @@ def test_background_defaults_to_the_banner(xdg_env):
 
 
 def test_background_manual_slot_is_cleared_alone(xdg_env, tmp_path):
-    manual = art.store_manual("81", "background", str(_image(tmp_path, "b.png")))
+    manual = art.store_manual_bytes("81", "background", _image(tmp_path, "b.png").read_bytes())
     assert manual is not None and manual.name == "background.png"
     assert art.resolve("81", "background") == (manual, "manual")
     assert art.clear_manual("81", "background")
@@ -279,7 +279,7 @@ def test_background_manual_slot_is_cleared_alone(xdg_env, tmp_path):
 
 def _image(tmp_path, name):
     path = tmp_path / name
-    path.write_bytes(b"IMG")
+    path.write_bytes(b"\x89PNG\r\n\x1a\nIMG")
     return path
 
 
@@ -703,14 +703,14 @@ def test_cleared_appid_is_not_refetched_in_the_background(monkeypatch, xdg_env):
 
 def test_manual_slot_survives_clear(xdg_env, tmp_path):
     """Clear only touches downloaded art, never the picked files."""
-    manual = art.store_manual("620", "icon", str(_image(tmp_path, "m.png")))
+    manual = art.store_manual_bytes("620", "icon", _image(tmp_path, "m.png").read_bytes())
     art.clear_fetched("620")
     assert manual is not None and manual.is_file()
 
 
 def test_clear_hides_the_manual_slot_but_keeps_the_file(xdg_env, tmp_path):
     """A cleared game shows nothing; the picked file is still on disk."""
-    manual = art.store_manual("620", "icon", str(_image(tmp_path, "m.png")))
+    manual = art.store_manual_bytes("620", "icon", _image(tmp_path, "m.png").read_bytes())
     art.clear_fetched("620")
     assert manual.is_file()
     assert art.resolve("620", "icon") == (None, "")
@@ -823,7 +823,7 @@ def test_exe_icon_never_beats_real_art(monkeypatch, xdg_env, tmp_path):
     """Manual slots, downloaded art and Steam art all win over the exe icon."""
     monkeypatch.setattr(art.exeiconmod, "icon_bytes", lambda path: b"EXE")
     exe = _local_exe(tmp_path)
-    manual = art.store_manual("local-doom", "icon", str(_image(tmp_path, "m.png")))
+    manual = art.store_manual_bytes("local-doom", "icon", _image(tmp_path, "m.png").read_bytes())
     assert art.resolve("local-doom", "icon", "", str(exe)) == (manual, "manual")
     art.clear_manual("local-doom", "icon")
     cached = art.grid_path("local-doom", "icon")
@@ -864,7 +864,7 @@ def test_local_exe_icon_keeps_a_community_source_icon(monkeypatch, xdg_env, tmp_
 
 def test_local_exe_icon_keeps_a_manual_source_icon(monkeypatch, xdg_env, tmp_path):
     monkeypatch.setattr(art.exeiconmod, "icon_bytes", lambda path: _img("ICO"))
-    manual = art.store_manual("480", "icon", str(_image(tmp_path, "source.png")))
+    manual = art.store_manual_bytes("480", "icon", _image(tmp_path, "source.png").read_bytes())
     exe = _local_exe(tmp_path)
     assert art.resolve("local-doom", "icon", "480", str(exe)) == (manual, "appid-manual")
 

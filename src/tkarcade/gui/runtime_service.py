@@ -21,7 +21,6 @@ import io
 import logging
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import threading
@@ -34,6 +33,7 @@ from .. import running, runtimes, xdg
 from .. import runtime_archives as archivesmod
 from .. import steam as steammod
 from .. import winetricks as wtmod
+from ..backends import split_args
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -987,6 +987,12 @@ def clean_prefixes_worker(
 ) -> None:
     """Delete queued prefixes off the GUI thread and report the count."""
     for appid, prefix in prefixes:
+        # The queue-time checks can be stale by now: a restored or
+        # relaunched game owns this path again and must keep it.
+        if cfgmod.game_file(appid).is_file() or running.read(appid):
+            continue
+        if not deletable_prefix(Path(prefix)):
+            continue
         try:
             shutil.rmtree(prefix)
         except Exception as e:
@@ -1002,7 +1008,7 @@ def dep_prefix_entry(cfg: cfgmod.GameConfig) -> dict[str, object]:
     prefix = str(cfg.general.custom_prefix or "").strip()
     if not prefix:
         return {"key": "custom_prefix", "kind": "ok", "msg": "prefix-none"}
-    parts = _split_args(prefix)
+    parts = split_args(prefix)
     if not parts:
         return {}
     return {"key": "custom_prefix", **_dep_binary(parts[0], True, "fail")}
@@ -1194,7 +1200,7 @@ def installed_verbs(host: GameListModel, appid: str, verbs: str = "") -> dict[st
         prefix = None
     installed = wtmod.installed_verbs(prefix) if prefix is not None else []
     try:
-        wanted = _split_args(str(verbs or ""))
+        wanted = split_args(str(verbs or ""))
     except Exception:
         wanted = str(verbs or "").split()
     return {"installed": installed, "pending": [v for v in wanted if v not in installed]}
@@ -1430,14 +1436,6 @@ def dep_tool_entries(cfg: cfgmod.GameConfig) -> list[dict[str, object]]:
     rows.append({"key": "rt-upscale", **_dep_binary("upscale", bool(cfg.rtupscale.enable))})
     rows.append({"key": "ludusavi", **_ludusavi_status(cfg)})
     return rows
-
-
-def _split_args(text: str) -> list[str]:
-    """Shell-like split for the args fields (falls back to whitespace)."""
-    try:
-        return shlex.split(text)
-    except ValueError:
-        return text.split()
 
 
 def _dep_binary(name: str, enabled: bool, note: str = "") -> dict[str, object]:

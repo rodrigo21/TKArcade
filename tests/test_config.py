@@ -625,6 +625,40 @@ def test_import_rejects_junk(xdg_env, tmp_path):
     assert C.list_appids() == []
 
 
+def test_import_rejects_unsafe_game_stem(xdg_env, tmp_path):
+    """A stem safe_stem rewrites would load through another game's file."""
+    import io
+    import tarfile
+
+    evil = tmp_path / "evil.tar.gz"
+    with tarfile.open(evil, "w:gz") as tar:
+        for name in ("games/a b.toml", "games/a_b.toml"):
+            info = tarfile.TarInfo(name)
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"x"))
+    with pytest.raises(ValueError):
+        C.import_configs(evil)
+    assert C.list_appids() == []
+
+
+def test_import_member_caps():
+    import tarfile
+
+    def member(name, size):
+        info = tarfile.TarInfo(name)
+        info.size = size
+        return info
+
+    with pytest.raises(ValueError):
+        C._check_import_members([member("games/x.toml", C._IMPORT_MAX_MEMBER_BYTES + 1)])
+    with pytest.raises(ValueError):
+        C._check_import_members(
+            [member(f"games/g{i}.toml", C._IMPORT_MAX_MEMBER_BYTES) for i in range(60)]
+        )
+    with pytest.raises(ValueError):
+        C._check_import_members([member("games/x.toml", 1), member("games/x.toml", 1)])
+
+
 def test_import_missing_file(xdg_env, tmp_path):
     try:
         C.import_configs(tmp_path / "nope.tar.gz")

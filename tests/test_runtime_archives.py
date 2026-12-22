@@ -506,6 +506,34 @@ def test_prune_never_deletes_the_default_or_a_game_pin(xdg_env):
     assert sorted(p.name for p in root.iterdir()) == ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"]
 
 
+def test_prune_skips_when_a_game_config_is_corrupt(xdg_env):
+    """An unreadable pin must stop the prune, not drop the pin silently."""
+    from tkarcade import config as C
+
+    _managed("dxvk", ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"])
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.graphics.dxvk_version = "dxvk-2"
+    C.save(cfg)
+    C.game_file("local-doom").write_text("{not toml", encoding="utf-8")
+    assert A.prune_versions() == []
+    root = xdg.runtimes_dir() / "dxvk"
+    assert sorted(p.name for p in root.iterdir()) == ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"]
+
+
+def test_prune_skips_when_preferences_are_corrupt(xdg_env):
+    from tkarcade import config as C
+
+    _managed("dxvk", ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"])
+    prefs = C.load_preferences()
+    prefs.dxvk_default = "dxvk-1"
+    C.save_preferences(prefs)
+    C.xdg.preferences_file().write_text("{not toml", encoding="utf-8")
+    assert A.prune_versions() == []
+    root = xdg.runtimes_dir() / "dxvk"
+    assert sorted(p.name for p in root.iterdir()) == ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"]
+
+
 def test_prune_ignores_unrecorded_versions(xdg_env):
     root = xdg.runtimes_dir() / "dxvk"
     for name in ("dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4", "dropped"):

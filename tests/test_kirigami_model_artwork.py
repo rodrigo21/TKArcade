@@ -221,8 +221,8 @@ def test_artwork_origin_names_the_source(qgui_app, xdg_env, tmp_path):
     model = _model(qgui_app)
     assert model.artworkOrigin("local-doom", "icon") == ""
     picked = tmp_path / "m.png"
-    picked.write_bytes(b"P")
-    manual = artwork.store_manual("local-doom", "icon", str(picked))
+    picked.write_bytes(b"\x89PNG\r\n\x1a\nP")
+    manual = artwork.store_manual_bytes("local-doom", "icon", picked.read_bytes())
     assert manual is not None
     assert model.artworkOrigin("local-doom", "icon") == "manual"
     # A downloaded file carries its provider in the sidecar.
@@ -250,7 +250,7 @@ def test_artwork_panel_resolves_each_kind_once(qgui_app, xdg_env, monkeypatch, t
     C.save(local)
     picked = tmp_path / "m.png"
     picked.write_bytes(_png_payload())
-    assert artwork.store_manual("local-doom", "icon", str(picked)) is not None
+    assert artwork.store_manual_bytes("local-doom", "icon", picked.read_bytes()) is not None
     cover = artwork.grid_path("local-doom", "cover")
     cover.parent.mkdir(parents=True, exist_ok=True)
     cover.write_bytes(_png_payload())
@@ -629,7 +629,7 @@ def test_reencode_artwork_rewrites_files_and_config_paths(qgui_app, xdg_env, tmp
     C.save_preferences(prefs)
     source = tmp_path / "pick.png"
     source.write_bytes(_png_payload(8, 8))
-    manual = artwork.store_manual("local-doom", "cover", str(source))
+    manual = artwork.store_manual_bytes("local-doom", "cover", source.read_bytes())
     assert manual is not None and manual.suffix == ".png"
     cfg = C.load("local-doom")
     cfg.artwork.cover = os.fspath(manual)
