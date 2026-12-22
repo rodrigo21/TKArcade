@@ -7,9 +7,13 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; `v1.8.0` tagged and pushed, GitHub release public with
-  the stable package and AppImage. Real-display pass remains the
-  maintainer's step. Before it, hidden games with the Hamburger **Hidden
+- Branch: `main`; `v1.8.1` tagged and pushed, GitHub release public with
+  the stable package and `TKArcade-1.8.1.AppImage`. Real-display pass
+  remains the maintainer's step. It carries the audit-hardening,
+  race-window, prune/cache/prefix guard, cache usage/budget/evicted-mark,
+  startup-window log and AppImage tools batches, plus the post-tag
+  build-script tool-dir fix (0f2b886). Before it, v1.8.0 was tagged
+  and pushed with hidden games with the Hamburger **Hidden
   Games** modes (hide/separate/only, Show Hidden Last with full-width
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
@@ -127,7 +131,9 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.8.0` (2026-12-22), signed tag and public GitHub release
+- Released: `v1.8.1` (2026-12-22), signed tag and public GitHub release
+  with the stable package and `TKArcade-1.8.1.AppImage`.
+  `v1.8.0` (2026-12-22), signed tag and public GitHub release
   with the stable package and `TKArcade-1.8.0.AppImage`.
   `v1.7.0` (2026-12-18), signed tag and public GitHub
   release with the stable package and `TKArcade-1.7.0.AppImage`.
@@ -399,7 +405,22 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the v1.8.0 release ran the full QML suite (1047 passed,
+- Verified: the v1.8.1 release ran the full QML suite (1078 passed,
+  eight QML batch re-run warnings), ruff/format clean and pyright 0
+  errors before the tag; the stable and `-git` packages built
+  (`tkarcade` 1.8.1-1 and `tkarcade-git` 1.8.1.r1.g0da2d3f-1), the
+  upscaler and vendored recipes built (`linux-rt-upscaler`
+  1.2.0.post1-1, `linux-rt-upscaler-git` 1.2.0.post1.r2.gb3819a48-1,
+  `pyproject-appimage` 4.3-1), and the AppImage built from the tag
+  with the post-tag build-script fix (`TOOL_DIR` outside
+  pyproject-appimage's work dir; 0f2b886) reports `1.8.1` with
+  `icoextract` 0.3.1 and `pefile` 2024.8.26 inside (`--help` and
+  `--dry-run --game-id local-smoke` pass). The preset audit stands at
+  v1.8.1 (installed Mesa 26.3.3-1 still ships `vblank_mode=0`; NVIDIA
+  595.99.02 README from 2026-12-16). The GitHub release is public with
+  `tkarcade-1.8.1-1-any.pkg.tar.zst` and `TKArcade-1.8.1.AppImage`.
+  Real-display pass remains the maintainer's step. The v1.8.0 release
+  ran the full QML suite (1047 passed,
   eight QML batch re-run warnings) before the tag; the stable and `-git`
   packages built (`tkarcade` 1.8.0-1 and `tkarcade-git`
   1.8.0.r1.gbd13714-1; 1047 tests each), the upscaler and vendored
@@ -697,17 +718,17 @@ commit; run `/handoff` only when stopping mid-task.
   (no `tkarcade` package remains), carrying
   `/usr/share/licenses/tkarcade-git/LICENSE`; `linux-rt-upscaler`
   `1.2.0.post1-1` and `pyproject-appimage` `4.3-1` are installed. The
-  v1.8.0 build artifacts sit in
+  v1.8.1 build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.8.0-1`, `tkarcade-git` `1.8.0.r1.gbd13714-1`,
+  (`tkarcade` `1.8.1-1`, `tkarcade-git` `1.8.1.r1.g0da2d3f-1`,
   `linux-rt-upscaler` `1.2.0.post1-1`, `linux-rt-upscaler-git`
   `1.2.0.post1.r2.gb3819a48-1` and `pyproject-appimage` `4.3-1`; none
   installed from this release; `linux-rt-upscaler-git` stays uninstalled).
-  The v1.8.0 AppImage is
-  `packaging/appimage/dist/TKArcade-1.8.0.AppImage` (reports `1.8.0`);
-  the build replaced the 1.7.0 AppImage in `dist` (the GitHub release
-  asset stays). The v1.8.0 GitHub release is public with the package
-  (`tkarcade-1.8.0-1-any.pkg.tar.zst`) and the AppImage.
+  The v1.8.1 AppImage is
+  `packaging/appimage/dist/TKArcade-1.8.1.AppImage` (reports `1.8.1`);
+  the build replaced the 1.8.0 AppImage in `dist` (the GitHub release
+  asset stays). The v1.8.1 GitHub release is public with the package
+  (`tkarcade-1.8.1-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).

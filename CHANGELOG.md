@@ -3,6 +3,12 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
+## [Unreleased]
+
+### Fixed
+- The AppImage build keeps the verified appimagetool copy outside the
+  bundler's work directory, fixing a 404 in the 1.8.1 build script.
+
 ## [1.8.1] - 2026-12-22
 
 ### Added
