@@ -14,6 +14,9 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the cache-manifest guard landed and pushed: budget
+  eviction skips the `.json` manifests in `grids/`, so cleared marks
+  and stored provider ids survive eviction.
   Before it, the cache-provider cleanups landed and pushed: the
   budget spinbox shows 0 while off, provider cache rewrites count
   only net growth against the budget, and the provider-directory
@@ -137,7 +140,9 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-two batches. The latest: the
+- Landed: two hundred and forty-three batches. The latest: the
+  cache-manifest guard (budget eviction skips `grids/*.json`, keeping
+  cleared marks and stored provider ids). Before it: the
   cache-provider cleanups (budget spinbox reads 0 while off,
   provider rewrites count net growth only, one shared provider-dir
   list). Before it: the cache-totals fixes (cache totals re-walk on
@@ -406,7 +411,10 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The cache-provider batch
+  2026-12-18 and were all ok (maintainer). The cache-manifest batch
+  ran `scripts/check.sh` (1073 passed, 1 deselected), ruff/format
+  clean, pyright 0 errors, `git diff --check` clean; the venv was
+  refreshed after the commit. The cache-provider batch
   ran `scripts/check.sh --qml` (1073 passed, eight QML batch re-run
   warnings), ruff/format clean, pyright 0 errors, offscreen
   budget-row screenshot clean at minimum width (spinbox reads 0

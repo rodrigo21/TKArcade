@@ -88,6 +88,27 @@ def test_ensure_room_serializes_concurrent_calls(xdg_env, monkeypatch):
     assert not old.exists()
 
 
+def test_eviction_keeps_the_manifest_and_cleared_mark(xdg_env, monkeypatch):
+    """A cleared game whose art is evicted stays cleared (manifest kept)."""
+    from tkarcade import artwork_cache as ac
+
+    gid = "steam-570"
+    cover = ac.grid_path(gid, "cover").with_suffix(".jpg")
+    cover.parent.mkdir(parents=True, exist_ok=True)
+    cover.write_bytes(b"x" * 600)
+    os.utime(cover, (1_000_000, 1_000_000))
+    ac.store_sgdb_id(gid, "4242", "A Game")
+    ac._mark_cleared(gid)  # keeps the stored id, sets the cleared mark
+    os.utime(ac.manifest_path(gid), (1_000_000, 1_000_000))
+    _seed("grids/steam-2-cover.jpg", 300, 2_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.ensure_room(500) is True
+    assert not cover.exists()
+    assert ac.manifest_path(gid).exists()
+    assert ac.is_cleared(gid) is True
+    assert ac.stored_sgdb_id(gid) == "4242"
+
+
 def test_room_for_counts_only_net_growth(xdg_env, monkeypatch):
     """Rewriting a file frees its current size before the budget check."""
     existing = _seed("protondb/steam-570.json", 900, 2_000_000)

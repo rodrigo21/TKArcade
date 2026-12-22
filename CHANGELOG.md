@@ -15,6 +15,9 @@ Breaking config changes are called out explicitly under `Changed`.
   instead of cached. Manual artwork is never touched.
 
 ### Fixed
+- Cache budget eviction no longer deletes the per-game artwork
+  manifest, so art the user cleared stays cleared and stored provider
+  ids survive eviction.
 - Importing a config archive now refuses archives past size caps
   (20 MB per member, 1 GB total) and game config names that collide
   after sanitization, instead of expanding them without bound.

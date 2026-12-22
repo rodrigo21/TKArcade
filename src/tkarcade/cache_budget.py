@@ -44,14 +44,19 @@ def provider_dirs() -> tuple[str, ...]:
 
 
 def _grid_entries() -> list[tuple[str, Path]]:
-    """(owner key, file) per grid artwork file; dotfiles excluded."""
+    """(owner key, file) per evictable grid artwork file.
+
+    Dotfiles and the `.json` manifests are skipped: the manifest holds
+    the user's cleared marks and the stored provider ids, state that
+    must survive eviction.
+    """
     try:
         files = [p for p in (xdg.app_cache_dir() / "grids").iterdir() if p.is_file()]
     except OSError:
         return []
     entries: list[tuple[str, Path]] = []
     for path in files:
-        if path.name.startswith("."):
+        if path.name.startswith(".") or path.name.endswith(".json"):
             continue
         stem = path.name.rsplit(".", 1)[0] if "." in path.name else path.name
         for suffix in ("-icon", "-banner", "-background", "-exe"):
