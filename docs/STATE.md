@@ -7,12 +7,13 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `hidden-games`; hidden games with the Hamburger **Hidden
-  Games** modes (hide/separate/only, with the separate **Hidden Games**
-  header in list and cards), right-click/Details toggles, eye-off markers
-  and the Only Hidden empty state bring the batch to verified, awaiting
-  maintainer approval to land. Before it, the validation warming timer-owner fix is verified
-  locally and on two hosted runs and is landing with this commit.
+- Branch: `main`; hidden games with the Hamburger **Hidden Games** modes
+  (hide/separate/only, Show Hidden Last with full-width **Hidden Games
+  (N)** band, continuous numbering, muted rows/cards and icon-only
+  eye-off badge, Only Hidden empty state), right-click/Details toggles
+  and the hidden flag profile/export contract landed and pushed. Before
+  it, the validation warming timer-owner fix landed, verified locally
+  and on two hosted runs.
   Before it, the alphabetical categories fix in
   the game settings field and Add Categories picker is implemented,
   verified, and awaits maintainer approval to land. Before it, the
@@ -99,14 +100,20 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-three batches. The latest: the twelve
-  audit fixes (Arch `python-zstandard` dependency, import hook
-  warning, capped network JSON reads, per-game config write lock,
-  atomic metadata cache, pyright gate over every module including
-  `collection_service`, chunked validation warming, Steam backup
-  prune to ten, one atomic writer, one ICO parser, hoisted role
-  columns; the QML driver already batched subprocesses, only its
-  marker text was stale). Before it: Import
+- Landed: two hundred and thirty-four batches. The latest: hidden games
+  (per-game `[general] hidden`, modes `hide`/`separate`/`only`, Show
+  Hidden Last full-width count band with continuous numbering, muted
+  hidden rows/cards and icon-only eye-off badge, Only Hidden empty state,
+  Details checkbox/context toggles, profile/default omission, export
+  import carry, weakref filter source cleanup, tag popup delegate
+  preservation). Before it: the validation warming timer-owner fix.
+  Before it: the twelve audit fixes (Arch `python-zstandard` dependency,
+  import hook warning, capped network JSON reads, per-game config write
+  lock, atomic metadata cache, pyright gate over every module including
+  `collection_service`, chunked validation warming, Steam backup prune to
+  ten, one atomic writer, one ICO parser, hoisted role columns; the QML
+  driver already batched subprocesses, only its marker text was stale).
+  Before it: Import
   Collections (`collections.toml` source IDs, Steam/itch readers, Views
   Collections section, sync on open, ↻ refresh, × remove). Before it:
   Views and smart views (`views.toml`, header Views popover, Recent,
