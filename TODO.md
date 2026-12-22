@@ -25,6 +25,13 @@ Next release, only when the maintainer opens the subject:
   and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
+- [ ] **Verify the AppImage tool download.**
+  `packaging/appimage/build.sh` downloads appimagetool 1.9.0 over
+  HTTPS with no checksum pinned in the repo. First confirm whether
+  `pyproject-appimage` accepts a local tool file and verifies it
+  internally; if it only accepts a URL, pin the SHA-256 of the
+  official 1.9.0 release asset and verify before use, or accept the
+  TLS-only trust explicitly.
 
 ## Recurring
 
@@ -58,6 +65,15 @@ Post-1.0; no behaviour change.
   use.
 - [ ] **`.itch.toml` launch actions.** Read multiple actions from the
   optional manifest and offer a picker; no installed game uses it yet.
+
+## Library
+
+- [ ] **Artwork/provider cache quota.** Fetched artwork and provider
+  caches under the XDG cache grow without bound (auto-fetch on add
+  stores icon/cover/banner per game; nothing reports the total or
+  evicts). Smallest step when it matters: show cache totals in
+  Preferences and let the leftover cleanup dialog purge by age/name;
+  no automatic eviction policy without a separate decision.
 
 ## 2.0
 
