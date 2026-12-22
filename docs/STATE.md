@@ -14,6 +14,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the prune/cache/prefix guard fixes landed and pushed: an
+  empty game config no longer blocks runtime pruning, the
+  launch-options cache drops old file signatures, and prefix deletion
+  shares the per-game lock with trash/restore.
   Before it, the race-window fixes landed and pushed: a Play pressed
   during launcher startup counts as running until its record lands,
   and the Steam launch-options write rechecks each profile file
@@ -114,8 +118,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-six batches. The latest: the
-  race-window fixes (Play during launcher startup counts as running
+- Landed: two hundred and thirty-seven batches. The latest: the
+  prune/cache/prefix guards (empty config no longer blocks pruning,
+  launch-options cache drops old signatures, prefix delete and
+  trash/restore share the per-game lock). Before it: the race-window
+  fixes (Play during launcher startup counts as running
   for 60 s until the record lands, per-file Steam launch-options
   recheck immediately before writing). Before it: the
   audit-hardening fixes (import tarball caps and safe-stem rejection,
@@ -366,7 +373,11 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The race-windows batch ran
+  2026-12-18 and were all ok (maintainer). The prune/cache/prefix
+  batch ran `scripts/check.sh --qml` (1062 passed, eight QML batch
+  re-run warnings), ruff/format clean, pyright 0 errors,
+  `git diff --check` clean; the venv was refreshed after the commit.
+  The race-windows batch ran
   `scripts/check.sh --qml` (1058 passed, eight QML batch re-run
   warnings), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The audit-hardening batch

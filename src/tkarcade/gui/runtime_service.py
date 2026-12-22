@@ -987,18 +987,22 @@ def clean_prefixes_worker(
 ) -> None:
     """Delete queued prefixes off the GUI thread and report the count."""
     for appid, prefix in prefixes:
-        # The queue-time checks can be stale by now: a restored or
-        # relaunched game owns this path again and must keep it.
-        if cfgmod.game_file(appid).is_file() or running.read(appid):
-            continue
-        if not deletable_prefix(Path(prefix)):
-            continue
-        try:
-            shutil.rmtree(prefix)
-        except Exception as e:
-            log.warning("cleanLeftovers(%s) prefix: %s", appid, e)
-            continue
-        touched.add(appid)
+        # Recheck and delete under the per-game lock, which the trash
+        # restore also takes: a restored game must never land on a
+        # prefix that is halfway deleted.
+        with cfgmod._game_lock(appid):
+            # The queue-time checks can be stale by now: a restored or
+            # relaunched game owns this path again and must keep it.
+            if cfgmod.game_file(appid).is_file() or running.read(appid):
+                continue
+            if not deletable_prefix(Path(prefix)):
+                continue
+            try:
+                shutil.rmtree(prefix)
+            except Exception as e:
+                log.warning("cleanLeftovers(%s) prefix: %s", appid, e)
+                continue
+            touched.add(appid)
     host.backgroundDone.emit()
     host.leftoversCleaned.emit(len(touched))
 

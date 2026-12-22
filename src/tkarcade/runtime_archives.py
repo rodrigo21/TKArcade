@@ -474,6 +474,18 @@ def remove_version(kind: str, name: str) -> str:
 KEEP_VERSIONS = 3
 
 
+def _prune_blocked(path: Path) -> bool:
+    """True when `path` exists but does not parse.
+
+    An empty file loads as defaults (no pins, nothing to protect), so
+    only a real parse error blocks the prune.
+    """
+    from . import config as cfgmod
+
+    err = cfgmod.toml_error(path)
+    return err is not None and err != "empty file"
+
+
 def _protected_versions() -> dict[str, set[str]] | None:
     """Version names a prune must never delete: the defaults and game pins.
 
@@ -485,7 +497,7 @@ def _protected_versions() -> dict[str, set[str]] | None:
     from . import config as cfgmod
 
     protected: dict[str, set[str]] = {"dxvk": set(), "vkd3d": set()}
-    if cfgmod.toml_error(xdg.preferences_file()) is not None:
+    if _prune_blocked(xdg.preferences_file()):
         log.warning("protected versions: preferences do not parse; prune skipped")
         return None
     try:
@@ -497,7 +509,7 @@ def _protected_versions() -> dict[str, set[str]] | None:
         log.warning("protected versions: could not load inputs: %s", e)
         return None
     for appid in appids:
-        if cfgmod.toml_error(cfgmod.game_file(appid)) is not None:
+        if _prune_blocked(cfgmod.game_file(appid)):
             log.warning("protected versions: %s does not parse; prune skipped", appid)
             return None
         try:

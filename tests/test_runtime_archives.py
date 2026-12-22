@@ -534,6 +534,17 @@ def test_prune_skips_when_preferences_are_corrupt(xdg_env):
     assert sorted(p.name for p in root.iterdir()) == ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"]
 
 
+def test_prune_runs_with_an_empty_game_file(xdg_env):
+    """An empty config loads as defaults: no pins, nothing blocks pruning."""
+    from tkarcade import config as C
+
+    _managed("dxvk", ["dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4"])
+    path = C.game_file("local-empty")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    assert A.prune_versions() == ["dxvk/dxvk-1"]
+
+
 def test_prune_ignores_unrecorded_versions(xdg_env):
     root = xdg.runtimes_dir() / "dxvk"
     for name in ("dxvk-1", "dxvk-2", "dxvk-3", "dxvk-4", "dropped"):

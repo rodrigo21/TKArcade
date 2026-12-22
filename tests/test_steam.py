@@ -277,6 +277,24 @@ def test_launch_options_status_parses_each_file_once(xdg_env, monkeypatch, tmp_p
     assert calls == 1
 
 
+def test_launch_options_cache_drops_old_signatures(xdg_env, tmp_path):
+    """A rewritten localconfig replaces its cache entry, not accumulates."""
+    import os
+
+    from tkarcade import steam as S
+
+    root = tmp_path / "steam"
+    _write_localconfig(root, "u1", "570", "old-a")
+    path = root / "userdata/u1/config/localconfig.vdf"
+    S._LAUNCH_OPTIONS_CACHE.clear()
+    assert S._launch_options_map(path) == {"570": "old-a"}
+    path.write_text(path.read_text(encoding="utf-8").replace("old-a", "new-b"), encoding="utf-8")
+    st = path.stat()
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert S._launch_options_map(path) == {"570": "new-b"}
+    assert len([k for k in S._LAUNCH_OPTIONS_CACHE if k[0] == str(path)]) == 1
+
+
 def test_steam_collections_read_legacy_tags_and_records(xdg_env, monkeypatch, tmp_path):
     import vdf
 

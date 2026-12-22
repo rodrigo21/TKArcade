@@ -970,22 +970,25 @@ def trash_game(appid: str, days: int | None = None) -> None:
         return
     if days is None:
         days = clamp_trash_days(load_preferences().trash_days)
-    if days <= 0:
-        path.unlink(missing_ok=True)
-        return
-    d = trash_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    stamp = int(time.time())
-    base = f"{stamp}-{xdg.safe_stem(appid)}"
-    dest = d / f"{base}.toml"
-    n = 1
-    while dest.exists():
-        dest = d / f"{base}-{n}.toml"
-        n += 1
-    try:
-        os.replace(path, dest)
-    except OSError:
-        shutil.move(os.fspath(path), os.fspath(dest))
+    # Under the per-game lock so a prefix delete/waiting restore for
+    # this AppID cannot interleave with the move (see restore below).
+    with _game_lock(appid):
+        if days <= 0:
+            path.unlink(missing_ok=True)
+            return
+        d = trash_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        stamp = int(time.time())
+        base = f"{stamp}-{xdg.safe_stem(appid)}"
+        dest = d / f"{base}.toml"
+        n = 1
+        while dest.exists():
+            dest = d / f"{base}-{n}.toml"
+            n += 1
+        try:
+            os.replace(path, dest)
+        except OSError:
+            shutil.move(os.fspath(path), os.fspath(dest))
 
 
 def purge_expired_trash(days: int | None = None) -> int:
@@ -1070,17 +1073,21 @@ def restore_trashed_game(file: str) -> str:
     appid = str(general.get("gameid", "") or "").strip()
     if not appid:
         return "That Trash Entry Has No Game ID."
-    target = game_file(appid)
-    if target.exists():
-        return "A Game With This ID Already Exists."
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
+    # Existence check and move under the per-game lock: prefix cleanup
+    # holds the same lock while deleting, so a restore can never land
+    # on a prefix that is halfway deleted.
+    with _game_lock(appid):
+        target = game_file(appid)
+        if target.exists():
+            return "A Game With This ID Already Exists."
         try:
-            os.replace(path, target)
-        except OSError:
-            shutil.move(os.fspath(path), os.fspath(target))
-    except OSError as e:
-        return f"Could Not Restore the Game: {e}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.replace(path, target)
+            except OSError:
+                shutil.move(os.fspath(path), os.fspath(target))
+        except OSError as e:
+            return f"Could Not Restore the Game: {e}"
     return ""
 
 

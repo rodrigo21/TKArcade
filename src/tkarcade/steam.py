@@ -645,6 +645,8 @@ def _launch_options_map(path: Path) -> dict[str, str | None] | None:
         except Exception:
             return None
         options = _all_launch_options_from_text(text)
+        for old in [k for k in _LAUNCH_OPTIONS_CACHE if k[0] == key[0]]:
+            del _LAUNCH_OPTIONS_CACHE[old]
         _LAUNCH_OPTIONS_CACHE[key] = options
         return options
 

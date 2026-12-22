@@ -158,6 +158,38 @@ def test_clean_prefixes_worker_skips_a_live_game(qgui_app, xdg_env, tmp_path):
     assert (prefix / "save.dat").is_file()
 
 
+def test_clean_prefixes_worker_holds_the_game_lock(qgui_app, xdg_env, tmp_path, monkeypatch):
+    """The delete runs under the per-game lock a restore also takes."""
+    import fcntl
+    import shutil
+
+    from tkarcade import xdg
+    from tkarcade.gui import runtime_service
+    from tkarcade.gui.model import GameListModel
+
+    prefix = tmp_path / "pfx"
+    (prefix / "drive_c").mkdir(parents=True)
+    (prefix / "save.dat").write_text("saves", encoding="utf-8")
+    seen = []
+    real_rmtree = shutil.rmtree
+
+    def fake_rmtree(path):
+        lock_path = xdg.app_state_dir() / "locks" / f"{xdg.safe_stem('local-doom')}.lock"
+        with lock_path.open("a", encoding="utf-8") as handle:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                seen.append("acquired")
+            except BlockingIOError:
+                seen.append("blocked")
+        real_rmtree(path)
+
+    monkeypatch.setattr(runtime_service.shutil, "rmtree", fake_rmtree)
+    model = GameListModel()
+    runtime_service.clean_prefixes_worker(model, set(), [("local-doom", str(prefix))])
+    assert seen == ["blocked"]
+    assert not prefix.exists()
+
+
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
     from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.model import GameListModel

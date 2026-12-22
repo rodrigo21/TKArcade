@@ -1749,6 +1749,32 @@ def test_trash_keeps_and_restores_removed_config(xdg_env):
     assert C.trashed_games() == []
 
 
+def test_restore_waits_for_the_game_lock(xdg_env):
+    """Restore blocks while a prefix delete holds the per-game lock."""
+    import threading
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-gone"
+    cfg.general.name = "Gone Game"
+    C.save(cfg)
+    C.trash_game("local-gone")
+    entry = C.trashed_games()[0]
+    result = []
+
+    def restore():
+        result.append(C.restore_trashed_game(str(entry["file"])))
+
+    with C._game_lock("local-gone"):
+        thread = threading.Thread(target=restore)
+        thread.start()
+        thread.join(0.3)
+        assert thread.is_alive()
+        assert not C.game_file("local-gone").exists()
+    thread.join(5)
+    assert result == [""]
+    assert C.game_file("local-gone").exists()
+
+
 def test_trash_collision_zero_days_and_expiry(xdg_env):
     cfg = C.GameConfig()
     cfg.general.appid = "local-keep"
