@@ -26,14 +26,31 @@ log = logging.getLogger("tkarcade.cache_budget")
 #: Serializes the walk+evict decision between parallel fetch workers.
 _LOCK = threading.Lock()
 
+#: (mtime_ns, size, bytes) of the last parsed preferences cache budget.
+_budget_cache: tuple[int, int, int] | None = None
+
 
 def budget_bytes() -> int:
-    """The configured budget in bytes (0 = off, unreadable prefs = off)."""
+    """Configured budget in bytes (0 = off), cached by prefs file signature.
+
+    Every artwork/provider write calls this, so re-parsing preferences
+    each time is wasted I/O; the file signature catches any edit.
+    """
+    global _budget_cache
+    try:
+        st = xdg.preferences_file().stat()
+    except OSError:
+        return 0
+    sig = (st.st_mtime_ns, st.st_size)
+    if _budget_cache is not None and _budget_cache[:2] == sig:
+        return _budget_cache[2]
     try:
         mb = cfgmod.load_preferences().cache_budget_mb
     except Exception:
         return 0
-    return mb * 1024 * 1024 if mb > 0 else 0
+    value = mb * 1024 * 1024 if mb > 0 else 0
+    _budget_cache = (sig[0], sig[1], value)
+    return value
 
 
 def provider_dirs() -> tuple[str, ...]:

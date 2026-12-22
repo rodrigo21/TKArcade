@@ -477,14 +477,16 @@ def clean_leftovers(
 def cache_usage() -> dict[str, int]:
     """Byte totals for the artwork and provider caches (best effort).
 
-    Artwork covers the grids and manual slots; providers covers the
-    ProtonDB, release-date and metadata JSON caches. Runtime archives
-    waiting in the cache dir are a separate, already-reported total.
+    Artwork is the downloadable grids; manual is the user-picked slots
+    (exempt from the budget); providers is the ProtonDB, release-date
+    and metadata JSON caches. Runtime archives waiting in the cache
+    dir are a separate, already-reported total.
     """
     base = xdg.app_cache_dir()
     provider_dirs = cache_budget.provider_dirs()
     return {
-        "artwork": steammod.dir_size(base / "grids") + steammod.dir_size(base / "artwork"),
+        "artwork": steammod.dir_size(base / "grids"),
+        "manual": steammod.dir_size(base / "artwork"),
         "providers": sum(steammod.dir_size(base / name) for name in provider_dirs),
     }
 
@@ -499,7 +501,9 @@ def cache_info(host: GameListModel) -> dict[str, int]:
     """
     request_cache_info(host)
     return (
-        dict(host._cache_info) if host._cache_info is not None else {"artwork": 0, "providers": 0}
+        dict(host._cache_info)
+        if host._cache_info is not None
+        else {"artwork": 0, "manual": 0, "providers": 0}
     )
 
 
@@ -515,10 +519,10 @@ def cache_info_worker(host: GameListModel) -> None:
         usage = cache_usage()
     except Exception as e:
         log.debug("cache_info failed: %s", e)
-        usage = {"artwork": 0, "providers": 0}
+        usage = {"artwork": 0, "manual": 0, "providers": 0}
     host._cache_info = usage
     host._cache_info_busy = False
     try:
-        host.cacheInfoReady.emit(usage["artwork"], usage["providers"])
+        host.cacheInfoReady.emit(usage["artwork"], usage["manual"], usage["providers"])
     except Exception:
         pass

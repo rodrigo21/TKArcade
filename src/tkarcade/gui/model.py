@@ -367,7 +367,7 @@ class GameListModel(QAbstractTableModel):
     # A background shader-cache walk finished (appid, human size).
     shaderSizeReady = Signal(str, str)
     # A background artwork/provider cache walk finished (bytes, bytes).
-    cacheInfoReady = Signal(int, int)
+    cacheInfoReady = Signal(int, int, int)
     # A background Steam launch-options probe finished (appid).
     steamStatusReady = Signal(str)
     # Tarball export/import worker result (message for the user).

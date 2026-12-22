@@ -743,11 +743,7 @@ def _store(appid: str, kind: str, url: str) -> Path | None:
         return None
     suffix = _stored_suffix(url, body)
     dest = grid_path(appid, kind).with_suffix(suffix)
-    try:
-        current = dest.stat().st_size if dest.is_file() else 0
-    except OSError:
-        current = 0
-    if not cache_budget.ensure_room(max(0, len(body) - current)):
+    if not cache_budget.room_for(dest, len(body)):
         log.warning("artwork: cache budget full; not storing %s", url)
         return None
     return replace_image(grid_path(appid, kind), body, suffix)

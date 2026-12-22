@@ -204,7 +204,7 @@ def test_cache_usage_totals(xdg_env):
     write("protondb/local-doom.json", 10)
     write("steam-release/local-doom.json", 5)
     write("igdb-meta/local-doom.json", 7)
-    assert cleanup_service.cache_usage() == {"artwork": 150, "providers": 22}
+    assert cleanup_service.cache_usage() == {"artwork": 100, "manual": 50, "providers": 22}
 
 
 def test_leftover_row_reports_artwork_size_and_date(qgui_app, xdg_env, tmp_path):
@@ -236,17 +236,21 @@ def test_cache_info_refreshes_on_each_request(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 
     model = GameListModel()
-    assert model.cacheInfo() == {"artwork": 0, "providers": 0}
+    assert model.cacheInfo() == {"artwork": 0, "manual": 0, "providers": 0}
     for _ in range(200):
         qgui_app.processEvents()
         if model._cache_info is not None and not model._cache_info_busy:
             break
         time.sleep(0.01)
-    assert model._cache_info == {"artwork": 0, "providers": 0}
+    assert model._cache_info == {"artwork": 0, "manual": 0, "providers": 0}
     path = xdg.app_cache_dir() / "grids" / "x.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"x" * 100)
-    assert model.cacheInfo() == {"artwork": 0, "providers": 0}  # last known, re-walk kicked
+    assert model.cacheInfo() == {
+        "artwork": 0,
+        "manual": 0,
+        "providers": 0,
+    }  # last known, re-walk kicked
     for _ in range(200):
         qgui_app.processEvents()
         if model._cache_info["artwork"] == 100:

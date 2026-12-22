@@ -91,8 +91,9 @@ Window {
             prefsDialog.reencodeBusy = false
             prefsDialog.reencodeStatus = message
         }
-        function onCacheInfoReady(artwork, providers) {
-            prefsDialog.cacheInfo = ({ "artwork": artwork, "providers": providers })
+        function onCacheInfoReady(artwork, manual, providers) {
+            prefsDialog.cacheInfo = ({ "artwork": artwork, "manual": manual,
+                "providers": providers })
         }
     }
 
@@ -414,8 +415,9 @@ Window {
                                         objectName: "prefsCacheInfo"
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
-                                        text: qsTr("Artwork %1 MB · Provider %2 MB").arg(
+                                        text: qsTr("Artwork %1 MB · Manual %2 MB · Provider %3 MB").arg(
                                             ((prefsDialog.cacheInfo.artwork ?? 0) / 1048576).toFixed(1)).arg(
+                                            ((prefsDialog.cacheInfo.manual ?? 0) / 1048576).toFixed(1)).arg(
                                             ((prefsDialog.cacheInfo.providers ?? 0) / 1048576).toFixed(1))
                                     }
                                 }

@@ -155,6 +155,31 @@ def test_manual_save_or_fetch_clears_the_evicted_mark(xdg_env, monkeypatch):
     assert ac.is_kind_evicted(gid, "icon") is False
 
 
+def test_budget_bytes_caches_by_preferences_signature(xdg_env, monkeypatch):
+    from tkarcade import config as C
+
+    B._budget_cache = None
+    prefs = C.load_preferences()
+    prefs.cache_budget_mb = 512
+    C.save_preferences(prefs)
+    calls = []
+    real_load = C.load_preferences
+
+    def counting_load():
+        calls.append(1)
+        return real_load()
+
+    monkeypatch.setattr(C, "load_preferences", counting_load)
+    assert B.budget_bytes() == 512 * 1024 * 1024
+    assert B.budget_bytes() == 512 * 1024 * 1024
+    assert len(calls) == 1
+    prefs.cache_budget_mb = 256
+    C.save_preferences(prefs)
+    assert B.budget_bytes() == 256 * 1024 * 1024
+    assert len(calls) == 2
+    B._budget_cache = None
+
+
 def test_room_for_counts_only_net_growth(xdg_env, monkeypatch):
     """Rewriting a file frees its current size before the budget check."""
     existing = _seed("protondb/steam-570.json", 900, 2_000_000)

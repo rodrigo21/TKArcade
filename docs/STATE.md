@@ -14,6 +14,9 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the cache-cleanups-2 batch landed and pushed: `_store`
+  uses `room_for`, `budget_bytes` is cached by preferences signature,
+  and the Caches line shows manual artwork separately.
   Before it, the starting-window log fix landed and pushed: a failed
   launch's global log line ends the 60 s Play window for that game.
   Before it, the cache-evicted mark landed and pushed: budget eviction
@@ -145,8 +148,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-five batches. The latest: the
-  starting-window log fix (a failed launch's global log line clears
+- Landed: two hundred and forty-six batches. The latest: the
+  cache-cleanups-2 batch (`_store` via `room_for`, cached
+  `budget_bytes`, manual artwork total separate in Preferences).
+  Before it: the starting-window log fix (a failed launch's global log line clears
   the Play startup window for that game). Before it: the
   cache-evicted mark (eviction records the kinds in the manifest; the
   background fetch skips them until Fetch Artwork). Before it: the
@@ -420,7 +425,13 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The starting-window batch
+  2026-12-18 and were all ok (maintainer). The cache-cleanups-2 batch
+  ran `scripts/check.sh --qml` (1078 passed, eight QML batch re-run
+  warnings) and `scripts/check.sh` after a pyright rename (1077
+  passed, 1 deselected), ruff/format clean, pyright 0 errors,
+  offscreen Preferences Caches screenshot clean at minimum width,
+  `git diff --check` clean; the venv was refreshed after the commit.
+  The starting-window batch
   ran `scripts/check.sh --qml` (1077 passed, eight QML batch re-run
   warnings), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The cache-evicted batch ran

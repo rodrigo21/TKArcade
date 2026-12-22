@@ -21,6 +21,9 @@ Breaking config changes are called out explicitly under `Changed`.
 - Cache budget eviction marks the evicted artwork kinds in the
   manifest, so the background fetch on window open no longer
   re-downloads them (Fetch Artwork still restores them).
+- Preferences → Library shows manual artwork as its own total in the
+  Caches line, separate from the downloadable artwork the budget
+  counts.
 - Importing a config archive now refuses archives past size caps
   (20 MB per member, 1 GB total) and game config names that collide
   after sanitization, instead of expanding them without bound.
