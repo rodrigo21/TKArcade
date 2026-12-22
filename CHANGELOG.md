@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-22
 
 ### Added
 - Multiple game settings windows can be open at once for comparing two
