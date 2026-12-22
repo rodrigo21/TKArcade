@@ -31,7 +31,9 @@ Breaking config changes are called out explicitly under `Changed`.
   any game config cannot be read, instead of deleting the default or
   a pinned DXVK/vkd3d-proton build.
 - Playing a local or itch.io game that is already running is refused
-  instead of spawning a second launcher on the same prefix.
+  instead of spawning a second launcher on the same prefix, and a
+  launch that fails before its running record appears frees the Play
+  button as soon as its log line lands.
 - Saving game settings no longer overwrites changes written by
   background metadata or artwork updates while the dialog was open.
 - Leftover prefix cleanup rechecks whether the game is live again

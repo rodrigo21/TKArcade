@@ -604,6 +604,28 @@ def test_model_play_refuses_already_running_local(qgui_app, xdg_env, monkeypatch
     assert calls == []
 
 
+def test_failed_launch_log_clears_the_starting_window(qgui_app, xdg_env, monkeypatch):
+    """A launcher that exits early writes a log line; retry is unblocked."""
+    from tkarcade import xdg
+    from tkarcade.gui import launch_service
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    monkeypatch.setattr(model, "refresh", lambda: None)
+    model._starting["local-doom"] = time.monotonic()
+    xdg.log_file().parent.mkdir(parents=True, exist_ok=True)
+    xdg.log_file().write_text(
+        "2026-01-02T10:00:00 appid=local-doom exit=13 cmd=tkarcade\n", encoding="utf-8"
+    )
+    launch_service.poll_history(model)
+    assert "local-doom" not in model._starting
+    model._starting["local-doom"] = time.monotonic()
+    with xdg.log_file().open("a", encoding="utf-8") as handle:
+        handle.write("2026-01-02T10:00:05 appid=local-quake exit=0 dur=1 cmd=tkarcade\n")
+    launch_service.poll_history(model)
+    assert "local-doom" in model._starting
+
+
 def test_model_play_refuses_while_starting(qgui_app, xdg_env, monkeypatch):
     """A second Play before the launcher record exists is still refused."""
     from tkarcade import launcher as L

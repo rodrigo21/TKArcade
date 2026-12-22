@@ -15,9 +15,11 @@ import time
 from typing import TYPE_CHECKING
 
 from .. import config as cfgmod
+from .. import history as histmod
 from .. import launcher as launchermod
 from .. import running as runningmod
 from .. import steam as steammod
+from .. import xdg
 
 if TYPE_CHECKING:
     from .model import GameListModel
@@ -139,11 +141,30 @@ def refresh_running(host: GameListModel) -> None:
     host.runningChanged.emit()
 
 
+def _clear_finished_starting(host: GameListModel) -> None:
+    """End the startup window of the AppID the newest log line names.
+
+    A launcher exiting before its running record exists (fast failure:
+    missing exe, runtime not set, hook failure) never writes a record;
+    every exit still appends a global log line, so that line ends the
+    window and a retry needs no 60 s wait.
+    """
+    if not host._starting:
+        return
+    try:
+        sessions = histmod.parse_log(xdg.log_file())
+    except Exception:
+        return
+    if sessions:
+        host._starting.pop(sessions[-1].appid, None)
+
+
 def poll_history(host: GameListModel) -> None:
     """Reload rows when the launcher appended a session line."""
     if host._closing:
         return
     if host._log_signature() != host._log_sig:
+        _clear_finished_starting(host)
         host.refresh()
 
 
