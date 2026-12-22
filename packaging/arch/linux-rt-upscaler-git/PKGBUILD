@@ -2,7 +2,7 @@
 
 _basename=linux-rt-upscaler
 pkgname=linux-rt-upscaler-git
-pkgver=1.2.0.post1.r0.ga4ab631f
+pkgver=1.2.0.post1.r2.gb3819a48
 pkgrel=1
 pkgdesc='Real-time SRCNN upscaler for any X-Window (X11/XWayland)'
 arch=('x86_64')
