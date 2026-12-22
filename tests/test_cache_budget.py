@@ -86,3 +86,13 @@ def test_ensure_room_serializes_concurrent_calls(xdg_env, monkeypatch):
     second.join(5)
     assert results == {"a": True, "b": True}
     assert not old.exists()
+
+
+def test_room_for_counts_only_net_growth(xdg_env, monkeypatch):
+    """Rewriting a file frees its current size before the budget check."""
+    existing = _seed("protondb/steam-570.json", 900, 2_000_000)
+    other = _seed("grids/steam-1-cover.jpg", 300, 1_000_000)
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    assert B.room_for(existing, 500) is True
+    assert existing.is_file()
+    assert not other.exists()

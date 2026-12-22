@@ -436,7 +436,7 @@ Window {
                                     Controls.SpinBox {
                                         objectName: "prefsCacheBudgetMb"
                                         enabled: (prefsDialog.values.cacheBudgetMb ?? 0) > 0
-                                        from: 1
+                                        from: 0
                                         to: 65536
                                         stepSize: 128
                                         value: prefsDialog.values.cacheBudgetMb ?? 0

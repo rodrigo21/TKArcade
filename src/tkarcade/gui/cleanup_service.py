@@ -23,12 +23,11 @@ import threading
 from pathlib import Path
 
 from .. import artwork as artmod
+from .. import cache_budget, xdg
 from .. import config as cfgmod
 from .. import history as histmod
 from .. import launcher as launchermod
-from .. import metadata as metamod
 from .. import steam as steammod
-from .. import xdg
 
 log = logging.getLogger("tkarcade.kirigami")
 
@@ -269,7 +268,7 @@ def leftover_row(
         cached = list(artmod.cache_files(appid))
         cached += [
             path
-            for name in ("protondb", "steam-release", *metamod.cache_dirs())
+            for name in cache_budget.provider_dirs()
             if (path := xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json").is_file()
         ]
         artwork = len(cached)
@@ -337,7 +336,7 @@ def leftover_candidates(host: GameListModel, stats: Mapping[str, object]) -> set
         candidates.update(artmod.cache_keys())
     except Exception:
         pass
-    for name in ("protondb", "steam-release", *metamod.cache_dirs()):
+    for name in cache_budget.provider_dirs():
         try:
             candidates.update(p.stem for p in (xdg.app_cache_dir() / name).glob("*.json"))
         except OSError:
@@ -422,7 +421,7 @@ def clean_game_cache(appid: str) -> bool:
             touched = True
     except Exception as e:
         log.warning("cleanLeftovers(%s) artwork: %s", appid, e)
-    for name in ("protondb", "steam-release", *metamod.cache_dirs()):
+    for name in cache_budget.provider_dirs():
         try:
             cached = xdg.app_cache_dir() / name / f"{xdg.safe_stem(appid)}.json"
             if cached.is_file():
@@ -483,7 +482,7 @@ def cache_usage() -> dict[str, int]:
     waiting in the cache dir are a separate, already-reported total.
     """
     base = xdg.app_cache_dir()
-    provider_dirs = ("protondb", "steam-release", *metamod.cache_dirs())
+    provider_dirs = cache_budget.provider_dirs()
     return {
         "artwork": steammod.dir_size(base / "grids") + steammod.dir_size(base / "artwork"),
         "providers": sum(steammod.dir_size(base / name) for name in provider_dirs),

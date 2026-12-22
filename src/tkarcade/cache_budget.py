@@ -36,7 +36,8 @@ def budget_bytes() -> int:
     return mb * 1024 * 1024 if mb > 0 else 0
 
 
-def _provider_dirs() -> tuple[str, ...]:
+def provider_dirs() -> tuple[str, ...]:
+    """Cache subdirectories holding regenerable provider JSON files."""
     from . import metadata as metamod
 
     return ("protondb", "steam-release", *metamod.cache_dirs())
@@ -65,7 +66,7 @@ def _provider_entries() -> list[tuple[str, Path]]:
     """(owner key, file) per provider JSON; the IGDB token excluded."""
     base = xdg.app_cache_dir()
     entries: list[tuple[str, Path]] = []
-    for dirname in _provider_dirs():
+    for dirname in provider_dirs():
         try:
             files = [p for p in (base / dirname).glob("*.json") if p.is_file()]
         except OSError:
@@ -123,3 +124,12 @@ def ensure_room(incoming: int) -> bool:
             log.debug("cache budget: evicted %d file(s), %d bytes", len(files), size)
             total -= size
         return total + incoming <= budget
+
+
+def room_for(path: Path, incoming: int) -> bool:
+    """`ensure_room` for rewriting `path`: its current size is free room."""
+    try:
+        current = path.stat().st_size if path.is_file() else 0
+    except OSError:
+        current = 0
+    return ensure_room(max(0, incoming - current))

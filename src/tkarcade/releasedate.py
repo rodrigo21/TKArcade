@@ -128,7 +128,7 @@ def refresh(appid: str) -> str | None:
     path = cache_path(appid)
     text = json.dumps({"saved": int(time.time()), "date": date})
     try:
-        if cache_budget.ensure_room(len(text.encode("utf-8"))):
+        if cache_budget.room_for(path, len(text.encode("utf-8"))):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
     except Exception as e:

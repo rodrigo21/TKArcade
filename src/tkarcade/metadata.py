@@ -231,7 +231,7 @@ def download(
         }
     )
     try:
-        if cache_budget.ensure_room(len(payload.encode("utf-8"))):
+        if cache_budget.room_for(path, len(payload.encode("utf-8"))):
             cfgmod.write_atomic(path, payload)
     except Exception as e:
         log.debug("metadata cache write failed: %s", e)

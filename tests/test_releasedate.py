@@ -83,6 +83,28 @@ def test_stale_cache_returned_but_flagged(xdg_env):
     assert rdate.cached("72") == ("", False)
 
 
+def test_refresh_rewrite_near_budget_keeps_its_own_file(xdg_env, monkeypatch):
+    """Net-zero growth evicts others, not the file being rewritten."""
+    import os
+
+    from tkarcade import cache_budget as B
+    from tkarcade import xdg
+
+    path = rdate.cache_path("570")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * 900)
+    os.utime(path, (2_000_000, 2_000_000))
+    other = xdg.app_cache_dir() / "protondb" / "steam-1.json"
+    other.parent.mkdir(parents=True, exist_ok=True)
+    other.write_bytes(b"x" * 300)
+    os.utime(other, (1_000_000, 1_000_000))
+    monkeypatch.setattr(B, "budget_bytes", lambda: 1000)
+    _stub(monkeypatch, {"570": {"data": {"release_date": {"date": "1 Jan 2026"}}}})
+    assert rdate.refresh("570") == "2026-01-01"
+    assert b"2026-01-01" in path.read_bytes()
+    assert not other.exists()
+
+
 def test_fetch_failures_are_none(monkeypatch):
     _stub(monkeypatch, error=urllib.error.URLError("down"))
     assert rdate.fetch("73") is None
