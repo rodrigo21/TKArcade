@@ -14,6 +14,9 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the AppImage tool checksum landed and pushed: the build
+  script downloads the pinned appimagetool 1.9.0, verifies its SHA-256
+  and serves the verified copy to pyproject-appimage over loopback.
   Before it, the prune/cache/prefix guard fixes landed and pushed: an
   empty game config no longer blocks runtime pruning, the
   launch-options cache drops old file signatures, and prefix deletion
@@ -118,8 +121,11 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and thirty-seven batches. The latest: the
-  prune/cache/prefix guards (empty config no longer blocks pruning,
+- Landed: two hundred and thirty-eight batches. The latest: the
+  AppImage tool checksum (pinned SHA-256 for appimagetool 1.9.0,
+  verified download served to the bundler over loopback; the TODO
+  item closed). Before it: the prune/cache/prefix guards (empty
+  config no longer blocks pruning,
   launch-options cache drops old signatures, prefix delete and
   trash/restore share the per-game lock). Before it: the race-window
   fixes (Play during launcher startup counts as running
@@ -373,7 +379,12 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The prune/cache/prefix
+  2026-12-18 and were all ok (maintainer). The AppImage checksum batch
+  verified the download-verify-serve flow in isolation (`bash -n`,
+  `sha256sum -c` against the pinned digest, loopback GET through
+  `requests` matching the digest), `tests/test_docs.py` passed,
+  `git diff --check` clean; the venv was refreshed after the commit.
+  The prune/cache/prefix
   batch ran `scripts/check.sh --qml` (1062 passed, eight QML batch
   re-run warnings), ruff/format clean, pyright 0 errors,
   `git diff --check` clean; the venv was refreshed after the commit.

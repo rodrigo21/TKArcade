@@ -25,13 +25,6 @@ Next release, only when the maintainer opens the subject:
   and `pefile` ship in the AppImage bundle and run
   `scripts/display-check.sh`. Numbering/tag and signing are the
   maintainer's decision.
-- [ ] **Verify the AppImage tool download.**
-  `packaging/appimage/build.sh` downloads appimagetool 1.9.0 over
-  HTTPS with no checksum pinned in the repo. First confirm whether
-  `pyproject-appimage` accepts a local tool file and verifies it
-  internally; if it only accepts a URL, pin the SHA-256 of the
-  official 1.9.0 release asset and verify before use, or accept the
-  TLS-only trust explicitly.
 
 ## Recurring
 
