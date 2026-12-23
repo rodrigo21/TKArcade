@@ -3789,7 +3789,9 @@ Kirigami.Page {
                             Layout.preferredWidth: Kirigami.Units.iconSizes.small
                             Layout.preferredHeight: Kirigami.Units.iconSizes.small
                             source: gameModel.iconName(["starred", "starred-symbolic", "favorite"])
-                            color: Kirigami.Theme.highlightColor
+                            // Gold instead of the theme highlight: a selected
+                            // row uses that color as its background.
+                            color: "#f5c542"
                             Accessible.name: qsTr("Favorite")
                         }
                     }

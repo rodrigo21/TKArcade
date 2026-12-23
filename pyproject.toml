@@ -142,6 +142,7 @@ include = [
   "src/tkarcade/exeicon.py",
   "src/tkarcade/folder_scan.py",
   "src/tkarcade/gpu.py",
+  "src/tkarcade/install_size.py",
   "src/tkarcade/graphics.py",
   "src/tkarcade/gui/__init__.py",
   "src/tkarcade/gui/artwork_io.py",

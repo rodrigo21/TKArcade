@@ -23,6 +23,7 @@ from pathlib import Path
 
 from .. import config as cfgmod
 from .. import history as histmod
+from .. import install_size as installmod
 from .. import protondb as pdbmod
 from .. import steam as steammod
 from .. import xdg
@@ -402,6 +403,51 @@ def prefix_size_worker(host: GameListModel, appid: str) -> None:
         log.debug("prefix_size(%s) failed: %s", appid, e)
     host._prefix_sizes[appid] = size
     host._prefix_size_busy.discard(appid)
+
+
+def install_size(host: GameListModel, appid: str, refresh: bool = False) -> str:
+    """Cached install size; recalculated on version/folder change or refresh."""
+    if refresh:
+        host._install_sizes.pop(appid, None)
+    try:
+        cfg = cfgmod.load(appid)
+    except Exception as e:
+        log.warning("installSize(%s) failed: %s", appid, e)
+        return installmod.UNAVAILABLE
+    folder = installmod.resolve_install_dir(appid, cfg)
+    if folder is None:
+        return installmod.UNAVAILABLE
+    directory = os.fspath(folder)
+    version = cfg.metadata.version
+    if appid in host._install_size_busy:
+        return ""
+    if not refresh:
+        session = host._install_sizes.get(appid)
+        if session is not None and session[0] == directory and session[1] == version:
+            return session[2]
+        cached = installmod.cached_size(appid, folder, version)
+        if cached:
+            host._install_sizes[appid] = (directory, version, cached)
+            return cached
+    request_install_size(host, appid, folder, version)
+    return ""
+
+
+def request_install_size(host: GameListModel, appid: str, folder: Path, version: str) -> None:
+    if appid in host._install_size_busy:
+        return
+    host._install_size_busy.add(appid)
+    threading.Thread(
+        target=install_size_worker,
+        args=(host, appid, folder, version),
+        daemon=True,
+    ).start()
+
+
+def install_size_worker(host: GameListModel, appid: str, folder: Path, version: str) -> None:
+    size = installmod.measure(appid, folder, version)
+    host._install_sizes[appid] = (os.fspath(folder), version, size)
+    host._install_size_busy.discard(appid)
 
 
 def clear_shader_cache(host: GameListModel, appid: str) -> str:

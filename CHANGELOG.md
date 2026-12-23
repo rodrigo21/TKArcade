@@ -6,6 +6,16 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Game Settings → Execution shows **Install Size** after Working
+  Directory. The size is cached per game under
+  `$XDG_CACHE_HOME/tkarcade/install-size/` and recalculated only when the
+  saved Version metadata or install folder changes, or with **Refresh**.
+- Favorite and Hidden toggles moved from the Details form rows to icon
+  buttons beside the **Game** section title (the star matches the info
+  panel; the eye toggles hidden); changed icons show a `●` dot.
+- The info panel header gains the hide/unhide toggle next to the
+  favorite star; its Play card shows install and prefix sizes when
+  available, runtime and last played, and Details shows the added date.
 - Folder scan for local games: Add Game → Local now offers **Single
   Game** (Profile + Runtime) and **Scan Folder…**, the latter opening the
   scan dialog that owns every scan option: folder, recursion depth

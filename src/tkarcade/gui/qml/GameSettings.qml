@@ -171,6 +171,7 @@ Window {
     property var prefixChoices: []
     property string prefixHint: ""
     property string prefixSizeText: ""
+    property string installSizeText: ""
     // The prefix path the dialog shows; Create acts on this one, not on
     // the saved config (the field may hold unsaved edits).
     property string prefixTarget: ""
@@ -571,6 +572,8 @@ Window {
         refreshPrefixHint()
         prefixSizeText = editAppid !== "" && !defaultsMode
             ? gameModel.prefixSize(editAppid, false) : ""
+        installSizeText = editAppid !== "" && !defaultsMode
+            ? gameModel.installSize(editAppid, false) : ""
         // runtime_tool is a Wine path or a Proton path depending on the kind.
         var chosen = (!gameSettings.wineAvailable && savedKind === "umu")
             ? (fields.runtime_tool || "") : ""
@@ -3474,27 +3477,99 @@ Window {
                             // Identity is per game: the template has no game.
                             // A named profile still carries Categories.
                             visible: !defaultsMode || profileMode
-                            actions: Controls.Button {
-                                objectName: "settingsLockAll"
-                                visible: !profileMode
-                                // The global counterpart of the per-row
-                                // locks: same list, one click for all. A
-                                // Button with a fixed square: the style's
-                                // ToolButton stays frameless.
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 1.8
-                                Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
-                                display: Controls.AbstractButton.IconOnly
-                                Accessible.name: gameSettings.allLocked
-                                    ? qsTr("Unlock Every Metadata Field")
-                                    : qsTr("Lock Every Metadata Field")
-                                icon.name: gameModel.iconName(gameSettings.allLocked
-                                    ? ["object-locked", "changes-prevent-symbolic", "lock"]
-                                    : ["object-unlocked", "changes-allow-symbolic", "lock"])
-                                onClicked: gameSettings.toggleAllLocks()
-                                Controls.ToolTip.text: gameSettings.allLocked
-                                    ? qsTr("Unlock Every Metadata Field")
-                                    : qsTr("Lock Every Metadata Field")
-                                Controls.ToolTip.visible: hovered
+                            actions: RowLayout {
+                                spacing: Kirigami.Units.smallSpacing
+                                Item {
+                                    objectName: "settingsFavoriteBox"
+                                    visible: !defaultsMode
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 1.8
+                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                                    Controls.Button {
+                                        id: favoriteCheck
+                                        objectName: "settingsFavorite"
+                                        anchors.fill: parent
+                                        display: Controls.AbstractButton.IconOnly
+                                        checkable: true
+                                        Accessible.name: checked
+                                            ? qsTr("Remove from Favorites")
+                                            : qsTr("Add to Favorites")
+                                        icon.name: checked ? "starred" : "non-starred"
+                                        Controls.ToolTip.text:
+                                            (gameSettings.fieldChanged("favorite") ? "● " : "")
+                                            + (checked
+                                                ? qsTr("Remove from Favorites")
+                                                : qsTr("Add to Favorites"))
+                                            + "\n" + qsTr("Show a Star for This Game in the Library")
+                                        Controls.ToolTip.visible: hovered
+                                    }
+                                    Controls.Label {
+                                        objectName: "settingsFavoriteChanged"
+                                        visible: !defaultsMode
+                                            && gameSettings.fieldChanged("favorite")
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        text: "●"
+                                        font.pixelSize: 10
+                                    }
+                                }
+                                Item {
+                                    objectName: "settingsHiddenBox"
+                                    visible: !defaultsMode
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 1.8
+                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                                    Controls.Button {
+                                        id: hiddenCheck
+                                        objectName: "settingsHidden"
+                                        anchors.fill: parent
+                                        display: Controls.AbstractButton.IconOnly
+                                        checkable: true
+                                        Accessible.name: checked
+                                            ? qsTr("Unhide Game")
+                                            : qsTr("Hide Game")
+                                        icon.name: checked
+                                            ? gameModel.iconName([
+                                                "view-hidden", "hide-symbolic", "password-show-off"])
+                                            : gameModel.iconName([
+                                                "view-visible", "visibility", "show-symbolic",
+                                                "hide-symbolic"])
+                                        Controls.ToolTip.text:
+                                            (gameSettings.fieldChanged("hidden") ? "● " : "")
+                                            + (checked ? qsTr("Unhide Game") : qsTr("Hide Game"))
+                                            + "\n" + qsTr("Keeps the Game Installed and Launchable; Only the Library Hides It")
+                                        Controls.ToolTip.visible: hovered
+                                    }
+                                    Controls.Label {
+                                        objectName: "settingsHiddenChanged"
+                                        visible: !defaultsMode
+                                            && gameSettings.fieldChanged("hidden")
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        text: "●"
+                                        font.pixelSize: 10
+                                    }
+                                }
+                                Controls.Button {
+                                    objectName: "settingsLockAll"
+                                    visible: !profileMode
+                                    // The global counterpart of the per-row
+                                    // locks: same list, one click for all. A
+                                    // Button with a fixed square: the style's
+                                    // ToolButton stays frameless.
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 1.8
+                                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                                    display: Controls.AbstractButton.IconOnly
+                                    Accessible.name: gameSettings.allLocked
+                                        ? qsTr("Unlock Every Metadata Field")
+                                        : qsTr("Lock Every Metadata Field")
+                                    icon.name: gameModel.iconName(gameSettings.allLocked
+                                        ? ["object-locked", "changes-prevent-symbolic", "lock"]
+                                        : ["object-unlocked", "changes-allow-symbolic", "lock"])
+                                    onClicked: gameSettings.toggleAllLocks()
+                                    Controls.ToolTip.text: gameSettings.allLocked
+                                        ? qsTr("Unlock Every Metadata Field")
+                                        : qsTr("Lock Every Metadata Field")
+                                    Controls.ToolTip.visible: hovered
+                                }
                             }
                             WidgetsFormLayout {
                                 labelWidth: generalColumn.labelWidth
@@ -3652,26 +3727,6 @@ Window {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !defaultsMode
-                                    Controls.CheckBox {
-                                        id: hiddenCheck
-                                        objectName: "settingsHidden"
-                                        text: gameSettings.markField(
-                                            "hidden", qsTr("Hidden from the Library"))
-                                        Controls.ToolTip.text: qsTr("Keeps the Game Installed and Launchable; Only the Library Hides It")
-                                        Controls.ToolTip.visible: hovered
-                                    }
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: !defaultsMode
-                                    Controls.CheckBox {
-                                        id: favoriteCheck
-                                        objectName: "settingsFavorite"
-                                        text: gameSettings.markField(
-                                            "favorite", qsTr("Favorite"))
-                                        Controls.ToolTip.text: qsTr("Show a Star for This Game in the Library")
-                                        Controls.ToolTip.visible: hovered
-                                    }
                                     Item {
                                         Layout.fillWidth: true
                                     }
@@ -4288,6 +4343,28 @@ Window {
                                             gameSettings.pendingBrowse = "launchCwd"
                                             gameModel.pickDir(qsTr("Working Directory"), qsTr("Select"))
                                         }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: editAppid !== "" && !defaultsMode
+                                    KirigamiLayouts.FormData.label: qsTr("Install Size:")
+                                    Controls.Label {
+                                        objectName: "settingsInstallSize"
+                                        Layout.fillWidth: true
+                                        opacity: 0.7
+                                        text: gameSettings.installSizeText === ""
+                                            ? qsTr("Calculating…")
+                                            : (gameSettings.installSizeText === "-"
+                                                ? qsTr("Unavailable")
+                                                : gameSettings.installSizeText)
+                                    }
+                                    Controls.Button {
+                                        objectName: "settingsInstallSizeRefresh"
+                                        text: qsTr("Refresh")
+                                        enabled: gameSettings.installSizeText !== ""
+                                        onClicked: gameSettings.installSizeText =
+                                            gameModel.installSize(gameSettings.editAppid, true)
                                     }
                                 }
                                 Controls.CheckBox {
@@ -6266,6 +6343,22 @@ Window {
             var size = gameModel.prefixSize(gameSettings.editAppid, false)
             if (size !== "") {
                 gameSettings.prefixSizeText = size
+            }
+        }
+    }
+
+    // Install-folder size walks run on the same polled-cache scheme as
+    // the prefix size: no model signal, safe across teardown.
+    Timer {
+        objectName: "installSizePoller"
+        interval: 300
+        repeat: true
+        running: gameSettings.visible && gameSettings.editAppid !== ""
+            && !gameSettings.defaultsMode && gameSettings.installSizeText === ""
+        onTriggered: {
+            var size = gameModel.installSize(gameSettings.editAppid, false)
+            if (size !== "") {
+                gameSettings.installSizeText = size
             }
         }
     }

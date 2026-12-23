@@ -26,6 +26,7 @@ from .. import artwork as artmod
 from .. import cache_budget, config_history, xdg
 from .. import config as cfgmod
 from .. import history as histmod
+from .. import install_size as installmod
 from .. import launcher as launchermod
 from .. import steam as steammod
 
@@ -434,6 +435,11 @@ def clean_game_cache(appid: str) -> bool:
                 touched = True
         except Exception as e:
             log.warning("cleanLeftovers(%s) %s cache: %s", appid, name, e)
+    try:
+        if installmod.forget(appid):
+            touched = True
+    except Exception as e:
+        log.warning("cleanLeftovers(%s) install size: %s", appid, e)
     return touched
 
 

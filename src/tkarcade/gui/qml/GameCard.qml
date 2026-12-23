@@ -277,7 +277,9 @@ Kirigami.Card {
         Kirigami.Icon {
             anchors.centerIn: parent
             source: gameModel.iconName(["starred", "starred-symbolic", "favorite"])
-            color: Kirigami.Theme.highlightColor
+            // Gold instead of the theme highlight: a selected row uses it
+            // as its background, and the card keeps the same marker.
+            color: "#f5c542"
             width: Kirigami.Units.iconSizes.small
             height: width
         }

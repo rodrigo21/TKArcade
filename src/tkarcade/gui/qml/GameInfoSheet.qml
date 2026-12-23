@@ -36,6 +36,11 @@ Kirigami.OverlaySheet {
     property string issuesText: ""
     property string tagsText: ""
     property string categoriesText: ""
+    property string installSizeText: ""
+    property string prefixSizeText: ""
+    property bool pendingInstallSize: false
+    property bool pendingPrefixSize: false
+    property int sizePolls: 0
     property bool running: false
     property bool gameHidden: false
     property bool gameFavorite: false
@@ -56,6 +61,37 @@ Kirigami.OverlaySheet {
 
     onGameIdChanged: sheet.refresh()
     onClosed: if (page) page.restoreListFocus()
+
+    Timer {
+        objectName: "gameInfoSizePoller"
+        interval: 300
+        repeat: true
+        running: sheet.opened && (sheet.pendingInstallSize || sheet.pendingPrefixSize)
+        onTriggered: {
+            sheet.sizePolls += 1
+            var ready = false
+            if (sheet.pendingInstallSize) {
+                var installSize = gameModel.installSize(sheet.gameId, false)
+                if (installSize !== "") {
+                    ready = true
+                }
+            }
+            if (sheet.pendingPrefixSize) {
+                var prefixSize = gameModel.prefixSize(sheet.gameId, false)
+                if (prefixSize !== "") {
+                    ready = true
+                }
+            }
+            if (ready) {
+                sheet.sizePolls = 0
+                sheet.refresh()
+            } else if (sheet.sizePolls >= 100) {
+                sheet.pendingInstallSize = false
+                sheet.pendingPrefixSize = false
+                sheet.sizePolls = 0
+            }
+        }
+    }
     onOpened: {
         sheet.refresh()
         // The content grows during refresh (rows, sections), after
@@ -94,6 +130,11 @@ Kirigami.OverlaySheet {
         bannerThumb.visible = bannerUrl !== ""
         coverThumb.visible = coverUrl !== ""
         backgroundThumb.visible = showBackground && backgroundUrl !== ""
+        installSizeText = ""
+        prefixSizeText = ""
+        pendingInstallSize = false
+        pendingPrefixSize = false
+        sizePolls = 0
         if (gameId === "") {
             subtitle = ""
             statsText = ""
@@ -136,7 +177,11 @@ Kirigami.OverlaySheet {
 
         var stats = gameModel.playStats(gameId)
         statsText = stats && stats.runs > 0
-            ? qsTr("%1 sessions · Played %2").arg(stats.runs).arg(stats.total) : ""
+            ? (row.gameLastPlayed && row.gameLastPlayed !== "—"
+                ? qsTr("%1 sessions · Played %2 · Last %3")
+                    .arg(stats.runs).arg(stats.total).arg(row.gameLastPlayed)
+                : qsTr("%1 sessions · Played %2").arg(stats.runs).arg(stats.total))
+            : ""
 
         tagsText = ""
         categoriesText = ""
@@ -160,6 +205,8 @@ Kirigami.OverlaySheet {
             add(qsTr("Publisher"), game.publisher)
             add(qsTr("Genre"), game.genre)
             add(qsTr("Released"), game.date)
+            add(qsTr("Added"), row.gameInstalledAt && row.gameInstalledAt !== "—"
+                ? row.gameInstalledAt : "")
             add(qsTr("Version"), game.version)
             add(qsTr("Age Rating"), game.age_ratings && game.age_ratings.length > 0
                 ? game.age_ratings.join(", ") : "")
@@ -184,9 +231,32 @@ Kirigami.OverlaySheet {
                 prows.push([label, value, action, arg !== undefined ? arg : value])
             }
         }
+        if (row.gameRuntime) {
+            addPlay(qsTr("Runtime"), String(row.gameRuntime))
+        }
         addPlay(qsTr("ProtonDB"), row.gameTier, "protondb", "")
-        addPlay(qsTr("Install Folder"), actions.install, "path")
-        addPlay(qsTr("Prefix"), actions.prefix, "path")
+        if (actions.install) {
+            var installSize = gameModel.installSize(gameId, false)
+            if (installSize === "") {
+                pendingInstallSize = true
+            } else if (installSize !== "-") {
+                installSizeText = installSize
+            }
+        }
+        if (actions.prefix) {
+            var prefixSize = gameModel.prefixSize(gameId, false)
+            if (prefixSize === "") {
+                pendingPrefixSize = true
+            } else {
+                prefixSizeText = prefixSize
+            }
+        }
+        var installValue = actions.install && installSizeText !== ""
+            ? actions.install + " (" + installSizeText + ")" : actions.install
+        addPlay(qsTr("Install Folder"), installValue, "path", actions.install)
+        var prefixValue = actions.prefix && prefixSizeText !== ""
+            ? actions.prefix + " (" + prefixSizeText + ")" : actions.prefix
+        addPlay(qsTr("Prefix"), prefixValue, "path", actions.prefix)
         addPlay(qsTr("Shader Cache"), actions.shader_size ? actions.shader + " (" + actions.shader_size + ")" : actions.shader,
             actions.shader ? "path" : "", actions.shader)
         playRows = prows
@@ -351,19 +421,28 @@ Kirigami.OverlaySheet {
                     ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
                 Controls.ToolTip.visible: hovered
             }
-            Kirigami.Icon {
-                objectName: "infoHiddenBadge"
-                visible: sheet.gameHidden
-                Accessible.name: qsTr("Hidden Game")
-                source: gameModel.iconName(["view-hidden", "hide-symbolic", "password-show-off"])
-                color: Kirigami.Theme.textColor
-                Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                Controls.ToolTip.text: qsTr("Hidden Game")
-                Controls.ToolTip.visible: infoHiddenHover.hovered
-                HoverHandler {
-                    id: infoHiddenHover
+            Controls.ToolButton {
+                objectName: "infoHidden"
+                checkable: true
+                checked: sheet.gameHidden
+                display: Controls.AbstractButton.IconOnly
+                icon.name: sheet.gameHidden
+                    ? gameModel.iconName(["view-hidden", "hide-symbolic", "password-show-off"])
+                    : gameModel.iconName(["view-visible", "visibility", "show-symbolic", "hide-symbolic"])
+                Accessible.name: sheet.gameHidden ? qsTr("Unhide Game") : qsTr("Hide Game")
+                onClicked: {
+                    var msg = gameModel.setHiddenGames([sheet.gameId], checked)
+                    if (sheet.page && msg !== "") {
+                        sheet.page.notify(msg)
+                    }
+                    if (gameModel.rowForId(sheet.gameId) < 0) {
+                        sheet.close()
+                        return
+                    }
+                    sheet.refresh()
                 }
+                Controls.ToolTip.text: sheet.gameHidden ? qsTr("Unhide Game") : qsTr("Hide Game")
+                Controls.ToolTip.visible: hovered
             }
         }
         Controls.Label {

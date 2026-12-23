@@ -3592,7 +3592,7 @@ def test_hidden_games_modes_filter_and_markers(qgui_app, xdg_env):
 
 
 def test_settings_hidden_checkbox_hides_and_marks(qgui_app, xdg_env):
-    """The Details checkbox is draft state; Save hides the game."""
+    """The title icon buttons are draft state; Save hides and favorites it."""
     from PySide6.QtCore import QObject
     from PySide6.QtQuick import QQuickItem
 
@@ -3611,17 +3611,62 @@ def test_settings_hidden_checkbox_hides_and_marks(qgui_app, xdg_env):
     check = swin.findChild(QQuickItem, "settingsHidden")
     assert check is not None and check.property("checked") is False
     check.setProperty("checked", True)
-    assert _wait_for(
-        lambda: (
-            "Hidden from the Library" in str(check.property("text"))
-            and str(check.property("text")).startswith("● ")
-        ),
-        limit=80,
-    )
+    hidden_dot = swin.findChild(QQuickItem, "settingsHiddenChanged")
+    assert hidden_dot is not None
+    assert _wait_for(lambda: hidden_dot.property("visible") is True, limit=80)
+    favorite = swin.findChild(QQuickItem, "settingsFavorite")
+    assert favorite is not None and favorite.property("checked") is False
+    favorite.setProperty("checked", True)
+    favorite_dot = swin.findChild(QQuickItem, "settingsFavoriteChanged")
+    assert favorite_dot is not None
+    assert _wait_for(lambda: favorite_dot.property("visible") is True, limit=80)
     _click(swin, "settingsSave")
     assert _wait_for(lambda: not swin.isVisible())
-    assert C.load("local-checkhide").general.hidden is True
+    saved = C.load("local-checkhide")
+    assert saved.general.hidden is True and saved.general.favorite is True
     assert _wait_for(lambda: proxy.rowCount() == 0)
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_settings_install_size_row_and_refresh(qgui_app, xdg_env, tmp_path):
+    """Install Size sits after Working Directory and Refresh re-walks it."""
+    from PySide6.QtCore import QObject, QPointF
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    folder = tmp_path / "SizeGame"
+    folder.mkdir()
+    exe = folder / "run.sh"
+    exe.write_bytes(b"x" * 1024)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-sizetest"
+    cfg.general.name = "Size Test"
+    cfg.general.custom_executable = str(exe)
+    cfg.metadata.version = "1.0"
+    cfg.runtime.type = "native"
+    C.save(cfg)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openGameSettings("local-sizetest")
+    swin = _settings_window(qgui_app)
+    _settings_tab(swin, TAB_LAUNCH)
+    size_label = swin.findChild(QQuickItem, "settingsInstallSize")
+    refresh = swin.findChild(QQuickItem, "settingsInstallSizeRefresh")
+    assert size_label is not None and refresh is not None
+    assert _wait_for(lambda: str(size_label.property("text")) == "1.0 KB", limit=150)
+    cwd = swin.findChild(QQuickItem, "settingsCwd")
+    menu = swin.findChild(QQuickItem, "settingsMenu")
+    assert size_label.mapToScene(QPointF(0, 0)).y() > cwd.mapToScene(QPointF(0, 0)).y()
+    assert size_label.mapToScene(QPointF(0, 0)).y() < menu.mapToScene(QPointF(0, 0)).y()
+    assert refresh.property("visible") is True and refresh.property("enabled") is True
+    exe.write_bytes(b"x" * 2048)
+    _click(swin, "settingsInstallSizeRefresh")
+    assert _wait_for(lambda: str(size_label.property("text")) == "2.0 KB", limit=150)
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     win.close()

@@ -1297,6 +1297,49 @@ def test_profile_details_group_for_model(xdg_env):
     assert saved.metadata.region == "jp"
 
 
+def test_install_size_cache_version_and_refresh(qgui_app, xdg_env, tmp_path):
+    import time
+
+    from tkarcade import config as C
+    from tkarcade.gui.model import GameListModel
+
+    size_dir = tmp_path / "size-game"
+    size_dir.mkdir()
+    size_exe = size_dir / "run.sh"
+    size_exe.write_bytes(b"x" * 1024)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-size"
+    cfg.general.name = "Size Game"
+    cfg.general.custom_executable = str(size_exe)
+    cfg.metadata.version = "1.0"
+    C.save(cfg)
+    model = GameListModel()
+    assert model.installSize("local-size") == ""
+    for _ in range(200):
+        if model.installSize("local-size") != "":
+            break
+        time.sleep(0.01)
+    assert model.installSize("local-size") == "1.0 KB"
+    size_exe.write_bytes(b"x" * 4096)
+    assert model.installSize("local-size") == "1.0 KB"
+    assert model.installSize("local-size", True) == ""
+    for _ in range(200):
+        if model.installSize("local-size") != "":
+            break
+        time.sleep(0.01)
+    assert model.installSize("local-size") == "4.0 KB"
+    cfg.metadata.version = "2.0"
+    C.save(cfg)
+    size_exe.write_bytes(b"x" * 2048)
+    assert model.installSize("local-size") == ""
+    for _ in range(200):
+        if model.installSize("local-size") != "":
+            break
+        time.sleep(0.01)
+    assert model.installSize("local-size") == "2.0 KB"
+    model._stop_timers()
+
+
 def test_bulk_edit_and_prefix_size(qgui_app, xdg_env, tmp_path):
     import time
 

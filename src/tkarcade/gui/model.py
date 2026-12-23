@@ -438,6 +438,9 @@ class GameListModel(QAbstractTableModel):
         self._shader_size_busy: set[str] = set()
         self._prefix_sizes: dict[str, str] = {}
         self._prefix_size_busy: set[str] = set()
+        # Install-folder sizes: appid -> (resolved dir, metadata version, text).
+        self._install_sizes: dict[str, tuple[str, str, str]] = {}
+        self._install_size_busy: set[str] = set()
         self._prefix_overview: list[dict[str, object]] = []
         self._prefix_overview_busy = False
         self._folder_scan_busy = False
@@ -2524,6 +2527,10 @@ class GameListModel(QAbstractTableModel):
     @Slot(str, bool, result=str)
     def prefixSize(self, appid: str, refresh: bool = False) -> str:
         return status_service.prefix_size(self, appid, refresh)
+
+    @Slot(str, bool, result=str)
+    def installSize(self, appid: str, refresh: bool = False) -> str:
+        return status_service.install_size(self, appid, refresh)
 
     @Slot(result="QVariantList")
     def prefixOverview(self) -> list[dict[str, object]]:

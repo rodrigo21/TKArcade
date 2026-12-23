@@ -222,8 +222,9 @@ its game rows with the same operators.
 
 The issues-only filter shows only games that fail validation, and
 Advanced Filters adds Favorites Only (also a saved-view criterion).
-Mark a game as a favorite from the selection menu, the Details tab or
-the info panel star; favorites show a star in the list and on cards.
+Mark a game as a favorite from the selection menu, the star beside the
+Game section title in Details or the info panel star; favorites show a
+star in the list and on cards.
 
 **Import Collections…** in the hamburger menu, Views popover and Ctrl+K
 reads Steam's `sharedconfig.vdf` collections and itch.io's `butler.db`
@@ -410,8 +411,10 @@ backdrop_visibility`, 10–60%, off by default) and **Bold Library Text**
 
 The **info panel** (`[ui] info_panel`, off by default, toggled from
 the toolbar) opens at the right edge when you click a game's name
-(or its card): wide art, play statistics, install/prefix paths,
-artwork status and links, with Play and Configure in the footer.
+(or its card): wide art, play statistics with the last played date,
+runtime, install/prefix paths with their sizes when available, added
+date, artwork status and links, with star and hide toggles in the
+header and Play and Configure in the footer.
 **Background Art in the Info Panel** (`[ui] background_preview`, off
 by default) gates the art inside the panel.
 
@@ -431,7 +434,9 @@ Details holds the game name and ID (both locked by default; click a
 padlock to edit), optional `version`/`date`/`tag` metadata shown as name
 suffixes, categories, the identity line, the ProtonDB rating (a local
 game gets a store search beside it), one banner artwork preview and the
-Notes box.
+Notes box. Beside the **Game** title, icon buttons toggle **Favorite**
+(star) and **Hidden** (eye); both are draft state saved with the game
+and show a `●` dot when changed.
 
 Developer, publisher, genre, series, age ratings, region, status,
 description and Notes stay manual. Tags and Genre are title-cased,
@@ -604,7 +609,10 @@ is kept at 1024 px on its longest side.
 
 ### Execution, Commands, Performance, Display and System
 
-- **Execution** — launch settings, runtime selector and tool, the Steam
+- **Execution** — launch settings, **Working Directory**, **Install
+  Size** after it (cached per game and recalculated only when the game's
+  Version metadata or install folder changes, or with **Refresh**),
+  runtime selector and tool, the Steam
   Linux Runtime of a local native game, prefix (with its on-demand size
   and **Refresh**) and installed/pending
   winetricks verbs plus the interactive tool, **Create** for a missing
@@ -634,8 +642,8 @@ changes asks Save, Discard or Cancel. Fields changed since the window
 loaded or last saved show a `●` before their label; reverting removes
 the marker. Categories are listed and saved alphabetically in the
 field and in the Add Categories picker. Right-click **Hide Game** (or
-**Unhide Game** when shown) and the Details checkbox **Hidden from the
-Library** toggle a non-destructive hidden flag; the hamburger menu's
+**Unhide Game** when shown) and the eye icon beside the Game section
+title in Details toggle a non-destructive hidden flag; the hamburger menu's
 **Hidden Games** submenu chooses **Don't Show**, **Show Hidden Last** or
 **Only Hidden**. **Show Hidden Last** puts visible games first and lists
 hidden games under a tinted **Hidden Games (N)** band in list and cards;

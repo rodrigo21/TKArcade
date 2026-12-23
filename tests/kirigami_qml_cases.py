@@ -2778,6 +2778,76 @@ def test_library_backdrop_and_info_panel(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_info_panel_hide_sizes_and_extras(qgui_app, xdg_env, tmp_path):
+    """The panel toggles hidden, shows install/prefix sizes and extras."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    folder = tmp_path / "InfoGame"
+    folder.mkdir()
+    exe = folder / "run.sh"
+    exe.write_bytes(b"x" * 1024)
+    prefs = C.load_preferences()
+    prefs.prefix_base = str(tmp_path / "prefixes")
+    prefs.info_panel = True
+    C.save_preferences(prefs)
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-info"
+    cfg.general.name = "Info Game"
+    cfg.general.custom_executable = str(exe)
+    cfg.general.installed_at = "2026-01-02T03:04:00"
+    cfg.general.favorite = True
+    cfg.runtime.type = "wine"
+    cfg.runtime.prefix_name = "InfoGame"
+    cfg.metadata.version = "1.0"
+    C.save(cfg)
+    prefix = tmp_path / "prefixes" / "local" / "InfoGame" / "drive_c"
+    prefix.mkdir(parents=True)
+    (prefix / "save.bin").write_bytes(b"x" * 2048)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.select("local-info")
+    table = win.findChild(QQuickItem, "gameTable")
+    cell = _table_delegate(table, proxy, 0, 1)
+    assert cell is not None
+    badge = next(item for item in _visual_items(cell) if item.objectName() == "rowFavoriteBadge")
+    color = badge.property("color")
+    color_name = color.name() if hasattr(color, "name") else str(color)
+    assert badge.property("visible") is True
+    assert color_name.lower().startswith("#f5c542")
+    page.openInfoPanel("local-info")
+    sheet = win.findChild(QObject, "gameInfoSheet")
+    assert sheet is not None
+    assert _wait_for(lambda: bool(sheet.property("opened")))
+    assert _wait_for(
+        lambda: all(
+            any(token in str(row[1]) for row in sheet.property("playRows").toVariant())
+            for token in ("1.0 KB", "2.0 KB")
+        ),
+        limit=200,
+    )
+    rows = {row[0]: row for row in sheet.property("playRows").toVariant()}
+    assert rows["Runtime"][1] == "Wine"
+    assert str(folder) in rows["Install Folder"][1]
+    assert rows["Install Folder"][3] != ""
+    assert "2.0 KB" in rows["Prefix"][1]
+    assert rows["Prefix"][3] != ""
+    details = {row[0]: row[1] for row in sheet.property("detailRows").toVariant()}
+    assert "2026-01-02" in details["Added"]
+    hidden = sheet.findChild(QQuickItem, "infoHidden")
+    assert hidden is not None and hidden.property("checked") is False
+    _click(win, "infoHidden")
+    assert _wait_for(lambda: C.load("local-info").general.hidden is True)
+    assert _wait_for(lambda: not bool(sheet.property("opened")))
+    real = [w for w in warnings if not any(n in w for n in OFFSCREEN_NOISE)]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_game_column_double_click_plays_without_panel(qgui_app, xdg_env, monkeypatch):
     """Panel on: double-click plays (no sheet); single click opens it delayed."""
     from PySide6.QtCore import QObject, QPointF, Qt
