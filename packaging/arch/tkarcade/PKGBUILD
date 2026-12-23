@@ -23,7 +23,7 @@ optdepends=('gamemode: Feral GameMode support'
 conflicts=('tkarcade-git')
 provides=("tkarcade=${pkgver}")
 source=("$pkgname-$pkgver.tar.gz::https://github.com/rodrigo21/TKArcade/archive/v$pkgver.tar.gz")
-sha256sums=('52b3c33189f133dc72ac22dad1d8badda864399b0421cf7ec4e61899dc559396')
+sha256sums=('87100514bc9ad46d5a68c556eace2313c4d37fe476dd568c84ac4af28fdd6113')
 
 build() {
     cd "TKArcade-$pkgver"

@@ -7,28 +7,24 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; the sidebar-favorites batch landed and pushed
+- Branch: `main`; `v1.9.0` tagged and pushed, GitHub release public with
+  the stable package and `TKArcade-1.9.0.AppImage`. Real-display pass
+  remains the maintainer's step. It carries the sidebar-favorites batch
   (**Favorites (N)** clickable header between Origins and Categories with
-  divider lines, hidden when empty unless the filter is active; sidebar
-  rendered by a custom GlobalDrawer topContent list preserving heading
-  font and collapsed section icons), followed by the sidebar row
-  centering fix (zero vertical padding in the desktop style). Before
-  it, the
-  install-size/settings-icons batch landed and
-  pushed (cached Install Size in Execution after Working Directory,
-  recalculated on Version/folder change or Refresh; Favorite/Hide icon
-  buttons beside the Game title with ● changed dots; info panel hide
-  toggle, install/prefix sizes, Runtime, Last Played and Added; gold
-  favorite badge visible on selected rows). Before it, the folder-scan
-  cleanup batch landed and pushed (Add Game scan mode only routes to
-  FolderScanDialog; In Library status; three content-sized columns with
-  path growing with the window; Windows duplicate rows start unchecked
-  with Possible Duplicate; tag picker test scrolls Details before
-  clicking). Before it, the folder-scan batch
-  landed and pushed (local folder scan: Add Game → Local Single
-  Game/Scan Folder, Profile selector with provenance, Native/Windows type
-  filters, recursion depth default 2, row runtime/notes, tests and
-  pt_BR/es/de strings). Before it, `v1.8.1` tagged and pushed, GitHub
+  divider lines, hidden when empty unless filter active; custom
+  GlobalDrawer topContent list preserving heading font and collapsed
+  section icons), the sidebar row centering fix (zero vertical padding
+  in the desktop style), install-size/settings-icons (cached Install Size
+  in Execution after Working Directory, Version/folder invalidation and
+  Refresh; Favorite/Hide icon buttons in the Game title with changed
+  dots; info panel hide toggle, install/prefix sizes, Runtime, Last Played
+  and Added; gold favorite badge), folder-scan cleanup (single
+  FolderScanDialog options, In Library status, content-sized columns with
+  path filling remaining width, native-preferred duplicate warning on
+  unchecked Windows rows, tag picker test scroll fix) and the folder-scan
+  batch (Add Game → Local Single Game/Scan Folder, Profile selector with
+  provenance, Native/Windows filters, depth default 2). Before it,
+  `v1.8.1` tagged and pushed, GitHub
   release public with
   the stable package and `TKArcade-1.8.1.AppImage`. Real-display pass
   remains the maintainer's step. It carries the audit-hardening,
@@ -184,7 +180,9 @@ commit; run `/handoff` only when stopping mid-task.
   process-group hook timeout, worker local-art scan and export/import,
   cached refresh/ACF parses, short clipboard notice, and dead model
   delegates removed.
-- Released: `v1.8.1` (2026-12-22), signed tag and public GitHub release
+- Released: `v1.9.0` (2026-12-23), signed tag and public GitHub release
+  with the stable package and `TKArcade-1.9.0.AppImage`.
+  `v1.8.1` (2026-12-22), signed tag and public GitHub release
   with the stable package and `TKArcade-1.8.1.AppImage`.
   `v1.8.0` (2026-12-22), signed tag and public GitHub release
   with the stable package and `TKArcade-1.8.0.AppImage`.
@@ -498,8 +496,19 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the sidebar-favorites batch (including the row centering
-  fix) ran `scripts/check.sh --qml` (1101 passed, twelve QML batch
+- Verified: the v1.9.0 release ran the full QML suite (1101 passed)
+  before the tag; the stable and `-git` packages built (`tkarcade`
+  1.9.0-1 and `tkarcade-git` 1.9.0.r1.gaaad79c-1; 1101 tests each), the
+  upscaler and vendored recipes built (`linux-rt-upscaler`
+  1.2.0.post1-1, `linux-rt-upscaler-git` 1.2.0.post1.r2.gb3819a48-1,
+  `pyproject-appimage` 4.3-1), and the AppImage built from the tag
+  reports `1.9.0` (`--version`, `--help` and `--dry-run --game-id
+  local-smoke` pass). The preset audit stands at v1.8.1 (installed Mesa
+  26.3.3-1); the GitHub release is public with
+  `tkarcade-1.9.0-1-any.pkg.tar.zst` and `TKArcade-1.9.0.AppImage`.
+  Real-display pass remains the maintainer's step. The sidebar-favorites
+  batch (including the row centering fix) ran `scripts/check.sh --qml`
+  (1101 passed, twelve QML batch
   re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen sidebar screenshots/geometry clean
   (expanded with Origins/Favorites/Categories and dividers, collapsed
@@ -874,17 +883,17 @@ commit; run `/handoff` only when stopping mid-task.
   (no `tkarcade` package remains), carrying
   `/usr/share/licenses/tkarcade-git/LICENSE`; `linux-rt-upscaler`
   `1.2.0.post1-1` and `pyproject-appimage` `4.3-1` are installed. The
-  v1.8.1 build artifacts sit in
+  v1.9.0 build artifacts sit in
   `/home/rodrigo/Curioso/Packages/makepkg/Packages`
-  (`tkarcade` `1.8.1-1`, `tkarcade-git` `1.8.1.r1.g0da2d3f-1`,
+  (`tkarcade` `1.9.0-1`, `tkarcade-git` `1.9.0.r1.gaaad79c-1`,
   `linux-rt-upscaler` `1.2.0.post1-1`, `linux-rt-upscaler-git`
   `1.2.0.post1.r2.gb3819a48-1` and `pyproject-appimage` `4.3-1`; none
   installed from this release; `linux-rt-upscaler-git` stays uninstalled).
-  The v1.8.1 AppImage is
-  `packaging/appimage/dist/TKArcade-1.8.1.AppImage` (reports `1.8.1`);
-  the build replaced the 1.8.0 AppImage in `dist` (the GitHub release
-  asset stays). The v1.8.1 GitHub release is public with the package
-  (`tkarcade-1.8.1-1-any.pkg.tar.zst`) and the AppImage.
+  The v1.9.0 AppImage is
+  `packaging/appimage/dist/TKArcade-1.9.0.AppImage` (reports `1.9.0`);
+  the build replaced the 1.8.1 AppImage in `dist` (the GitHub release
+  asset stays). The v1.9.0 GitHub release is public with the package
+  (`tkarcade-1.9.0-1-any.pkg.tar.zst`) and the AppImage.
 - Open decisions: none block the next theme.
   `docs/plans/epic-gog-sources.md` is parked for 2.0 with its own four
   decisions (scope, discovery, launch, import UI).
