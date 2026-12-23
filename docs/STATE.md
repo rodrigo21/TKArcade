@@ -7,11 +7,16 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; the folder-scan batch landed and pushed (local folder
-  scan: Add Game → Local Single Game/Scan Folder, Profile selector with
-  provenance, Native/Windows type filters, recursion depth default 2,
-  row runtime/notes, tests and pt_BR/es/de strings). Before it,
-  `v1.8.1` tagged and pushed, GitHub release public with
+- Branch: `main`; the folder-scan cleanup batch landed and pushed
+  (Add Game scan mode only routes to FolderScanDialog; In Library status;
+  three content-sized columns with path growing with the window; Windows
+  duplicate rows start unchecked with Possible Duplicate; tag picker test
+  scrolls Details before clicking). Before it, the folder-scan batch
+  landed and pushed (local folder scan: Add Game → Local Single
+  Game/Scan Folder, Profile selector with provenance, Native/Windows type
+  filters, recursion depth default 2, row runtime/notes, tests and
+  pt_BR/es/de strings). Before it, `v1.8.1` tagged and pushed, GitHub
+  release public with
   the stable package and `TKArcade-1.8.1.AppImage`. Real-display pass
   remains the maintainer's step. It carries the audit-hardening,
   race-window, prune/cache/prefix guard, cache usage/budget/evicted-mark,
@@ -189,14 +194,17 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-six batches. The latest: the
-  folder-scan batch (Add Game → Local Game Single Game/Scan Folder,
-  Profile selector with provenance, Native/Windows (.exe) scan filters,
-  FolderScanDialog depth default 2 with runtime/problem rows and
-  already-added detection, pt_BR/es/de strings). Before it: the
-  extra-translations batch (Spanish and German catalogs, LANGUAGE_NAMES,
-  multi-catalog refresh script, generalized test_i18n). Before it: the
-  prefixes-view batch (Prefixes… dialog with managed prefixes, shared
+- Landed: two hundred and fifty-seven batches. The latest: the
+  folder-scan cleanup batch (single FolderScanDialog options, In Library
+  state, three content-sized columns with path filling remaining width,
+  native-preferred duplicate warning on unchecked Windows rows, tag
+  picker test scroll fix). Before it: the folder-scan batch (Add Game →
+  Local Game Single Game/Scan Folder, Profile selector with provenance,
+  Native/Windows (.exe) scan filters, FolderScanDialog depth default 2
+  with runtime/problem rows and already-added detection, pt_BR/es/de
+  strings). Before it: the extra-translations batch (Spanish and German
+  catalogs, LANGUAGE_NAMES, multi-catalog refresh script, generalized
+  test_i18n). Before it: the prefixes-view batch (Prefixes… dialog with managed prefixes, shared
   games, background size walk, Open Folder, Missing state). Before it:
   the steam-batch batch (Add Steam Games (N)… dialog with checkboxes,
   batch config creation from the Global Defaults template). Before it:
@@ -466,12 +474,19 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the folder-scan batch ran `scripts/check.sh --qml`
-  (1097 passed, ten QML batch re-run warnings), ruff/format clean,
-  pyright 0 errors, offscreen dialog screenshots clean (Single Game,
-  Scan Folder modes, candidate rows and empty state at minimum width),
-  translations at 0 unfinished, `git diff --check` clean; the venv was
-  refreshed after the commit. The extra-translations batch ran
+- Verified: the folder-scan cleanup batch ran `scripts/check.sh --qml`
+  (1098 passed, nine QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, offscreen dialog screenshots/geometry clean (three
+  content-sized columns, In Library and Possible Duplicate rows, minimum
+  width 576 and resize 828→1300 growing the path column), translations
+  at 0 unfinished (1474 strings), `git diff --check` clean; the venv was
+  refreshed after the commit. The folder-scan batch ran
+  `scripts/check.sh --qml` (1097 passed, ten QML batch re-run warnings),
+  ruff/format clean, pyright 0 errors, offscreen dialog screenshots
+  clean (Single Game, Scan Folder modes, candidate rows and empty state
+  at minimum width), translations at 0 unfinished, `git diff --check`
+  clean; the venv was refreshed after the commit. The extra-translations
+  batch ran
   `scripts/check.sh --qml` (1093 passed, eight QML batch re-run
   warnings), ruff/format clean, pyright 0 errors, `git diff --check`
   clean; the venv was refreshed after the commit. The prefixes-view

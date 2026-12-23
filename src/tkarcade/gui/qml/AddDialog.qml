@@ -7,8 +7,8 @@ import org.kde.kirigami as Kirigami
 // Add game entry point (widgets AddSourceDialog parity): pick the
 // source, then run its flow — Steam picker opens settings for the
 // AppID, Local chooses a single game (runtime + Profile, then settings)
-// or a folder scan (type filters + Profile, then FolderScanDialog).
-// Modal window like the rest.
+// or opens FolderScanDialog, which owns every scan option. Modal window
+// like the rest.
 Window {
     id: addGameDialog
     objectName: "addGameDialog"
@@ -56,9 +56,8 @@ Window {
     property int itchIndex: 0
     // Values behind runtimeTypeBox, in the same order as its labels.
     readonly property var runtimes: ["native", "umu", "wine"]
-    // Local flow: single manual setup vs folder scan; scan kind filters.
+    // Local flow: single manual setup vs the folder-scan dialog.
     property string localMode: "single"
-    property var scanKinds: ["native", "windows"]
     property var profileChoices: []
 
     function open() {
@@ -67,7 +66,6 @@ Window {
         sourceBox.currentIndex = 0
         runtimeTypeBox.currentIndex = 0
         localMode = "single"
-        scanKinds = ["native", "windows"]
         profileChoices = gameModel.globalProfiles()
         profileBox.currentIndex = 0
         loadSteam()
@@ -84,23 +82,6 @@ Window {
         var index = profileBox.currentIndex
         return (index >= 0 && index < profileChoices.length)
             ? profileChoices[index] : "Default"
-    }
-
-    function hasScanKind(kind) {
-        return scanKinds.indexOf(kind) >= 0
-    }
-
-    function setScanKind(kind, on) {
-        var kept = scanKinds.slice()
-        var at = kept.indexOf(kind)
-        if (on && at < 0) {
-            kept.push(kind)
-        } else if (!on && at >= 0) {
-            kept.splice(at, 1)
-        }
-        if (kept.length !== scanKinds.length) {
-            scanKinds = kept
-        }
     }
 
     function loadSteam() {
@@ -177,14 +158,9 @@ Window {
             return
         }
         if (localMode === "scan") {
-            if (scanKinds.length === 0) {
-                return
-            }
-            var kinds = scanKinds.slice()
-            var profile = selectedProfile()
             addGameDialog.close()
             if (page !== null) {
-                page.openFolderScan(kinds, profile)
+                page.openFolderScan()
             }
             return
         }
@@ -261,46 +237,13 @@ Window {
             ]
         }
         Controls.Label {
-            text: qsTr("Scan For")
-            visible: sourceBox.currentIndex === 2 && addGameDialog.localMode === "scan"
-        }
-        ColumnLayout {
-            objectName: "addScanKinds"
-            visible: sourceBox.currentIndex === 2 && addGameDialog.localMode === "scan"
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            Controls.CheckBox {
-                objectName: "addScanNative"
-                Layout.fillWidth: true
-                text: qsTr("Native")
-                checked: addGameDialog.hasScanKind("native")
-                onCheckedChanged: addGameDialog.setScanKind("native", checked)
-            }
-            Controls.CheckBox {
-                objectName: "addScanWindows"
-                Layout.fillWidth: true
-                text: qsTr("Windows (.exe)")
-                checked: addGameDialog.hasScanKind("windows")
-                onCheckedChanged: addGameDialog.setScanKind("windows", checked)
-            }
-        }
-        Controls.Label {
-            objectName: "addScanKindWarning"
-            visible: sourceBox.currentIndex === 2 && addGameDialog.localMode === "scan"
-                     && addGameDialog.scanKinds.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Kirigami.Theme.negativeTextColor
-            text: qsTr("Choose at Least One Game Type.")
-        }
-        Controls.Label {
             text: qsTr("Profile:")
-            visible: sourceBox.currentIndex === 2
+            visible: sourceBox.currentIndex === 2 && addGameDialog.localMode === "single"
         }
         AppComboBox {
             id: profileBox
             objectName: "addProfile"
-            visible: sourceBox.currentIndex === 2
+            visible: sourceBox.currentIndex === 2 && addGameDialog.localMode === "single"
             Layout.fillWidth: true
             model: addGameDialog.profileChoices
         }
@@ -382,9 +325,6 @@ Window {
                 text: qsTr("OK")
                 // QDialogButtonBox(Ok | Cancel): accept first, default.
                 highlighted: true
-                enabled: !(sourceBox.currentIndex === 2
-                          && addGameDialog.localMode === "scan"
-                          && addGameDialog.scanKinds.length === 0)
                 onClicked: addGameDialog.accept()
             }
             Controls.Button {

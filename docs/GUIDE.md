@@ -317,26 +317,32 @@ Folder**; sizes are walked in the background.
 **Add Game → Local Game** offers **Single Game** and **Scan Folder…**.
 Single Game shows the **Profile** and **Runtime** combos and opens the
 new-game settings with the profile's fields applied and the runtime
-chosen; Scan Folder shows **Profile** and the type filters **Native**
-(`.sh`, `.AppImage`, `.jar`, `.html`/`.htm`) and **Windows (.exe)** and
-opens the scan dialog with them. The profile seeds the new games before
-the runtime/executable fields, which win on conflict; the chosen profile
-is recorded as provenance. Steam and itch.io additions stay on Global
-Defaults.
+chosen; Scan Folder opens the scan dialog, where every scan option
+lives. The profile seeds the new games before the runtime/executable
+fields, which win on conflict; the chosen profile is recorded as
+provenance. Steam and itch.io additions stay on Global Defaults.
 
 **Scan Folder…** (hamburger menu, or Add Game → Local → Scan Folder…)
 walks a folder and its subfolders down to the chosen **Recursion Depth**
 (default 2: the folder plus one sublevel) looking for `.sh`, `.AppImage`,
-`.jar`, `.exe` and `.html`/`.htm` files, filtered by the **Native** or
-**Windows (.exe)** checkboxes; hidden folders, `__MACOSX`, `.git`,
+`.jar`, `.exe` and `.html`/`.htm` files, filtered by the **Native**
+(`.sh`, `.AppImage`, `.jar`, `.html`/`.htm`) or **Windows (.exe)**
+checkboxes; hidden folders, `__MACOSX`, `.git`,
 `node_modules` and installer/helper names are skipped. Each candidate
 gets its runtime (`native`, `wine`/`umu`, `java` or the browser opener),
-shows `Already Added` or a missing-tool/problem note, and the checked
-ones become local games on **Add Selected** using the dialog's Profile
-(a `.exe` without Wine/UMU is still addable with a warning; jar/html/sh
-without their tool or executable bit are disabled). The initial name is
-the folder holding the executable; no UMU/Wine choice is made during the
-scan.
+shows **In Library** (with the existing game's name in the tooltip) or
+a missing-tool/problem note, and the list has three aligned columns
+(**Game**, **Status**, **Executable Path**): Game and Status hug their
+contents, and the path column takes the remaining width and grows with
+the window, eliding only when the dialog is too narrow. When one folder holds both
+a native and a Windows candidate (for example a Ren'Py `.sh` + `.exe`),
+the native row is preferred and checked; the Windows row starts
+unchecked, shows **Possible Duplicate** with an explanatory tooltip and
+stays selectable manually. The checked ones become local games on **Add Selected**
+using the dialog's Profile (a `.exe` without Wine/UMU is still addable
+with a warning; jar/html/sh without their tool or executable bit are
+disabled). The initial name is the folder holding the executable; no
+UMU/Wine choice is made during the scan.
 
 **Add Steam Games (N)…** in the hamburger menu appears when installed
 Steam games have no config yet; the dialog lists them with checkboxes

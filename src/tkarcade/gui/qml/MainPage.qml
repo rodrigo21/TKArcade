@@ -974,8 +974,8 @@ Kirigami.Page {
         gameTable.forceLayout()
     }
 
-    function openFolderScan(kinds, profile) {
-        folderScanDialog.openFor(Controls.ApplicationWindow.window, kinds, profile)
+    function openFolderScan() {
+        folderScanDialog.openFor(Controls.ApplicationWindow.window)
     }
 
     function openAdvancedFilters() {

@@ -22,93 +22,77 @@
         <translation>Adicionar Jogo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="142"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="123"/>
         <source>Every Steam Game Is Already Configured.</source>
         <translation>Todo Jogo Steam Já Está Configurado.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="163"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="144"/>
         <source>No Installed itch.io Game Can Be Added.</source>
         <translation>Nenhum Jogo itch.io Instalado Pode Ser Adicionado.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="211"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="187"/>
         <source>What Kind of Game Is This?</source>
         <translation>Que Tipo de Jogo É Este?</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="217"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="193"/>
         <source>Steam Game</source>
         <translation>Jogo Steam</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="217"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="193"/>
         <source>itch.io Game</source>
         <translation>Jogo itch.io</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="217"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="193"/>
         <source>Local Game</source>
         <translation>Jogo Local</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="227"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="203"/>
         <source>Single Game</source>
         <translation>Jogo Único</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="248"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="224"/>
         <source>Runtime</source>
         <translation>Runtime</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="259"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="235"/>
         <source>UMU</source>
         <translation>UMU</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="258"/>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="275"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="234"/>
         <source>Native</source>
         <translation>Nativo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="260"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="236"/>
         <source>Wine</source>
         <translation>Wine</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="238"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="214"/>
         <source>Scan Folder…</source>
         <translation>Escanear Pasta…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="264"/>
-        <source>Scan For</source>
-        <translation>Escanear</translation>
-    </message>
-    <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="282"/>
-        <source>Windows (.exe)</source>
-        <translation>Windows (.exe)</translation>
-    </message>
-    <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="294"/>
-        <source>Choose at Least One Game Type.</source>
-        <translation>Escolha pelo Menos Um Tipo de Jogo.</translation>
-    </message>
-    <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="297"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="240"/>
         <source>Profile:</source>
         <translation>Perfil:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="382"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="325"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="392"/>
+        <location filename="../src/tkarcade/gui/qml/AddDialog.qml" line="332"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -844,79 +828,114 @@
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="77"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="114"/>
         <source>Choose a Folder First.</source>
         <translation>Escolha uma Pasta Primeiro.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="81"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="118"/>
         <source>Choose at Least One Game Type.</source>
         <translation>Escolha pelo Menos Um Tipo de Jogo.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="158"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="197"/>
         <source>Folder to Scan</source>
         <translation>Pasta a Escanear</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="162"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="201"/>
         <source>Browse…</source>
         <translation>Procurar…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="163"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="202"/>
         <source>Choose Folder</source>
         <translation>Escolher Pasta</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="163"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="202"/>
         <source>Select</source>
         <translation>Selecionar</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="169"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="208"/>
         <source>Recursion Depth:</source>
         <translation>Profundidade de Recursão:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="178"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="217"/>
         <source>1 = Only the Chosen Folder; 2 = Plus One Sublevel.</source>
         <translation>1 = Somente a Pasta Escolhida; 2 = Mais Um Nível.</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="186"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="225"/>
         <source>Scan</source>
         <translation>Escanear</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="194"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="233"/>
         <source>Profile:</source>
         <translation>Perfil:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="206"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="245"/>
         <source>Scan For:</source>
         <translation>Escanear:</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="211"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="250"/>
         <source>Native</source>
         <translation>Nativo</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="219"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="258"/>
         <source>Windows (.exe)</source>
         <translation>Windows (.exe)</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="239"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="278"/>
         <source>Scanning…</source>
         <translation>Escaneando…</translation>
     </message>
     <message>
-        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="281"/>
-        <source>Already Added</source>
-        <translation>Já Adicionado</translation>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="84"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="311"/>
+        <source>Game</source>
+        <translation>Jogo</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="85"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="320"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="86"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="329"/>
+        <source>Executable Path</source>
+        <translation>Caminho do Executável</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="94"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="363"/>
+        <source>In Library</source>
+        <translation>Na Biblioteca</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="382"/>
+        <source>Already in the Library as %1</source>
+        <translation>Já Está na Biblioteca Como %1</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="416"/>
+        <source>Another Executable for This Game Is in This Folder.</source>
+        <translation>Outro Executável Deste Jogo Está Nesta Pasta.</translation>
+    </message>
+    <message>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="101"/>
+        <location filename="../src/tkarcade/gui/qml/FolderScanDialog.qml" line="426"/>
+        <source>Possible Duplicate</source>
+        <translation>Possível Duplicado</translation>
     </message>
 </context>
 <context>

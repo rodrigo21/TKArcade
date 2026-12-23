@@ -27,19 +27,20 @@ DialogWindow {
     property bool scanning: false
     property var scanKinds: ["native", "windows"]
     property var profileChoices: []
+    property real measuredNameWidth: 0
+    property real measuredStatusWidth: 0
+    property real measuredPathHeaderWidth: 0
 
-    function openFor(parentWindow, kinds, profile) {
+    function openFor(parentWindow) {
         rows = []
         checked = []
         hint = ""
         message = ""
         scanning = false
         depthSpin.value = 2
-        scanKinds = (kinds && kinds.length)
-            ? kinds.slice() : ["native", "windows"]
+        scanKinds = ["native", "windows"]
         profileChoices = gameModel.globalProfiles()
-        var wanted = String(profile || "Default")
-        profileBox.currentIndex = Math.max(0, profileChoices.indexOf(wanted))
+        profileBox.currentIndex = 0
         open(parentWindow)
     }
 
@@ -69,6 +70,43 @@ DialogWindow {
         var index = profileBox.currentIndex
         return (index >= 0 && index < profileChoices.length)
             ? profileChoices[index] : "Default"
+    }
+
+    function measureLabel(sizer, text) {
+        sizer.text = String(text || "")
+        return sizer.implicitWidth
+    }
+
+    function measureHeader(text) {
+        return measureLabel(headerSizer, text)
+    }
+
+    function updateColumnWidths() {
+        var spacing = Kirigami.Units.smallSpacing
+        var icon = Kirigami.Units.iconSizes.small
+        var nameW = measureHeader(qsTr("Game"))
+        var statusW = measureHeader(qsTr("Status"))
+        var pathHeaderW = measureHeader(qsTr("Executable Path"))
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i]
+            nameSizer.text = row.name + " [" + row.runtime + "]"
+            nameW = Math.max(nameW, nameSizer.implicitWidth)
+            if (row.already_added === true) {
+                statusW = Math.max(statusW,
+                    measureLabel(statusSizer, qsTr("In Library")) + spacing + icon)
+            } else if (row.problem) {
+                statusW = Math.max(statusW,
+                    measureLabel(smallStatusSizer, String(row.problem)))
+            }
+            if (row.folder_duplicate === true) {
+                statusW = Math.max(statusW,
+                    measureLabel(smallStatusSizer, qsTr("Possible Duplicate"))
+                        + spacing + icon)
+            }
+        }
+        measuredNameWidth = Math.ceil(nameW)
+        measuredStatusWidth = Math.ceil(statusW)
+        measuredPathHeaderWidth = Math.ceil(pathHeaderW)
     }
 
     function startScan() {
@@ -132,11 +170,13 @@ DialogWindow {
             scanDialog.hint = newHint
             var all = []
             for (var i = 0; i < scanDialog.rows.length; i++) {
-                if (scanDialog.rows[i].enabled !== false) {
-                    all.push(scanDialog.rows[i].path)
+                var row = scanDialog.rows[i]
+                if (row.enabled !== false && row.folder_duplicate !== true) {
+                    all.push(row.path)
                 }
             }
             scanDialog.checked = all
+            scanDialog.updateColumnWidths()
         }
     }
 
@@ -239,53 +279,194 @@ DialogWindow {
         text: scanDialog.scanning ? qsTr("Scanning…") : scanDialog.hint
     }
     Controls.ScrollView {
+        id: scanScroll
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 0
         clip: true
+        contentWidth: availableWidth
         ColumnLayout {
-            width: parent.width
+            id: listColumn
+            objectName: "folderScanList"
+            width: scanScroll.availableWidth
             spacing: Kirigami.Units.smallSpacing
+            readonly property real availableWidth: Math.max(0, width - 2 * spacing)
+            readonly property real maxNameWidth: availableWidth * 0.4
+            readonly property real maxStatusWidth: availableWidth * 0.35
+            readonly property real nameColumnWidth: Math.min(
+                scanDialog.measuredNameWidth, maxNameWidth)
+            readonly property real statusColumnWidth: Math.min(
+                scanDialog.measuredStatusWidth, maxStatusWidth)
+            readonly property real pathColumnWidth: Math.max(
+                scanDialog.measuredPathHeaderWidth,
+                availableWidth - nameColumnWidth - statusColumnWidth)
+
+            RowLayout {
+                objectName: "folderScanHeader"
+                visible: scanDialog.rows.length > 0
+                Layout.fillWidth: true
+                spacing: listColumn.spacing
+                Controls.Label {
+                    objectName: "folderScanHeaderGame"
+                    Layout.preferredWidth: listColumn.nameColumnWidth
+                    Layout.maximumWidth: listColumn.nameColumnWidth
+                    font.bold: true
+                    opacity: 0.75
+                    elide: Text.ElideRight
+                    text: qsTr("Game")
+                }
+                Controls.Label {
+                    objectName: "folderScanHeaderStatus"
+                    Layout.preferredWidth: listColumn.statusColumnWidth
+                    Layout.maximumWidth: listColumn.statusColumnWidth
+                    font.bold: true
+                    opacity: 0.75
+                    elide: Text.ElideRight
+                    text: qsTr("Status")
+                }
+                Controls.Label {
+                    objectName: "folderScanHeaderPath"
+                    Layout.preferredWidth: listColumn.pathColumnWidth
+                    Layout.maximumWidth: listColumn.pathColumnWidth
+                    font.bold: true
+                    opacity: 0.75
+                    elide: Text.ElideRight
+                    text: qsTr("Executable Path")
+                }
+            }
             Repeater {
                 model: scanDialog.rows
-                delegate: ColumnLayout {
+                delegate: RowLayout {
                     id: candidateRow
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing / 2
-                    RowLayout {
+                    spacing: listColumn.spacing
+                    Controls.CheckBox {
+                        objectName: "folderScanItem_" + candidateRow.index
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-                        Controls.CheckBox {
-                            objectName: "folderScanItem_" + candidateRow.index
+                        Layout.preferredWidth: listColumn.nameColumnWidth
+                        Layout.maximumWidth: listColumn.nameColumnWidth
+                        Layout.minimumWidth: 0
+                        enabled: candidateRow.modelData.enabled !== false
+                        checked: scanDialog.checked.indexOf(candidateRow.modelData.path) >= 0
+                        text: candidateRow.modelData.name + " [" + candidateRow.modelData.runtime + "]"
+                        onToggled: scanDialog.toggle(candidateRow.modelData.path, checked)
+                    }
+                    ColumnLayout {
+                        objectName: "folderScanStatus_" + candidateRow.index
+                        Layout.preferredWidth: listColumn.statusColumnWidth
+                        Layout.maximumWidth: listColumn.statusColumnWidth
+                        Layout.minimumWidth: 0
+                        spacing: Kirigami.Units.smallSpacing / 2
+                        RowLayout {
+                            visible: candidateRow.modelData.already_added === true
                             Layout.fillWidth: true
-                            enabled: candidateRow.modelData.enabled !== false
-                            checked: scanDialog.checked.indexOf(candidateRow.modelData.path) >= 0
-                            text: candidateRow.modelData.name + " [" + candidateRow.modelData.runtime + "]"
-                            onToggled: scanDialog.toggle(candidateRow.modelData.path, checked)
+                            spacing: Kirigami.Units.smallSpacing
+                            Controls.Label {
+                                objectName: "folderScanExisting_" + candidateRow.index
+                                visible: candidateRow.modelData.already_added === true
+                                text: qsTr("In Library")
+                                opacity: 0.7
+                            }
+                            Kirigami.Icon {
+                                objectName: "folderScanExistingIcon_" + candidateRow.index
+                                visible: candidateRow.modelData.already_added === true
+                                source: gameModel.iconName(["dialog-information", "dialog-warning"])
+                                color: Kirigami.Theme.textColor
+                                opacity: 0.7
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                Layout.minimumWidth: Kirigami.Units.iconSizes.small
+                                Layout.minimumHeight: Kirigami.Units.iconSizes.small
+                                HoverHandler {
+                                    id: candidateHover
+                                }
+                                Controls.ToolTip {
+                                    visible: candidateHover.hovered
+                                    text: qsTr("Already in the Library as %1").arg(
+                                        String(candidateRow.modelData.already_as || ""))
+                                }
+                            }
                         }
                         Controls.Label {
+                            objectName: "folderScanProblem_" + candidateRow.index
+                            visible: candidateRow.modelData.already_added !== true
+                                && candidateRow.modelData.problem !== ""
                             Layout.fillWidth: true
-                            elide: Text.ElideMiddle
+                            wrapMode: Text.WordWrap
                             font: Kirigami.Theme.smallFont
                             opacity: 0.75
-                            text: candidateRow.modelData.path
+                            text: String(candidateRow.modelData.problem || "")
+                        }
+                        RowLayout {
+                            objectName: "folderScanDuplicate_" + candidateRow.index
+                            visible: candidateRow.modelData.folder_duplicate === true
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Icon {
+                                visible: candidateRow.modelData.folder_duplicate === true
+                                source: gameModel.iconName(["dialog-warning", "dialog-information"])
+                                color: Kirigami.Theme.neutralTextColor
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                Layout.minimumWidth: Kirigami.Units.iconSizes.small
+                                Layout.minimumHeight: Kirigami.Units.iconSizes.small
+                                HoverHandler {
+                                    id: duplicateHover
+                                }
+                                Controls.ToolTip {
+                                    visible: duplicateHover.hovered
+                                    text: qsTr("Another Executable for This Game Is in This Folder.")
+                                }
+                            }
+                            Controls.Label {
+                                objectName: "folderScanDuplicateLabel_" + candidateRow.index
+                                visible: candidateRow.modelData.folder_duplicate === true
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.75
+                                text: qsTr("Possible Duplicate")
+                            }
                         }
                     }
                     Controls.Label {
-                        Layout.fillWidth: true
-                        visible: candidateRow.modelData.problem !== ""
-                            || candidateRow.modelData.already_added === true
-                        wrapMode: Text.WordWrap
+                        objectName: "folderScanPath_" + candidateRow.index
+                        Layout.preferredWidth: listColumn.pathColumnWidth
+                        Layout.maximumWidth: listColumn.pathColumnWidth
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideMiddle
                         font: Kirigami.Theme.smallFont
                         opacity: 0.75
-                        text: candidateRow.modelData.already_added === true
-                            ? qsTr("Already Added")
-                            : String(candidateRow.modelData.problem || "")
+                        text: candidateRow.modelData.path
                     }
                 }
             }
         }
+    }
+
+    Controls.CheckBox {
+        id: nameSizer
+        visible: false
+    }
+
+    Controls.Label {
+        id: headerSizer
+        visible: false
+        font.bold: true
+    }
+
+    Controls.Label {
+        id: statusSizer
+        visible: false
+    }
+
+    Controls.Label {
+        id: smallStatusSizer
+        visible: false
+        font: Kirigami.Theme.smallFont
     }
 }

@@ -88,6 +88,24 @@ def test_scan_filters_native_and_windows_kinds(tmp_path, monkeypatch):
     assert F.normalize_kinds(["bogus"]) == set()
 
 
+def test_scan_marks_cross_type_folder_duplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "launch_mapping", _fake_mapping)
+    root = tmp_path / "games"
+    script = _touch(root / "Renpy" / "game.sh", executable=True)
+    exe = _touch(root / "Renpy" / "game.exe")
+    only_sh = _touch(root / "Native" / "run.sh", executable=True)
+    only_exe = _touch(root / "Windows" / "game.exe")
+
+    rows = {str(row["path"]): row for row in F.scan_folder(str(root), 2)}
+    assert rows[str(script)]["folder_duplicate"] is False
+    assert rows[str(exe)]["folder_duplicate"] is True
+    assert rows[str(only_sh)]["folder_duplicate"] is False
+    assert rows[str(only_exe)]["folder_duplicate"] is False
+
+    native_only = F.scan_folder(str(root), 2, kinds=["native"])
+    assert all(row["folder_duplicate"] is False for row in native_only)
+
+
 def test_scan_marks_already_added_by_real_path(tmp_path, monkeypatch):
     monkeypatch.setattr(F, "launch_mapping", _fake_mapping)
     root = tmp_path / "games"
@@ -96,8 +114,11 @@ def test_scan_marks_already_added_by_real_path(tmp_path, monkeypatch):
     link.symlink_to(target)
     cfg = C.GameConfig()
     cfg.general.appid = "local-game"
+    cfg.general.name = "Existing Game"
     cfg.general.custom_executable = str(target)
     C.save(cfg)
     rows = {str(row["path"]): row for row in F.scan_folder(str(root), 2)}
     assert rows[str(link)]["already_added"] is True
+    assert rows[str(link)]["already_as"] == "Existing Game"
     assert rows[str(target)]["already_added"] is True
+    assert rows[str(target)]["already_as"] == "Existing Game"

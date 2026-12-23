@@ -7,14 +7,22 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ### Added
 - Folder scan for local games: Add Game → Local now offers **Single
-  Game** (Profile + Runtime) and **Scan Folder…** (Profile + **Native** /
-  **Windows (.exe)** filters; Wine and UMU are not split), also reachable
-  from the hamburger menu. The scan dialog picks a folder and recursion
-  depth (default 2), lists `.sh`/`.AppImage`/`.jar`/`.exe`/`.html`
-  candidates with their runtime and problem notes, and adds the checked
-  ones as local configs from the Global Defaults + chosen profile
-  (initial name = containing folder; already-added paths disabled).
-  Single Game also accepts a Profile before opening Game Settings.
+  Game** (Profile + Runtime) and **Scan Folder…**, the latter opening the
+  scan dialog that owns every scan option: folder, recursion depth
+  (default 2), **Profile** and **Native** / **Windows (.exe)** filters
+  (Wine and UMU are not split), also reachable from the hamburger menu.
+  It lists `.sh`/`.AppImage`/`.jar`/`.exe`/`.html` candidates with their
+  runtime and problem notes, and adds the checked ones as local configs
+  from the Global Defaults + chosen profile (initial name = containing
+  folder; already-added rows show **In Library** with the existing game
+  name in the tooltip and stay disabled). The list uses three aligned,
+  content-sized columns (**Game**, **Status**, **Executable Path**),
+  with the path column taking the remaining width and growing with the
+  window. When a folder has
+  both native and Windows executables, the native row is preferred and
+  checked while the Windows row starts unchecked with **Possible
+  Duplicate** and an explanatory tooltip. Single Game also accepts a
+  Profile before opening Game Settings.
 - Spanish (`Español`) and German (`Deutsch`) GUI catalogs, shipped in
   the wheel and offered in Preferences → Language; the translation
   refresh script and `tests/test_i18n.py` now cover every catalog. These

@@ -49,19 +49,21 @@ _HELPER_RE = re.compile(
 _SKIP_DIRS = {".git", "node_modules", "__macosx"}
 
 
-def _configured_paths() -> set[str]:
-    out: set[str] = set()
+def _configured_games() -> dict[str, str]:
+    out: dict[str, str] = {}
     for appid in cfgmod.list_appids():
         try:
-            exe = cfgmod.load(appid).general.custom_executable.strip()
+            cfg = cfgmod.load(appid)
         except Exception:
             continue
+        exe = cfg.general.custom_executable.strip()
         if not exe:
             continue
+        name = cfg.general.name.strip() or appid
         try:
-            out.add(os.path.realpath(os.path.expanduser(exe)))
+            out[os.path.realpath(os.path.expanduser(exe))] = name
         except OSError:
-            out.add(os.path.abspath(os.path.expanduser(exe)))
+            out[os.path.abspath(os.path.expanduser(exe))] = name
     return out
 
 
@@ -74,7 +76,7 @@ def normalize_kinds(kinds: Iterable[str] | None) -> set[str]:
 
 
 def _candidate(
-    path: Path, browser: str, configured: set[str], kinds: set[str]
+    path: Path, browser: str, configured: dict[str, str], kinds: set[str]
 ) -> dict[str, object] | None:
     suffix = path.suffix.lower()
     kind = _SUFFIXES.get(suffix)
@@ -92,7 +94,8 @@ def _candidate(
         real = os.path.realpath(target)
     except OSError:
         real = os.path.abspath(target)
-    already = real in configured
+    already_as = configured.get(real, "")
+    already = bool(already_as)
     enabled = not already and (kind == "windows" or not problem)
     return {
         "path": target,
@@ -104,6 +107,8 @@ def _candidate(
         "launch_cwd": os.fspath(path.parent),
         "problem": problem,
         "already_added": already,
+        "already_as": already_as,
+        "folder_duplicate": False,
         "enabled": enabled,
     }
 
@@ -121,7 +126,7 @@ def _walk_rows(
     root: Path,
     max_rel: int,
     browser: str,
-    configured: set[str],
+    configured: dict[str, str],
     chosen: set[str],
 ) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
@@ -141,6 +146,20 @@ def _walk_rows(
                 if len(rows) >= MAX_CANDIDATES:
                     return rows
     return rows
+
+
+def _mark_duplicates(rows: list[dict[str, object]]) -> None:
+    """Flag Windows candidates when one folder also holds native ones."""
+    groups: dict[str, set[str]] = {}
+    for row in rows:
+        group = _KIND_GROUP.get(str(row.get("kind") or ""), "")
+        parent = str(row.get("launch_cwd") or "")
+        if group and parent:
+            groups.setdefault(parent, set()).add(group)
+    for row in rows:
+        group = _KIND_GROUP.get(str(row.get("kind") or ""), "")
+        parent = str(row.get("launch_cwd") or "")
+        row["folder_duplicate"] = group == "windows" and len(groups.get(parent, set())) > 1
 
 
 def scan_folder(
@@ -163,4 +182,6 @@ def scan_folder(
     chosen = normalize_kinds(kinds)
     if not chosen:
         return []
-    return _walk_rows(root, levels - 1, browser, _configured_paths(), chosen)
+    rows = _walk_rows(root, levels - 1, browser, _configured_games(), chosen)
+    _mark_duplicates(rows)
+    return rows

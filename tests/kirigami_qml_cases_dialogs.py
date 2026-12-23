@@ -119,7 +119,7 @@ def test_add_local_environment_preselects_settings(qgui_app, xdg_env):
 
 
 def test_add_local_profile_and_scan_modes(qgui_app, xdg_env):
-    """Local offers Single Game (runtime + Profile) and Scan Folder filters."""
+    """Local offers Single Game (runtime + Profile); Scan Folder opens the scan dialog."""
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QTest
 
@@ -141,7 +141,8 @@ def test_add_local_profile_and_scan_modes(qgui_app, xdg_env):
     QTest.qWait(50)
     assert add.findChild(QQuickItem, "addLocalSingle").property("checked") is True
     assert add.findChild(QQuickItem, "addRuntime").isVisible()
-    assert add.findChild(QQuickItem, "addScanKinds").property("visible") is False
+    assert add.findChild(QQuickItem, "addProfile").isVisible()
+    assert add.findChild(QQuickItem, "addScanKinds") is None
     profile_box = add.findChild(QQuickItem, "addProfile")
     assert profile_box.property("count") == 2
     profile_box.setProperty("currentIndex", 1)
@@ -162,17 +163,13 @@ def test_add_local_profile_and_scan_modes(qgui_app, xdg_env):
     QTest.qWait(50)
     assert add.findChild(QQuickItem, "addLocalScan").property("checked") is True
     assert add.findChild(QQuickItem, "addRuntime").property("visible") is False
-    assert add.findChild(QQuickItem, "addScanKinds").isVisible()
-    assert add.findChild(QQuickItem, "addScanNative").property("checked") is True
-    assert add.findChild(QQuickItem, "addScanWindows").property("checked") is True
-    _click(add, "addScanWindows")
-    assert list(add.property("scanKinds").toVariant()) == ["native"]
-    add.findChild(QQuickItem, "addProfile").setProperty("currentIndex", 1)
+    assert add.findChild(QQuickItem, "addProfile").property("visible") is False
+    assert add.findChild(QQuickItem, "addScanKinds") is None
     _click(add, "addConfirm")
     scan = _modal_window(qgui_app, ("Scan Folder",))
     assert scan.findChild(QQuickItem, "folderScanKindNative").property("checked") is True
-    assert scan.findChild(QQuickItem, "folderScanKindWindows").property("checked") is False
-    assert scan.findChild(QQuickItem, "folderScanProfile").property("currentIndex") == 1
+    assert scan.findChild(QQuickItem, "folderScanKindWindows").property("checked") is True
+    assert scan.findChild(QQuickItem, "folderScanProfile").property("currentIndex") == 0
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
     scan.close()
@@ -199,24 +196,37 @@ def test_folder_scan_dialog_adds_with_profile(qgui_app, xdg_env, tmp_path):
     exe = root / "Win" / "game.exe"
     exe.parent.mkdir(parents=True)
     exe.write_text("x", encoding="utf-8")
+    old = root / "Old" / "old.sh"
+    old.parent.mkdir(parents=True)
+    old.write_text("#!/bin/sh\n", encoding="utf-8")
+    old.chmod(0o755)
+    existing = C.GameConfig()
+    existing.general.appid = "local-old"
+    existing.general.name = "Old Game"
+    existing.general.custom_executable = str(old)
+    C.save(existing)
     profile = C.GameConfig()
     profile.mangohud.fps_limit = 42
     C.save_global_profile("Cozy", profile)
     win, engine, _proxy, warnings = _load_main(qgui_app)
     page = win.findChild(QObject, "gamesPage")
-    page.openFolderScan(["native"], "Cozy")
+    page.openFolderScan()
     scan = _modal_window(qgui_app, ("Scan Folder",))
+    _click(scan, "folderScanKindWindows")
+    assert scan.findChild(QQuickItem, "folderScanKindNative").property("checked") is True
+    assert scan.findChild(QQuickItem, "folderScanKindWindows").property("checked") is False
+    scan.findChild(QQuickItem, "folderScanProfile").setProperty("currentIndex", 1)
     scan.findChild(QQuickItem, "folderScanPath").setProperty("text", os.fspath(root))
     _click(scan, "folderScanStart")
     assert _wait_for(lambda: bool(scan.property("rows").toVariant()))
-    rows = list(scan.property("rows").toVariant())
-    assert [row["path"] for row in rows] == [os.fspath(script)]
-    row_items = [
-        item
-        for item in _visual_items(scan.property("contentItem"))
-        if item.objectName() == "folderScanItem_0"
-    ]
-    assert len(row_items) == 1 and row_items[0].property("text") == "Game [native]"
+    rows = {row["path"]: row for row in scan.property("rows").toVariant()}
+    assert set(rows) == {os.fspath(script), os.fspath(old)}
+    assert rows[os.fspath(old)]["already_added"] is True
+    assert rows[os.fspath(old)]["already_as"] == "Old Game"
+    items = list(_visual_items(scan.property("contentItem")))
+    assert len([item for item in items if item.objectName() == "folderScanItem_0"]) == 1
+    existing_labels = [item for item in items if item.objectName() == "folderScanExisting_1"]
+    assert len(existing_labels) == 1 and existing_labels[0].property("text") == "In Library"
     assert scan.findChild(QQuickItem, "folderScanProfile").property("currentIndex") == 1
     _click(scan, "dialogOk")
     assert _wait_for(lambda: C.game_file("local-game").is_file())
@@ -224,6 +234,88 @@ def test_folder_scan_dialog_adds_with_profile(qgui_app, xdg_env, tmp_path):
     assert cfg.general.profile == "Cozy" and cfg.mangohud.fps_limit == 42
     real = [w for w in warnings if "graphics scene" not in w]
     assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_folder_scan_columns_and_duplicate_warning(qgui_app, xdg_env, tmp_path):
+    """The scan list has 3 aligned columns and flags same-folder duplicates."""
+    import os
+
+    from kirigami_qml_helpers import _visual_items
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    root = tmp_path / "games"
+    script = root / "Renpy With a Very Long Folder Name" / "game.sh"
+    script.parent.mkdir(parents=True)
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    script.chmod(0o755)
+    (script.parent / "game.exe").write_text("x", encoding="utf-8")
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openFolderScan()
+    scan = _modal_window(qgui_app, ("Scan Folder",))
+    scan.findChild(QQuickItem, "folderScanPath").setProperty("text", os.fspath(root))
+    _click(scan, "folderScanStart")
+    assert _wait_for(lambda: bool(scan.property("rows").toVariant()))
+    QTest.qWait(100)
+    rows = {row["path"]: row for row in scan.property("rows").toVariant()}
+    assert rows[os.fspath(script.parent / "game.sh")]["folder_duplicate"] is False
+    assert rows[os.fspath(script.parent / "game.exe")]["folder_duplicate"] is True
+    items = list(_visual_items(scan.property("contentItem")))
+    by_name = {item.objectName(): item for item in items if item.objectName()}
+    assert by_name["folderScanHeaderGame"].property("text") == "Game"
+    assert by_name["folderScanHeaderStatus"].property("text") == "Status"
+    assert by_name["folderScanHeaderPath"].property("text") == "Executable Path"
+    # Windows row is first alphabetically and starts unchecked; the native
+    # row stays checked and carries no duplicate warning.
+    assert by_name["folderScanItem_0"].property("checked") is False
+    assert by_name["folderScanItem_1"].property("checked") is True
+    assert by_name["folderScanDuplicateLabel_0"].property("visible") is True
+    assert by_name["folderScanDuplicateLabel_1"].property("visible") is False
+    name_w = by_name["folderScanHeaderGame"].width()
+    status_w = by_name["folderScanHeaderStatus"].width()
+    path_w = by_name["folderScanHeaderPath"].width()
+    assert abs(by_name["folderScanItem_0"].width() - name_w) <= 1
+    assert abs(by_name["folderScanStatus_0"].width() - status_w) <= 1
+    assert abs(by_name["folderScanPath_0"].width() - path_w) <= 1
+    assert not (abs(name_w - status_w) <= 1 and abs(status_w - path_w) <= 1)
+    list_w = by_name["folderScanList"].width()
+    spacing = by_name["folderScanList"].property("spacing")
+    assert abs(name_w + status_w + path_w + 2 * spacing - list_w) <= 2
+    # Widening the dialog hands the extra room to the path column.
+    scan.setProperty("width", scan.property("width") + 220)
+    QTest.qWait(150)
+    wide = {
+        item.objectName(): item
+        for item in _visual_items(scan.property("contentItem"))
+        if item.objectName()
+    }
+    assert wide["folderScanPath_0"].width() > path_w + 180
+    # At the minimum width a long game name is capped so all three columns
+    # fit inside the list instead of pushing the path column out.
+    scan.setProperty("width", 576)
+    QTest.qWait(150)
+    narrow = {
+        item.objectName(): item
+        for item in _visual_items(scan.property("contentItem"))
+        if item.objectName()
+    }
+    assert narrow["folderScanItem_0"].width() <= narrow["folderScanList"].width() * 0.4 + 2
+    narrow_sum = (
+        narrow["folderScanItem_0"].width()
+        + narrow["folderScanStatus_0"].width()
+        + narrow["folderScanPath_0"].width()
+        + 2 * spacing
+    )
+    assert narrow_sum <= narrow["folderScanList"].width() + 2
+    assert narrow["folderScanPath_0"].width() >= narrow["folderScanHeaderPath"].width() - 1
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    scan.close()
     win.close()
     engine.deleteLater()
     qgui_app.processEvents()

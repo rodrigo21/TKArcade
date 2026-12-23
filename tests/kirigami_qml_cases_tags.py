@@ -759,6 +759,11 @@ def test_tag_picker_opens_the_manager(qgui_app, xdg_env):
     page = win.findChild(QObject, "gamesPage")
     page.openGameSettings("local-doom")
     swin = _settings_window(qgui_app)
+    scroll = swin.findChild(QQuickItem, "settingsGeneralScroll")
+    assert scroll is not None
+    flick = scroll.property("contentItem")
+    flick.setProperty("contentY", max(0, flick.property("contentHeight") - scroll.height()))
+    QTest.qWait(80)
     _click(swin, "settingsTags")
     picker = _confirm_window(qgui_app, "settingsTagsPicker")
     _click(picker, "tagManage")
