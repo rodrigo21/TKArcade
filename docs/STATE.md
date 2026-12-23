@@ -18,6 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the steam-batch batch landed and pushed: hamburger
+  **Add Steam Games (N)…** opens a checkbox dialog of unconfigured
+  Steam games and saves the checked ones from the Global Defaults
+  template in one go (`unconfiguredSteamCount`, `addSteamGames`).
   Before it, the saves-panel batch landed and pushed: Ludusavi manual
   backup/restore in Game Settings → System → Saves (status line, restore
   preview confirmation, result message; backend `backup_game`/
@@ -174,8 +178,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-two batches. The latest: the
-  saves-panel batch (manual Ludusavi backup, restore preview+confirm+
+- Landed: two hundred and fifty-three batches. The latest: the
+  steam-batch batch (Add Steam Games (N)… dialog with checkboxes,
+  batch config creation from the Global Defaults template). Before it:
+  the saves-panel batch (manual Ludusavi backup, restore preview+confirm+
   restore and status in Game Settings → System → Saves). Before it:
   the config-history batch (config-history `<gameid>.tar.zst` snapshots,
   dedupe/keep 10, snapshot hooks, rename move, cleanup forget, Version
@@ -441,7 +447,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the saves-panel batch ran `scripts/check.sh --qml` (1090
+- Verified: the steam-batch batch ran `scripts/check.sh --qml` (1091
+  passed, eight QML batch re-run warnings), ruff/format clean, pyright
+  0 errors, offscreen menu/dialog screenshots clean, translations at 0
+  unfinished, `git diff --check` clean; the venv was refreshed after
+  the commit. The saves-panel batch ran `scripts/check.sh --qml` (1090
   passed, eight QML batch re-run warnings), ruff/format clean, pyright
   0 errors, translations at 0 unfinished, `git diff --check` clean; the
   venv was refreshed after the commit. The config-history batch ran

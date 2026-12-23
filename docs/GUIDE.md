@@ -310,6 +310,11 @@ column tooltip shows the last failure code. The hamburger's **Copy
 Diagnostics** copies the version, OS/desktop, tool availability,
 selected-game validation and the last log lines.
 
+**Add Steam Games (N)…** in the hamburger menu appears when installed
+Steam games have no config yet; the dialog lists them with checkboxes
+and **Add Selected** saves the checked ones from the Global Defaults
+template in one go.
+
 **Command Palette** (Ctrl+K) searches every game by name or ID (Enter
 plays it, Ctrl+Enter opens its settings) and the library actions:
 Preferences, Add Game, Import…, Validate All Games, Reload Library,

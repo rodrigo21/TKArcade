@@ -1276,6 +1276,28 @@ def test_played_tip_role(qgui_app, xdg_env):
     assert tip == "No Recorded Sessions"
 
 
+def test_add_steam_games_batch(qgui_app, xdg_env, monkeypatch):
+    from tkarcade import steam as S
+    from tkarcade.gui.model import GameListModel
+
+    games = [("steam-10", "Game A"), ("steam-20", "Game B")]
+    monkeypatch.setattr(S, "list_games", lambda: list(games))
+    monkeypatch.setattr(
+        S,
+        "unconfigured_games",
+        lambda configured: [(a, n) for a, n in games if a not in configured],
+    )
+    model = GameListModel()
+    assert model.unconfiguredSteamCount == 2
+    assert model.addSteamGames([]) == "Select a Game First."
+    assert model.addSteamGames(["10", "30"]) == "Added 1 Steam Game(s)."
+    assert C.game_file("steam-10").is_file()
+    assert model.unconfiguredSteamCount == 1
+    assert model.addSteamGames(["steam-10", "steam-20"]) == "Added 1 Steam Game(s)."
+    assert model.addSteamGames(["20"]) == "No Games Added."
+    model._stop_timers()
+
+
 def test_saves_action_workers_emit_signals(qgui_app, xdg_env, monkeypatch):
     from tkarcade.backends import ludusavi as lu
     from tkarcade.gui.model import GameListModel

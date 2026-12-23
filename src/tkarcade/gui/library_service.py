@@ -401,6 +401,38 @@ def set_games_hidden(host: GameListModel, appids: Iterable[str], hidden: bool) -
     return f"Unhidden {changed} Game(s)." if changed else "No Games Shown."
 
 
+def add_steam_games(host: GameListModel, appids: Iterable[str]) -> str:
+    """Create default configs for unconfigured Steam games in one go."""
+    wanted = {steammod.canonical_id(str(a)) for a in appids or [] if str(a)}
+    if not wanted:
+        return "Select a Game First."
+    try:
+        candidates = {a for a, _name in steammod.unconfigured_games(set(cfgmod.list_appids()))}
+    except Exception as e:
+        log.warning("addSteamGames list failed: %s", e)
+        return "Could Not Read the Steam Library."
+    added: list[str] = []
+    errors = 0
+    for appid in sorted(wanted):
+        if appid not in candidates or cfgmod.game_file(appid).exists():
+            continue
+        try:
+            cfg = cfgmod.load_defaults()
+            cfg.general.appid = appid
+            cfgmod.save(cfg)
+            added.append(appid)
+        except Exception as e:
+            errors += 1
+            log.warning("addSteamGames(%s) failed: %s", appid, e)
+    host.refresh()
+    if added:
+        host._fetch_async(added)
+        return f"Added {len(added)} Steam Game(s)."
+    if errors:
+        return "Could Not Add the Steam Games."
+    return "No Games Added."
+
+
 def set_favorites(host: GameListModel, appids: Iterable[str], favorite: bool) -> str:
     """Set the favorite mark on games; visual state only."""
     ids = [str(a) for a in appids or [] if str(a)]

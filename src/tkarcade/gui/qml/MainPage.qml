@@ -354,6 +354,14 @@ Kirigami.Page {
                             // tools, the maintenance entries and the
                             // app entries.
                             Controls.MenuItem {
+                                objectName: "menuAddSteam"
+                                visible: gameModel.unconfiguredSteamCount > 0
+                                text: qsTr("Add Steam Games (%1)…").arg(
+                                    gameModel.unconfiguredSteamCount)
+                                onTriggered: steamBatchDialog.openFor(
+                                    Controls.ApplicationWindow.window)
+                            }
+                            Controls.MenuItem {
                                 objectName: "menuImport"
                                 text: qsTr("Import...")
                                 onTriggered: importDialog.open()
@@ -4383,6 +4391,11 @@ Kirigami.Page {
     }
 
     property var extraSettings: []
+
+    SteamBatchDialog {
+        id: steamBatchDialog
+        page: gamesPage
+    }
 
     AddDialog {
         id: addGameDialog

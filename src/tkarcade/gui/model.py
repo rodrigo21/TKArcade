@@ -411,6 +411,7 @@ class GameListModel(QAbstractTableModel):
         # Names and prefix owners are rebuilt on refresh, then read from
         # the field editor on every keystroke.
         self._names_cache: dict[str, str] | None = None
+        self._unconfigured_steam = 0
         self._prefix_users_cache: tuple[str, dict[str, list[str]]] | None = None
         # Sidebar categories, filled once per refresh.
         self._categories: list[str] = []
@@ -518,11 +519,15 @@ class GameListModel(QAbstractTableModel):
     def _count_steam_detected(self) -> int:
         return self._steam_detected
 
+    def _count_unconfigured_steam(self) -> int:
+        return self._unconfigured_steam
+
     totalCount = Property(int, _count_total, notify=refreshed)
     steamCount = Property(int, _count_steam, notify=refreshed)
     localCount = Property(int, _count_local, notify=refreshed)
     itchCount = Property(int, _count_itch, notify=refreshed)
     steamDetectedCount = Property(int, _count_steam_detected, notify=refreshed)
+    unconfiguredSteamCount = Property(int, _count_unconfigured_steam, notify=refreshed)
 
     def _has_tags(self) -> bool:
         return store_service.has_tags(self)
@@ -679,8 +684,13 @@ class GameListModel(QAbstractTableModel):
         self._log_sig = self._log_signature()
         self._names_cache = None
         self._prefix_users_cache = None
-        self._steam_detected = len(steammod.list_games())
         appids, configs, names = _refresh_inputs()
+        steam_games = steammod.list_games()
+        self._steam_detected = len(steam_games)
+        configured_ids = set(appids)
+        self._unconfigured_steam = sum(
+            1 for appid, _name in steam_games if appid not in configured_ids
+        )
         self._names_cache = names
         self._hidden_ids = self._collect_hidden_ids(appids, configs)
         self._favorite_ids = self._collect_favorite_ids(appids, configs)
@@ -3099,6 +3109,10 @@ class GameListModel(QAbstractTableModel):
     @Slot(result=list)
     def scanCandidates(self) -> list[list[str]]:
         return import_service.scan_candidates(self)
+
+    @Slot(list, result=str)
+    def addSteamGames(self, appids: Iterable[str]) -> str:
+        return library_service.add_steam_games(self, appids)
 
     @Slot(result=list)
     def historySummary(self) -> list[dict[str, object]]:

@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Batch add of detected Steam games: the hamburger menu shows
+  **Add Steam Games (N)…** when unconfigured installed games exist; the
+  dialog lists them with checkboxes and creates their configs from the
+  Global Defaults template in one go.
 - Ludusavi saves panel (Game Settings → System → Saves): **Back up Now…**
   runs a manual backup, **Restore…** previews the file count/bytes and
   asks for confirmation before restoring, and the section shows the
