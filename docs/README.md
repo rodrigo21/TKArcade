@@ -16,6 +16,7 @@ What each document is for and where the source of truth lives.
 | Why a landed design is the way it is | `decisions/` (frozen landing records) |
 | An unapproved design waiting on a decision | `plans/` (proposals, deleted on landing) |
 | Manual display checks before a release | `runbooks/real-display-checks.md` |
+| Agent skills configuration (tracker, labels, domain docs) | `agents/issue-tracker.md`, `agents/triage-labels.md`, `agents/domain.md` |
 
 ## Rules
 
@@ -28,6 +29,8 @@ What each document is for and where the source of truth lives.
   mid-task stop.
 - `AGENTS.md` routes by trigger ("before touching X, read Y"); this map
   is the exhaustive index behind it.
+- `agents/` holds the per-repo configuration read by the global agent
+  skills: GitHub tracker rules, triage labels and domain doc layout.
 - `decisions/` are frozen landing records: they describe the state at
   landing, not necessarily today's behaviour. Correct them only when
   the rationale or the historical record is wrong; current behaviour

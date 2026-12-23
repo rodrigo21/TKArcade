@@ -188,3 +188,20 @@ A change that makes a document wrong updates it in the same commit:
 `tests/test_docs.py` fails when a document is missing from the map, a
 `TODO.md` item is finished, a decision loses its landing banner or a
 plan loses its proposal banner.
+
+## Agent skills
+
+Repo rules in this file and `docs/GIT.md` override the installed skills.
+The global skills are invoked as `@skill-id`.
+
+### Issue tracker
+
+GitHub (`rodrigo21/TKArcade`) via `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root and landing records in `docs/decisions/`. See `docs/agents/domain.md`.

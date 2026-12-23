@@ -158,7 +158,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-seven batches. The latest: the
+- Landed: two hundred and forty-eight batches. The latest: the
+  agent-skills setup batch (`docs/agents/` tracker, domain and triage
+  config, `AGENTS.md` Agent skills block, docs map entries; GitHub
+  triage labels created). Before it: the
   favorites batch (`[general] favorite`, star badges list/card/info
   panel, Details checkbox, context menu toggle, Favorites Only filter
   and saved view; local-folder-scan TODO entry). Before it: the
@@ -412,7 +415,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the v1.8.1 release ran the full QML suite (1078 passed,
+- Verified: the agent-skills setup diff ran `pytest tests/test_docs.py`
+  (7 passed) and `scripts/check.sh` (1079 passed, 1 deselected;
+  ruff/format clean, pyright 0 errors), `git diff --check` clean; GitHub
+  labels `needs-triage`, `needs-info`, `ready-for-agent` and
+  `ready-for-human` created. The v1.8.1 release ran the full QML suite (1078 passed,
   eight QML batch re-run warnings), ruff/format clean and pyright 0
   errors before the tag; the stable and `-git` packages built
   (`tkarcade` 1.8.1-1 and `tkarcade-git` 1.8.1.r1.g0da2d3f-1), the
