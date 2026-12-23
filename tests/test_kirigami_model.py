@@ -870,6 +870,70 @@ def test_filter_model_source_and_text(qgui_app, xdg_env):
     assert shown() == ["itch-fjords", "local-doom", "local-quake", "steam-213"]
 
 
+def test_filter_query_operators(qgui_app, xdg_env):
+    from tkarcade import xdg
+    from tkarcade.gui.filter import GameFilterModel, parse_query
+    from tkarcade.gui.model import GameListModel
+
+    parsed = parse_query("tag:rpg played:>10h nonsense")
+    assert parsed.tags == ("rpg",)
+    assert parsed.played == (">", 36000)
+    assert parsed.text == "nonsense"
+    for appid, name, tags, cats, status, favorite in (
+        ("local-doom", "Doom", ["RPG", "Co-op"], ["Action"], "completed", True),
+        ("local-quake", "Quake", ["RPG"], ["Action"], "playing", False),
+        ("itch-fjords", "Fjords", ["Puzzle"], ["Casual"], "completed", False),
+        ("steam-570", "Dota", [], [], "completed", False),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.categories = cats
+        cfg.general.favorite = favorite
+        cfg.metadata.tags = tags
+        cfg.metadata.status = status
+        cfg.runtime.type = "proton" if appid == "steam-570" else "native"
+        C.save(cfg)
+    xdg.log_file().parent.mkdir(parents=True, exist_ok=True)
+    xdg.log_file().write_text(
+        "2026-01-01T10:00:00 appid=local-doom exit=0 dur=36000 cmd=x\n"
+        "2026-01-02T10:00:00 appid=local-quake exit=0 dur=1800 cmd=x\n"
+        "2026-01-03T10:00:00 appid=itch-fjords exit=0 dur=72000 cmd=x\n",
+        encoding="utf-8",
+    )
+    source = GameListModel()
+    proxy = GameFilterModel()
+    proxy.setSourceModel(source)
+
+    def shown(query: str):
+        proxy.textQuery = query
+        return sorted(
+            proxy.data(proxy.index(i, 0), GameListModel.IdRole) for i in range(proxy.rowCount())
+        )
+
+    assert shown("tag:rpg") == ["local-doom", "local-quake"]
+    assert shown("tag:rpg tag:co-op") == ["local-doom"]
+    assert shown("category:action") == ["local-doom", "local-quake"]
+    assert shown("status:completed") == ["itch-fjords", "local-doom", "steam-570"]
+    assert shown("origin:local status:completed") == ["local-doom"]
+    assert shown("origin:itch status:completed") == ["itch-fjords"]
+    assert shown("favorite:yes") == ["local-doom"]
+    assert shown("favorite:no") == ["itch-fjords", "local-quake", "steam-570"]
+    assert shown("runtime:proton") == ["steam-570"]
+    assert shown("runtime:native") == ["itch-fjords", "local-doom", "local-quake"]
+    assert shown("played:>10h") == ["itch-fjords"]
+    assert shown("played:>=10h") == ["itch-fjords", "local-doom"]
+    assert shown("played:<=30m") == ["local-quake", "steam-570"]
+    assert shown("played:>=10h") == ["itch-fjords", "local-doom"]
+    assert shown("tag:rpg doom") == ["local-doom"]
+    assert shown("status:bogus") == []
+    assert shown("tier:gold") == []
+    assert shown("") == ["itch-fjords", "local-doom", "local-quake", "steam-570"]
+    palette = [row["id"] for row in source.paletteSearch("favorite:yes") if row["kind"] == "game"]
+    assert palette == ["local-doom"]
+    source._stop_timers()
+
+
 def test_tags_store_and_filter(qgui_app, xdg_env):
     """Tags join the global store and the filter matches all selected."""
     from tkarcade.gui.filter import GameFilterModel

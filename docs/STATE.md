@@ -18,6 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the filter-operators batch landed and pushed: quick-filter
+  operators (`tag:`, `category:`, `status:`, `origin:`, `runtime:`,
+  `tier:`, `favorite:`, `played:`) shared with the Ctrl+K palette, tooltip
+  and GUIDE documentation.
   Before it, the CLI-control batch landed and pushed: `--play ID`,
   `--terminate [ID]` and `--status` (JSON of running games/PIDs), with
   README and man updates.
@@ -161,9 +165,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-nine batches. The latest: the
-  CLI-control batch (`--play ID`, `--terminate [ID]`, `--status` JSON;
-  README and man updated). Before it: the agent-skills setup batch
+- Landed: two hundred and fifty batches. The latest: the
+  filter-operators batch (quick-filter `tag:`/`category:`/`status:`/
+  `origin:`/`runtime:`/`tier:`/`favorite:`/`played:` operators, shared
+  with the Ctrl+K palette). Before it: the CLI-control batch
+  (`--play ID`, `--terminate [ID]`, `--status` JSON; README and man
+  updated). Before it: the agent-skills setup batch
   (`docs/agents/` tracker, domain and triage config, `AGENTS.md` Agent
   skills block, docs map entries; GitHub triage labels created).
   Before it: the
@@ -420,7 +427,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the CLI-control batch ran `scripts/check.sh --qml` (1083
+- Verified: the filter-operators batch ran `scripts/check.sh --qml`
+  (1084 passed, eight QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, translations at 0 unfinished, `git diff --check`
+  clean; the venv was refreshed after the commit. The CLI-control batch
+  ran `scripts/check.sh --qml` (1083
   passed, eight QML batch re-run warnings), ruff/format clean, pyright
   0 errors, `git diff --check` clean; the venv was refreshed after the
   commit. The agent-skills setup diff ran `pytest tests/test_docs.py`

@@ -8,8 +8,10 @@ its roles through the source model.
 from __future__ import annotations
 
 import logging
+import re
 import weakref
-from typing import cast
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import (
     Property,
@@ -30,7 +32,211 @@ from .. import steam as steammod
 from . import collection_service
 from .model import GameListModel
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 log = logging.getLogger("tkarcade.kirigami")
+
+_TOKEN_RE = re.compile(r'(\w+):(?:"([^"]*)"|(\S+))|(\S+)')
+_PLAYED_RE = re.compile(r"^(>=|<=|>|<|=)?(\d+(?:\.\d+)?)([smh]?)$")
+_FAVORITE_TRUE = {"yes", "true", "1", "on"}
+_FAVORITE_FALSE = {"no", "false", "0", "off"}
+_QUERY_ORIGINS = ("steam", "local", "itch")
+_QUERY_RUNTIMES = ("native", "wine", "umu", "proton", "unset")
+_OPERATOR_LISTS = {
+    "tag": "tags",
+    "tags": "tags",
+    "category": "categories",
+    "cat": "categories",
+    "status": "statuses",
+    "origin": "origins",
+    "runtime": "runtimes",
+    "tier": "tiers",
+}
+_VALUE_CHECKS: dict[str, Callable[[str], bool]] = {
+    "status": lambda value: value in cfgmod.GAME_STATUSES,
+    "origin": lambda value: value in _QUERY_ORIGINS,
+    "runtime": lambda value: value in _QUERY_RUNTIMES,
+}
+
+
+@dataclass(frozen=True)
+class Query:
+    """Parsed quick-filter text: operators plus the remaining text."""
+
+    text: str = ""
+    tags: tuple[str, ...] = ()
+    categories: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()
+    origins: tuple[str, ...] = ()
+    runtimes: tuple[str, ...] = ()
+    tiers: tuple[str, ...] = ()
+    favorite: bool | None = None
+    played: tuple[str, int] | None = None
+
+
+@dataclass
+class _QueryParts:
+    tags: list[str] = field(default_factory=list[str])
+    categories: list[str] = field(default_factory=list[str])
+    statuses: list[str] = field(default_factory=list[str])
+    origins: list[str] = field(default_factory=list[str])
+    runtimes: list[str] = field(default_factory=list[str])
+    tiers: list[str] = field(default_factory=list[str])
+    favorite: bool | None = None
+    played: tuple[str, int] | None = None
+
+
+def _played_seconds(value: str) -> tuple[str, int] | None:
+    match = _PLAYED_RE.match(value)
+    if match is None:
+        return None
+    units = {"h": 3600, "m": 60, "s": 1}
+    seconds = int(float(match.group(2)) * units[match.group(3) or "h"])
+    return (match.group(1) or ">=", seconds)
+
+
+def _take_operator(key: str, low: str, parts: _QueryParts) -> bool:
+    attr = _OPERATOR_LISTS.get(key)
+    if attr is not None:
+        check = _VALUE_CHECKS.get(key)
+        if check is not None and not check(low):
+            return False
+        cast("list[str]", getattr(parts, attr)).append(low)
+        return True
+    if key == "favorite":
+        if low in _FAVORITE_TRUE:
+            parts.favorite = True
+            return True
+        if low in _FAVORITE_FALSE:
+            parts.favorite = False
+            return True
+        return False
+    if key == "played":
+        played = _played_seconds(low)
+        if played is None:
+            return False
+        parts.played = played
+        return True
+    return False
+
+
+def parse_query(text: str) -> Query:
+    """Split quick-filter text into operators and free text.
+
+    `key:value` tokens with a known key and a valid value become
+    criteria; everything else stays free text matched against name and
+    AppID like the plain filter always did.
+    """
+    words: list[str] = []
+    parts = _QueryParts()
+    for match in _TOKEN_RE.finditer(text or ""):
+        key = (match.group(1) or "").lower()
+        raw_value = match.group(2) if match.group(2) is not None else match.group(3) or ""
+        value = str(raw_value).strip().lower()
+        if key and value and _take_operator(key, value, parts):
+            continue
+        words.append(match.group(0))
+    return Query(
+        text=" ".join(words).lower(),
+        tags=tuple(parts.tags),
+        categories=tuple(parts.categories),
+        statuses=tuple(parts.statuses),
+        origins=tuple(parts.origins),
+        runtimes=tuple(parts.runtimes),
+        tiers=tuple(parts.tiers),
+        favorite=parts.favorite,
+        played=parts.played,
+    )
+
+
+def _runtime_matches(label: str, wanted: str) -> bool:
+    if wanted == "native":
+        return (
+            label == "Native"
+            or label == "SLR"
+            or label.startswith("SLR ")
+            or label.startswith("Steam Runtime")
+        )
+    if wanted == "unset":
+        return label in ("", "Not Set")
+    names = {"wine": "Wine", "umu": "UMU", "proton": "Steam Proton"}
+    return label == names.get(wanted, "")
+
+
+def _compare(value: int, op: str, target: int) -> bool:
+    if op == ">":
+        return value > target
+    if op == ">=":
+        return value >= target
+    if op == "<":
+        return value < target
+    if op == "<=":
+        return value <= target
+    return value == target
+
+
+def _matches_identity(query: Query, appid: str, get: Callable[[int], object]) -> bool:
+    name = str(get(GameListModel.NameRole) or "").lower()
+    if query.text and query.text not in name and query.text not in str(appid).lower():
+        return False
+    if query.favorite is not None and bool(get(GameListModel.FavoriteRole)) != query.favorite:
+        return False
+    if query.tags:
+        raw: object = get(GameListModel.TagsRole) or []
+        values = (
+            cast("list[object]", raw) if isinstance(raw, (list, tuple)) else str(raw).split(",")
+        )
+        have = {str(tag).strip().lower() for tag in values if str(tag).strip()}
+        if not set(query.tags) <= have:
+            return False
+    if query.categories:
+        cats = str(get(GameListModel.CategoryRole) or "")
+        have_cats = {c.strip().lower() for c in cats.split(",")}
+        if not set(query.categories) <= have_cats:
+            return False
+    return True
+
+
+def _matches_attributes(query: Query, appid: str, get: Callable[[int], object]) -> bool:
+    if query.statuses:
+        status = str(get(GameListModel.StatusRole) or "").strip().lower()
+        if status not in query.statuses:
+            return False
+    if query.origins and steammod.origin(str(appid)) not in query.origins:
+        return False
+    if query.runtimes:
+        label = str(get(GameListModel.RuntimeRole) or "").strip()
+        if not all(_runtime_matches(label, wanted) for wanted in query.runtimes):
+            return False
+    if query.tiers:
+        tier = str(get(GameListModel.TierRole) or "").strip().lower()
+        if tier not in query.tiers:
+            return False
+    return True
+
+
+def _matches_played(query: Query, get: Callable[[int], object]) -> bool:
+    if query.played is None:
+        return True
+    op, seconds = query.played
+    raw_secs: object = get(GameListModel.PlayedSecsRole) or 0
+    try:
+        have_secs = int(cast("int | float | str", raw_secs))
+    except (TypeError, ValueError):
+        have_secs = 0
+    if have_secs < 0:
+        have_secs = 0
+    return _compare(have_secs, op, seconds)
+
+
+def query_matches(query: Query, appid: str, get: Callable[[int], object]) -> bool:
+    """True when one row satisfies the parsed quick-filter query."""
+    return (
+        _matches_identity(query, appid, get)
+        and _matches_attributes(query, appid, get)
+        and _matches_played(query, get)
+    )
 
 
 class GameFilterModel(QSortFilterProxyModel):
@@ -99,6 +305,7 @@ class GameFilterModel(QSortFilterProxyModel):
         self._source = "all"
         self._category = ""
         self._text = ""
+        self._query = parse_query("")
         self._issues = False
         self._status = ""
         self._runtime = ""
@@ -464,6 +671,7 @@ class GameFilterModel(QSortFilterProxyModel):
         query = query or ""
         if query != self._text:
             self._text = query
+            self._query = parse_query(query)
             self._clear_active_view()
             self.invalidate()
             self.textChanged.emit()
@@ -908,9 +1116,7 @@ class GameFilterModel(QSortFilterProxyModel):
     def _accepts_text(self, model: GameListModel, index: QModelIndex, appid: str) -> bool:
         if not self._text:
             return True
-        query = self._text.lower()
-        name = str(model.data(index, GameListModel.NameRole) or "").lower()
-        return query in name or query in str(appid).lower()
+        return query_matches(self._query, str(appid), lambda role: model.data(index, role))
 
     def _accepts_issues(self, model: GameListModel, appid: str) -> bool:
         if not self._issues:
@@ -955,17 +1161,7 @@ class GameFilterModel(QSortFilterProxyModel):
         if not self._runtime:
             return True
         label = str(model.data(index, GameListModel.RuntimeRole) or "").strip()
-        if self._runtime == "native":
-            return (
-                label == "Native"
-                or label == "SLR"
-                or label.startswith("SLR ")
-                or label.startswith("Steam Runtime")
-            )
-        if self._runtime == "unset":
-            return label in ("", "Not Set")
-        wanted = {"wine": "Wine", "umu": "UMU", "proton": "Steam Proton"}[self._runtime]
-        return label == wanted
+        return _runtime_matches(label, self._runtime)
 
     def _accepts_collection(self, appid: str) -> bool:
         if not self._collection_key:

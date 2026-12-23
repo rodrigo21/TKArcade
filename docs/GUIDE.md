@@ -211,6 +211,15 @@ check would leave; a name that leaves the store is dropped. The selection
 menu sets tags on several games at once with the same checked/unchecked
 rule.
 
+The quick filter also accepts operators: `tag:rpg` (repeat for AND,
+quotes for spaces), `category:action`, `status:completed`,
+`origin:local|steam|itch`, `runtime:native|wine|umu|proton|unset`,
+`tier:gold`, `favorite:yes|no` and `played:>10h` (units `h`, `m`, `s`;
+operators `>`, `>=`, `<`, `<=`, `=`; no operator means `>=`). Operators
+combine with each other and with the remaining text, and unknown
+`key:value` tokens stay plain text. The Ctrl+K command palette matches
+its game rows with the same operators.
+
 The issues-only filter shows only games that fail validation, and
 Advanced Filters adds Favorites Only (also a saved-view criterion).
 Mark a game as a favorite from the selection menu, the Details tab or

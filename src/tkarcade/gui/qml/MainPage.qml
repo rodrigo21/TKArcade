@@ -132,6 +132,8 @@ Kirigami.Page {
             // Shared with the elastics below (single source of truth).
             implicitWidth: titleRow.filterWidth
             placeholderText: qsTr("Filter by Name or ID…")
+            Controls.ToolTip.text: qsTr("Operators: tag:, category:, status:, origin:, runtime:, tier:, favorite:, played:>10h")
+            Controls.ToolTip.visible: hovered && text === ""
             onTextChanged: gameFilter.textQuery = text
             // Esc clears the text first (filter empties); a second
             // press on the empty field drops focus back to the page.

@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Quick-filter operators in the library search: `tag:`, `category:`,
+  `status:`, `origin:`, `runtime:`, `tier:`, `favorite:` and `played:`
+  (comparisons with `h`/`m`/`s` units), combined with plain text; the
+  Ctrl+K command palette accepts the same operators for its game rows.
 - CLI control: `tkarcade --play ID` launches a game like the GUI Play
   button (local/itch directly, Steam via the client), `--terminate [ID]`
   sends SIGTERM to the running game's launcher (all running games without

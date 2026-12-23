@@ -2544,13 +2544,22 @@ class GameListModel(QAbstractTableModel):
             )
         except Exception as e:
             log.debug("palette collections failed: %s", e)
-        q = str(query or "").strip().casefold()
+        from .filter import parse_query, query_matches
+
+        text = str(query or "").strip()
+        parsed_query = parse_query(text)
         games = 0
-        for row in self._rows:
+        for row_index, row in enumerate(self._rows):
             appid = str(row[0])
             name = str(row[1] or appid)
-            if q and q not in name.casefold() and q not in appid.casefold():
-                continue
+            if text:
+                item_index = self.index(row_index, 0)
+                if not query_matches(
+                    parsed_query,
+                    appid,
+                    lambda role, idx=item_index: self.data(idx, role),
+                ):
+                    continue
             out.append({"kind": "game", "id": appid, "label": name, "detail": appid})
             games += 1
             if games >= 30:
