@@ -438,6 +438,8 @@ class GameListModel(QAbstractTableModel):
         self._shader_size_busy: set[str] = set()
         self._prefix_sizes: dict[str, str] = {}
         self._prefix_size_busy: set[str] = set()
+        self._prefix_overview: list[dict[str, object]] = []
+        self._prefix_overview_busy = False
         # Artwork/provider cache totals, walked off the GUI thread.
         self._cache_info: dict[str, int] | None = None
         self._cache_info_busy = False
@@ -2522,6 +2524,27 @@ class GameListModel(QAbstractTableModel):
     def prefixSize(self, appid: str, refresh: bool = False) -> str:
         return status_service.prefix_size(self, appid, refresh)
 
+    @Slot(result="QVariantList")
+    def prefixOverview(self) -> list[dict[str, object]]:
+        """Last known managed prefixes; every call re-walks in background."""
+        if not self._prefix_overview_busy:
+            self._prefix_overview_busy = True
+            threading.Thread(target=self._prefix_overview_worker, daemon=True).start()
+        return list(self._prefix_overview)
+
+    def _prefix_overview_worker(self) -> None:
+        try:
+            rows = status_service.prefix_overview(self)
+        except Exception as e:
+            log.warning("prefixOverview failed: %s", e)
+            rows = []
+        self._prefix_overview = rows
+        self._prefix_overview_busy = False
+        try:
+            self.prefixOverviewReady.emit(rows)
+        except Exception:
+            pass
+
     @Slot(str, result=str)
     def shaderSize(self, appid: str) -> str:
         return status_service.shader_size(self, appid)
@@ -2866,6 +2889,8 @@ class GameListModel(QAbstractTableModel):
             return 0
 
     prefixCleared = Signal(str, str)
+    #: Rows for the Prefixes dialog after the background walk.
+    prefixOverviewReady = Signal(list)
     #: (appid) after a stored config version was restored over the live file.
     configRestored = Signal(str)
     #: (appid, final message) after a shader-cache delete.

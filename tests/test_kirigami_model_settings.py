@@ -260,6 +260,42 @@ def test_cache_info_refreshes_on_each_request(qgui_app, xdg_env):
     assert model._cache_info["artwork"] == 100
 
 
+def test_prefix_overview_groups_shared_and_sizes(qgui_app, xdg_env, tmp_path):
+    import os
+
+    from tkarcade.gui import status_service
+    from tkarcade.gui.model import GameListModel
+
+    base = tmp_path / "prefixes"
+    prefs = C.load_preferences()
+    prefs.prefix_base = str(base)
+    C.save_preferences(prefs)
+    for appid, name, prefix_name in (
+        ("local-a", "Doom", "Doom"),
+        ("local-b", "Doom Two", "Doom"),
+        ("local-c", "Quake", "Quake"),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.runtime.type = "wine"
+        cfg.runtime.prefix_name = prefix_name
+        C.save(cfg)
+    shared = base / "local" / "Doom"
+    (shared / "drive_c").mkdir(parents=True)
+    (shared / "save.dat").write_bytes(b"x" * 10)
+    model = GameListModel()
+    rows = status_service.prefix_overview(model)
+    by_path = {str(row["path"]): row for row in rows}
+    doom = by_path[str(shared.resolve())]
+    assert doom["count"] == 2 and doom["shared"] is True and doom["exists"] is True
+    assert set(doom["appids"]) == {"local-a", "local-b"}
+    assert str(doom["size"]) != ""
+    quake = by_path[os.path.abspath(str(base / "local" / "Quake"))]
+    assert quake["exists"] is False and quake["shared"] is False and quake["size"] == ""
+    model._stop_timers()
+
+
 def test_save_game_and_restore_use_config_history(qgui_app, xdg_env):
     from tkarcade import config_history as H
     from tkarcade.gui.model import GameListModel

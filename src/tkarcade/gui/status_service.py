@@ -32,6 +32,53 @@ from ..backends.notify import format_duration
 log = logging.getLogger("tkarcade.kirigami")
 
 
+def prefix_overview(host: GameListModel) -> list[dict[str, object]]:
+    """Every managed prefix: path, games sharing it and size (worker)."""
+    try:
+        prefs = cfgmod.load_preferences()
+        names = host._all_names()
+    except Exception as e:
+        log.debug("prefix_overview inputs failed: %s", e)
+        return []
+    grouped: dict[str, list[str]] = {}
+    for appid in cfgmod.list_appids():
+        try:
+            cfg = cfgmod.load(appid)
+            target = cfgmod.prefix_target(appid, cfg, prefs, migrate=False)
+        except Exception:
+            continue
+        if target is None or not target.managed:
+            continue
+        container = target.container
+        try:
+            key = str(container.resolve()) if container.exists() else os.path.abspath(container)
+        except OSError:
+            key = os.fspath(container)
+        grouped.setdefault(key, []).append(str(appid))
+    rows: list[dict[str, object]] = []
+    for path in sorted(grouped):
+        appids = sorted(grouped[path])
+        exists = os.path.isdir(path)
+        size = ""
+        if exists:
+            try:
+                size = steammod.format_size(steammod.dir_size(Path(path)))
+            except Exception as e:
+                log.debug("prefix_overview size(%s) failed: %s", path, e)
+        rows.append(
+            {
+                "path": path,
+                "appids": appids,
+                "games": [names.get(appid, appid) for appid in appids],
+                "count": len(appids),
+                "shared": len(appids) > 1,
+                "exists": exists,
+                "size": size,
+            }
+        )
+    return rows
+
+
 def play_stats(host: GameListModel, appid: str) -> dict[str, object]:
     """Sessions + total playtime for one game ({} when never played).
 

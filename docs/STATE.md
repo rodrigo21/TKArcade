@@ -18,6 +18,9 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the prefixes-view batch landed and pushed: hamburger
+  **Prefixes…** lists managed Wine prefixes with sharing games, size
+  (background walk) and Open Folder; missing ones marked.
   Before it, the steam-batch batch landed and pushed: hamburger
   **Add Steam Games (N)…** opens a checkbox dialog of unconfigured
   Steam games and saves the checked ones from the Global Defaults
@@ -178,8 +181,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-three batches. The latest: the
-  steam-batch batch (Add Steam Games (N)… dialog with checkboxes,
+- Landed: two hundred and fifty-four batches. The latest: the
+  prefixes-view batch (Prefixes… dialog with managed prefixes, shared
+  games, background size walk, Open Folder, Missing state). Before it:
+  the steam-batch batch (Add Steam Games (N)… dialog with checkboxes,
   batch config creation from the Global Defaults template). Before it:
   the saves-panel batch (manual Ludusavi backup, restore preview+confirm+
   restore and status in Game Settings → System → Saves). Before it:
@@ -447,7 +452,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the steam-batch batch ran `scripts/check.sh --qml` (1091
+- Verified: the prefixes-view batch ran `scripts/check.sh --qml` (1092
+  passed, eight QML batch re-run warnings), ruff/format clean, pyright
+  0 errors, offscreen menu/dialog screenshots clean, translations at 0
+  unfinished, `git diff --check` clean; the venv was refreshed after
+  the commit. The steam-batch batch ran `scripts/check.sh --qml` (1091
   passed, eight QML batch re-run warnings), ruff/format clean, pyright
   0 errors, offscreen menu/dialog screenshots clean, translations at 0
   unfinished, `git diff --check` clean; the venv was refreshed after

@@ -6,6 +6,9 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- **Prefixes…** in the hamburger menu: lists every managed Wine prefix
+  with the games sharing it, its size (walked in the background) and an
+  **Open Folder** button; missing prefixes are marked.
 - Batch add of detected Steam games: the hamburger menu shows
   **Add Steam Games (N)…** when unconfigured installed games exist; the
   dialog lists them with checkboxes and creates their configs from the

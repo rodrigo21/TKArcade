@@ -362,6 +362,12 @@ Kirigami.Page {
                                     Controls.ApplicationWindow.window)
                             }
                             Controls.MenuItem {
+                                objectName: "menuPrefixes"
+                                text: qsTr("Prefixes…")
+                                onTriggered: prefixesDialog.openFor(
+                                    Controls.ApplicationWindow.window)
+                            }
+                            Controls.MenuItem {
                                 objectName: "menuImport"
                                 text: qsTr("Import...")
                                 onTriggered: importDialog.open()
@@ -4395,6 +4401,10 @@ Kirigami.Page {
     SteamBatchDialog {
         id: steamBatchDialog
         page: gamesPage
+    }
+
+    PrefixesDialog {
+        id: prefixesDialog
     }
 
     AddDialog {
