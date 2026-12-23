@@ -18,6 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the extra-translations batch landed and pushed: Spanish
+  (`es`) and German (`de`) catalogs (machine-translated with protected
+  glossary/overrides), LANGUAGE_NAMES autonyms, multi-catalog refresh
+  script and generalized test_i18n.
   Before it, the prefixes-view batch landed and pushed: hamburger
   **Prefixes…** lists managed Wine prefixes with sharing games, size
   (background walk) and Open Folder; missing ones marked.
@@ -181,7 +185,9 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-four batches. The latest: the
+- Landed: two hundred and fifty-five batches. The latest: the
+  extra-translations batch (Spanish and German catalogs, LANGUAGE_NAMES,
+  multi-catalog refresh script, generalized test_i18n). Before it: the
   prefixes-view batch (Prefixes… dialog with managed prefixes, shared
   games, background size walk, Open Folder, Missing state). Before it:
   the steam-batch batch (Add Steam Games (N)… dialog with checkboxes,
@@ -452,7 +458,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the prefixes-view batch ran `scripts/check.sh --qml` (1092
+- Verified: the extra-translations batch ran `scripts/check.sh --qml`
+  (1093 passed, eight QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, `git diff --check` clean; the venv was refreshed
+  after the commit. The prefixes-view batch ran `scripts/check.sh --qml` (1092
   passed, eight QML batch re-run warnings), ruff/format clean, pyright
   0 errors, offscreen menu/dialog screenshots clean, translations at 0
   unfinished, `git diff --check` clean; the venv was refreshed after

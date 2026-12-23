@@ -17,7 +17,7 @@ from PySide6.QtCore import QLocale, QTranslator
 _translators: list[tuple[Any, QTranslator]] = []  # kept alive: Qt unloads GC'd translators
 
 #: Autonyms for shipped locales (never translated by definition).
-LANGUAGE_NAMES = {"pt_BR": "Português (Brasil)"}
+LANGUAGE_NAMES = {"de": "Deutsch", "es": "Español", "pt_BR": "Português (Brasil)"}
 
 
 def preferred_language() -> str:

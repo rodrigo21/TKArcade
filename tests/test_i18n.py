@@ -1,11 +1,11 @@
-"""pt_BR catalog: complete, covering QML and the tray menu, loadable."""
+"""Translation catalogs: complete, covering QML and the tray menu, loadable."""
 
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TS = ROOT / "translations" / "tkarcade_pt_BR.ts"
+CATALOGS = sorted((ROOT / "translations").glob("tkarcade_*.ts"))
 QML = ROOT / "src" / "tkarcade" / "gui" / "qml"
 TRAY = ROOT / "src" / "tkarcade" / "gui" / "tray.py"
 
@@ -39,60 +39,68 @@ def _py_strings(path: Path) -> set[tuple[str, str]]:
     }
 
 
-def _messages() -> list[tuple[str, ET.Element]]:
+def _messages(ts: Path) -> list[tuple[str, ET.Element]]:
     """(context, message) for every entry in the catalog."""
     return [
         (ctx.findtext("name"), msg)
-        for ctx in ET.parse(TS).getroot().findall("context")
+        for ctx in ET.parse(ts).getroot().findall("context")
         for msg in ctx.findall("message")
     ]
 
 
-def _catalog() -> dict[tuple[str, str], str]:
+def _catalog(ts: Path) -> dict[tuple[str, str], str]:
     out = {}
-    for name, msg in _messages():
+    for name, msg in _messages(ts):
         tr = msg.find("translation")
         out[(name, msg.findtext("source"))] = (tr.text or "") if tr is not None else ""
     return out
 
 
+def test_catalogs_exist():
+    codes = {path.stem.removeprefix("tkarcade_") for path in CATALOGS}
+    assert {"de", "es", "pt_BR"} <= codes
+
+
 def test_ts_has_no_unfinished():
     """No empty text and no leftover lupdate flag: lrelease would carry both."""
-    empty = [key for key, text in _catalog().items() if not text.strip()]
-    assert empty == []
-    unfinished = [
-        (name, msg.findtext("source"))
-        for name, msg in _messages()
-        if (tr := msg.find("translation")) is not None and tr.get("type") == "unfinished"
-    ]
-    assert unfinished == []
+    for ts in CATALOGS:
+        empty = [key for key, text in _catalog(ts).items() if not text.strip()]
+        assert empty == [], ts
+        unfinished = [
+            (name, msg.findtext("source"))
+            for name, msg in _messages(ts)
+            if (tr := msg.find("translation")) is not None and tr.get("type") == "unfinished"
+        ]
+        assert unfinished == [], ts
 
 
 def test_ts_covers_qml_literals():
-    catalog = _catalog()
-    missing = [
-        (context, source)
-        for path in sorted(QML.glob("*.qml"))
-        for context, source in ((path.stem, s) for s in sorted(_qml_strings(path)))
-        if (context, source) not in catalog
-    ]
-    assert missing == []
+    for ts in CATALOGS:
+        catalog = _catalog(ts)
+        missing = [
+            (context, source)
+            for path in sorted(QML.glob("*.qml"))
+            for context, source in ((path.stem, s) for s in sorted(_qml_strings(path)))
+            if (context, source) not in catalog
+        ]
+        assert missing == [], ts
 
 
 def test_ts_covers_python_translate_literals():
     """The tray menu is the one Python-translatable spot: keep it covered."""
-    catalog = _catalog()
     literals = _py_strings(TRAY)
     assert literals, "no QCoreApplication.translate() literals found in tray.py"
-    missing = sorted(literal for literal in literals if literal not in catalog)
-    assert missing == []
+    for ts in CATALOGS:
+        catalog = _catalog(ts)
+        missing = sorted(literal for literal in literals if literal not in catalog)
+        assert missing == [], ts
 
 
 def _drop_installed(app) -> None:
     """Uninstall what install_translations() left on the app.
 
     A translator is process-wide and outlives the test, so a later test
-    asserting source strings (the tray menu) would see pt_BR instead.
+    asserting source strings (the tray menu) would see the catalog instead.
     """
     from tkarcade.gui import i18n as i18nmod
 
@@ -107,11 +115,19 @@ def test_qm_loads_and_translates(qgui_app):
 
     from tkarcade.gui import i18n as i18nmod
 
-    assert i18nmod.install_translations(qgui_app, "pt_BR") == "pt_BR"
-    try:
-        assert QCoreApplication.translate("MainPage", "Games") == "Jogos"
-        assert QCoreApplication.translate("GameSettings", "Save") == "Salvar"
-        assert QCoreApplication.translate("TrayMenu", "Show / Hide") == "Mostrar / Ocultar"
-        assert [c for c, _label in i18nmod.available_languages() if c == "pt_BR"] == ["pt_BR"]
-    finally:
-        _drop_installed(qgui_app)
+    expected = {
+        "pt_BR": ("Jogos", "Salvar", "Mostrar / Ocultar"),
+        "es": ("Juegos", "Guardar", "Mostrar / Ocultar"),
+        "de": ("Spiele", "Speichern", "Ein-/Ausblenden"),
+    }
+    labels = dict(i18nmod.available_languages())
+    assert labels.get("es") == "Español"
+    assert labels.get("de") == "Deutsch"
+    for code, (games, save, tray) in expected.items():
+        assert i18nmod.install_translations(qgui_app, code) == code
+        try:
+            assert QCoreApplication.translate("MainPage", "Games") == games
+            assert QCoreApplication.translate("GameSettings", "Save") == save
+            assert QCoreApplication.translate("TrayMenu", "Show / Hide") == tray
+        finally:
+            _drop_installed(qgui_app)

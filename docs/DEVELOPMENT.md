@@ -171,10 +171,11 @@ and saved data stay split in combos so translations never break config
 round-trips. CLI/launcher text stays English by design.
 
 Translations must stay complete: every QML `qsTr()` and the tray menu
-string has a pt_BR entry. After a UI change, run the refresh script; it
-reports the untranslated/unfinished entries and refuses to write the
-`.qm` until they are filled. `tests/test_i18n.py` keeps the catalog
-complete.
+string has an entry in each `translations/tkarcade_<lang>.ts` catalog
+(`de`, `es`, `pt_BR`). After a UI change, run the refresh script; it
+refreshes every catalog, reports the untranslated/unfinished entries and
+refuses to write a `.qm` until they are filled. `tests/test_i18n.py`
+keeps the catalogs complete.
 
 ```bash
 bash scripts/refresh-translations.sh  # lupdate + the untranslated/unfinished report
