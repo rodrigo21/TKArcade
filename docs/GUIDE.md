@@ -402,6 +402,14 @@ keeps it out of downloads; the button beside the game title locks or
 unlocks them all. Age ratings show CERO/ClassInd/ESRB/PEGI first and the
 other boards behind a divider.
 
+**Version History…** (also in the game context menu) lists the last
+ten saved config snapshots (newest first) with a diff against the live
+file and **Restore**; the live config is snapshotted first, so a restore
+is reversible. Snapshots live in
+`$XDG_STATE_HOME/tkarcade/config-history/<gameid>.tar.zst` and are taken
+before Save, Reset to Global Defaults, Apply Profile, Bulk Edit and
+restore; identical content is not duplicated.
+
 The icon beside **Information** opens **Search Data**.
 
 For a Steam game, the **Dependency Status** footer also carries

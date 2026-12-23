@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from .model import GameListModel
 
 from .. import config as cfgmod
+from .. import config_history
 from .. import steam as steammod
 
 log = logging.getLogger("tkarcade.kirigami")
@@ -151,6 +152,7 @@ def apply_profile_to_games(
         targets.append((appid, use))
     try:
         for appid, use in targets:
+            config_history.snapshot(appid, "before-profile")
             cfgmod.update(
                 appid,
                 functools.partial(_apply_profile_fields, wanted=wanted, keys=use, name=name),

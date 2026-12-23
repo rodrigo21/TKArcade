@@ -137,6 +137,7 @@ include = [
   "src/tkarcade/backends/prepost.py",
   "src/tkarcade/backends/rtupscale.py",
   "src/tkarcade/cache_budget.py",
+  "src/tkarcade/config_history.py",
   "src/tkarcade/config.py",
   "src/tkarcade/exeicon.py",
   "src/tkarcade/gpu.py",

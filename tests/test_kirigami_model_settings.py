@@ -260,6 +260,30 @@ def test_cache_info_refreshes_on_each_request(qgui_app, xdg_env):
     assert model._cache_info["artwork"] == 100
 
 
+def test_save_game_and_restore_use_config_history(qgui_app, xdg_env):
+    from tkarcade import config_history as H
+    from tkarcade.gui.model import GameListModel
+
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-doom"
+    cfg.general.name = "Doom"
+    C.save(cfg)
+    model = GameListModel()
+    assert model.saveGame("local-doom", {"name": "Doom", "menu_timeout": 7}) == "local-doom"
+    versions = model.configHistory("local-doom")
+    assert versions and versions[0]["reason"] == "before-save"
+    first = str(versions[0]["name"])
+    assert "menu_timeout = 7" in model.configHistoryDiff("local-doom", first)
+    assert model.restoreConfigVersion("local-doom", first) == ""
+    assert C.load("local-doom").general.menu_timeout != 7
+    assert any(v["reason"] == "before-restore" for v in H.list_versions("local-doom"))
+    # Following the name to a new ID moves the history archive too.
+    assert model.saveGame("local-doom", {"name": "Doom II"}) == "local-doom-ii"
+    assert H.list_versions("local-doom-ii")
+    assert not H.history_path("local-doom").exists()
+    model._stop_timers()
+
+
 def test_column_prefs_roundtrip(qgui_app, xdg_env):
     from tkarcade.gui.filter import GameFilterModel
     from tkarcade.gui.model import GameListModel

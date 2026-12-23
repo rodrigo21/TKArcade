@@ -23,7 +23,7 @@ import threading
 from pathlib import Path
 
 from .. import artwork as artmod
-from .. import cache_budget, xdg
+from .. import cache_budget, config_history, xdg
 from .. import config as cfgmod
 from .. import history as histmod
 from .. import launcher as launchermod
@@ -410,6 +410,11 @@ def clean_game_files(appid: str) -> bool:
             touched = True
     except Exception as e:
         log.warning("cleanLeftovers(%s) logs: %s", appid, e)
+    try:
+        if config_history.forget(appid):
+            touched = True
+    except Exception as e:
+        log.warning("cleanLeftovers(%s) config history: %s", appid, e)
     return touched
 
 

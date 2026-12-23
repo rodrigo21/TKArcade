@@ -6,6 +6,12 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Config version history: the last ten snapshots per game are kept in
+  `config-history/<gameid>.tar.zst` (taken before Save, Reset, Apply
+  Profile, Bulk Edit and restore; identical content is skipped). A
+  **Version History…** dialog (Details tab and context menu) shows the
+  timestamped versions with a unified diff and restores one, snapshotting
+  the live config first.
 - Quick-filter operators in the library search: `tag:`, `category:`,
   `status:`, `origin:`, `runtime:`, `tier:`, `favorite:` and `played:`
   (comparisons with `h`/`m`/`s` units), combined with plain text; the

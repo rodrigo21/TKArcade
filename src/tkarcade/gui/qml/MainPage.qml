@@ -3032,6 +3032,14 @@ Kirigami.Page {
                 exportDialog.open(Controls.ApplicationWindow.window)
             }
         }
+        Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuVersionHistory"
+            visible: gamesPage.selectedIds.length === 1
+            text: qsTr("Version History…")
+            onTriggered: configHistoryDialog.openFor(
+                gamesPage.selectedIds[0], Controls.ApplicationWindow.window)
+        }
         Controls.MenuSeparator {
         }
         Controls.MenuItem {
@@ -5075,6 +5083,10 @@ Kirigami.Page {
                 KL.FormData.label: qsTr("Tool:")
             }
         }
+    }
+
+    ConfigHistoryDialog {
+        id: configHistoryDialog
     }
 
     DialogWindow {

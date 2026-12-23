@@ -22,7 +22,7 @@ import shlex
 import shutil
 
 from .. import config as cfgmod
-from .. import running, xdg
+from .. import config_history, running, xdg
 from .. import steam as steammod
 from .metadata_service import split_display_suffixes
 
@@ -224,6 +224,7 @@ def _save_existing_locked(
     Returns (cfg, is_new, old_name, follows_id, old_link); None on failure.
     """
     with cfgmod._game_lock(appid):
+        config_history.snapshot(appid, "before-save")
         cfg = host._load_or_new(appid)
         if cfg is None:
             return None
@@ -438,6 +439,7 @@ def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
     count = 0
     for appid in ids:
         try:
+            config_history.snapshot(appid, "before-reset")
             cfg = cfgmod.load_defaults()
             cfg.general.appid = appid
             live = cfgmod.load(appid)
@@ -509,6 +511,7 @@ def bulk_edit(
     done = 0
     for appid in ids:
         try:
+            config_history.snapshot(appid, "before-bulk")
             cfgmod.update(appid, lambda cfg: _apply_bulk_edit(cfg, edits))
             done += 1
         except Exception as e:

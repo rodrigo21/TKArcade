@@ -3101,6 +3101,15 @@ Window {
 
     Connections {
         target: gameModel
+        function onConfigRestored(appid) {
+            if (appid === editAppid) {
+                reloadApplied()
+            }
+        }
+    }
+
+    Connections {
+        target: gameModel
         // A background fetch landed: the cache behind the rows changed
         // under the open dialog.
         function onRefreshed() {
@@ -3655,6 +3664,14 @@ Window {
                                             "favorite", qsTr("Favorite"))
                                         Controls.ToolTip.text: qsTr("Show a Star for This Game in the Library")
                                         Controls.ToolTip.visible: hovered
+                                    }
+                                    Item {
+                                        Layout.fillWidth: true
+                                    }
+                                    Controls.Button {
+                                        objectName: "settingsHistory"
+                                        text: qsTr("Version History…")
+                                        onClicked: configHistoryDialog.openFor(editAppid, gameSettings)
                                     }
                                 }
                                 RowLayout {
@@ -5866,6 +5883,10 @@ Window {
                 onClicked: gameSettings.requestClose()
             }
         }
+    }
+
+    ConfigHistoryDialog {
+        id: configHistoryDialog
     }
 
     // The prompts are separate modal windows on the settings one

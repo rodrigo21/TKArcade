@@ -3254,7 +3254,7 @@ def _move_path(src: Path, dest: Path) -> None:
 
 def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
     """Move every file keyed by an old game ID to the new one."""
-    from . import artwork, winetricks
+    from . import artwork, config_history, winetricks
 
     if not appid.isdigit():
         # Steam's prefix is Steam's own compatdata dir, not `prefix_base`.
@@ -3275,6 +3275,7 @@ def _move_storage(appid: str, new: str, cfg: GameConfig) -> None:
         _move_path(artwork.exe_icon_path(appid, suffix), artwork.exe_icon_path(new, suffix))
     _move_path(winetricks.state_path(appid), winetricks.state_path(new))
     _move_path(xdg.game_log_file(appid), xdg.game_log_file(new))
+    _move_path(config_history.history_path(appid), config_history.history_path(new))
 
 
 #: Canonical local AppID body: lowercase words joined by single dashes.

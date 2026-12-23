@@ -34,11 +34,11 @@ from PySide6.QtQuick import QQuickItem
 
 from .. import artwork as artmod
 from .. import config as cfgmod
+from .. import config_history, runtimes, xdg
 from .. import history as histmod
 from .. import launcher as launchermod
 from .. import protondb as pdbmod
 from .. import releasedate as rdmod
-from .. import runtimes, xdg
 from .. import steam as steammod
 from ..backends import network as net_backend
 from ..backends.notify import format_duration
@@ -2735,6 +2735,34 @@ class GameListModel(QAbstractTableModel):
             self.refresh()
         return msg
 
+    @Slot(str, result="QVariantList")
+    def configHistory(self, appid: str) -> list[dict[str, object]]:
+        try:
+            return config_history.list_versions(appid)
+        except Exception as e:
+            log.warning("configHistory(%s) failed: %s", appid, e)
+            return []
+
+    @Slot(str, str, result=str)
+    def configHistoryDiff(self, appid: str, name: str) -> str:
+        try:
+            return config_history.diff_version(appid, name)
+        except Exception as e:
+            log.warning("configHistoryDiff(%s) failed: %s", appid, e)
+            return ""
+
+    @Slot(str, str, result=str)
+    def restoreConfigVersion(self, appid: str, name: str) -> str:
+        try:
+            msg = config_history.restore(appid, name)
+        except Exception as e:
+            log.warning("restoreConfigVersion(%s) failed: %s", appid, e)
+            msg = "Could Not Restore the Version."
+        if msg == "":
+            self.refresh()
+            self.configRestored.emit(appid)
+        return msg
+
     @Slot(result=int)
     def emptyTrash(self) -> int:
         try:
@@ -2764,6 +2792,8 @@ class GameListModel(QAbstractTableModel):
             return 0
 
     prefixCleared = Signal(str, str)
+    #: (appid) after a stored config version was restored over the live file.
+    configRestored = Signal(str)
     #: (appid, final message) after a shader-cache delete.
     shaderCacheCleared = Signal(str, str)
     #: (games) after a cleanup whose prefix deletes ran off-thread.

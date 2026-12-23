@@ -1939,6 +1939,7 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Clear History",
         "Shortcut…",
         "Export Selected Game…",
+        "Version History…",
         "Hide Game",
         "Unhide Game",
         "Add to Favorites",

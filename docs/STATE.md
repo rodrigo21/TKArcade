@@ -18,6 +18,11 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the config-history batch landed and pushed: per-game
+  zstd snapshots in `$XDG_STATE_HOME/tkarcade/config-history/`
+  (dedupe, keep 10, hooks before Save/Reset/Profile/Bulk/restore,
+  rename follows ID, cleanup forgets) with the Version History dialog
+  (diff + restore) from Details and the context menu.
   Before it, the filter-operators batch landed and pushed: quick-filter
   operators (`tag:`, `category:`, `status:`, `origin:`, `runtime:`,
   `tier:`, `favorite:`, `played:`) shared with the Ctrl+K palette, tooltip
@@ -165,7 +170,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty batches. The latest: the
+- Landed: two hundred and fifty-one batches. The latest: the
+  config-history batch (config-history `<gameid>.tar.zst` snapshots,
+  dedupe/keep 10, snapshot hooks, rename move, cleanup forget, Version
+  History dialog with diff/restore). Before it: the
   filter-operators batch (quick-filter `tag:`/`category:`/`status:`/
   `origin:`/`runtime:`/`tier:`/`favorite:`/`played:` operators, shared
   with the Ctrl+K palette). Before it: the CLI-control batch
@@ -427,7 +435,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the filter-operators batch ran `scripts/check.sh --qml`
+- Verified: the config-history batch ran `scripts/check.sh --qml`
+  (1088 passed, eight QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, offscreen context-menu/dialog/details screenshots
+  clean, translations at 0 unfinished, `git diff --check` clean; the
+  venv was refreshed after the commit. The filter-operators batch ran `scripts/check.sh --qml`
   (1084 passed, eight QML batch re-run warnings), ruff/format clean,
   pyright 0 errors, translations at 0 unfinished, `git diff --check`
   clean; the venv was refreshed after the commit. The CLI-control batch
