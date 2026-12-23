@@ -89,6 +89,10 @@ examples are in the [user guide](docs/GUIDE.md#local-games).
   Execution, Commands, Performance, Display, System).
 - **Tray** — optional status icon with recent games, Preferences, About
   and Quit.
+- **CLI control** — `tkarcade --play ID` launches a game like the Play
+  button (local/itch directly, Steam via the client); `--terminate [ID]`
+  asks the running game (or all running games) to stop; `--status`
+  prints the running games and launcher PIDs as JSON.
 
 The [user guide](docs/GUIDE.md#gui-guide) covers every action, provider
 and option.

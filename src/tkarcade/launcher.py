@@ -1029,6 +1029,26 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--verbose", action="store_true", help="debug logging to the per-game log")
     p.add_argument("--version", action="store_true", help="print the version and exit")
+    p.add_argument(
+        "--play",
+        default="",
+        metavar="ID",
+        help="launch a game by ID like the GUI Play button and exit (local/itch "
+        "directly, Steam via the client)",
+    )
+    p.add_argument(
+        "--terminate",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="ID",
+        help="ask the running game (all running games without ID) to stop and exit",
+    )
+    p.add_argument(
+        "--status",
+        action="store_true",
+        help="print running games and their launcher PIDs as JSON and exit",
+    )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--gui", action="store_true", help="open the settings GUI and exit")
     mode.add_argument(
@@ -1055,6 +1075,9 @@ def _has_cli_action(args: argparse.Namespace) -> bool:
         or args.export
         or args.import_file
         or args.version
+        or bool(args.play)
+        or args.terminate is not None
+        or args.status
         or args.dry_run
         or args.edit
         or args.menu
@@ -1286,12 +1309,118 @@ def _cmd_import(src: str) -> int:
     return 0
 
 
+def _open_steam_game(numeric: str) -> bool:
+    """Hand a rungameid URL to the desktop opener; False when none works."""
+    url = f"steam://rungameid/{numeric}"
+    for opener in ("xdg-open", "gio"):
+        exe = shutil.which(opener)
+        if not exe:
+            continue
+        cmd = [exe, "open", url] if opener == "gio" else [exe, url]
+        try:
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def _cmd_play(target: str) -> int:
+    """Launch one game like the GUI Play button and exit."""
+    wanted = (target or "").strip()
+    if not wanted:
+        print("tkarcade: --play needs a Game ID", file=sys.stderr)
+        return 10
+    appid = steammod.resolve_appid(wanted)
+    if not appid:
+        print("tkarcade: cannot resolve Game ID", file=sys.stderr)
+        return 10
+    if steammod.origin(appid) == "steam":
+        numeric = steammod.steam_appid(appid)
+        if not numeric:
+            print(f"tkarcade: not a Steam App ID: {appid}", file=sys.stderr)
+            return 10
+        plant_menu_skip(appid)
+        if not _open_steam_game(numeric):
+            consume_menu_skip(appid)
+            print(
+                "tkarcade: could not ask Steam to launch the game "
+                "(xdg-open or gio missing or failed)",
+                file=sys.stderr,
+            )
+            return 13
+        print(f"Asked Steam to launch {appid}")
+        return 0
+    if not cfgmod.game_file(appid).is_file():
+        print(f"tkarcade: no configured game: {appid}", file=sys.stderr)
+        return 10
+    if runmod.read(appid):
+        print(f"tkarcade: already running: {appid}", file=sys.stderr)
+        return 0
+    try:
+        launch_local_detached(appid)
+    except OSError as e:
+        print(f"tkarcade: could not launch {appid}: {e}", file=sys.stderr)
+        return 13
+    print(f"Launched {appid}")
+    return 0
+
+
+def _cmd_terminate(target: str | None) -> int:
+    """Ask the launcher of running game(s) to stop (SIGTERM)."""
+    wanted = str(target or "").strip()
+    if wanted:
+        appid = steammod.resolve_appid(wanted)
+        if not appid:
+            print("tkarcade: cannot resolve Game ID", file=sys.stderr)
+            return 10
+        ids = [appid]
+    else:
+        ids = sorted(runmod.list_running().keys())
+        if not ids:
+            print("No games are running.")
+            return 0
+    for appid in ids:
+        record = runmod.terminate(appid)
+        if record is None:
+            if wanted:
+                print(f"Not running: {appid}")
+            continue
+        print(f"Termination requested: {appid} (pid {record.get('pid')})")
+    return 0
+
+
+def _cmd_status() -> int:
+    """Print running games and their launcher PIDs as JSON."""
+    rows = [
+        {
+            "appid": appid,
+            "pid": record.get("pid"),
+            "started": record.get("started"),
+        }
+        for appid, record in sorted(runmod.list_running().items())
+    ]
+    print(json.dumps({"running": rows}, indent=2, sort_keys=True))
+    return 0
+
+
 def _run_cli_action(args: argparse.Namespace) -> int | None:
     """Non-launch subcommands. None when the launch path should continue."""
     if args.version:
         return _cmd_version()
     if args.list:
         return _cmd_list()
+    if args.play:
+        return _cmd_play(args.play)
+    if args.terminate is not None:
+        return _cmd_terminate(args.terminate)
+    if args.status:
+        return _cmd_status()
     if args.validate:
         appids = [steammod.resolve_appid(args.appid)] if args.appid else cfgmod.list_appids()
         return cmd_validate(appids)

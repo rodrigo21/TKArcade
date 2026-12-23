@@ -18,6 +18,9 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the CLI-control batch landed and pushed: `--play ID`,
+  `--terminate [ID]` and `--status` (JSON of running games/PIDs), with
+  README and man updates.
   Before it, the favorites batch landed and pushed: `[general] favorite`,
   star badges in list/cards/info panel, Details checkbox, context menu
   toggle, Favorites Only filter and saved-view criterion, and the
@@ -158,10 +161,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-eight batches. The latest: the
-  agent-skills setup batch (`docs/agents/` tracker, domain and triage
-  config, `AGENTS.md` Agent skills block, docs map entries; GitHub
-  triage labels created). Before it: the
+- Landed: two hundred and forty-nine batches. The latest: the
+  CLI-control batch (`--play ID`, `--terminate [ID]`, `--status` JSON;
+  README and man updated). Before it: the agent-skills setup batch
+  (`docs/agents/` tracker, domain and triage config, `AGENTS.md` Agent
+  skills block, docs map entries; GitHub triage labels created).
+  Before it: the
   favorites batch (`[general] favorite`, star badges list/card/info
   panel, Details checkbox, context menu toggle, Favorites Only filter
   and saved view; local-folder-scan TODO entry). Before it: the
@@ -415,7 +420,10 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the agent-skills setup diff ran `pytest tests/test_docs.py`
+- Verified: the CLI-control batch ran `scripts/check.sh --qml` (1083
+  passed, eight QML batch re-run warnings), ruff/format clean, pyright
+  0 errors, `git diff --check` clean; the venv was refreshed after the
+  commit. The agent-skills setup diff ran `pytest tests/test_docs.py`
   (7 passed) and `scripts/check.sh` (1079 passed, 1 deselected;
   ruff/format clean, pyright 0 errors), `git diff --check` clean; GitHub
   labels `needs-triage`, `needs-info`, `ready-for-agent` and

@@ -56,6 +56,19 @@ Export configs to a tar.gz and exit.
 .BR --import " FILE"
 Import configs from a tar.gz and exit.
 .TP
+.BR --play " ID"
+Launch a game by ID like the GUI Play button and exit: local and itch.io
+games spawn detached; Steam games are handed to the Steam client. Exits 10
+when the ID cannot be resolved or a local game is not configured, 13 when
+the launch request cannot be started.
+.TP
+.BR --terminate " [ID]"
+Send SIGTERM to the launcher of the running game (all running games when
+ID is omitted). An ID that is not running is reported and ignored.
+.TP
+.BR --status
+Print running games and their launcher PIDs as JSON and exit.
+.TP
 .BR --edit
 Open the game settings dialog (needs a display); takes an optional
 positional AppID, otherwise shows a game picker.

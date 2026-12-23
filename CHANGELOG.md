@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- CLI control: `tkarcade --play ID` launches a game like the GUI Play
+  button (local/itch directly, Steam via the client), `--terminate [ID]`
+  sends SIGTERM to the running game's launcher (all running games without
+  an ID) and `--status` prints running games and launcher PIDs as JSON.
 - Favorite games: mark a game as a favorite from the context menu,
   the Details tab or the info panel; favorites show a star in the
   list and on cards, and the advanced filter and saved views gain a

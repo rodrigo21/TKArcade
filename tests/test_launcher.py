@@ -1,5 +1,6 @@
 """Launcher CLI end-to-end (subprocess): exit codes, sentinel, --edit guard."""
 
+import json
 import os
 import subprocess
 import sys
@@ -1438,6 +1439,73 @@ def test_custom_executable_expands_tilde(xdg_env, tmp_path, monkeypatch):
     cfg.general.appid = "local-x"
     cfg.general.custom_executable = "~/game"
     assert L.local_run_cwd("local-x", cfg) == str(tmp_path)
+
+
+def test_cli_play_local_and_steam(xdg_env, monkeypatch, capsys):
+    from tkarcade import launcher as L
+    from tkarcade import running as runningmod
+
+    _save("local-doom", general={"name": "Doom", "custom_executable": "/bin/true"})
+    spawned = []
+    monkeypatch.setattr(L, "launch_local_detached", spawned.append)
+    assert L._cmd_play("local-doom") == 0
+    assert spawned == ["local-doom"]
+    assert "Launched local-doom" in capsys.readouterr().out
+    with runningmod.Record("local-doom"):
+        assert L._cmd_play("local-doom") == 0
+        assert "already running" in capsys.readouterr().err
+    assert spawned == ["local-doom"]
+    assert L._cmd_play("local-missing") == 10
+    capsys.readouterr()
+    assert L._cmd_play("") == 10
+    capsys.readouterr()
+
+    opened = []
+    monkeypatch.setattr(L, "_open_steam_game", lambda numeric: opened.append(numeric) or True)
+    assert L._cmd_play("570") == 0
+    assert opened == ["570"]
+    assert L.menu_skip_path("steam-570").exists()
+    L.consume_menu_skip("steam-570")
+    capsys.readouterr()
+    monkeypatch.setattr(L, "_open_steam_game", lambda numeric: False)
+    assert L._cmd_play("570") == 13
+    assert not L.menu_skip_path("steam-570").exists()
+
+
+def test_cli_terminate_and_status(xdg_env, monkeypatch, capsys):
+    from tkarcade import launcher as L
+    from tkarcade import running as runningmod
+
+    with runningmod.Record("local-doom"):
+        assert L._cmd_status() == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["running"][0]["appid"] == "local-doom"
+        assert payload["running"][0]["pid"] == os.getpid()
+    calls = []
+    monkeypatch.setattr(L.runmod, "terminate", lambda appid: calls.append(appid) or {"pid": 42})
+    assert L._cmd_terminate("local-doom") == 0
+    assert calls == ["local-doom"]
+    assert "Termination requested: local-doom (pid 42)" in capsys.readouterr().out
+    monkeypatch.setattr(L.runmod, "list_running", lambda: {})
+    assert L._cmd_terminate("") == 0
+    assert "No games are running." in capsys.readouterr().out
+    monkeypatch.setattr(L.runmod, "terminate", lambda appid: None)
+    assert L._cmd_terminate("local-doom") == 0
+    assert "Not running: local-doom" in capsys.readouterr().out
+    assert L._cmd_terminate("bad id") == 0
+    assert "Termination requested" not in capsys.readouterr().out
+
+
+def test_cli_control_flags_subprocess(xdg_env):
+    env = _env(xdg_env)
+    status = _run(env, "--status")
+    assert status.returncode == 0
+    assert json.loads(status.stdout) == {"running": []}
+    missing = _run(env, "--play", "local-missing")
+    assert missing.returncode == 10
+    stopped = _run(env, "--terminate")
+    assert stopped.returncode == 0
+    assert "No games are running." in stopped.stdout
 
 
 def test_cli_import_runs_the_extraction_once(tmp_path, monkeypatch, capsys):
