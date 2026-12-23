@@ -8,7 +8,9 @@ Breaking config changes are called out explicitly under `Changed`.
 ### Added
 - Spanish (`Español`) and German (`Deutsch`) GUI catalogs, shipped in
   the wheel and offered in Preferences → Language; the translation
-  refresh script and `tests/test_i18n.py` now cover every catalog.
+  refresh script and `tests/test_i18n.py` now cover every catalog. These
+  two catalogs are machine-translated and have not been reviewed by
+  native speakers; corrections are welcome.
 - **Prefixes…** in the hamburger menu: lists every managed Wine prefix
   with the games sharing it, its size (walked in the background) and an
   **Open Folder** button; missing prefixes are marked.

@@ -175,7 +175,9 @@ string has an entry in each `translations/tkarcade_<lang>.ts` catalog
 (`de`, `es`, `pt_BR`). After a UI change, run the refresh script; it
 refreshes every catalog, reports the untranslated/unfinished entries and
 refuses to write a `.qm` until they are filled. `tests/test_i18n.py`
-keeps the catalogs complete.
+keeps the catalogs complete. The `de` and `es` catalogs are unreviewed
+machine translations (protected glossary + manual overrides for common
+terms); review by native speakers is welcome.
 
 ```bash
 bash scripts/refresh-translations.sh  # lupdate + the untranslated/unfinished report
