@@ -1276,6 +1276,29 @@ def test_played_tip_role(qgui_app, xdg_env):
     assert tip == "No Recorded Sessions"
 
 
+def test_saves_action_workers_emit_signals(qgui_app, xdg_env, monkeypatch):
+    from tkarcade.backends import ludusavi as lu
+    from tkarcade.gui.model import GameListModel
+
+    model = GameListModel()
+    actions = []
+    model.savesActionFinished.connect(lambda action, message: actions.append((action, message)))
+    previews = []
+    model.savesRestorePreview.connect(
+        lambda count, total, error: previews.append((count, total, error))
+    )
+    monkeypatch.setattr(lu, "backup_game", lambda appid, name: "")
+    model._saves_worker("backup", "steam-570", "", "")
+    assert actions == [("backup", "")]
+    monkeypatch.setattr(lu, "restore_preview", lambda appid, name: (2, 100, ""))
+    model._restore_preview_worker("steam-570", "", "")
+    assert previews == [(2, 100, "")]
+    monkeypatch.setattr(lu, "restore_game", lambda appid, name: "boom")
+    model._saves_worker("restore", "steam-570", "", "")
+    assert actions[-1] == ("restore", "boom")
+    model._stop_timers()
+
+
 def test_ludusavi_open_reports(qgui_app, xdg_env, monkeypatch):
     import shutil
     import subprocess

@@ -13,6 +13,7 @@ independent toggles.
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import subprocess
 from typing import cast
@@ -20,6 +21,9 @@ from typing import cast
 from .. import xdg
 from ..steam import is_steam_id, steam_appid
 from . import is_flatpak_path, which
+
+log = logging.getLogger("tkarcade.ludusavi")
+TIMEOUT = 1200
 
 # Fixed `sh -c` script used to recover the wrapped game's exit code
 # (`wrap` itself returns 0 even when the game crashes). $0 carries the
@@ -175,28 +179,98 @@ def _find_manifest_title(path: str, appid: str, name_override: str) -> tuple[str
     return (next(iter(games)) if games else ""), ""
 
 
-def _preview_files(path: str, title: str) -> tuple[dict[str, object], str]:
-    """The manifest's file map for a title. Returns (files, failure detail)."""
+def _game_entries(path: str, command: str, title: str) -> tuple[dict[str, object], str]:
+    """The preview file map for one command and title: (files, failure)."""
     try:
         preview = subprocess.run(
-            [path, "backup", "--preview", "--api", title],
+            [path, command, "--preview", "--api", title],
             capture_output=True,
             text=True,
             timeout=180,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
-        return {}, f"ludusavi preview failed: {e}"
+        return {}, f"ludusavi {command} preview failed: {e}"
     if preview.returncode != 0:
-        return {}, "ludusavi preview failed"
+        return {}, f"ludusavi {command} preview failed"
     try:
-        entry = cast(
-            "dict[str, object]",
-            json.loads(preview.stdout or "{}").get("games", {}).get(title, {}) or {},
-        )
-    except ValueError:
+        games = cast("dict[str, object]", json.loads(preview.stdout or "{}").get("games", {}))
+        entry = cast("dict[str, object]", games.get(title, {}) or {})
+    except (ValueError, AttributeError):
         entry = {}
     files = entry.get("files", {})
     return (cast("dict[str, object]", files) if isinstance(files, dict) else {}), ""
+
+
+def _preview_files(path: str, title: str) -> tuple[dict[str, object], str]:
+    """The manifest's file map for a title. Returns (files, failure detail)."""
+    return _game_entries(path, "backup", title)
+
+
+def _files_totals(files: dict[str, object]) -> tuple[int, int]:
+    total = 0
+    for info in files.values():
+        size = cast("dict[str, object]", info).get("bytes", 0) if isinstance(info, dict) else 0
+        total += size if isinstance(size, int) else 0
+    return len(files), total
+
+
+def _resolve_title(appid: str, name_override: str = "") -> tuple[str, str, str]:
+    """(ludusavi path, manifest title, error message)."""
+    path, warn = find()
+    if not path:
+        return "", "", "Ludusavi was not found in PATH."
+    if warn:
+        log.warning("%s", warn)
+    title, failed = _find_manifest_title(path, appid, name_override)
+    if failed:
+        return "", "", failed
+    if not title:
+        return "", "", "No Manifest Entry for This Game."
+    return path, title, ""
+
+
+def _run_action(path: str, command: str, title: str) -> str:
+    try:
+        proc = subprocess.run(
+            [path, command, "--api", "--force", title],
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"ludusavi {command} failed: {e}"
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
+        return f"ludusavi {command} exit {proc.returncode}: {'; '.join(tail)}"[:300]
+    return ""
+
+
+def backup_game(appid: str, name_override: str = "") -> str:
+    """Run a manual Ludusavi backup; '' on success or a message."""
+    path, title, error = _resolve_title(appid, name_override)
+    if error:
+        return error
+    return _run_action(path, "backup", title)
+
+
+def restore_preview(appid: str, name_override: str = "") -> tuple[int, int, str]:
+    """Preview a restore: (file count, total bytes, error message)."""
+    path, title, error = _resolve_title(appid, name_override)
+    if error:
+        return 0, 0, error
+    files, failed = _game_entries(path, "restore", title)
+    if failed:
+        return 0, 0, failed
+    count, total = _files_totals(files)
+    return count, total, ""
+
+
+def restore_game(appid: str, name_override: str = "") -> str:
+    """Run a manual Ludusavi restore; '' on success or a message."""
+    path, title, error = _resolve_title(appid, name_override)
+    if error:
+        return error
+    return _run_action(path, "restore", title)
 
 
 def check_coverage(appid: str, name_override: str = "") -> tuple[str, str]:

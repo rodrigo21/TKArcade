@@ -337,6 +337,10 @@ class GameListModel(QAbstractTableModel):
     browseFinished = Signal(str)
     displayModesFinished = Signal(list)
     coverageFinished = Signal(str, str)
+    #: (action, message) after a manual Ludusavi backup/restore ("" ok).
+    savesActionFinished = Signal(str, str)
+    #: (file count, total bytes, error) for the restore confirmation.
+    savesRestorePreview = Signal(int, int, str)
     # Parsed `winetricks list-all` rows for the verb picker (verb,
     # description, category); [] when winetricks is missing.
     verbCatalogReady = Signal(list)
@@ -2132,19 +2136,79 @@ class GameListModel(QAbstractTableModel):
             daemon=True,
         ).start()
 
+    @staticmethod
+    def _saves_name(appid: str, name_override: str, game_name: str) -> str:
+        """Ludusavi's name lookup input: override, else the game/Steam name."""
+        from ..backends import ludusavi as lumod
+
+        if not game_name and not steammod.is_steam_id(appid):
+            try:
+                game_name = cfgmod.load(appid).general.name
+            except Exception:
+                game_name = ""
+        return lumod.effective_name(appid, name_override, game_name)
+
     def _coverage_worker(self, appid: str, name_override: str, game_name: str = "") -> None:
         from ..backends import ludusavi as lumod
 
         try:
-            # Without a dialog name, a local game falls back to the saved one.
-            if not game_name and not steammod.is_steam_id(appid):
-                game_name = cfgmod.load(appid).general.name
             status, detail = lumod.check_coverage(
-                appid, lumod.effective_name(appid, name_override, game_name)
+                appid, self._saves_name(appid, name_override, game_name)
             )
         except Exception as e:  # backends must never break the dialog
             status, detail = "unavailable", str(e)
         self.coverageFinished.emit(status, detail)
+
+    @Slot(str, str, str)
+    def backupSaves(self, appid: str, name_override: str = "", game_name: str = "") -> None:
+        """Run a manual Ludusavi backup off the GUI thread."""
+        threading.Thread(
+            target=self._saves_worker,
+            args=("backup", appid, name_override, game_name),
+            daemon=True,
+        ).start()
+
+    @Slot(str, str, str)
+    def restoreSaves(self, appid: str, name_override: str = "", game_name: str = "") -> None:
+        """Run a manual Ludusavi restore off the GUI thread."""
+        threading.Thread(
+            target=self._saves_worker,
+            args=("restore", appid, name_override, game_name),
+            daemon=True,
+        ).start()
+
+    @Slot(str, str, str)
+    def previewRestoreSaves(self, appid: str, name_override: str = "", game_name: str = "") -> None:
+        """Preview what a restore would touch, then emit savesRestorePreview."""
+        threading.Thread(
+            target=self._restore_preview_worker,
+            args=(appid, name_override, game_name),
+            daemon=True,
+        ).start()
+
+    def _saves_worker(self, action: str, appid: str, name_override: str, game_name: str) -> None:
+        from ..backends import ludusavi as lumod
+
+        try:
+            name = self._saves_name(appid, name_override, game_name)
+            if action == "backup":
+                message = lumod.backup_game(appid, name)
+            else:
+                message = lumod.restore_game(appid, name)
+        except Exception as e:
+            message = str(e)
+        self.savesActionFinished.emit(action, message)
+
+    def _restore_preview_worker(self, appid: str, name_override: str, game_name: str) -> None:
+        from ..backends import ludusavi as lumod
+
+        try:
+            count, total, error = lumod.restore_preview(
+                appid, self._saves_name(appid, name_override, game_name)
+            )
+        except Exception as e:
+            count, total, error = 0, 0, str(e)
+        self.savesRestorePreview.emit(count, total, error)
 
     @Slot(list, result=str)
     def iconName(self, candidates: Iterable[str] | None) -> str:

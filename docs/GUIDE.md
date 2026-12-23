@@ -578,7 +578,11 @@ is kept at 1024 px on its longest side.
 - **Performance** — GameMode, MangoHud and the RT upscaler.
 - **Display** — Gamescope and monitor mode.
 - **System** — notifications, idle suspend, network, night light, audio
-  and Ludusavi saves.
+  and Ludusavi saves. In **Saves (Ludusavi)**, **Check Coverage…**
+  resolves the game in Ludusavi's manifest; **Back up Now…** runs
+  `ludusavi backup` and **Restore…** previews the file count/bytes,
+  asks for confirmation and runs `ludusavi restore` (status shown in the
+  section); **Open Ludusavi…** launches the tool.
 
 The Description box fills the space the other sections leave; it shrinks
 to five lines with the window and scrolls longer text.

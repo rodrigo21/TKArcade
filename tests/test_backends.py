@@ -772,6 +772,44 @@ def test_coverage_bytes_coercion(monkeypatch):
     assert lu.check_coverage("1") == ("covered", "Entry 'G': 2 file(s), 0 bytes")
 
 
+def test_ludusavi_manual_backup_restore_commands(monkeypatch):
+    from tkarcade.backends import ludusavi as lu
+
+    monkeypatch.setattr(lu, "find", lambda: ("/bin/ludusavi", None))
+    calls = []
+    state = {"fail": False}
+
+    class Resp:
+        def __init__(self, code, out, err=""):
+            self.returncode = code
+            self.stdout = out
+            self.stderr = err
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        if "find" in cmd:
+            return Resp(0, '{"games": {"G": {}}}')
+        if state["fail"]:
+            return Resp(1, "", "boom")
+        if "restore" in cmd:
+            return Resp(0, '{"games": {"G": {"files": {"/a": {"bytes": 4}}}}}')
+        return Resp(0, '{"games": {"G": {"files": {"/a": {"bytes": 4}, "/b": {}}}}}')
+
+    monkeypatch.setattr(lu.subprocess, "run", fake_run)
+    assert lu.backup_game("1") == ""
+    assert calls[-1][1:3] == ["backup", "--api"] and "--force" in calls[-1]
+    assert calls[-1][-1] == "G"
+    assert lu.restore_preview("1") == (1, 4, "")
+    assert calls[-1][1:4] == ["restore", "--preview", "--api"]
+    assert lu.restore_game("1") == ""
+    assert calls[-1][1:3] == ["restore", "--api"] and "--force" in calls[-1]
+    monkeypatch.setattr(lu, "find", lambda: (None, None))
+    assert lu.backup_game("1") == "Ludusavi was not found in PATH."
+    monkeypatch.setattr(lu, "find", lambda: ("/bin/ludusavi", None))
+    state["fail"] = True
+    assert "exit 1" in lu.backup_game("1")
+
+
 def test_list_games_cached_per_process(monkeypatch, tmp_path):
     root = tmp_path / "steamapps"
     root.mkdir()

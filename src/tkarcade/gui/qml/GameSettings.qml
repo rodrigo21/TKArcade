@@ -76,6 +76,9 @@ Window {
     // candidate list.
     property bool searchBusy: false
     property string searchStatus: ""
+    // Manual Ludusavi backup/restore (Saves section, System tab).
+    property bool savesBusy: false
+    property string savesMessage: ""
     // Provider the window reads from: steam, vndb or igdb.
     property string searchSource: ""
     // Preview rows for the provider answer: {key, field, list, locked} plus
@@ -413,6 +416,8 @@ Window {
 
     function reload() {
         fields = gameModel.loadGame(editAppid)
+        savesBusy = false
+        savesMessage = ""
         pushToControls()
         markClean()
         refreshNewerFlag()
@@ -5689,6 +5694,40 @@ Window {
                                             onClicked: gameSettings.openLudusaviTool()
                                         }
                                     }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Controls.Button {
+                                            objectName: "luBackupNow"
+                                            visible: editAppid !== ""
+                                            enabled: !gameSettings.savesBusy
+                                            text: qsTr("Back up Now…")
+                                            onClicked: {
+                                                gameSettings.savesBusy = true
+                                                gameSettings.savesMessage = ""
+                                                gameModel.backupSaves(
+                                                    editAppid, luName.text, fields.name || "")
+                                            }
+                                        }
+                                        Controls.Button {
+                                            objectName: "luRestoreNow"
+                                            visible: editAppid !== ""
+                                            enabled: !gameSettings.savesBusy
+                                            text: qsTr("Restore…")
+                                            onClicked: {
+                                                gameSettings.savesBusy = true
+                                                gameSettings.savesMessage = ""
+                                                gameModel.previewRestoreSaves(
+                                                    editAppid, luName.text, fields.name || "")
+                                            }
+                                        }
+                                    }
+                                    Controls.Label {
+                                        objectName: "luStatus"
+                                        visible: text !== ""
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        text: gameSettings.savesMessage
+                                    }
                                 }
                             }
                         }
@@ -6266,6 +6305,51 @@ Window {
                 gameSettings.page.notify(msg)
             }
             steamOptionsConfirm.close()
+        }
+    }
+
+    ConfirmDialog {
+        id: savesRestoreDialog
+        objectName: "savesRestoreDialog"
+        title: qsTr("Restore Ludusavi Backup")
+        property int fileCount: 0
+        property int byteCount: 0
+        question: qsTr("Restore %1 File(s) (%2 Bytes)? Local Save Files Are Replaced.")
+            .arg(fileCount).arg(byteCount)
+        acceptText: qsTr("Restore")
+        onAccepted: {
+            savesRestoreDialog.close()
+            gameSettings.savesBusy = true
+            gameSettings.savesMessage = qsTr("Restoring Save Files…")
+            gameModel.restoreSaves(gameSettings.editAppid, luName.text, fields.name || "")
+        }
+    }
+
+    Connections {
+        target: gameModel
+        function onSavesRestorePreview(count, bytes, error) {
+            gameSettings.savesBusy = false
+            if (error !== "") {
+                gameSettings.savesMessage = error
+                return
+            }
+            if (count <= 0) {
+                gameSettings.savesMessage = qsTr("No Backup Files Were Reported for This Game.")
+                return
+            }
+            savesRestoreDialog.fileCount = count
+            savesRestoreDialog.byteCount = bytes
+            savesRestoreDialog.open(gameSettings)
+        }
+        function onSavesActionFinished(action, message) {
+            gameSettings.savesBusy = false
+            if (message !== "") {
+                gameSettings.savesMessage = message
+            } else if (action === "backup") {
+                gameSettings.savesMessage = qsTr("Backup Complete.")
+            } else {
+                gameSettings.savesMessage = qsTr("Restore Complete.")
+            }
         }
     }
 

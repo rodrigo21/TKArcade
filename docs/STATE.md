@@ -18,6 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the saves-panel batch landed and pushed: Ludusavi manual
+  backup/restore in Game Settings → System → Saves (status line, restore
+  preview confirmation, result message; backend `backup_game`/
+  `restore_preview`/`restore_game`).
   Before it, the config-history batch landed and pushed: per-game
   zstd snapshots in `$XDG_STATE_HOME/tkarcade/config-history/`
   (dedupe, keep 10, hooks before Save/Reset/Profile/Bulk/restore,
@@ -170,8 +174,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-one batches. The latest: the
-  config-history batch (config-history `<gameid>.tar.zst` snapshots,
+- Landed: two hundred and fifty-two batches. The latest: the
+  saves-panel batch (manual Ludusavi backup, restore preview+confirm+
+  restore and status in Game Settings → System → Saves). Before it:
+  the config-history batch (config-history `<gameid>.tar.zst` snapshots,
   dedupe/keep 10, snapshot hooks, rename move, cleanup forget, Version
   History dialog with diff/restore). Before it: the
   filter-operators batch (quick-filter `tag:`/`category:`/`status:`/
@@ -435,7 +441,11 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the config-history batch ran `scripts/check.sh --qml`
+- Verified: the saves-panel batch ran `scripts/check.sh --qml` (1090
+  passed, eight QML batch re-run warnings), ruff/format clean, pyright
+  0 errors, translations at 0 unfinished, `git diff --check` clean; the
+  venv was refreshed after the commit. The config-history batch ran
+  `scripts/check.sh --qml`
   (1088 passed, eight QML batch re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen context-menu/dialog/details screenshots
   clean, translations at 0 unfinished, `git diff --check` clean; the

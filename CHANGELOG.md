@@ -6,6 +6,10 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Ludusavi saves panel (Game Settings → System → Saves): **Back up Now…**
+  runs a manual backup, **Restore…** previews the file count/bytes and
+  asks for confirmation before restoring, and the section shows the
+  result status; coverage check and Open Ludusavi stay.
 - Config version history: the last ten snapshots per game are kept in
   `config-history/<gameid>.tar.zst` (taken before Save, Reset, Apply
   Profile, Bulk Edit and restore; identical content is skipped). A
