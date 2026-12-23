@@ -1289,6 +1289,7 @@ Window {
         cwdField.text = f.launch_cwd || ""
         catsField.text = gameSettings.sortedCategories(f.categories || []).join(", ")
         hiddenCheck.checked = !!f.hidden
+        favoriteCheck.checked = !!f.favorite
         versionField.text = f.version || ""
         dateField.text = f.date || ""
         tagField.text = f.tag || ""
@@ -1421,6 +1422,7 @@ Window {
             "categories": gameSettings.sortedCategories(
                 String(catsField.text || "").split(",")).join(", "),
             "hidden": !defaultsMode && hiddenCheck.checked,
+            "favorite": !defaultsMode && favoriteCheck.checked,
             "version": versionField.text,
             "date": dateField.text,
             "tag": tagField.text,
@@ -3640,6 +3642,18 @@ Window {
                                         text: gameSettings.markField(
                                             "hidden", qsTr("Hidden from the Library"))
                                         Controls.ToolTip.text: qsTr("Keeps the Game Installed and Launchable; Only the Library Hides It")
+                                        Controls.ToolTip.visible: hovered
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: !defaultsMode
+                                    Controls.CheckBox {
+                                        id: favoriteCheck
+                                        objectName: "settingsFavorite"
+                                        text: gameSettings.markField(
+                                            "favorite", qsTr("Favorite"))
+                                        Controls.ToolTip.text: qsTr("Show a Star for This Game in the Library")
                                         Controls.ToolTip.visible: hovered
                                     }
                                 }

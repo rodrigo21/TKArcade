@@ -3655,6 +3655,39 @@ def test_indexof_maps_through_the_source_rows(qgui_app, xdg_env):
     assert proxy.indexOf("local-alpha") == 2
 
 
+def test_favorite_flag_filter_and_saved_view(qgui_app, xdg_env):
+    from tkarcade.gui.filter import GameFilterModel
+    from tkarcade.gui.model import GameListModel
+
+    for appid, name, favorite in (
+        ("local-alpha", "Alpha", False),
+        ("local-beta", "Beta", True),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.favorite = favorite
+        C.save(cfg)
+    model = GameListModel()
+    assert model.favoriteIds == ["local-beta"]
+    row = model.rowData(model.rowForId("local-beta"))
+    assert row["gameFavorite"] is True
+    proxy = GameFilterModel()
+    proxy.setSourceModel(model)
+    proxy.favoritesOnly = True
+    assert proxy.rowCount() == 1
+    assert proxy.idAt(0) == "local-beta"
+    proxy.favoritesOnly = False
+    assert proxy.rowCount() == 2
+    assert model.setFavorites(["local-alpha"], True) == "Favorited 1 Game(s)."
+    assert sorted(model.favoriteIds) == ["local-alpha", "local-beta"]
+    assert model.setFavorites(["local-alpha"], False) == "Unfavorited 1 Game(s)."
+    assert model.favoriteIds == ["local-beta"]
+    assert model.saveView("Favs", {"favorites": True}) is True
+    assert model.savedViews()[0]["favorites"] is True
+    model._stop_timers()
+
+
 def test_saved_views_crud_and_palette(qgui_app, xdg_env):
     from tkarcade.gui.model import GameListModel
 

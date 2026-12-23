@@ -181,6 +181,7 @@ class GeneralConfig:
     #: means the id and the name are locked (the default).
     edit_unlocked: str = ""
     hidden: bool = False  # hidden from the library (visual state only)
+    favorite: bool = False  # favorite mark (visual state only)
 
 
 #: Manual game metadata: provider-filled values use the same keys later.
@@ -1237,6 +1238,7 @@ _PROFILE_DROP_GENERAL = (
     "installed_at",
     "edit_unlocked",
     "hidden",
+    "favorite",
 )
 _PROFILE_DROP_RUNTIME = (
     "prefix",
@@ -1498,6 +1500,7 @@ def clone_game(src_appid: str, dest_appid: str) -> None:
     cfg = load(dest)  # reads the copy; invalid TOML loads as fresh built-ins
     cfg.general.appid = dest_appid
     cfg.general.hidden = False
+    cfg.general.favorite = False
     save(cfg)
 
 
@@ -1623,6 +1626,7 @@ _TEMPLATE_DROP_GENERAL = (
     "installed_at",
     "edit_unlocked",
     "hidden",
+    "favorite",
 )
 
 
@@ -1851,6 +1855,7 @@ SECTION_KEYS: dict[str, set[str]] = {
         "installed_at",
         "edit_unlocked",
         "hidden",
+        "favorite",
     },
     "metadata": {
         "version",
@@ -2169,6 +2174,7 @@ class SavedView:
     status: str = ""
     runtime: str = ""
     history: bool = False
+    favorites: bool = False
 
 
 def views_file() -> Path:
@@ -2196,6 +2202,7 @@ def clean_saved_view(view: SavedView) -> SavedView:
         status=status if status in GAME_STATUSES else "",
         runtime=runtime if runtime in _VIEW_RUNTIMES else "",
         history=bool(view.history),
+        favorites=bool(view.favorites),
     )
 
 
@@ -2221,6 +2228,7 @@ def load_saved_views() -> list[SavedView]:
                     status=str(data.get("status", "")),
                     runtime=str(data.get("runtime", "")),
                     history=_as_bool(data.get("history", False), False),
+                    favorites=_as_bool(data.get("favorites", False), False),
                 )
             )
         except ValueError:
@@ -2253,6 +2261,7 @@ def save_saved_views(views: list[SavedView]) -> Path:
             "status": view.status,
             "runtime": view.runtime,
             "history": view.history,
+            "favorites": view.favorites,
         }
     path = views_file()
     _keep_unparseable(path)
@@ -2365,6 +2374,7 @@ def _build(data: dict[str, Any], cfg: GameConfig) -> GameConfig:
     cfg.general.installed_at = str(g.get("installed_at", "")).strip()
     cfg.general.edit_unlocked = normalize_edit_unlocked(g.get("edit_unlocked", ""))
     cfg.general.hidden = _as_bool(g.get("hidden", False), False)
+    cfg.general.favorite = _as_bool(g.get("favorite", False), False)
     st = _section(data, "store")
     cfg.store.kind = str(st.get("kind", "")).strip().casefold()
     cfg.store.id = str(st.get("id", "")).strip()
@@ -3032,6 +3042,7 @@ def diff_vs_defaults(cfg: GameConfig) -> str:
         general.pop("profile", None)
         general.pop("installed_at", None)
         general.pop("hidden", None)
+        general.pop("favorite", None)
         # Store identity belongs to one game and is never a default.
         section.pop("store", None)
     return "\n".join(

@@ -1150,6 +1150,7 @@ def test_game_card_binds_roles(qgui_app):
             "gameStatusBg": "",
             "gameStatusFg": "",
             "gameHidden": False,
+            "gameFavorite": False,
             "gameSection": 0,
         },
     )
@@ -1940,6 +1941,7 @@ def test_context_menu_groups_in_order(qgui_app, xdg_env):
         "Export Selected Game…",
         "Hide Game",
         "Unhide Game",
+        "Add to Favorites",
         "Remove Game",
     ]
     assert page.property("gameMenuOpen") is True

@@ -5,6 +5,12 @@ Breaking config changes are called out explicitly under `Changed`.
 
 ## [Unreleased]
 
+### Added
+- Favorite games: mark a game as a favorite from the context menu,
+  the Details tab or the info panel; favorites show a star in the
+  list and on cards, and the advanced filter and saved views gain a
+  Favorites Only criterion.
+
 ### Fixed
 - The AppImage build keeps the verified appimagetool copy outside the
   bundler's work directory, fixing a 404 in the 1.8.1 build script.

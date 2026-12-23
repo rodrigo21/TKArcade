@@ -211,7 +211,10 @@ check would leave; a name that leaves the store is dropped. The selection
 menu sets tags on several games at once with the same checked/unchecked
 rule.
 
-The issues-only filter shows only games that fail validation.
+The issues-only filter shows only games that fail validation, and
+Advanced Filters adds Favorites Only (also a saved-view criterion).
+Mark a game as a favorite from the selection menu, the Details tab or
+the info panel star; favorites show a star in the list and on cards.
 
 **Import Collections…** in the hamburger menu, Views popover and Ctrl+K
 reads Steam's `sharedconfig.vdf` collections and itch.io's `butler.db`
@@ -228,8 +231,8 @@ and never edit game configs.
 
 **Views** beside the filter opens the smart-view popover. **Recent** shows
 games with recorded sessions sorted by last played. Named views store a
-filter combination (origin, category, tags, status, runtime, history and
-issues) in `$XDG_CONFIG_HOME/tkarcade/views.toml`; **Save View…** names the
+filter combination (origin, category, tags, status, runtime, history,
+issues and favorites) in `$XDG_CONFIG_HOME/tkarcade/views.toml`; **Save View…** names the
 current filter, **Manage Views…** renames, applies or deletes saved views,
 **Clear** resets every filter and **Filters…** opens the advanced filter
 dialog (origin, category, status, runtime, issues and history). Applying

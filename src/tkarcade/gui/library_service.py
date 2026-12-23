@@ -48,6 +48,7 @@ def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[s
         "load_warning": warning or "",
         "name": g.name,
         "hidden": bool(g.hidden),
+        "favorite": bool(g.favorite),
         "version": cfg.metadata.version,
         "date": cfg.metadata.date,
         "tag": cfg.metadata.tag,
@@ -193,6 +194,7 @@ def template_game(host: GameListModel, appid: str) -> dict[str, object]:
         if appid:
             live = cfgmod.load(appid)
             cfg.general.hidden = live.general.hidden
+            cfg.general.favorite = live.general.favorite
             if steammod.is_local_family(appid):
                 keep_local_identity(cfg, live)
     except Exception as e:
@@ -398,6 +400,36 @@ def set_games_hidden(host: GameListModel, appids: Iterable[str], hidden: bool) -
     return f"Unhidden {changed} Game(s)." if changed else "No Games Shown."
 
 
+def set_favorites(host: GameListModel, appids: Iterable[str], favorite: bool) -> str:
+    """Set the favorite mark on games; visual state only."""
+    ids = [str(a) for a in appids or [] if str(a)]
+    if not ids:
+        return "Select a Game First."
+    value = bool(favorite)
+    changed = 0
+    errors = 0
+    for appid in ids:
+
+        def mutate(cfg: cfgmod.GameConfig) -> bool:
+            if cfg.general.favorite == value:
+                return False
+            cfg.general.favorite = value
+            return True
+
+        try:
+            if cfgmod.update(appid, mutate):
+                changed += 1
+        except Exception as e:
+            errors += 1
+            log.warning("set_favorite(%s) failed: %s", appid, e)
+    host.refresh()
+    if errors and changed == 0:
+        return "Could Not Update the Favorite State."
+    if value:
+        return f"Favorited {changed} Game(s)." if changed else "No Games Favorited."
+    return f"Unfavorited {changed} Game(s)." if changed else "No Games Unfavorited."
+
+
 def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
     """Reset live configs to the Global Defaults template (keeps profiles)."""
     ids = [str(a) for a in appids or []]
@@ -410,6 +442,7 @@ def reset_games(host: GameListModel, appids: Iterable[str] | None) -> str:
             cfg.general.appid = appid
             live = cfgmod.load(appid)
             cfg.general.hidden = live.general.hidden
+            cfg.general.favorite = live.general.favorite
             if steammod.is_local_family(appid):
                 keep_local_identity(cfg, live)
             cfgmod.save(cfg)

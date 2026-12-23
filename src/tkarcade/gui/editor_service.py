@@ -201,6 +201,7 @@ def load_or_new(appid: str) -> cfgmod.GameConfig | None:
 def apply_map(cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: str = "") -> None:
     """Write settings form fields into a config (no save, no refresh)."""
     cfg.general.hidden = bool(data.get("hidden", cfg.general.hidden))
+    cfg.general.favorite = bool(data.get("favorite", cfg.general.favorite))
     cfg.general.custom_executable = str(data.get("custom_executable", "")).strip()
     cfg.runtime.type = cfgmod.normalize_runtime(data.get("runtime_type", ""))
     cfg.general.show_menu = bool(data.get("show_menu", False))

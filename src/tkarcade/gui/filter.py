@@ -50,6 +50,7 @@ class GameFilterModel(QSortFilterProxyModel):
     statusChanged = Signal()
     runtimeChanged = Signal()
     historyChanged = Signal()
+    favoritesChanged = Signal()
     collectionChanged = Signal()
     activeViewChanged = Signal()
     filteredCountChanged = Signal()
@@ -102,6 +103,7 @@ class GameFilterModel(QSortFilterProxyModel):
         self._status = ""
         self._runtime = ""
         self._history = False
+        self._favorites = False
         self._collection_key = ""
         self._collection_games = self._load_collection_membership()
         self._active_view = ""
@@ -552,6 +554,19 @@ class GameFilterModel(QSortFilterProxyModel):
 
     historyOnly = Property(bool, _get_history, _set_history, notify=historyChanged)
 
+    def _get_favorites(self) -> bool:
+        return self._favorites
+
+    def _set_favorites(self, value: bool) -> None:
+        value = bool(value)
+        if value != self._favorites:
+            self._favorites = value
+            self._clear_active_view()
+            self.invalidate()
+            self.favoritesChanged.emit()
+
+    favoritesOnly = Property(bool, _get_favorites, _set_favorites, notify=favoritesChanged)
+
     @staticmethod
     def _load_collection_membership() -> dict[str, set[str]]:
         try:
@@ -881,6 +896,7 @@ class GameFilterModel(QSortFilterProxyModel):
             and self._accepts_status(model, index)
             and self._accepts_runtime(model, index)
             and self._accepts_history(model, index)
+            and self._accepts_favorites(model, index)
             and self._accepts_collection(appid)
         )
 
@@ -903,6 +919,11 @@ class GameFilterModel(QSortFilterProxyModel):
             return bool(model.cached_issue_report(str(appid)))
         except Exception:
             return False
+
+    def _accepts_favorites(self, model: GameListModel, index: QModelIndex) -> bool:
+        if not self._favorites:
+            return True
+        return bool(model.data(index, GameListModel.FavoriteRole))
 
     def _accepts_category(self, model: GameListModel, index: QModelIndex) -> bool:
         if not self._category:
@@ -986,6 +1007,7 @@ class GameFilterModel(QSortFilterProxyModel):
                 and self._accepts_status(model, index)
                 and self._accepts_runtime(model, index)
                 and self._accepts_history(model, index)
+                and self._accepts_favorites(model, index)
                 and self._accepts_collection(appid)
             ):
                 continue

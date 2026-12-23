@@ -27,6 +27,7 @@ Kirigami.Card {
     required property string gameStatusBg
     required property string gameStatusFg
     required property bool gameHidden
+    required property bool gameFavorite
     required property int gameSection
     property bool selected: false
     property bool hiddenMuted: false
@@ -253,6 +254,32 @@ Kirigami.Card {
         Controls.ToolTip.visible: hiddenHover.hovered
         HoverHandler {
             id: hiddenHover
+        }
+    }
+
+    // Favorite marker, stacked under the hidden badge in the same corner.
+    Rectangle {
+        objectName: "cardFavoriteBadge"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: Kirigami.Units.smallSpacing
+        anchors.topMargin: Kirigami.Units.smallSpacing
+            + (gameCard.gameIssueLevel !== "" ? width + Kirigami.Units.smallSpacing : 0)
+            + (gameCard.gameHidden ? width + Kirigami.Units.smallSpacing : 0)
+        visible: gameCard.gameFavorite
+        width: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
+        height: width
+        radius: 4
+        color: Kirigami.Theme.backgroundColor
+        border.width: 1
+        border.color: Kirigami.Theme.disabledTextColor
+        Accessible.name: qsTr("Favorite")
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            source: gameModel.iconName(["starred", "starred-symbolic", "favorite"])
+            color: Kirigami.Theme.highlightColor
+            width: Kirigami.Units.iconSizes.small
+            height: width
         }
     }
 

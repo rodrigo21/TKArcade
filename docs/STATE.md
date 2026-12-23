@@ -18,6 +18,10 @@ commit; run `/handoff` only when stopping mid-task.
   **Hidden Games (N)** band, continuous numbering, muted rows/cards and
   icon-only eye-off badge, Only Hidden empty state), right-click/Details
   toggles and the hidden flag profile/export contract landed and pushed.
+  Before it, the favorites batch landed and pushed: `[general] favorite`,
+  star badges in list/cards/info panel, Details checkbox, context menu
+  toggle, Favorites Only filter and saved-view criterion, and the
+  local-folder-scan item recorded in TODO.
   Before it, the cache-cleanups-2 batch landed and pushed: `_store`
   uses `room_for`, `budget_bytes` is cached by preferences signature,
   and the Caches line shows manual artwork separately.
@@ -154,7 +158,10 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and forty-six batches. The latest: the
+- Landed: two hundred and forty-seven batches. The latest: the
+  favorites batch (`[general] favorite`, star badges list/card/info
+  panel, Details checkbox, context menu toggle, Favorites Only filter
+  and saved view; local-folder-scan TODO entry). Before it: the
   cache-cleanups-2 batch (`_store` via `room_for`, cached
   `budget_bytes`, manual artwork total separate in Preferences).
   Before it: the starting-window log fix (a failed launch's global log line clears
@@ -446,7 +453,12 @@ commit; run `/handoff` only when stopping mid-task.
   `vblank_mode=0`; NVIDIA 595.99.02 README from 2026-12-16). The GitHub
   release is public with `tkarcade-1.7.0-1-any.pkg.tar.zst` and
   `TKArcade-1.7.0.AppImage`. The English and pt_BR display checks ran on
-  2026-12-18 and were all ok (maintainer). The cache-cleanups-2 batch
+  2026-12-18 and were all ok (maintainer). The favorites batch ran
+  `scripts/check.sh --qml` (1080 passed, eight QML batch re-run
+  warnings), ruff/format clean, pyright 0 errors, offscreen
+  list/cards/settings/filter/sheet screenshots clean, translations at
+  0 unfinished, `git diff --check` clean; the venv was refreshed after
+  the commit. The cache-cleanups-2 batch
   ran `scripts/check.sh --qml` (1078 passed, eight QML batch re-run
   warnings) and `scripts/check.sh` after a pyright rename (1077
   passed, 1 deselected), ruff/format clean, pyright 0 errors,

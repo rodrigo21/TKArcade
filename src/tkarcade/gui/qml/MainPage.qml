@@ -571,6 +571,26 @@ Kirigami.Page {
         }
         return out
     }
+    readonly property var selectedFavoriteIds: {
+        var favs = gameModel.favoriteIds
+        var out = []
+        for (var i = 0; i < selectedIds.length; ++i) {
+            if (favs.indexOf(selectedIds[i]) >= 0) {
+                out.push(selectedIds[i])
+            }
+        }
+        return out
+    }
+    readonly property var selectedNonFavoriteIds: {
+        var favs = gameModel.favoriteIds
+        var out = []
+        for (var i = 0; i < selectedIds.length; ++i) {
+            if (favs.indexOf(selectedIds[i]) < 0) {
+                out.push(selectedIds[i])
+            }
+        }
+        return out
+    }
     // Display preferences own their own copies: the games page outlives
     // the Preferences dialog, which announces a successful save.
     property bool libraryBackdrop: false
@@ -798,6 +818,7 @@ Kirigami.Page {
             || gameFilter.statusKey !== ""
             || gameFilter.runtimeKey !== ""
             || gameFilter.historyOnly
+            || gameFilter.favoritesOnly
             || gameFilter.collectionKey !== ""
             || gameFilter.activeView !== ""
     }
@@ -812,7 +833,8 @@ Kirigami.Page {
             "issues": gameFilter.issuesOnly,
             "status": gameFilter.statusKey,
             "runtime": gameFilter.runtimeKey,
-            "history": gameFilter.historyOnly
+            "history": gameFilter.historyOnly,
+            "favorites": gameFilter.favoritesOnly
         }
     }
 
@@ -825,6 +847,7 @@ Kirigami.Page {
         gameFilter.statusKey = String(c.status || "")
         gameFilter.runtimeKey = String(c.runtime || "")
         gameFilter.historyOnly = c.history === true
+        gameFilter.favoritesOnly = c.favorites === true
         gameFilter.collectionKey = String(c.collection || "")
     }
 
@@ -856,7 +879,8 @@ Kirigami.Page {
             "issues": false,
             "status": "",
             "runtime": "",
-            "history": true
+            "history": true,
+            "favorites": false
         })
         gameFilter.sortBy("gameLastPlayed", true)
         gameTable.forceLayout()
@@ -903,7 +927,8 @@ Kirigami.Page {
             "issues": false,
             "status": "",
             "runtime": "",
-            "history": false
+            "history": false,
+            "favorites": false
         })
         gameFilter.activeView = "__collection:" + String(key)
         gameTable.forceLayout()
@@ -920,7 +945,8 @@ Kirigami.Page {
             "issues": c.issues,
             "status": c.status,
             "runtime": c.runtime,
-            "history": c.history
+            "history": c.history,
+            "favorites": c.favorites
         }
         applyCriteria(merged)
         gameFilter.activeView = ""
@@ -954,6 +980,7 @@ Kirigami.Page {
         gameFilter.statusKey = ""
         gameFilter.runtimeKey = ""
         gameFilter.historyOnly = false
+        gameFilter.favoritesOnly = false
         gameFilter.collectionKey = ""
         gameFilter.activeView = ""
         if (gamesPage.searchFieldItem !== null) {
@@ -2270,6 +2297,7 @@ Kirigami.Page {
             gameFilter.sourceKey
             gameFilter.categoryKey
             gameFilter.issuesOnly
+            gameFilter.favoritesOnly
             return gameFilter.tagCountsForFilter()
         }
         readonly property var visibleRows: {
@@ -3033,6 +3061,23 @@ Kirigami.Page {
             }
         }
         Controls.MenuItem {
+            height: visible ? implicitHeight : 0
+            objectName: "menuFavorite"
+            visible: gamesPage.selectedIds.length > 0
+            text: gamesPage.selectedNonFavoriteIds.length > 0
+                ? qsTr("Add to Favorites")
+                : qsTr("Remove from Favorites")
+            onTriggered: {
+                var adding = gamesPage.selectedNonFavoriteIds.length > 0
+                var ids = adding
+                    ? gamesPage.selectedNonFavoriteIds : gamesPage.selectedFavoriteIds
+                var msg = gameModel.setFavorites(ids, adding)
+                if (msg !== "") {
+                    gamesPage.notify(msg)
+                }
+            }
+        }
+        Controls.MenuItem {
             objectName: "menuRemove"
             text: gamesPage.selectedIds.length === 1
                 ? qsTr("Remove Game")
@@ -3703,6 +3748,16 @@ Kirigami.Page {
                                 visible: rowHiddenHover.hovered
                                 text: qsTr("Hidden Game")
                             }
+                        }
+                        Kirigami.Icon {
+                            objectName: "rowFavoriteBadge"
+                            visible: model?.gameFavorite ?? false
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                            source: gameModel.iconName(["starred", "starred-symbolic", "favorite"])
+                            color: Kirigami.Theme.highlightColor
+                            Accessible.name: qsTr("Favorite")
                         }
                     }
                 }

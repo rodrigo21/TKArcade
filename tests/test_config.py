@@ -54,6 +54,7 @@ def test_saved_views_store_roundtrip(xdg_env, tmp_path):
         status="playing",
         runtime="wine",
         history=True,
+        favorites=True,
     )
     C.save_saved_views([view, C.SavedView(name="backlog", origin="local")])
     loaded = C.load_saved_views()
@@ -61,7 +62,10 @@ def test_saved_views_store_roundtrip(xdg_env, tmp_path):
         (v.name, v.origin, v.category, v.collection, v.tags, v.status, v.runtime) for v in loaded
     ] == [("Backlog", "steam", "RPG", "steam:rpg", ["Co-op", "Retro"], "playing", "wine")]
     assert (
-        loaded[0].tag_match_any is True and loaded[0].issues is True and loaded[0].history is True
+        loaded[0].tag_match_any is True
+        and loaded[0].issues is True
+        and loaded[0].history is True
+        and loaded[0].favorites is True
     )
     with pytest.raises(ValueError):
         C.save_saved_views([C.SavedView(name="  ")])
@@ -2400,6 +2404,41 @@ def test_hidden_game_flag_roundtrips_but_stays_out_of_profiles_and_templates(xdg
     C.save(clone)
     C.clone_game("local-hidden", "local-clone")
     assert C.load("local-clone").general.hidden is False
+
+
+def test_favorite_flag_roundtrips_but_stays_out_of_profiles_and_templates(xdg_env):
+    cfg = C.GameConfig()
+    cfg.general.appid = "local-fav"
+    cfg.general.name = "Favorite"
+    cfg.general.favorite = True
+    C.save(cfg)
+    assert C.load("local-fav").general.favorite is True
+    assert "favorite = true" in C.game_file("local-fav").read_text(encoding="utf-8")
+
+    profile = C.GameConfig()
+    profile.general.favorite = True
+    C.save_global_profile("With Favorite", profile)
+    assert "favorite" not in C.global_profile_file("With Favorite").read_text(encoding="utf-8")
+    assert C.load_global_profile("With Favorite").general.favorite is False
+
+    template = C.load_defaults()
+    template.general.favorite = True
+    C.save_defaults(template)
+    assert "favorite" not in C.xdg.defaults_file().read_text(encoding="utf-8")
+    assert C.load_defaults().general.favorite is False
+
+    plain = C.GameConfig()
+    plain.general.appid = "local-plain"
+    plain.general.name = "Plain"
+    C.save(plain)
+    assert C.diff_vs_defaults(C.load("local-fav")) == C.diff_vs_defaults(C.load("local-plain"))
+
+    clone = C.GameConfig()
+    clone.general.appid = "local-clone"
+    clone.general.name = "Clone"
+    C.save(clone)
+    C.clone_game("local-fav", "local-clone")
+    assert C.load("local-clone").general.favorite is False
 
 
 def test_hidden_games_mode_preference_roundtrips_and_validates(xdg_env):

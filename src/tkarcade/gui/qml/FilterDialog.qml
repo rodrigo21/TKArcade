@@ -46,6 +46,7 @@ DialogWindow {
             0, filterRuntime.indexOfValue(String(gameFilter.runtimeKey || "")))
         filterIssues.checked = gameFilter.issuesOnly === true
         filterHistory.checked = gameFilter.historyOnly === true
+        filterFavorites.checked = gameFilter.favoritesOnly === true
         open(parentWindow)
     }
 
@@ -57,7 +58,8 @@ DialogWindow {
             "status": String(filterStatus.currentValue || ""),
             "runtime": String(filterRuntime.currentValue || ""),
             "issues": filterIssues.checked,
-            "history": filterHistory.checked
+            "history": filterHistory.checked,
+            "favorites": filterFavorites.checked
         }
     }
 
@@ -153,5 +155,10 @@ DialogWindow {
         id: filterHistory
         objectName: "filterHistory"
         text: qsTr("With History Only")
+    }
+    Controls.CheckBox {
+        id: filterFavorites
+        objectName: "filterFavorites"
+        text: qsTr("Favorites Only")
     }
 }

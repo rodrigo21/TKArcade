@@ -292,6 +292,7 @@ class GameListModel(QAbstractTableModel):
         ("TagsRole", "gameTags"),
         ("BannerRole", "gameBanner"),
         ("HiddenRole", "gameHidden"),
+        ("FavoriteRole", "gameFavorite"),
     )
     # Declared for the type checker; values generated below the class.
     IdRole: int
@@ -323,6 +324,7 @@ class GameListModel(QAbstractTableModel):
     TagsRole: int
     BannerRole: int
     HiddenRole: int
+    FavoriteRole: int
     ROLE_NAMES: tuple[str, ...]
     ROLE_NAMES_BY_ID: dict[int, str]
     # Role id -> row tuple index, and the rowData keys; both built once
@@ -398,6 +400,7 @@ class GameListModel(QAbstractTableModel):
             str, tuple[tuple[tuple[int, int], tuple[int, int]], list[tuple[str, str]]]
         ] = {}
         self._hidden_ids: list[str] = []
+        self._favorite_ids: list[str] = []
         self._hidden_games_mode = self._load_hidden_mode()
         self._issues_busy = False
         self._warm_ids: list[str] = []
@@ -558,6 +561,11 @@ class GameListModel(QAbstractTableModel):
 
     hiddenIds = Property(list, _get_hidden_ids, notify=refreshed)
 
+    def _get_favorite_ids(self) -> list[str]:
+        return list(self._favorite_ids)
+
+    favoriteIds = Property(list, _get_favorite_ids, notify=refreshed)
+
     def _is_app_visible(self, appid: str) -> bool:
         mode = self._hidden_games_mode
         if mode == "separate":
@@ -568,6 +576,10 @@ class GameListModel(QAbstractTableModel):
     @Slot("QVariantList", bool, result=str)
     def setHiddenGames(self, appids: Iterable[str], hidden: bool) -> str:
         return library_service.set_games_hidden(self, appids, hidden)
+
+    @Slot(list, bool, result=str)
+    def setFavorites(self, appids: Iterable[str], favorite: bool) -> str:
+        return library_service.set_favorites(self, appids, favorite)
 
     def roleNames(self) -> dict[int, QByteArray]:
         # game-prefixed: bare Qt6 delegate properties must never collide
@@ -642,6 +654,16 @@ class GameListModel(QAbstractTableModel):
                 out.append(appid)
         return out
 
+    def _collect_favorite_ids(
+        self, appids: list[str], configs: dict[str, cfgmod.GameConfig | None]
+    ) -> list[str]:
+        out: list[str] = []
+        for appid in appids:
+            gcfg = configs.get(appid)
+            if gcfg is not None and gcfg.general.favorite:
+                out.append(appid)
+        return out
+
     @Slot()
     def refresh(self) -> None:
         """Reload rows from disk (Steam names first, local names merged)."""
@@ -657,6 +679,7 @@ class GameListModel(QAbstractTableModel):
         appids, configs, names = _refresh_inputs()
         self._names_cache = names
         self._hidden_ids = self._collect_hidden_ids(appids, configs)
+        self._favorite_ids = self._collect_favorite_ids(appids, configs)
         hidden_set = set(self._hidden_ids)
         if self._hidden_games_mode == "hide":
             appids = [appid for appid in appids if appid not in hidden_set]
@@ -839,6 +862,7 @@ class GameListModel(QAbstractTableModel):
             tags,
             str(banner) if banner else "",
             bool(gcfg.general.hidden) if gcfg is not None else False,
+            bool(gcfg.general.favorite) if gcfg is not None else False,
         )
 
     @staticmethod
@@ -1167,6 +1191,7 @@ class GameListModel(QAbstractTableModel):
                     "status": view.status,
                     "runtime": view.runtime,
                     "history": view.history,
+                    "favorites": view.favorites,
                 }
                 for view in cfgmod.load_saved_views()
             ]
@@ -1196,6 +1221,7 @@ class GameListModel(QAbstractTableModel):
                     status=str(raw.get("status", "")),
                     runtime=str(raw.get("runtime", "")),
                     history=bool(raw.get("history", False)),
+                    favorites=bool(raw.get("favorites", False)),
                 )
             )
             views = cfgmod.load_saved_views()
@@ -1248,6 +1274,7 @@ class GameListModel(QAbstractTableModel):
                     status=current.status,
                     runtime=current.runtime,
                     history=current.history,
+                    favorites=current.favorites,
                 )
             )
             new_key = renamed.name.casefold()

@@ -38,6 +38,7 @@ Kirigami.OverlaySheet {
     property string categoriesText: ""
     property bool running: false
     property bool gameHidden: false
+    property bool gameFavorite: false
     // Art URLs resolved in refresh(): slot calls in bindings are
     // not reactive, so visibility/sources bind to these instead.
     property string bannerUrl: ""
@@ -110,6 +111,7 @@ Kirigami.OverlaySheet {
         var rowNo = gameModel.rowForId(gameId)
         var row = rowNo >= 0 ? gameModel.rowData(rowNo) : ({})
         gameHidden = row.gameHidden === true
+        gameFavorite = row.gameFavorite === true
         var statusWord = {
             "abandoned": qsTr("Abandoned"),
             "beaten": qsTr("Beaten"),
@@ -334,6 +336,20 @@ Kirigami.OverlaySheet {
                 elide: Text.ElideRight
                 text: sheet.gameId !== ""
                     ? (gameModel.gameNames([sheet.gameId])[0] ?? sheet.gameId) : ""
+            }
+            Controls.ToolButton {
+                objectName: "infoFavorite"
+                checkable: true
+                checked: sheet.gameFavorite
+                display: Controls.AbstractButton.IconOnly
+                icon.name: sheet.gameFavorite ? "starred" : "non-starred"
+                onClicked: {
+                    gameModel.setFavorites([sheet.gameId], checked)
+                    sheet.refresh()
+                }
+                Controls.ToolTip.text: sheet.gameFavorite
+                    ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
+                Controls.ToolTip.visible: hovered
             }
             Kirigami.Icon {
                 objectName: "infoHiddenBadge"
