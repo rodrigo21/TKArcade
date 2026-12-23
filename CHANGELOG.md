@@ -3,7 +3,7 @@
 All notable changes to TKArcade are documented here.
 Breaking config changes are called out explicitly under `Changed`.
 
-## [Unreleased]
+## [1.9.0] - 2026-12-23
 
 ### Added
 - Sidebar **Favorites (N)** action between Origins and Categories
