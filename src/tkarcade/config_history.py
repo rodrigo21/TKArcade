@@ -53,7 +53,7 @@ def history_path(appid: str) -> Path:
 
 def _compress(data: bytes) -> bytes:
     try:
-        from compression import zstd  # pyright: ignore[reportMissingImports,reportMissingTypeStubs]
+        from compression import zstd  # pyright: ignore[reportMissingImports,reportMissingTypeStubs,reportUnknownVariableType]
     except ImportError:
         import zstandard  # pyright: ignore[reportMissingTypeStubs]
 
@@ -63,13 +63,13 @@ def _compress(data: bytes) -> bytes:
 
 def _decompress(data: bytes) -> bytes:
     try:
-        from compression import zstd  # pyright: ignore[reportMissingImports,reportMissingTypeStubs]
+        from compression import zstd  # pyright: ignore[reportMissingImports,reportMissingTypeStubs,reportUnknownVariableType]
     except ImportError:
         import zstandard  # pyright: ignore[reportMissingTypeStubs]
 
         with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data)) as reader:
             return bytes(reader.read())
-    return bytes(zstd.decompress(data))  # pyright: ignore[reportUnknownMemberType]
+    return bytes(zstd.decompress(data))  # pyright: ignore[reportUnknownMemberType,reportUnknownArgumentType]
 
 
 def _stamp_from_name(name: str) -> int:
