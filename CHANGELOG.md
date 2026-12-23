@@ -74,6 +74,8 @@ Breaking config changes are called out explicitly under `Changed`.
 ### Fixed
 - The AppImage build keeps the verified appimagetool copy outside the
   bundler's work directory, fixing a 404 in the 1.8.1 build script.
+- Sidebar row labels and icons are vertically centered between the
+  divider lines in the desktop style.
 
 ## [1.8.1] - 2026-12-22
 

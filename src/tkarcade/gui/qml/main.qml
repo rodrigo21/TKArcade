@@ -458,6 +458,8 @@ Kirigami.ApplicationWindow {
                     leftPadding: header || separator
                         ? Kirigami.Units.smallSpacing * 2
                         : Kirigami.Units.gridUnit * 1.1
+                    topPadding: 0
+                    bottomPadding: 0
                     onClicked: {
                         if (separator || !act) {
                             return

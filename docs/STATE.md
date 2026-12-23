@@ -11,7 +11,9 @@ commit; run `/handoff` only when stopping mid-task.
   (**Favorites (N)** clickable header between Origins and Categories with
   divider lines, hidden when empty unless the filter is active; sidebar
   rendered by a custom GlobalDrawer topContent list preserving heading
-  font and collapsed section icons). Before it, the
+  font and collapsed section icons), followed by the sidebar row
+  centering fix (zero vertical padding in the desktop style). Before
+  it, the
   install-size/settings-icons batch landed and
   pushed (cached Install Size in Execution after Working Directory,
   recalculated on Version/folder change or Refresh; Favorite/Hide icon
@@ -496,8 +498,9 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the sidebar-favorites batch ran `scripts/check.sh --qml`
-  (1101 passed, twelve QML batch re-run warnings), ruff/format clean,
+- Verified: the sidebar-favorites batch (including the row centering
+  fix) ran `scripts/check.sh --qml` (1101 passed, twelve QML batch
+  re-run warnings), ruff/format clean,
   pyright 0 errors, offscreen sidebar screenshots/geometry clean
   (expanded with Origins/Favorites/Categories and dividers, collapsed
   icons and Favorites toggle, empty/no-favorite and favoritesOnly-at-0
