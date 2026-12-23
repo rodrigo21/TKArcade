@@ -362,6 +362,11 @@ Kirigami.Page {
                                     Controls.ApplicationWindow.window)
                             }
                             Controls.MenuItem {
+                                objectName: "menuScanFolder"
+                                text: qsTr("Scan Folder…")
+                                onTriggered: gamesPage.openFolderScan()
+                            }
+                            Controls.MenuItem {
                                 objectName: "menuPrefixes"
                                 text: qsTr("Prefixes…")
                                 onTriggered: prefixesDialog.openFor(
@@ -967,6 +972,10 @@ Kirigami.Page {
         applyCriteria(merged)
         gameFilter.activeView = ""
         gameTable.forceLayout()
+    }
+
+    function openFolderScan(kinds, profile) {
+        folderScanDialog.openFor(Controls.ApplicationWindow.window, kinds, profile)
     }
 
     function openAdvancedFilters() {
@@ -4405,6 +4414,11 @@ Kirigami.Page {
 
     PrefixesDialog {
         id: prefixesDialog
+    }
+
+    FolderScanDialog {
+        id: folderScanDialog
+        page: gamesPage
     }
 
     AddDialog {

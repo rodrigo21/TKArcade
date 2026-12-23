@@ -315,9 +315,10 @@ Window {
     function openNew(runtimeType, draft) {
         editAppid = ""
         defaultsMode = false
-        // A new Local game starts from the Global Defaults template, like
-        // every game without its own file does at launch.
-        fields = (draft && draft.appid) ? draft : gameModel.loadDefaults()
+        // A new Local game starts from the Global Defaults template (or the
+        // profile-seeded draft the Add dialog passes), like every game
+        // without its own file does at launch.
+        fields = draft ? draft : gameModel.loadDefaults()
         // The Add dialog preselects the local runtime; empty leaves the
         // native default that pushToControls already applies.
         if (runtimeType)
@@ -1417,6 +1418,7 @@ Window {
         var profiles = fields.profiles || []
         return {
             "name": nameField.text,
+            "profile": fields.profile || "",
             "custom_executable": exeField.text,
             "runtime_type": runtimeValues()[runtimeTypeBox.currentIndex] || "",
             "show_menu": menuCheck.checked,

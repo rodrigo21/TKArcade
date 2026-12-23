@@ -1276,6 +1276,81 @@ def test_played_tip_role(qgui_app, xdg_env):
     assert tip == "No Recorded Sessions"
 
 
+def test_add_scanned_games_and_worker(qgui_app, xdg_env, monkeypatch, tmp_path):
+    from tkarcade import folder_scan as F
+    from tkarcade.gui.model import GameListModel
+
+    alpha = tmp_path / "Alpha" / "run.sh"
+    beta = tmp_path / "Beta" / "game.exe"
+    bad = tmp_path / "Gamma" / "Bad.jar"
+    for path in (alpha, beta, bad):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+    alpha.chmod(0o755)
+    rows = [
+        {
+            "path": str(alpha),
+            "name": "Alpha",
+            "kind": "native",
+            "runtime": "native",
+            "custom_executable": str(alpha),
+            "launch_args": "",
+            "launch_cwd": str(alpha.parent),
+            "problem": "",
+            "already_added": False,
+        },
+        {
+            "path": str(beta),
+            "name": "Beta",
+            "kind": "windows",
+            "runtime": "wine",
+            "custom_executable": str(beta),
+            "launch_args": "",
+            "launch_cwd": str(beta.parent),
+            "problem": "Wine or UMU is not installed.",
+            "already_added": False,
+        },
+        {
+            "path": str(bad),
+            "name": "Gamma",
+            "kind": "java",
+            "runtime": "native",
+            "custom_executable": "",
+            "launch_args": "",
+            "launch_cwd": str(bad.parent),
+            "problem": "Java is not installed.",
+            "already_added": False,
+        },
+    ]
+    model = GameListModel()
+    profile = C.GameConfig()
+    profile.general.launch_args = "--profile-arg"
+    profile.mangohud.enable = True
+    C.save_global_profile("Cozy", profile)
+    assert model.addScannedGames(rows, "Cozy") == "Added 2 Game(s)."
+    alpha_cfg = C.load("local-alpha")
+    assert alpha_cfg.general.custom_executable == str(alpha)
+    assert alpha_cfg.runtime.type == "native"
+    assert alpha_cfg.general.launch_args == ""
+    assert alpha_cfg.mangohud.enable is True
+    assert alpha_cfg.general.profile == "Cozy"
+    beta_cfg = C.load("local-beta")
+    assert beta_cfg.runtime.type == "wine" and beta_cfg.general.launch_cwd == str(beta.parent)
+    assert beta_cfg.general.profile == "Cozy"
+    assert not C.game_file("local-gamma").exists()
+    assert model.addScannedGames(rows) == "No Games Added."
+    assert model.addScannedGames([]) == "No Games Selected."
+    draft = model.newLocalDraft("Cozy")
+    assert draft["mangohud_enable"] is True and draft["profile"] == "Cozy"
+    seen = []
+    model.folderScanReady.connect(lambda found, hint: seen.append((found, hint)))
+    monkeypatch.setattr(F, "scan_folder", lambda folder, depth, browser="", kinds=None: [])
+    model._folder_scan_worker(str(tmp_path), 2)
+    assert seen == [([], "No Games Found in This Folder.")]
+    assert model.scanFolder(str(tmp_path), 2, []) == "Choose at Least One Game Type."
+    model._stop_timers()
+
+
 def test_add_steam_games_batch(qgui_app, xdg_env, monkeypatch):
     from tkarcade import steam as S
     from tkarcade.gui.model import GameListModel

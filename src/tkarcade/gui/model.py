@@ -440,6 +440,7 @@ class GameListModel(QAbstractTableModel):
         self._prefix_size_busy: set[str] = set()
         self._prefix_overview: list[dict[str, object]] = []
         self._prefix_overview_busy = False
+        self._folder_scan_busy = False
         # Artwork/provider cache totals, walked off the GUI thread.
         self._cache_info: dict[str, int] | None = None
         self._cache_info_busy = False
@@ -2891,6 +2892,8 @@ class GameListModel(QAbstractTableModel):
     prefixCleared = Signal(str, str)
     #: Rows for the Prefixes dialog after the background walk.
     prefixOverviewReady = Signal(list)
+    #: (rows, hint) after a folder scan worker completes.
+    folderScanReady = Signal(list, str)
     #: (appid) after a stored config version was restored over the live file.
     configRestored = Signal(str)
     #: (appid, final message) after a shader-cache delete.
@@ -3138,6 +3141,64 @@ class GameListModel(QAbstractTableModel):
     @Slot(list, result=str)
     def addSteamGames(self, appids: Iterable[str]) -> str:
         return library_service.add_steam_games(self, appids)
+
+    @Slot(str, int, list, result=str)
+    def scanFolder(self, folder: str, depth: int = 2, kinds: Iterable[str] | None = None) -> str:
+        """Start a folder scan off the GUI thread; '' or an error message."""
+        path = str(folder or "").strip()
+        if not path:
+            return "Choose a Folder First."
+        if not os.path.isdir(os.path.expanduser(path)):
+            return "Folder Not Found."
+        wanted = tuple(
+            str(kind) for kind in (kinds if kinds is not None else ("native", "windows"))
+        )
+        if not wanted:
+            return "Choose at Least One Game Type."
+        if self._folder_scan_busy:
+            return "A Scan Is Already Running."
+        self._folder_scan_busy = True
+        threading.Thread(
+            target=self._folder_scan_worker,
+            args=(path, int(depth), wanted),
+            daemon=True,
+        ).start()
+        return ""
+
+    def _folder_scan_worker(
+        self, folder: str, depth: int, kinds: Iterable[str] | None = None
+    ) -> None:
+        from .. import folder_scan as scanmod
+
+        rows: list[dict[str, object]] = []
+        hint = ""
+        try:
+            try:
+                browser = cfgmod.load_preferences().web_browser.strip()
+            except Exception:
+                browser = ""
+            rows = scanmod.scan_folder(folder, depth, browser, kinds)
+            if not rows:
+                hint = "No Games Found in This Folder."
+            elif len(rows) >= scanmod.MAX_CANDIDATES:
+                hint = f"Showing the First {scanmod.MAX_CANDIDATES} Games."
+        except Exception as e:
+            log.warning("scanFolder(%s) failed: %s", folder, e)
+            hint = "Could Not Scan the Folder."
+            rows = []
+        self._folder_scan_busy = False
+        try:
+            self.folderScanReady.emit(rows, hint)
+        except Exception:
+            pass
+
+    @Slot(list, str, result=str)
+    def addScannedGames(self, rows: Iterable[Mapping[str, object]], profile: str = "") -> str:
+        return library_service.add_scanned_games(self, rows, profile)
+
+    @Slot(str, result="QVariantMap")
+    def newLocalDraft(self, profile: str = "") -> dict[str, object]:
+        return library_service.new_local_draft(self, profile)
 
     @Slot(result=list)
     def historySummary(self) -> list[dict[str, object]]:

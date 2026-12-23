@@ -118,6 +118,117 @@ def test_add_local_environment_preselects_settings(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_add_local_profile_and_scan_modes(qgui_app, xdg_env):
+    """Local offers Single Game (runtime + Profile) and Scan Folder filters."""
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    from tkarcade import config as C
+
+    profile = C.GameConfig()
+    profile.mangohud.fps_limit = 42
+    C.save_global_profile("Cozy", profile)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+
+    def open_add():
+        _click(win, "titleAdd")
+        add = _modal_window(qgui_app, ("Add Game",))
+        QTest.qWait(150)
+        return add
+
+    add = open_add()
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
+    QTest.qWait(50)
+    assert add.findChild(QQuickItem, "addLocalSingle").property("checked") is True
+    assert add.findChild(QQuickItem, "addRuntime").isVisible()
+    assert add.findChild(QQuickItem, "addScanKinds").property("visible") is False
+    profile_box = add.findChild(QQuickItem, "addProfile")
+    assert profile_box.property("count") == 2
+    profile_box.setProperty("currentIndex", 1)
+    _click(add, "addConfirm")
+    swin = _settings_window(qgui_app)
+    assert swin.findChild(QQuickItem, "mhFps").property("value") == 42
+    swin.findChild(QQuickItem, "settingsName").setProperty("text", "Cozy Game")
+    swin.findChild(QQuickItem, "settingsExe").setProperty("text", "/bin/true")
+    _click(swin, "settingsSave")
+    QTest.qWait(100)
+    cfg = C.load("local-cozy-game")
+    assert cfg.general.profile == "Cozy" and cfg.mangohud.fps_limit == 42
+
+    add = open_add()
+    add.findChild(QQuickItem, "addSource").setProperty("currentIndex", 2)
+    QTest.qWait(50)
+    _click(add, "addLocalScan")
+    QTest.qWait(50)
+    assert add.findChild(QQuickItem, "addLocalScan").property("checked") is True
+    assert add.findChild(QQuickItem, "addRuntime").property("visible") is False
+    assert add.findChild(QQuickItem, "addScanKinds").isVisible()
+    assert add.findChild(QQuickItem, "addScanNative").property("checked") is True
+    assert add.findChild(QQuickItem, "addScanWindows").property("checked") is True
+    _click(add, "addScanWindows")
+    assert list(add.property("scanKinds").toVariant()) == ["native"]
+    add.findChild(QQuickItem, "addProfile").setProperty("currentIndex", 1)
+    _click(add, "addConfirm")
+    scan = _modal_window(qgui_app, ("Scan Folder",))
+    assert scan.findChild(QQuickItem, "folderScanKindNative").property("checked") is True
+    assert scan.findChild(QQuickItem, "folderScanKindWindows").property("checked") is False
+    assert scan.findChild(QQuickItem, "folderScanProfile").property("currentIndex") == 1
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    scan.close()
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
+def test_folder_scan_dialog_adds_with_profile(qgui_app, xdg_env, tmp_path):
+    """The scan dialog filters by kind and applies the chosen profile."""
+    import os
+
+    from kirigami_qml_helpers import _visual_items
+    from PySide6.QtCore import QObject
+    from PySide6.QtQuick import QQuickItem
+
+    from tkarcade import config as C
+
+    root = tmp_path / "games"
+    script = root / "Game" / "run.sh"
+    script.parent.mkdir(parents=True)
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    script.chmod(0o755)
+    exe = root / "Win" / "game.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("x", encoding="utf-8")
+    profile = C.GameConfig()
+    profile.mangohud.fps_limit = 42
+    C.save_global_profile("Cozy", profile)
+    win, engine, _proxy, warnings = _load_main(qgui_app)
+    page = win.findChild(QObject, "gamesPage")
+    page.openFolderScan(["native"], "Cozy")
+    scan = _modal_window(qgui_app, ("Scan Folder",))
+    scan.findChild(QQuickItem, "folderScanPath").setProperty("text", os.fspath(root))
+    _click(scan, "folderScanStart")
+    assert _wait_for(lambda: bool(scan.property("rows").toVariant()))
+    rows = list(scan.property("rows").toVariant())
+    assert [row["path"] for row in rows] == [os.fspath(script)]
+    row_items = [
+        item
+        for item in _visual_items(scan.property("contentItem"))
+        if item.objectName() == "folderScanItem_0"
+    ]
+    assert len(row_items) == 1 and row_items[0].property("text") == "Game [native]"
+    assert scan.findChild(QQuickItem, "folderScanProfile").property("currentIndex") == 1
+    _click(scan, "dialogOk")
+    assert _wait_for(lambda: C.game_file("local-game").is_file())
+    cfg = C.load("local-game")
+    assert cfg.general.profile == "Cozy" and cfg.mangohud.fps_limit == 42
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_add_dialog_enter_confirms(qgui_app, xdg_env):
     """Enter on the Add window confirms the source (its default button)."""
     from PySide6.QtCore import Qt

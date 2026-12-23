@@ -202,6 +202,7 @@ def apply_map(cfg: cfgmod.GameConfig, data: dict[str, object], previous_name: st
     """Write settings form fields into a config (no save, no refresh)."""
     cfg.general.hidden = bool(data.get("hidden", cfg.general.hidden))
     cfg.general.favorite = bool(data.get("favorite", cfg.general.favorite))
+    cfg.general.profile = str(data.get("profile", cfg.general.profile)).strip()
     cfg.general.custom_executable = str(data.get("custom_executable", "")).strip()
     cfg.runtime.type = cfgmod.normalize_runtime(data.get("runtime_type", ""))
     cfg.general.show_menu = bool(data.get("show_menu", False))

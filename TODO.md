@@ -59,15 +59,6 @@ Post-1.0; no behaviour change.
 - [ ] **`.itch.toml` launch actions.** Read multiple actions from the
   optional manifest and offer a picker; no installed game uses it yet.
 
-## Library
-
-- [ ] **Local folder scan.** Scan a chosen folder (e.g. ~/Games) for
-  `.exe`, `.AppImage`, `.sh`, `.jar` and HTML files and create configs in
-  batch, reusing the Add Game/addLocal flow and the import candidate UI.
-  Deferred (2026-12-23) to after favorites, CLI control, new-Steam
-  listing, config version history (zstd), Saves panel (Ludusavi), filter
-  operators and the Prefixes view.
-
 ## 2.0
 
 - [ ] **Drop the TKSteamLaunch config import.** Remove

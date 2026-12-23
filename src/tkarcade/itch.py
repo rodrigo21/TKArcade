@@ -229,7 +229,7 @@ def _kind(flavor: str, rel: str) -> str:
     return "native"
 
 
-def _html_launch(target: str, browser: str = "") -> tuple[str, str, str, str, str]:
+def html_launch(target: str, browser: str = "") -> tuple[str, str, str, str, str]:
     """(runtime, executable, args, problem, note) for an HTML target."""
     note = "HTML game: opens in the browser; some games need the itch app."
     if browser.strip():
@@ -246,7 +246,7 @@ def _html_launch(target: str, browser: str = "") -> tuple[str, str, str, str, st
     return "native", "", "", "No browser opener is available.", ""
 
 
-def _launch(kind: str, target: str, browser: str = "") -> tuple[str, str, str, str, str]:
+def launch_mapping(kind: str, target: str, browser: str = "") -> tuple[str, str, str, str, str]:
     """(runtime, executable, args, problem, note) for a launch target."""
     if kind == "windows":
         if runtimes.wine_path():
@@ -260,7 +260,7 @@ def _launch(kind: str, target: str, browser: str = "") -> tuple[str, str, str, s
             return "native", "", "", "Java is not installed.", ""
         return "native", java, shlex.join(["-jar", target]), "", "Runs with Java."
     if kind == "html":
-        return _html_launch(target, browser)
+        return html_launch(target, browser)
     return "native", target, "", "", ""
 
 
@@ -307,7 +307,7 @@ def _game(row: sqlite3.Row, browser: str = "") -> ItchGame | None:
     game.working_dir = os.path.dirname(target)
     kind = _kind(flavor, rel)
     game.kind = kind
-    runtime, executable, args, problem, note = _launch(kind, target, browser)
+    runtime, executable, args, problem, note = launch_mapping(kind, target, browser)
     game.runtime = runtime
     game.custom_executable = executable
     game.launch_args = args

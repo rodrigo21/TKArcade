@@ -314,6 +314,30 @@ selected-game validation and the last log lines.
 its games (shared prefixes show all of them), its size and **Open
 Folder**; sizes are walked in the background.
 
+**Add Game → Local Game** offers **Single Game** and **Scan Folder…**.
+Single Game shows the **Profile** and **Runtime** combos and opens the
+new-game settings with the profile's fields applied and the runtime
+chosen; Scan Folder shows **Profile** and the type filters **Native**
+(`.sh`, `.AppImage`, `.jar`, `.html`/`.htm`) and **Windows (.exe)** and
+opens the scan dialog with them. The profile seeds the new games before
+the runtime/executable fields, which win on conflict; the chosen profile
+is recorded as provenance. Steam and itch.io additions stay on Global
+Defaults.
+
+**Scan Folder…** (hamburger menu, or Add Game → Local → Scan Folder…)
+walks a folder and its subfolders down to the chosen **Recursion Depth**
+(default 2: the folder plus one sublevel) looking for `.sh`, `.AppImage`,
+`.jar`, `.exe` and `.html`/`.htm` files, filtered by the **Native** or
+**Windows (.exe)** checkboxes; hidden folders, `__MACOSX`, `.git`,
+`node_modules` and installer/helper names are skipped. Each candidate
+gets its runtime (`native`, `wine`/`umu`, `java` or the browser opener),
+shows `Already Added` or a missing-tool/problem note, and the checked
+ones become local games on **Add Selected** using the dialog's Profile
+(a `.exe` without Wine/UMU is still addable with a warning; jar/html/sh
+without their tool or executable bit are disabled). The initial name is
+the folder holding the executable; no UMU/Wine choice is made during the
+scan.
+
 **Add Steam Games (N)…** in the hamburger menu appears when installed
 Steam games have no config yet; the dialog lists them with checkboxes
 and **Add Selected** saves the checked ones from the Global Defaults

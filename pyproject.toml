@@ -140,6 +140,7 @@ include = [
   "src/tkarcade/config_history.py",
   "src/tkarcade/config.py",
   "src/tkarcade/exeicon.py",
+  "src/tkarcade/folder_scan.py",
   "src/tkarcade/gpu.py",
   "src/tkarcade/graphics.py",
   "src/tkarcade/gui/__init__.py",

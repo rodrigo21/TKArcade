@@ -6,6 +6,15 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Folder scan for local games: Add Game → Local now offers **Single
+  Game** (Profile + Runtime) and **Scan Folder…** (Profile + **Native** /
+  **Windows (.exe)** filters; Wine and UMU are not split), also reachable
+  from the hamburger menu. The scan dialog picks a folder and recursion
+  depth (default 2), lists `.sh`/`.AppImage`/`.jar`/`.exe`/`.html`
+  candidates with their runtime and problem notes, and adds the checked
+  ones as local configs from the Global Defaults + chosen profile
+  (initial name = containing folder; already-added paths disabled).
+  Single Game also accepts a Profile before opening Game Settings.
 - Spanish (`Español`) and German (`Deutsch`) GUI catalogs, shipped in
   the wheel and offered in Preferences → Language; the translation
   refresh script and `tests/test_i18n.py` now cover every catalog. These

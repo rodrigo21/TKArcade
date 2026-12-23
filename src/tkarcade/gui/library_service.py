@@ -20,6 +20,7 @@ import os
 import re
 import shlex
 import shutil
+from pathlib import Path
 
 from .. import config as cfgmod
 from .. import config_history, running, xdg
@@ -47,6 +48,7 @@ def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[s
         "appid": g.appid,
         "load_warning": warning or "",
         "name": g.name,
+        "profile": g.profile,
         "hidden": bool(g.hidden),
         "favorite": bool(g.favorite),
         "version": cfg.metadata.version,
@@ -143,6 +145,19 @@ def game_to_map(cfg: cfgmod.GameConfig, appid: str, warning: str = "") -> dict[s
         "graphics_vkd3d": cfgmod.normalize_graphics_vkd3d(cfg.graphics.vkd3d),
         "graphics_vkd3d_version": cfg.graphics.vkd3d_version,
     }
+
+
+def new_local_draft(host: GameListModel, profile: str = "") -> dict[str, object]:
+    """Unsaved local-game fields seeded by a global profile, if chosen."""
+    try:
+        cfg = cfgmod.load_defaults()
+        profile_cfg, profile_name = host._import_profile(profile)
+        if profile_cfg is not None:
+            cfgmod.apply_profile(cfg, profile_cfg, cfgmod.PROFILE_GROUPS, name=profile_name)
+        return game_to_map(cfg, "")
+    except Exception as e:
+        log.warning("newLocalDraft(%s) failed: %s", profile, e)
+        return load_defaults(host)
 
 
 def load_defaults(host: GameListModel) -> dict[str, object]:
@@ -399,6 +414,89 @@ def set_games_hidden(host: GameListModel, appids: Iterable[str], hidden: bool) -
     if value:
         return f"Hidden {changed} Game(s)." if changed else "No Games Hidden."
     return f"Unhidden {changed} Game(s)." if changed else "No Games Shown."
+
+
+def _real_path(path: str) -> str:
+    try:
+        return os.path.realpath(path)
+    except OSError:
+        return os.path.abspath(path)
+
+
+def _configured_executables() -> set[str]:
+    existing: set[str] = set()
+    for cfg_id in cfgmod.list_appids():
+        try:
+            exe = cfgmod.load(cfg_id).general.custom_executable.strip()
+        except Exception:
+            continue
+        if exe:
+            existing.add(_real_path(os.path.expanduser(exe)))
+    return existing
+
+
+def _create_scanned_game(
+    row: Mapping[str, object],
+    existing: set[str],
+    profile_cfg: cfgmod.GameConfig | None,
+    profile_name: str,
+) -> str | None:
+    path = str(row.get("path") or "").strip()
+    if not path or not os.path.isfile(path):
+        return None
+    real = _real_path(path)
+    if real in existing:
+        return None
+    kind = str(row.get("kind") or "native")
+    if kind != "windows" and str(row.get("problem") or ""):
+        return None
+    name = str(row.get("name") or "").strip() or Path(path).parent.name or Path(path).stem
+    runtime = str(row.get("runtime") or "native")
+    if runtime not in ("native", "wine", "umu"):
+        runtime = "native"
+    appid = cfgmod.new_local_id(name)
+    cfg = cfgmod.load_defaults()
+    if profile_cfg is not None:
+        cfgmod.apply_profile(cfg, profile_cfg, cfgmod.PROFILE_GROUPS, name=profile_name)
+    cfg.general.appid = appid
+    cfg.general.name = name
+    cfg.general.custom_executable = str(row.get("custom_executable") or "") or path
+    cfg.general.launch_args = str(row.get("launch_args") or "")
+    cfg.general.launch_cwd = str(row.get("launch_cwd") or "") or os.fspath(Path(path).parent)
+    cfg.runtime.type = runtime
+    cfgmod.save(cfg)
+    existing.add(real)
+    return appid
+
+
+def add_scanned_games(
+    host: GameListModel, rows: Iterable[Mapping[str, object]], profile: str = ""
+) -> str:
+    """Create local configs for the chosen folder-scan candidates."""
+    entries = list(rows or [])
+    if not entries:
+        return "No Games Selected."
+    profile_cfg, profile_name = host._import_profile(profile)
+    existing = _configured_executables()
+    added: list[str] = []
+    errors = 0
+    for row in entries:
+        path = str(row.get("path") or "").strip()
+        try:
+            appid = _create_scanned_game(row, existing, profile_cfg, profile_name)
+        except Exception as e:
+            errors += 1
+            log.warning("addScannedGames(%s) failed: %s", path, e)
+            continue
+        if appid is not None:
+            added.append(appid)
+    host.refresh()
+    if added:
+        host._fetch_async(added)
+        return f"Added {len(added)} Game(s)."
+    if errors:
+        return "Could Not Add the Games."
+    return "No Games Added."
 
 
 def add_steam_games(host: GameListModel, appids: Iterable[str]) -> str:
