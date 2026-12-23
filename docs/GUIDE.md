@@ -248,8 +248,11 @@ current filter, **Manage Views…** renames, applies or deletes saved views,
 dialog (origin, category, status, runtime, issues and history). Applying
 a manual filter clears the active view. Ctrl+K also lists saved
 `View: <name>` entries, Advanced Filters, Save Current Filter and Manage
-Views. The sidebar remains Origins and Categories only; queries and
-collections never add sidebar sections. Export and Import carry
+Views. The sidebar holds Origins, Favorites and Categories; queries and
+collections never add sidebar sections. The **Favorites (N)** action
+appears only while there are favorite games in the current hidden mode
+(or while the Favorites filter is active); clicking it toggles Favorites
+Only. Export and Import carry
 `views.toml`.
 
 ### Views and columns

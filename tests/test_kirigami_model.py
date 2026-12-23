@@ -3854,6 +3854,7 @@ def test_favorite_flag_filter_and_saved_view(qgui_app, xdg_env):
         C.save(cfg)
     model = GameListModel()
     assert model.favoriteIds == ["local-beta"]
+    assert model.favoriteCount == 1
     row = model.rowData(model.rowForId("local-beta"))
     assert row["gameFavorite"] is True
     proxy = GameFilterModel()
@@ -3865,8 +3866,14 @@ def test_favorite_flag_filter_and_saved_view(qgui_app, xdg_env):
     assert proxy.rowCount() == 2
     assert model.setFavorites(["local-alpha"], True) == "Favorited 1 Game(s)."
     assert sorted(model.favoriteIds) == ["local-alpha", "local-beta"]
+    assert model.favoriteCount == 2
     assert model.setFavorites(["local-alpha"], False) == "Unfavorited 1 Game(s)."
     assert model.favoriteIds == ["local-beta"]
+    assert model.favoriteCount == 1
+    assert model.setHiddenGames(["local-beta"], True) == "Hidden 1 Game(s)."
+    assert model.favoriteCount == 0
+    assert model.setHiddenGames(["local-beta"], False) == "Unhidden 1 Game(s)."
+    assert model.favoriteCount == 1
     assert model.saveView("Favs", {"favorites": True}) is True
     assert model.savedViews()[0]["favorites"] is True
     model._stop_timers()

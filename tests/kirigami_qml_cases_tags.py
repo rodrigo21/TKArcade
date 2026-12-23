@@ -990,6 +990,57 @@ def test_tags_column_renders_joined_list(qgui_app, xdg_env):
     qgui_app.processEvents()
 
 
+def test_drawer_favorites_filter(qgui_app, xdg_env):
+    """The sidebar Favorites action toggles the filter and hides when empty."""
+    from PySide6.QtCore import QMetaObject, QObject
+
+    from tkarcade import config as C
+
+    for appid, name, favorite in (
+        ("local-doom", "Doom", False),
+        ("local-quake", "Quake", True),
+    ):
+        cfg = C.GameConfig()
+        cfg.general.appid = appid
+        cfg.general.name = name
+        cfg.general.favorite = favorite
+        cfg.general.custom_executable = "/bin/true"
+        C.save(cfg)
+    win, engine, proxy, warnings = _load_main(qgui_app)
+    favorites = win.findChild(QObject, "drawerFavorites")
+    assert favorites is not None
+    assert favorites.property("visible") is True
+    assert favorites.property("text") == "Favorites (1)"
+    assert favorites.property("checked") is False
+    assert QMetaObject.invokeMethod(favorites, "trigger") is True
+    qgui_app.processEvents()
+    assert proxy.property("favoritesOnly") is True
+    assert proxy.rowCount() == 1
+    assert favorites.property("checked") is True
+    assert QMetaObject.invokeMethod(favorites, "trigger") is True
+    qgui_app.processEvents()
+    assert proxy.property("favoritesOnly") is False
+    assert proxy.rowCount() == 2
+    assert favorites.property("checked") is False
+
+    proxy.sourceModel().setFavorites(["local-quake"], False)
+    qgui_app.processEvents()
+    assert favorites.property("text") == "Favorites (0)"
+    assert favorites.property("visible") is False
+    proxy.setProperty("favoritesOnly", True)
+    qgui_app.processEvents()
+    assert favorites.property("visible") is True
+    assert favorites.property("checked") is True
+    proxy.setProperty("favoritesOnly", False)
+    qgui_app.processEvents()
+    assert favorites.property("visible") is False
+    real = [w for w in warnings if "graphics scene" not in w]
+    assert real == []
+    win.close()
+    engine.deleteLater()
+    qgui_app.processEvents()
+
+
 def test_library_category_filter_bulk(qgui_app, xdg_env):
     """Sidebar Categories section filters; the checkable dialog writes categories."""
     from PySide6.QtCore import QMetaObject, QObject

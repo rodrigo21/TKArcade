@@ -6,6 +6,9 @@ Breaking config changes are called out explicitly under `Changed`.
 ## [Unreleased]
 
 ### Added
+- Sidebar **Favorites (N)** action between Origins and Categories
+  toggling Favorites Only; it hides when empty unless the filter is
+  active, and its count follows the current hidden-games mode.
 - Game Settings → Execution shows **Install Size** after Working
   Directory. The size is cached per game under
   `$XDG_CACHE_HOME/tkarcade/install-size/` and recalculated only when the

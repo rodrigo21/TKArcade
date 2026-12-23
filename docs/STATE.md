@@ -7,7 +7,12 @@ factual — history lives in `CHANGELOG.md` and git, deferred work in
 `TODO.md`, document roles in `docs/README.md`. Update it in the batch
 commit; run `/handoff` only when stopping mid-task.
 
-- Branch: `main`; the install-size/settings-icons batch landed and
+- Branch: `main`; the sidebar-favorites batch landed and pushed
+  (**Favorites (N)** clickable header between Origins and Categories with
+  divider lines, hidden when empty unless the filter is active; sidebar
+  rendered by a custom GlobalDrawer topContent list preserving heading
+  font and collapsed section icons). Before it, the
+  install-size/settings-icons batch landed and
   pushed (cached Install Size in Execution after Working Directory,
   recalculated on Version/folder change or Refresh; Favorite/Hide icon
   buttons beside the Game title with ● changed dots; info panel hide
@@ -200,7 +205,12 @@ commit; run `/handoff` only when stopping mid-task.
   backdrop blur verified on the installed build, memory on a copied
   47-game profile). `v1.4.0`, `v1.3.2`, `v1.3.1` and `v1.3.0` keep
   their releases.
-- Landed: two hundred and fifty-eight batches. The latest: the
+- Landed: two hundred and fifty-nine batches. The latest: the
+  sidebar-favorites batch (Favorites (N) clickable section header with
+  own divider lines, hidden at 0 unless filter active, favoriteCount
+  respecting hidden mode; custom sidebar row renderer inside GlobalDrawer
+  topContent keeps heading/body fonts, separators and collapsed icons).
+  Before it: the
   install-size/settings-icons batch (persistent per-game Install Size
   cache in Execution after Working Directory with Version/folder
   invalidation and Refresh; Favorite/Hide icon buttons in the Game title
@@ -486,7 +496,14 @@ commit; run `/handoff` only when stopping mid-task.
   categories and tags. Before it: canonical tags and Genre, the import
   name suffixes and the v1.1.0 release. The whole audit is closed. #11
   was dropped because the network probe is already cached.
-- Verified: the install-size/settings-icons batch ran
+- Verified: the sidebar-favorites batch ran `scripts/check.sh --qml`
+  (1101 passed, twelve QML batch re-run warnings), ruff/format clean,
+  pyright 0 errors, offscreen sidebar screenshots/geometry clean
+  (expanded with Origins/Favorites/Categories and dividers, collapsed
+  icons and Favorites toggle, empty/no-favorite and favoritesOnly-at-0
+  states, no QML warnings), translations at 0 unfinished (1484 strings),
+  `git diff --check` clean; the venv was refreshed after the commit. The
+  install-size/settings-icons batch ran
   `scripts/check.sh --qml` (1101 passed, ten QML batch re-run warnings),
   ruff/format clean, pyright 0 errors, offscreen screenshots clean
   (Install Size row, Game title Favorite/Hide icons with changed dots,

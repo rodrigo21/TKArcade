@@ -522,6 +522,9 @@ class GameListModel(QAbstractTableModel):
     def _count_itch(self) -> int:
         return sum(1 for row in self._rows if steammod.origin(str(row[0])) == "itch")
 
+    def _count_favorites(self) -> int:
+        return sum(1 for appid in self._favorite_ids if self._is_app_visible(str(appid)))
+
     def _count_steam_detected(self) -> int:
         return self._steam_detected
 
@@ -532,6 +535,7 @@ class GameListModel(QAbstractTableModel):
     steamCount = Property(int, _count_steam, notify=refreshed)
     localCount = Property(int, _count_local, notify=refreshed)
     itchCount = Property(int, _count_itch, notify=refreshed)
+    favoriteCount = Property(int, _count_favorites, notify=refreshed)
     steamDetectedCount = Property(int, _count_steam_detected, notify=refreshed)
     unconfiguredSteamCount = Property(int, _count_unconfigured_steam, notify=refreshed)
 

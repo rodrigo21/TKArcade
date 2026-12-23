@@ -77,6 +77,12 @@ Kirigami.ApplicationWindow {
     // it (the list entries turn null). The previous batch is destroyed
     // explicitly when replaced.
     property var categoryActions: []
+    // Flat rows rendered by the sidebar list below: headers, actions and
+    // separators. The Kirigami.Action objects stay behind the scenes as the
+    // state holders (and the test/dialog seams).
+    property var sidebarRows: []
+    readonly property bool favoritesVisible: gameModel.favoriteCount > 0
+        || gameFilter.favoritesOnly
     // Categories outlive their game tags (zero counts stay listed), so the
     // section shows while the store has entries, not while a tag is used.
     property bool hasCategories: false
@@ -182,12 +188,61 @@ Kirigami.ApplicationWindow {
         for (var j = 0; j < old.length; j++) {
             old[j].destroy()
         }
+        root.rebuildSidebar()
+    }
+
+    function rebuildSidebar() {
+        var rows = []
+        function push(action, kind, clickable) {
+            if (action && action.visible !== false) {
+                rows.push({
+                    "action": action,
+                    "kind": kind,
+                    "clickable": clickable === true,
+                    "visible": true
+                })
+            }
+        }
+        push(originsSection, "header")
+        push(drawerSourceAll, "item")
+        push(drawerSourceSteam, "item")
+        push(drawerSourceItch, "item")
+        push(drawerSourceLocal, "item")
+        if (root.favoritesVisible) {
+            push(favoritesSeparator, "separator")
+            push(favoritesSection, "header", true)
+        }
+        if (root.hasCategories) {
+            push(drawerSeparator, "separator")
+            push(categoriesSection, "header")
+            for (var i = 0; i < root.categoryActions.length; i++) {
+                var action = root.categoryActions[i]
+                if (action) {
+                    push(action, action.separator ? "separator" : "item")
+                }
+            }
+        }
+        sidebarRows = rows
     }
 
     Connections {
         target: gameModel
         function onRefreshed() {
             root.rebuildCategories()
+        }
+    }
+
+    Connections {
+        target: gameFilter
+        function onFavoritesChanged() {
+            root.rebuildSidebar()
+        }
+    }
+
+    Connections {
+        target: root
+        function onFavoritesVisibleChanged() {
+            root.rebuildSidebar()
         }
     }
 
@@ -217,6 +272,81 @@ Kirigami.ApplicationWindow {
                     Math.round(sourceDrawer.preferredSize / Kirigami.Units.gridUnit)))
                 gameModel.saveDrawerWidth(root.drawerUnits)
             }
+        }
+    }
+
+    // Hidden action state used by the custom sidebar list in topContent.
+    Item {
+        id: sidebarActionStore
+        anchors.fill: parent
+        visible: false
+        Kirigami.Action {
+            id: originsSection
+            objectName: "drawerOrigins"
+            text: qsTr("Origins")
+            icon.name: gameModel.iconName(["folder-games", "applications-games", "input-gamepad"])
+            expandible: true
+        }
+        Kirigami.Action {
+            id: drawerSourceAll
+            objectName: "drawerSourceAll"
+            text: qsTr("All Games (%1)").arg(gameModel.totalCount)
+            icon.name: gameModel.iconName(["view-grid", "view-list-details"])
+            checked: gameFilter.sourceKey === "all"
+            onTriggered: gameFilter.sourceKey = "all"
+        }
+        Kirigami.Action {
+            id: drawerSourceSteam
+            objectName: "drawerSourceSteam"
+            text: qsTr("Steam (%1)").arg(gameModel.steamCount)
+            icon.name: gameModel.iconName(["steam", "applications-games"])
+            checked: gameFilter.sourceKey === "steam"
+            onTriggered: gameFilter.sourceKey = "steam"
+        }
+        Kirigami.Action {
+            id: drawerSourceItch
+            objectName: "drawerSourceItch"
+            text: qsTr("itch.io (%1)").arg(gameModel.itchCount)
+            icon.name: gameModel.iconName(["itch", "applications-games"])
+            checked: gameFilter.sourceKey === "itch"
+            onTriggered: gameFilter.sourceKey = "itch"
+        }
+        Kirigami.Action {
+            id: drawerSourceLocal
+            objectName: "drawerSourceLocal"
+            text: qsTr("Local (%1)").arg(gameModel.localCount)
+            icon.name: gameModel.iconName(["computer", "utilities-terminal"])
+            checked: gameFilter.sourceKey === "local"
+            onTriggered: gameFilter.sourceKey = "local"
+        }
+        Kirigami.Action {
+            id: favoritesSection
+            objectName: "drawerFavorites"
+            visible: root.favoritesVisible
+            text: qsTr("Favorites (%1)").arg(gameModel.favoriteCount)
+            icon.name: gameModel.iconName(["starred", "starred-symbolic", "favorite"])
+            checked: gameFilter.favoritesOnly
+            onTriggered: gameFilter.favoritesOnly = !gameFilter.favoritesOnly
+        }
+        Kirigami.Action {
+            id: favoritesSeparator
+            objectName: "drawerFavoritesSeparator"
+            separator: true
+            visible: root.favoritesVisible
+        }
+        Kirigami.Action {
+            id: drawerSeparator
+            objectName: "drawerSeparator"
+            separator: true
+            visible: root.hasCategories
+        }
+        Kirigami.Action {
+            id: categoriesSection
+            objectName: "drawerCategories"
+            text: qsTr("Categories")
+            icon.name: gameModel.iconName(["tag-symbolic", "tag", "view-grid"])
+            expandible: true
+            visible: root.hasCategories
         }
     }
 
@@ -291,55 +421,72 @@ Kirigami.ApplicationWindow {
                 opacity: 0.18
             }
         }
-        actions: [
-            Kirigami.Action {
-                id: originsSection
-                objectName: "drawerOrigins"
-                text: qsTr("Origins")
-                icon.name: gameModel.iconName(["folder-games", "applications-games", "input-gamepad"])
-                expandible: true
-                Kirigami.Action {
-                    objectName: "drawerSourceAll"
-                    text: qsTr("All Games (%1)").arg(gameModel.totalCount)
-                    icon.name: gameModel.iconName(["view-grid", "view-list-details"])
-                    checked: gameFilter.sourceKey === "all"
-                    onTriggered: gameFilter.sourceKey = "all"
+        showTopContentWhenCollapsed: true
+        topContent: [
+            Repeater {
+                objectName: "sidebarFilters"
+                model: root.sidebarRows
+                Controls.ItemDelegate {
+                    id: sidebarRow
+                    required property var modelData
+                    readonly property var act: modelData.action
+                    readonly property string kind: modelData.kind || "item"
+                    readonly property bool header: kind === "header"
+                    readonly property bool separator: kind === "separator"
+                    readonly property bool clickable: !separator
+                        && (kind === "item" || modelData.clickable === true)
+                    readonly property int iconSize: header
+                        ? Kirigami.Units.iconSizes.smallMedium
+                        : Kirigami.Units.iconSizes.small
+                    Layout.fillWidth: true
+                    visible: modelData.visible === true
+                        && (!sourceDrawer.collapsed || header)
+                    implicitHeight: separator
+                        ? 10 : Kirigami.Units.gridUnit * 1.9
+                    hoverEnabled: !sourceDrawer.collapsed && clickable
+                    activeFocusOnTab: !sourceDrawer.collapsed && clickable
+                    text: sourceDrawer.collapsed || separator
+                        ? "" : (act ? act.text : "")
+                    icon.name: act && act.icon ? (act.icon.name || act.icon.source) : ""
+                    icon.width: iconSize
+                    icon.height: iconSize
+                    font.pointSize: header
+                        ? Kirigami.Theme.defaultFont.pointSize * 1.10
+                        : Kirigami.Theme.defaultFont.pointSize
+                    font.weight: header ? Font.DemiBold : Font.Normal
+                    highlighted: act ? act.checked === true : false
+                    leftPadding: header || separator
+                        ? Kirigami.Units.smallSpacing * 2
+                        : Kirigami.Units.gridUnit * 1.1
+                    onClicked: {
+                        if (separator || !act) {
+                            return
+                        }
+                        if (sourceDrawer.collapsed) {
+                            if (clickable) {
+                                act.trigger()
+                            } else {
+                                sourceDrawer.collapsed = false
+                                gameModel.saveDrawerCollapsed(false)
+                            }
+                            return
+                        }
+                        if (clickable) {
+                            act.trigger()
+                        }
+                    }
+                    Rectangle {
+                        visible: sidebarRow.separator
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                        anchors.rightMargin: Kirigami.Units.smallSpacing * 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 1
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.18
+                    }
                 }
-                Kirigami.Action {
-                    objectName: "drawerSourceSteam"
-                    text: qsTr("Steam (%1)").arg(gameModel.steamCount)
-                    icon.name: gameModel.iconName(["steam", "applications-games"])
-                    checked: gameFilter.sourceKey === "steam"
-                    onTriggered: gameFilter.sourceKey = "steam"
-                }
-                Kirigami.Action {
-                    objectName: "drawerSourceItch"
-                    text: qsTr("itch.io (%1)").arg(gameModel.itchCount)
-                    icon.name: gameModel.iconName(["itch", "applications-games"])
-                    checked: gameFilter.sourceKey === "itch"
-                    onTriggered: gameFilter.sourceKey = "itch"
-                }
-                Kirigami.Action {
-                    objectName: "drawerSourceLocal"
-                    text: qsTr("Local (%1)").arg(gameModel.localCount)
-                    icon.name: gameModel.iconName(["computer", "utilities-terminal"])
-                    checked: gameFilter.sourceKey === "local"
-                    onTriggered: gameFilter.sourceKey = "local"
-                }
-            },
-            Kirigami.Action {
-                // A separating line between the two filter sections.
-                objectName: "drawerSeparator"
-                separator: true
-                visible: root.hasCategories
-            },
-            Kirigami.Action {
-                id: categoriesSection
-                objectName: "drawerCategories"
-                text: qsTr("Categories")
-                icon.name: gameModel.iconName(["tag-symbolic", "tag", "view-grid"])
-                expandible: true
-                visible: root.hasCategories
             }
         ]
         // Kirigami's own edge handle resizes the sidebar; the app only
